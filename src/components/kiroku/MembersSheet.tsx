@@ -156,7 +156,7 @@ const MembersSheet: React.FC<Props> = ({ members, events, people, onSave, onDele
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div>
               <label style={labelStyle}>名前</label>
-              <input style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} placeholder="例：理沙" />
+              <input style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} placeholder="例：はなこ" />
             </div>
             <div>
               <label style={labelStyle}>続柄</label>
