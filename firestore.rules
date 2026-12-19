@@ -2,7 +2,7 @@ rules_version = '2';
 // MYME の Firestore のルール（2026-12-19〜）。
 // 持ち主（オーナー）のアカウントだけが、自分の users/{uid} の下を読み書きできる。
 // ほかの人は Google でログインできても、読むのも書くのも全部断られる。
-// 8YEVD2vfQ1bt5NlRGKwCgHBCSY52 は公開のときに GitHub の変数 MYME_OWNER_UID で置き換える（リポジトリには書かない）。
+// 持ち主の uid はログインの ID（秘密の値ではない。知っていても本人のログインが無ければ何もできない）。
 // 中継アプリ（からだ）も持ち主のログインで書いているので、このままで動く。
 service cloud.firestore {
   match /databases/{database}/documents {

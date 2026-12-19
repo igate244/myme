@@ -5,6 +5,11 @@
 
 ## 守ること
 - **実データが入っている。既存データを壊さないのが最優先**
+  - **保存先は2つある（2026-12-19〜）**：端末内（IndexedDB `MymeDatabase`、`DexieLifeStore`）と、クラウド（Firestore `users/{uid}/…`、`FirestoreLifeStore`）。どちらを使うかは端末ごとに localStorage `myme.storage`（"cloud" ならクラウド）で、`src/infrastructure/storageMode.ts` が起動時に選ぶ。**データの形を変えるときは両方の実装を直す**（`LifeStore` を満たすこと）
+  - クラウドへの移しかえ：ホームの「記録をクラウドに移す」→ `CloudMigration.tsx`。書き出し（スマホ＋ドライブ）→ `migrateToCloud.ts` で写す → サーバーの件数とくらべる → 本人が「切り替える」。端末内の記録は消さない。「自分」から端末の記録に戻せる
+  - Firestore の置き場所：表は `users/{uid}/{Dexie と同じ表の名前}/{id}`（counterLogs の id は数字を文字にしたもの）、プロフィールと appSettings は `users/{uid}/settings/{名前}` の `value`。からだの `health`・`room`・`bodyRatings` とは別
+  - Firestore のルールは `firestore.rules`（持ち主の uid だけ読み書きできる）。公開用のサービスアカウントにはルールを反映する権限が無いので、変えたら Firebase コンソールのルール画面に貼ってもらう
+  - バックアップの読み取りは `src/domain/backup.ts` の `parseBackup()` に1本化（両方の実装が使う）
   - データはスマホのブラウザ内（IndexedDB `MymeDatabase`）にある。`src/infrastructure/db.ts` の過去のバージョン定義は消さない。表を足すときは version を上げて追記
   - 旧形式のデータは `src/domain/models.ts` の `normalizeXxx()` が吸収する。項目名を変えるときは normalize で旧名も読む
   - バックアップ JSON のキー名（`ExportedData`）は変えない（旧 MYME のバックアップを読めなくなる）

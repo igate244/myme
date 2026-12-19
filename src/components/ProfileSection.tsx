@@ -11,6 +11,9 @@ import { useLifeStore } from "../domain/LifeStoreContext";
 import type { UserProfileInput } from "../domain/models";
 import { useDriveSync } from "../hooks/useDriveSync";
 import SectionHeader from "./SectionHeader";
+import CloudMigration from "./CloudMigration";
+import { useBackClose } from "../hooks/useBackClose";
+import { getMigratedAt, getStorageMode, setStorageMode } from "../infrastructure/storageMode";
 import {
   outerStyle, scrollAreaStyle, contentMaxWidth, cardStyle,
   inputStyle, textareaStyle, primaryButtonStyle, secondaryButtonStyle,
@@ -54,6 +57,10 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
 
   const [form, setForm] = useState<UserProfileInput>(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
+  const [migrating, setMigrating] = useState(false);
+  const cloud = getStorageMode() === "cloud";
+  const migratedAt = getMigratedAt();
+  useBackClose(migrating, () => setMigrating(false));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -316,6 +323,42 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
             </button>
 
             <div style={{ ...cardStyle, margin: "16px 0 0", padding: 16 }}>
+              <div style={{ color: TEXT_MAIN, fontWeight: 700, fontSize: "0.95rem", marginBottom: 6 }}>記録の保存先</div>
+              {cloud ? (
+                <>
+                  <p style={{ fontSize: "0.82rem", color: "#b9b7b3", margin: "0 0 10px", lineHeight: 1.7 }}>
+                    クラウド（Firestore）に自動で保存中{migratedAt ? `（${new Date(migratedAt).toLocaleDateString()}に移した）` : ""}。移す前のスマホの記録も消さずに残してある。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "スマホの中の記録（クラウドに移した時点のもの）に戻す？\nクラウドに移してから書いた分は、戻した先には入ってない（クラウドには残る）。",
+                        )
+                      ) {
+                        setStorageMode("local");
+                        window.location.reload();
+                      }
+                    }}
+                    style={{ ...secondaryButtonStyle, width: "100%", fontSize: "0.78rem", color: "#8b8a87" }}
+                  >
+                    スマホの記録に戻す
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p style={{ fontSize: "0.82rem", color: "#b9b7b3", margin: "0 0 10px", lineHeight: 1.7 }}>
+                    今はこのスマホの中だけ。クラウドに移すと保存が自動になる。
+                  </p>
+                  <button type="button" onClick={() => setMigrating(true)} style={{ ...secondaryButtonStyle, width: "100%", color: ACCENT, borderColor: ACCENT }}>
+                    クラウドに移す
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div style={{ ...cardStyle, margin: "16px 0 0", padding: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, color: TEXT_MAIN, fontWeight: 700, fontSize: "0.95rem" }}>
                 <span>Googleドライブのバックアップ</span>
               </div>
@@ -396,6 +439,7 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
           </div>
         </div>
       </div>
+      {migrating && <CloudMigration onClose={() => setMigrating(false)} />}
     </div>
   );
 };

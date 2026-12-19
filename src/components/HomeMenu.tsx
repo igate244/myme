@@ -7,6 +7,9 @@ import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import type { StrategyItem } from "../domain/models";
 import { useDriveSync } from "../hooks/useDriveSync";
+import { useBackClose } from "../hooks/useBackClose";
+import { getStorageMode } from "../infrastructure/storageMode";
+import CloudMigration from "./CloudMigration";
 import type { SectionView } from "../views";
 import { isTruth, isUnfound, pickOfTheDay, truthLead, truthText, useTruthFields } from "./strategy/common";
 import {
@@ -63,6 +66,9 @@ const HomeMenu: React.FC<Props> = ({ onSelect }) => {
   const store = useLifeStore();
   const drive = useDriveSync();
   const [items, setItems] = useState<StrategyItem[]>([]);
+  const [migrating, setMigrating] = useState(false);
+  const cloud = getStorageMode() === "cloud";
+  useBackClose(migrating, () => setMigrating(false));
 
   useEffect(() => {
     if (!user) return;
@@ -85,7 +91,8 @@ const HomeMenu: React.FC<Props> = ({ onSelect }) => {
   const todaysField = todaysFields[0] ?? null;
 
   // 一度連携したのに今つながっていない＝自動バックアップが止まっている
-  const stopped = drive.configured && !drive.signedIn && (drive.linked || drive.lastBackupAt !== null);
+  // クラウドに移したあとは記録が自動で保存されるので、ドライブが止まっていても警告は出さない
+  const stopped = !cloud && drive.configured && !drive.signedIn && (drive.linked || drive.lastBackupAt !== null);
 
   return (
     <div style={{ ...outerStyle, paddingBottom: "calc(32px + env(safe-area-inset-bottom))" }}>
@@ -123,6 +130,32 @@ const HomeMenu: React.FC<Props> = ({ onSelect }) => {
               </span>
             </span>
             <span style={{ flexShrink: 0, fontSize: "0.85rem", fontWeight: 700, color: WARN_COLOR }}>{drive.busy ? "再開中…" : "再開する ›"}</span>
+          </button>
+        )}
+
+        {!cloud && (
+          <button
+            type="button"
+            onClick={() => setMigrating(true)}
+            style={{
+              width: "100%",
+              marginTop: 12,
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              textAlign: "left",
+              padding: "12px 14px",
+              background: SURFACE,
+              border: `1px solid ${ACCENT}66`,
+              borderRadius: 12,
+              color: TEXT_MAIN,
+            }}
+          >
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontWeight: 700, fontSize: "0.92rem", color: ACCENT }}>記録をクラウドに移す</span>
+              <span style={{ display: "block", fontSize: "0.76rem", color: TEXT_SUB, marginTop: 2 }}>保存が自動になって、機種変更してもそのまま</span>
+            </span>
+            <span style={{ flexShrink: 0, fontSize: "0.85rem", fontWeight: 700, color: ACCENT }}>見る ›</span>
           </button>
         )}
 
@@ -250,8 +283,11 @@ const HomeMenu: React.FC<Props> = ({ onSelect }) => {
           </section>
         )}
 
-        <p style={{ textAlign: "center", fontSize: "0.7rem", color: "#55544f", marginTop: 32 }}>ビルド {__BUILD_TIME__}</p>
+        <p style={{ textAlign: "center", fontSize: "0.7rem", color: "#55544f", marginTop: 32 }}>
+          ビルド {__BUILD_TIME__}・保存先 {cloud ? "クラウド" : "この端末"}
+        </p>
       </div>
+      {migrating && <CloudMigration onClose={() => setMigrating(false)} />}
     </div>
   );
 };

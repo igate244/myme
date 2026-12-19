@@ -6,6 +6,7 @@
 
 import { newId as uuidv4 } from "../utils/id";
 import { db } from "./db";
+import { parseBackup } from "../domain/backup";
 import type { LifeStore } from "../domain/LifeStore";
 import type {
   UserProfile, UserProfileInput,
@@ -25,7 +26,6 @@ import {
   normalizeCompanion, normalizeExperiment, normalizeLegacyItem,
   normalizeCounterItem, normalizeCounterLog, normalizeGrowthLog, normalizeFamilyMember,
   normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights,
-  rawArray,
 } from "../domain/models";
 
 /** 日付の新しい順。同日なら作成が新しい順。 */
@@ -449,45 +449,10 @@ export class DexieLifeStore implements LifeStore {
   }
 
   async importData(userId: string, data: unknown): Promise<void> {
-    if (typeof data !== "object" || data === null) {
-      throw new Error("バックアップの形式が読み取れませんでした");
-    }
-    const source = data as Record<string, unknown>;
-
-    const profileRaw = source.profile;
-    const lifeLog = rawArray(source.lifeLog).map((row) => ({ ...normalizeLifeLog(row, userId), userId }));
-    const bucketList = rawArray(source.bucketList).map((row) => ({ ...normalizeBucketItem(row, userId), userId }));
-    const strategies = rawArray(source.strategies).map((row) => ({ ...normalizeStrategyItem(row, userId), userId }));
-    const companions = rawArray(source.companions).map((row) => ({ ...normalizeCompanion(row, userId), userId }));
-    const experiments = rawArray(source.experiments).map((row) => ({ ...normalizeExperiment(row, userId), userId }));
-    // 読み込んだ記録は今ログインしている人のものとして扱う（別アカウントで作ったバックアップでも見えるように）
-    const legacies = flattenLegacies(source.legacies, userId).map((row) => ({ ...row, userId }));
-    const counterItems = rawArray(source.counterItems).map((row, index) => ({ ...normalizeCounterItem(row, userId, index), userId }));
-    const counterLogs = rawArray(source.counterLogs).map(normalizeCounterLog).filter(isNotNull);
-    const growthLogs = rawArray(source.growthLogs).map(normalizeGrowthLog);
-    const familyMembers = rawArray(source.familyMembers).map((row, index) => normalizeFamilyMember(row, index));
-    const moodLogs = rawArray(source.moodLogs).map(normalizeMoodLog).filter(isNotNull);
-    // 古いバックアップ（気持ちの設定が無い）を読んだときは、今の設定を消さずに残す
-    const customEmotions = Array.isArray(source.customEmotions) ? normalizeCustomEmotions(source.customEmotions) : null;
-    const truthFields = Array.isArray(source.truthFields) ? normalizeTruthFields(source.truthFields) : null;
-    // 好きなもの（2026-12-19〜）。これより古いバックアップを読んだときは、今の好きなものを消さずに残す
-    const favorites = Array.isArray(source.favorites)
-      ? source.favorites.map((row) => normalizeFavoriteItem(row, userId)).filter((f) => f.id && f.title).map((f) => ({ ...f, userId }))
-      : null;
-    const favoriteGenres = Array.isArray(source.favoriteGenres) ? normalizeFavoriteGenres(source.favoriteGenres) : null;
-    const favoriteInsights = Array.isArray(source.favoriteInsights) ? normalizeFavoriteInsights(source.favoriteInsights) : null;
-
-    const totalRecords =
-      lifeLog.length + bucketList.length + strategies.length + companions.length +
-      experiments.length + legacies.length + counterItems.length + growthLogs.length + familyMembers.length +
-      (favorites?.length ?? 0);
-
-    // 中身が何も読み取れないファイルで既存データを消してしまわないよう先に弾く
-    if (totalRecords === 0 && (typeof profileRaw !== "object" || profileRaw === null)) {
-      throw new Error("バックアップに復元できるデータが入っていませんでした");
-    }
-
-    const profile = profileRaw ? normalizeUserProfile(profileRaw, userId) : null;
+    const {
+      profile, lifeLog, bucketList, strategies, companions, experiments, legacies, counterItems, counterLogs,
+      growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights,
+    } = parseBackup(userId, data);
 
     await db.transaction(
       "rw",
@@ -528,35 +493,3 @@ export class DexieLifeStore implements LifeStore {
     );
   }
 }
-
-/**
- * 伝承の書は以前「宛先ごとに letters 配列を持つ」形式だった。
- * その形式のバックアップも 1 通ずつの形に展開して読み込めるようにする。
- */
-const flattenLegacies = (value: unknown, userId: string): LegacyItem[] => {
-  const result: LegacyItem[] = [];
-
-  for (const entry of rawArray(value)) {
-    const row = typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>) : {};
-    const letters = row.letters;
-
-    if (Array.isArray(letters)) {
-      const targetName = typeof row.targetName === "string" ? row.targetName : undefined;
-      for (const letter of letters) {
-        const normalized = normalizeLegacyItem(letter, userId);
-        result.push({
-          ...normalized,
-          id: normalized.id || uuidv4(),
-          category: "message",
-          forWho: normalized.forWho ?? targetName,
-        });
-      }
-      continue;
-    }
-
-    const normalized = normalizeLegacyItem(row, userId);
-    result.push({ ...normalized, id: normalized.id || uuidv4() });
-  }
-
-  return result;
-};

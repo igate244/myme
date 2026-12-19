@@ -2,7 +2,7 @@
 import React, { useCallback, useState } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { LifeStoreProvider, useLifeStore } from "./domain/LifeStoreContext";
-import { DexieLifeStore } from "./infrastructure/DexieLifeStore";
+import { createAppStore } from "./infrastructure/storageMode";
 import { downloadJson } from "./utils/download";
 import { toFileTimestamp } from "./utils/dateUtils";
 import { useBackClose } from "./hooks/useBackClose";
@@ -23,7 +23,8 @@ import AuthScreen from "./components/AuthScreen";
 import { AutoBackupManager } from "./components/AutoBackupManager";
 import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, DANGER_COLOR } from "./components/uiStyles";
 
-const store = new DexieLifeStore();
+// 記録の保存先（この端末 / クラウド）は端末ごとに覚えている。切り替えたらアプリを開き直す
+const store = createAppStore();
 
 // 画面の追加はこの表に 1 行足すだけで済む。
 // 人物名鑑（→人間図鑑アプリ）とカウンター（→KEEP）は独立アプリに移したので外した。

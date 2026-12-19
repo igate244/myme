@@ -10,9 +10,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useDriveSync } from "../hooks/useDriveSync";
 
-const BACKUP_INTERVAL_MS = 15 * 60 * 1000;
+import { getStorageMode } from "../infrastructure/storageMode";
+
+// クラウドに移したあとは記録そのものが自動で保存されるので、ドライブは控えとして間隔を空ける
+// （書き出しのたびにクラウドの記録を全部読むので、読み取り回数を抑える）
+const CLOUD = getStorageMode() === "cloud";
+const BACKUP_INTERVAL_MS = CLOUD ? 6 * 60 * 60 * 1000 : 15 * 60 * 1000;
 /** タブを離れたときの保存は、この間隔を空けて実行する */
-const MIN_HIDDEN_BACKUP_GAP_MS = 2 * 60 * 1000;
+const MIN_HIDDEN_BACKUP_GAP_MS = CLOUD ? 6 * 60 * 60 * 1000 : 2 * 60 * 1000;
 
 export const AutoBackupManager: React.FC = () => {
   const { signedIn, backupNow } = useDriveSync();
