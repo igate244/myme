@@ -24,13 +24,20 @@ const endOfWeek = (today: string): string => {
   return addDays(today, day === 0 ? 0 : 7 - day);
 };
 
-export type TodoGroupKey = "overdue" | "today" | "tomorrow" | "week" | "later" | "anytime";
+/** 今月の終わり */
+export const endOfMonth = (today: string): string => {
+  const d = parse(today);
+  return ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+};
+
+export type TodoGroupKey = "overdue" | "today" | "tomorrow" | "week" | "month" | "later" | "anytime";
 
 export const GROUP_LABEL: Record<TodoGroupKey, string> = {
   overdue: "期限を過ぎた",
   today: "今日",
   tomorrow: "明日",
   week: "今週",
+  month: "今月",
   later: "もっと先",
   anytime: "いつでも",
 };
@@ -41,10 +48,11 @@ export const groupOf = (t: TodoItem, today: string): TodoGroupKey => {
   if (t.due === today) return "today";
   if (t.due === addDays(today, 1)) return "tomorrow";
   if (t.due <= endOfWeek(today)) return "week";
+  if (t.due <= endOfMonth(today)) return "month";
   return "later";
 };
 
-const ORDER: TodoGroupKey[] = ["overdue", "today", "tomorrow", "week", "later", "anytime"];
+const ORDER: TodoGroupKey[] = ["overdue", "today", "tomorrow", "week", "month", "later", "anytime"];
 
 /** まだのものを期限ごとにまとめる（期限が近い順、同じ日なら足した順） */
 export const groupTodos = (todos: TodoItem[], today: string): Array<{ key: TodoGroupKey; label: string; items: TodoItem[] }> => {

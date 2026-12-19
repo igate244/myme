@@ -1,4 +1,4 @@
-// src/components/KirokuSection.tsx — 家族の年表（ホーム）。2026-12-19 作り直し、同日「見た目C」でホームにした。
+// src/components/KirokuSection.tsx — 家族の年表。2026-12-19 作り直し、同日「見た目C」。12-20 からホームは「やること」、ここは下のタブの2番目（#/timeline）。
 //
 // 毎日の日記は別のアプリで書いているので、ここは節目・家族の出来事・子どもの成長の場所。
 // 上に「これから」（未来の年表の近いもの）と「この日の過去」を出す。
@@ -241,7 +241,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
           {!query && !turningOnly && dueNow(todos, future.today).length > 0 && (
             <button
               type="button"
-              onClick={() => onOpen("todo")}
+              onClick={() => onOpen("home")}
               style={{ width: "100%", textAlign: "left", marginBottom: 16, background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 14px", color: TEXT_MAIN, display: "flex", alignItems: "center", gap: 10 }}
             >
               <span style={{ width: 8, height: 8, borderRadius: 999, background: ACCENT, flexShrink: 0 }} />

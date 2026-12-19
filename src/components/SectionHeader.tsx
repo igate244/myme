@@ -15,7 +15,7 @@ import {
 type Props = {
   title: string;
   onBack: () => void;
-  /** 戻るボタンの文字（既定は 年表） */
+  /** 戻るボタンの文字（既定は 戻る） */
   backLabel?: string;
   /** タイトル左の小さな目印の色 */
   accentColor?: string;
@@ -28,7 +28,7 @@ type Props = {
 const SectionHeader: React.FC<Props> = ({
   title: ownTitle,
   onBack,
-  backLabel = "年表",
+  backLabel = "戻る",
   accentColor: ownColor,
   action,
   children,

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupTodos, recentDone, dueNow, dueLabel, weekend, addDays } from "../src/domain/todos.ts";
+import { groupTodos, recentDone, dueNow, dueLabel, weekend, addDays, endOfMonth } from "../src/domain/todos.ts";
 import { normalizeTodos } from "../src/domain/models.ts";
 
 // 2026-12-17 は木曜
@@ -8,10 +8,11 @@ const today = "2026-12-17";
 const t = (id: string, due?: string, doneAt?: string, createdAt = 0) => ({ id, title: id, due, doneAt, createdAt });
 
 test("やること：期限ごとのまとまり", () => {
-  const groups = groupTodos([t("a"), t("b", "2026-12-16"), t("c", today), t("d", "2026-12-18"), t("e", "2026-12-20"), t("f", "2026-12-21"), t("g", today, today)], today);
+  const groups = groupTodos([t("a"), t("b", "2026-12-16"), t("c", today), t("d", "2026-12-18"), t("e", "2026-12-20"), t("m", "2026-12-31"), t("f", "2027-01-02"), t("g", today, today)], today);
   assert.deepEqual(groups.map((g) => [g.key, g.items.map((i) => i.id)]), [
-    ["overdue", ["b"]], ["today", ["c"]], ["tomorrow", ["d"]], ["week", ["e"]], ["later", ["f"]], ["anytime", ["a"]],
+    ["overdue", ["b"]], ["today", ["c"]], ["tomorrow", ["d"]], ["week", ["e"]], ["month", ["m"]], ["later", ["f"]], ["anytime", ["a"]],
   ]);
+  assert.equal(endOfMonth("2027-02-10"), "2027-02-28");
 });
 
 test("やること：今週末・済んだもの・今日までの分・表示", () => {

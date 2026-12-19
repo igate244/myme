@@ -30,7 +30,7 @@ import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectio
 // 記録の保存先（この端末 / クラウド）は端末ごとに覚えている。切り替えたらアプリを開き直す
 const store = createAppStore();
 
-// 2026-12-19（仕組み3・見た目C）：ホーム＝家族の年表。下のタブで じぶん（自分の説明書）／これから（家族の未来年表）／からだ。
+// 2026-12-19（仕組み3・見た目C）。12-20 からホーム（開いたら最初に出る）は「やること」。下のタブは やること／年表／これから（家族の未来年表）／じぶん（自分の説明書）／からだ。
 // じぶん・これからのページから、今までの各画面（好きなもの・真理図鑑・名言・自己分析・やりたいこと一覧・手紙の一覧）を開く。
 // 人物名鑑（→人間図鑑アプリ）とカウンター（→KEEP）は画面に出していないが、データは残してある。
 // この前の見た目に戻すときは、GitHub の枝 keep/before-redesign を main に戻して公開し直す（データはどちらの版でも読める）。
@@ -230,8 +230,11 @@ const AppContent: React.FC = () => {
   let body: React.ReactNode;
   let nav: NavKey | null = null;
   if (route.view === "home") {
-    body = <KirokuSection onOpen={open} />;
+    body = <TodoSection onOpen={open} />;
     nav = "home";
+  } else if (route.view === "timeline") {
+    body = <KirokuSection onOpen={open} />;
+    nav = "timeline";
   } else if (route.view === "jibun" || route.view === "korekara") {
     const parent = route.view;
     const Sub = route.tab ? SUB_SCREENS[parent][route.tab] : undefined;
@@ -245,9 +248,6 @@ const AppContent: React.FC = () => {
       body = parent === "jibun" ? <JibunSection onOpen={open} /> : <KorekaraSection onOpen={open} />;
       nav = parent;
     }
-  } else if (route.view === "todo") {
-    body = <TodoSection />;
-    nav = "todo";
   } else if (route.view === "body") {
     body = <BodySection onBack={goHome} />;
     nav = "body";

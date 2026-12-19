@@ -8,9 +8,9 @@ import { modalOverlayStyle, modalContentStyle, sectionTitleStyle, secondaryButto
 export type WriteChoice = { intent: NewIntent; label: string; desc: string; view: SectionView | "home"; tab?: string };
 
 export const WRITE_CHOICES: WriteChoice[] = [
-  { intent: "todo", label: "やること", desc: "近いうちに", view: "todo" },
-  { intent: "life", label: "出来事・節目", desc: "年表", view: "home" },
-  { intent: "growth", label: "子どもの成長", desc: "年表", view: "home" },
+  { intent: "todo", label: "やること", desc: "近いうちに", view: "home" },
+  { intent: "life", label: "出来事・節目", desc: "年表", view: "timeline" },
+  { intent: "growth", label: "子どもの成長", desc: "年表", view: "timeline" },
   { intent: "bucket", label: "やりたいこと", desc: "これから", view: "korekara" },
   { intent: "letter", label: "未来への手紙", desc: "これから", view: "korekara" },
   { intent: "favorite", label: "好き・苦手", desc: "じぶん", view: "jibun", tab: "favorites" },

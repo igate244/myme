@@ -1,12 +1,12 @@
 // src/views.ts — 画面の識別子とアドレス（#/〇〇）
 //
-// 2026-12-19（仕組み3・見た目C）：ホーム＝家族の年表。下のタブで やること／これから／じぶん／からだ（やることは 12-20 追加、#/todo）。
+// 2026-12-19（仕組み3・見た目C）。12-20 から開いたら最初に出るのは「やること」（ホーム）。下のタブは やること／年表（#/timeline）／これから／じぶん／からだ。
 // じぶん・これからは1ページ（自分の説明書・家族の未来年表）で、そこから今までの各画面を開く。
 //   #/jibun           自分の説明書
 //   #/jibun/strategy  真理図鑑（ほか favorites / quotes / profile）
 //   #/korekara        家族の未来年表
 //   #/korekara/legacy 手紙の一覧（ほか bucketList）
-export type SectionView = "todo" | "jibun" | "korekara" | "body" | "settings";
+export type SectionView = "timeline" | "jibun" | "korekara" | "body" | "settings";
 
 export type View = "home" | SectionView;
 
@@ -27,9 +27,10 @@ export const SUB_SCREENS: Record<"jibun" | "korekara", Array<{ key: string; labe
 
 /** 前のアドレス（#/strategy、#/kiroku など）も、新しい場所で開けるようにする */
 const OLD_ROUTES: Record<string, Route> = {
-  kiroku: { view: "home" },
-  lifeLog: { view: "home" },
-  growth: { view: "home" },
+  todo: { view: "home" },
+  kiroku: { view: "timeline" },
+  lifeLog: { view: "timeline" },
+  growth: { view: "timeline" },
   strategy: { view: "jibun", tab: "strategy" },
   quotes: { view: "jibun", tab: "quotes" },
   favorites: { view: "jibun", tab: "favorites" },
@@ -40,7 +41,7 @@ const OLD_ROUTES: Record<string, Route> = {
 
 export const parseRoute = (hash: string): Route => {
   const [head, tab] = hash.replace(/^#\/?/, "").split("/");
-  if (head === "todo" || head === "body" || head === "settings") return { view: head };
+  if (head === "timeline" || head === "body" || head === "settings") return { view: head };
   if (head === "jibun" || head === "korekara") {
     return SUB_SCREENS[head].some((t) => t.key === tab) ? { view: head, tab } : { view: head };
   }

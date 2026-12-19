@@ -1,14 +1,14 @@
-// src/components/TodoSection.tsx — やること（近いうちにやること）。2026-12-20 追加
+// src/components/TodoSection.tsx — やること（近いうちにやること）。2026-12-20 追加。開いたら最初に出る画面（ホーム）
 //
 // 人生でやりたいこと（これから）とは分けた、短い用事のリスト。お手本は Things・リマインダー・Todoist：
-//   * 上の1行に書いて「足す」。期限は「今日・明日・今週末・日付」から1つ選ぶだけ（選ばなければ「いつでも」）
+//   * 上の1行に書いて「足す」。期限は「今日・明日・今週末・今月中・日付」から1つ選ぶだけ（選ばなければ「いつでも」）
 //   * 左の丸を押すと済み。済んだものは下の「済んだこと」に2週間だけ見え、丸をもう一度押すと戻る
 //   * 行を押すと直せる・消せる
 import React, { useMemo, useRef, useState } from "react";
-import { addDays, dueLabel, groupTodos, recentDone, weekend } from "../domain/todos";
+import { addDays, dueLabel, endOfMonth, groupTodos, recentDone, weekend } from "../domain/todos";
 import type { TodoItem } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
-import { takeNewIntent } from "../navigation";
+import { takeNewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
 import { todayString } from "./strategy/common";
 import { useTodos } from "./todo/useTodos";
@@ -36,18 +36,19 @@ import {
   DANGER_COLOR,
 } from "./uiStyles";
 
-type DueChoice = "none" | "today" | "tomorrow" | "weekend" | "date";
+type DueChoice = "none" | "today" | "tomorrow" | "weekend" | "month" | "date";
 
 const choiceDate = (c: DueChoice, today: string, date: string): string | undefined =>
-  c === "today" ? today : c === "tomorrow" ? addDays(today, 1) : c === "weekend" ? weekend(today) : c === "date" ? date || undefined : undefined;
+  c === "today" ? today : c === "tomorrow" ? addDays(today, 1) : c === "weekend" ? weekend(today) : c === "month" ? endOfMonth(today) : c === "date" ? date || undefined : undefined;
 
 const choiceOf = (due: string | undefined, today: string): DueChoice =>
-  !due ? "none" : due === today ? "today" : due === addDays(today, 1) ? "tomorrow" : due === weekend(today) ? "weekend" : "date";
+  !due ? "none" : due === today ? "today" : due === addDays(today, 1) ? "tomorrow" : due === weekend(today) ? "weekend" : due === endOfMonth(today) ? "month" : "date";
 
 const DUE_CHOICES: Array<{ id: DueChoice; label: string }> = [
   { id: "today", label: "今日" },
   { id: "tomorrow", label: "明日" },
   { id: "weekend", label: "今週末" },
+  { id: "month", label: "今月中" },
   { id: "date", label: "日付" },
 ];
 
@@ -102,7 +103,7 @@ const Check: React.FC<{ done: boolean; onClick: () => void; label: string }> = (
   </button>
 );
 
-const TodoSection: React.FC = () => {
+const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { todos, loaded, error, update } = useTodos();
   const today = todayString();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -169,6 +170,9 @@ const TodoSection: React.FC = () => {
           <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
             <h1 style={pageTitleStyle}>やること</h1>
             {openCount > 0 && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>残り {openCount}</span>}
+            <button type="button" onClick={() => onOpen("settings")} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "6px 12px", fontSize: "0.8rem" }}>
+              設定
+            </button>
           </div>
           <form
             onSubmit={(e) => {

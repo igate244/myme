@@ -1,17 +1,12 @@
-// src/components/BottomNav.tsx — 下のタブ（年表／やること／これから／じぶん／からだ）。2026-12-19 見た目C、12-20 やること追加
+// src/components/BottomNav.tsx — 下のタブ（やること／年表／これから／じぶん／からだ）。2026-12-19 見た目C、12-20 やること追加・一番左に
 import React from "react";
 import { BG_COLOR, LINE, NAV_HEIGHT, TEXT_MAIN, TEXT_MUTED, ACCENT } from "./uiStyles";
 
-export type NavKey = "home" | "todo" | "jibun" | "korekara" | "body";
+export type NavKey = "home" | "timeline" | "jibun" | "korekara" | "body";
 
 const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
   {
     key: "home",
-    label: "年表",
-    icon: <path d="M6 3v18M6 6h11M6 12h8M6 18h12" />,
-  },
-  {
-    key: "todo",
     label: "やること",
     icon: (
       <>
@@ -19,6 +14,11 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
         <path d="M8.5 12.2l2.4 2.4 4.6-5" />
       </>
     ),
+  },
+  {
+    key: "timeline",
+    label: "年表",
+    icon: <path d="M6 3v18M6 6h11M6 12h8M6 18h12" />,
   },
   {
     key: "korekara",
