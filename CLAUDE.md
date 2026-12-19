@@ -14,17 +14,17 @@
   - 旧形式のデータは `src/domain/models.ts` の `normalizeXxx()` が吸収する。項目名を変えるときは normalize で旧名も読む
   - バックアップ JSON のキー名（`ExportedData`）は変えない（旧 MYME のバックアップを読めなくなる）
   - Firebase プロジェクト（myme-c829c）と公開アドレスは変えない。ログインの uid とアドレス（オリジン）が端末内データの持ち主キーになっている
-- 変更したら `npm test` と `npm run build` が通ることを確認してから main に push する（push＝本番公開）
+- 変更したら `npm run typecheck`・`npm test`・`npm run build` が通ることを確認してから main に push する（push＝本番公開）
 - **スマホで見る前提**。画面を変えたら、スマホ幅（390px）で長い文字・長いURL入りのデータを入れてスクリーンショットを撮り、横にはみ出していないか自分で見る
   - grid は `gridTemplateColumns: "minmax(0, 1fr)"` のように最小幅0を指定する（長い1行で列が画面より広がる事故があった）
   - `npm run dev` → http://localhost:5173/?demo でログインを省いて見られる
   - ホームは2列のタイル（オーナーの好み）
-- 依存パッケージは増やさない（react / react-dom / dexie / esbuild / tsx だけ）。Firebase SDK は gstatic から動的 import
+- 依存パッケージは増やさない（react / react-dom / dexie / esbuild / tsx、型チェック用に typescript / @types/react / @types/react-dom だけ）。Firebase SDK は gstatic から動的 import
 - 見た目は「落ち着いたデザイン」。グラデーション・光彩・ゲーム風の言い回しは使わない。色は `src/components/uiStyles.ts` のトークンから
 - オーナーへの報告は短く、くだけた日本語で。結果と「スマホで何をすればいいか」だけ
 
 ## 構成
-- `src/App.tsx` 画面の切り替え（`SECTIONS` の表に1行足せば画面が増える）
+- `src/App.tsx` 画面の切り替え（`SECTIONS` の表に1行足せば画面が増える）。画面はアドレスの `#/〇〇`（例 `#/favorites`）と対応していて、開き直しても同じ画面、戻るボタンでホームに戻る
 - `src/components/*Section.tsx` 各画面
   - ライフログ（YearlyGoals）・子どもの記録（Growth）・やりたいこと（BucketList）・真理図鑑（Strategy）・名言（Quote）・遺すもの（Legacy）・自分（Profile：プロフィール、ドライブのバックアップ、ファイル書き出し／読み込み）
   - **真理図鑑**（旧・指針。2026年10月21日に作り直し）：人生で見つけた真理を集めて育てる図鑑。`StrategySection.tsx` と `src/components/strategy/`

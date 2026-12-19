@@ -188,7 +188,6 @@ type Props = { days: BodyDay[]; ratings: RatingMap; stepsTarget: number };
 const AnalysisPage: React.FC<Props> = ({ days, ratings, stepsTarget }) => {
   const today = localDate(new Date());
   const [windowDays, setWindowDays] = useState(30);
-  const ratingOf = (date: string): number | null => ratings[date] ?? null;
 
   const inWindow = useMemo(() => {
     if (windowDays === 0) return days;

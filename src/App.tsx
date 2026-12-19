@@ -1,11 +1,11 @@
 // src/App.tsx
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
+import { isProgrammaticBack } from "./hooks/useBackClose";
 import { LifeStoreProvider, useLifeStore } from "./domain/LifeStoreContext";
 import { createAppStore } from "./infrastructure/storageMode";
 import { downloadJson } from "./utils/download";
 import { toFileTimestamp } from "./utils/dateUtils";
-import { useBackClose } from "./hooks/useBackClose";
 import type { SectionView, View } from "./views";
 
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -103,14 +103,60 @@ const CrashScreen: React.FC<{ error: Error; onReset: () => void }> = ({ error, o
   );
 };
 
+/** アドレスの #/〇〇 から画面を決める（開き直しても同じ画面に戻れる） */
+const viewFromHash = (): View => {
+  const key = window.location.hash.replace(/^#\/?/, "");
+  return key in SECTIONS ? (key as SectionView) : "home";
+};
+
 const AppContent: React.FC = () => {
   const { user, loading } = useAuth();
-  const [currentView, setCurrentView] = useState<View>("home");
+  const [currentView, setCurrentView] = useState<View>(viewFromHash);
+  const viewRef = useRef(currentView);
+  viewRef.current = currentView;
 
-  const goHome = useCallback(() => setCurrentView("home"), []);
+  useEffect(() => {
+    // アドレスで直接ある画面を開いたときも、戻るボタンでホームに戻れるよう、手前にホームを積んでおく
+    if (viewFromHash() !== "home" && !(window.history.state as { mymeNav?: boolean } | null)?.mymeNav) {
+      const target = window.location.hash;
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      window.history.pushState({ mymeNav: true }, "", target);
+    }
+    // Android の戻るボタン（ブラウザの「戻る」）で画面を合わせる
+    const sync = (): void => {
+      // 開いていたシートを閉じたときの片付けの「戻る」では画面を変えない（アドレスだけ今の画面に合わせる）
+      if (isProgrammaticBack()) {
+        setTimeout(() => {
+          if (viewRef.current === "home" && viewFromHash() !== "home") {
+            window.history.replaceState(null, "", window.location.pathname + window.location.search);
+          }
+        }, 0);
+        return;
+      }
+      setCurrentView(viewFromHash());
+    };
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+    };
+  }, []);
 
-  // 各画面（ホーム以外）が開いている間はAndroidの戻るボタンでホームに戻る。
-  useBackClose(currentView !== "home", goHome);
+  const open = useCallback((view: SectionView) => {
+    window.history.pushState({ mymeNav: true }, "", `#/${view}`);
+    setCurrentView(view);
+    window.scrollTo(0, 0);
+  }, []);
+
+  const goHome = useCallback(() => {
+    if ((window.history.state as { mymeNav?: boolean } | null)?.mymeNav) {
+      window.history.back();
+    } else {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      setCurrentView("home");
+    }
+  }, []);
 
   if (loading) return <div style={centeredScreenStyle}>読み込み中…</div>;
   if (!user) return <AuthScreen />;
@@ -121,7 +167,7 @@ const AppContent: React.FC = () => {
     <>
       {/* 画面には出ないが裏で定期バックアップを動かす */}
       <AutoBackupManager />
-      {Section ? <Section onBack={goHome} /> : <HomeMenu onSelect={setCurrentView} />}
+      {Section ? <Section onBack={goHome} /> : <HomeMenu onSelect={open} />}
     </>
   );
 };

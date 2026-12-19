@@ -40,6 +40,11 @@ function ensureListener(): void {
   });
 }
 
+/** useBackClose 自身が片付けのために戻した（本物の戻るボタンではない）ところか。App の画面切り替えが読む */
+export function isProgrammaticBack(): boolean {
+  return ignoreNextPopStateCount > 0;
+}
+
 export function useBackClose(isOpen: boolean, onClose: () => void): void {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

@@ -92,12 +92,12 @@ export const SleepTimeline: React.FC<{ day: BodyDay; samples: RoomSample[] }> = 
   const x = (ms: number): number => ((Math.min(Math.max(ms, t0), t1) - t0) / (t1 - t0)) * W;
   const inRoom = samples.filter((s) => s.ms >= t0 && s.ms <= t1);
 
-  const rows: Row[] = [
+  const rows = ([
     { key: "hr", label: "心拍", unit: "", color: DANGER_COLOR, points: within(day.hrSeries, t0, t1), fmt: (v) => String(Math.round(v)) },
     { key: "spo2", label: "血中酸素", unit: "%", color: SECTION_COLORS.strategy, points: within(day.spo2Series, t0, t1), fmt: (v) => String(Math.round(v)) },
     { key: "temp", label: "室温", unit: "℃", color: SECTION_COLORS.body, points: inRoom.map((s) => ({ ms: s.ms, value: s.temp })), fmt: (v) => v.toFixed(1) },
     { key: "hum", label: "湿度", unit: "%", color: ACCENT, points: inRoom.map((s) => ({ ms: s.ms, value: s.hum })), fmt: (v) => String(Math.round(v)) },
-  ].filter((r) => r.points.length >= 2);
+  ] as Row[]).filter((r) => r.points.length >= 2);
 
   return (
     <div style={{ ...cardStyle, marginBottom: 0 }}>
