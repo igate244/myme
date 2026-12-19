@@ -811,8 +811,26 @@ export interface TodoItem {
   due?: string;
   /** 済んだ日（YYYY-MM-DD）。無ければまだ */
   doneAt?: string;
+  /** くり返し（2026-12-20 追加）。済みにすると次の回が自動で足される */
+  repeat?: TodoRepeat;
+  /** くり返しで済みにしたとき足した次の回の id（済みを取り消したら次の回を消すため） */
+  nextId?: string;
   createdAt: number;
 }
+
+/** 毎週（曜日 0=日〜6=土、複数可）・毎月（日にち 1〜31、無い月は月末）・毎年（MM-DD） */
+export type TodoRepeat = { kind: "week"; days: number[] } | { kind: "month"; day: number } | { kind: "year"; md: string };
+
+const normalizeRepeat = (raw: unknown): TodoRepeat | undefined => {
+  const r = asRaw(raw);
+  if (r.kind === "week" && Array.isArray(r.days)) {
+    const days = [...new Set(r.days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+    return days.length > 0 ? { kind: "week", days } : undefined;
+  }
+  if (r.kind === "month" && Number.isInteger(r.day) && (r.day as number) >= 1 && (r.day as number) <= 31) return { kind: "month", day: r.day as number };
+  if (r.kind === "year" && typeof r.md === "string" && /^\d{2}-\d{2}$/.test(r.md)) return { kind: "year", md: r.md };
+  return undefined;
+};
 
 export const normalizeTodos = (raw: unknown): TodoItem[] =>
   rawArray(raw)
@@ -826,6 +844,10 @@ export const normalizeTodos = (raw: unknown): TodoItem[] =>
       const item: TodoItem = { id, title, createdAt: toEpoch(r.createdAt, 0) };
       if (due && /^\d{4}-\d{2}-\d{2}$/.test(due)) item.due = due;
       if (doneAt && /^\d{4}-\d{2}-\d{2}$/.test(doneAt)) item.doneAt = doneAt;
+      const repeat = normalizeRepeat(r.repeat);
+      if (repeat) item.repeat = repeat;
+      const nextId = str(r.nextId);
+      if (nextId) item.nextId = nextId;
       return item;
     })
     .filter((t): t is TodoItem => t !== null);

@@ -1,5 +1,5 @@
 // src/domain/todos.ts — やること（近いうちにやること）の並べ方（テスト済みの純粋関数）
-import type { TodoItem } from "./models";
+import type { TodoItem, TodoRepeat } from "./models";
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 const ymd = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -83,4 +83,64 @@ export const dueLabel = (due: string, today: string): string => {
   const d = parse(due);
   if (due > today && due <= addDays(today, 6)) return `${"日月火水木金土"[d.getDay()]}曜`;
   return due.slice(0, 4) === today.slice(0, 4) ? `${d.getMonth() + 1}/${d.getDate()}` : `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+};
+
+/* ------------------------------------------------------------ くり返し（2026-12-20） */
+
+const WEEK = "日月火水木金土";
+
+/** その日がくり返しの日か（毎月31日なら、31日が無い月は月末） */
+const matches = (r: TodoRepeat, date: string): boolean => {
+  const d = parse(date);
+  if (r.kind === "week") return r.days.includes(d.getDay());
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  if (r.kind === "month") return d.getDate() === Math.min(r.day, last);
+  const [m, day] = r.md.split("-").map(Number);
+  return d.getMonth() + 1 === m && d.getDate() === Math.min(day, new Date(d.getFullYear(), m, 0).getDate());
+};
+
+/** date 以降で最初のくり返しの日 */
+export const firstOnOrAfter = (r: TodoRepeat, date: string): string => {
+  let cur = date;
+  for (let i = 0; i < 800; i += 1) {
+    if (matches(r, cur)) return cur;
+    cur = addDays(cur, 1);
+  }
+  return date;
+};
+
+/** 済みにしたときの次の回：期限と今日の遅いほうより後の、最初のくり返しの日 */
+export const nextDue = (r: TodoRepeat, due: string | undefined, today: string): string => {
+  const base = due && due > today ? due : today;
+  return firstOnOrAfter(r, addDays(base, 1));
+};
+
+export const repeatLabel = (r: TodoRepeat): string => {
+  if (r.kind === "week") return r.days.length === 7 ? "毎日" : `毎週 ${r.days.map((d) => WEEK[d]).join("・")}`;
+  if (r.kind === "month") return r.day >= 31 ? "毎月 末日" : `毎月 ${r.day}日`;
+  const [m, d] = r.md.split("-").map(Number);
+  return `毎年 ${m}/${d}`;
+};
+
+/** 済みにする。くり返しなら次の回を足す */
+export const completeTodo = (todos: TodoItem[], id: string, today: string, makeId: () => string): TodoItem[] => {
+  const t = todos.find((x) => x.id === id);
+  if (!t || t.doneAt) return todos;
+  if (!t.repeat) return todos.map((x) => (x.id === id ? { ...x, doneAt: today } : x));
+  const next: TodoItem = { id: makeId(), title: t.title, due: nextDue(t.repeat, t.due, today), repeat: t.repeat, createdAt: Date.now() };
+  return [...todos.map((x) => (x.id === id ? { ...x, doneAt: today, nextId: next.id } : x)), next];
+};
+
+/** 済みを取り消す。くり返しで足した次の回が手つかずなら消す */
+export const uncompleteTodo = (todos: TodoItem[], id: string): TodoItem[] => {
+  const t = todos.find((x) => x.id === id);
+  if (!t || !t.doneAt) return todos;
+  const spawned = t.nextId ? todos.find((x) => x.id === t.nextId) : undefined;
+  return todos
+    .filter((x) => !(spawned && x.id === spawned.id && !spawned.doneAt))
+    .map((x) => {
+      if (x.id !== id) return x;
+      const { doneAt: _d, nextId: _n, ...rest } = x;
+      return rest;
+    });
 };

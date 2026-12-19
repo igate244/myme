@@ -29,7 +29,7 @@
 - **年表**（`#/timeline`、`KirokuSection.tsx`、`src/components/kiroku/`、集計は `src/domain/timeline.ts`）：旧ライフログ＋旧子どもの記録を1本の年表に。上の家族の丸いアイコン（`PersonRow.tsx`）で目線を切り替え（`isRelated`：出来事の `people`（無い古い記録は自分だけ）か、本文に名前が出てくるもの。子どもの記録はその子）。誕生と毎年の日の始まりは自動で出す（保存はしない）。上に「これから」（近い3つ）と「この日の過去」
   - 家族は `familyMembers`（`role`：partner / child / other。無い古いデータは child）。人物名鑑（画面なし）から名前と誕生日を持ってこられる
   - 毎年の日（結婚記念日など）は appSettings の `annualEvents`（バックアップにも入る）
-- **やること＝ホーム**（2026-12-20、`TodoSection.tsx`・`src/components/todo/`・並べ方は `src/domain/todos.ts`）：近いうちにやること（おむつを買う、など）。人生でやりたいこと（これから）とは分けた。上の1行で足し、期限は 今日／明日／今週末／今月中／日付 から選ぶ（選ばなければ「いつでも」）。丸で済み、済んだものは2週間「済んだこと」に見える。データは appSettings の `todos`（1つの配列、バックアップ・書き出しにも入る）。年表の上に「今日やること」を出す
+- **やること＝ホーム**（2026-12-20、`TodoSection.tsx`・`src/components/todo/`・並べ方は `src/domain/todos.ts`）：近いうちにやること（おむつを買う、など）。人生でやりたいこと（これから）とは分けた。上の1行で足し、期限は 今日／明日／今週末／今月中／日付 から選ぶ（選ばなければ「いつでも」）。丸で済み、済んだものは2週間「済んだこと」に見える。くり返し（`repeat`：毎週の曜日・毎月の日にち（31＝末日）・毎年の日付）は済みにすると次の回を足す（`completeTodo`、取り消すと次の回を消す `uncompleteTodo`）。データは appSettings の `todos`（1つの配列、バックアップ・書き出しにも入る）。年表の上に「今日やること」を出す
 - **これから＝家族の未来年表**（`KorekaraSection.tsx`、`src/components/korekara/`、組み立ては `src/domain/future.ts`）：やりたいこと（`people` 誰と・`target` 〇〇が〇歳までに → `deadline` にもその日を入れる）・未来への手紙（`forPeople`・`openDate` ひらく日）・これから1年の誕生日／毎年の日・自分の説明書の見直し日を日付順に。日付のないやりたいことは「いつか」。下から今までの「やりたいこと一覧」（BucketListSection）「手紙の一覧」（LegacySection）を開ける
 - **じぶん＝自分の説明書**（`JibunSection.tsx`）：今日の真理・大事にしていること（自己分析の 燃料／矜持／本音／強み／弱み）・好きなもの苦手なもの・効く言葉（ピン留めの真理と名言）を1ページで読む。半年ごと（`REVIEW_MONTHS`）に「読み返した」を押す（設定 `selfReviewedAt`）。下から今までの 好きなもの・真理図鑑・名言・自己分析 を開ける（`HubContext` は戻るボタンに親の名前を出すだけ）
 - **設定**（`SettingsSection.tsx`、年表の右上）：記録の保存先、ドライブのバックアップ、ファイル書き出し・読み込み、ログアウト

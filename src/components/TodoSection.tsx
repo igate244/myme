@@ -4,9 +4,10 @@
 //   * 上の1行に書いて「足す」。期限は「今日・明日・今週末・今月中・日付」から1つ選ぶだけ（選ばなければ「いつでも」）
 //   * 左の丸を押すと済み。済んだものは下の「済んだこと」に2週間だけ見え、丸をもう一度押すと戻る
 //   * 行を押すと直せる・消せる
+//   * くり返し（毎週の曜日・毎月の日にち・毎年の日付）も選べる。済みにすると次の回が自動で足される（12-20 追加）
 import React, { useMemo, useRef, useState } from "react";
-import { addDays, dueLabel, endOfMonth, groupTodos, recentDone, weekend } from "../domain/todos";
-import type { TodoItem } from "../domain/models";
+import { addDays, completeTodo, dueLabel, endOfMonth, firstOnOrAfter, groupTodos, recentDone, repeatLabel, uncompleteTodo, weekend } from "../domain/todos";
+import type { TodoItem, TodoRepeat } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
 import { takeNewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
@@ -63,16 +64,94 @@ const pill = (on: boolean): React.CSSProperties => ({
   whiteSpace: "nowrap",
 });
 
-const DuePicker: React.FC<{ value: DueChoice; onChange: (c: DueChoice) => void; date: string; onDate: (d: string) => void }> = ({ value, onChange, date, onDate }) => (
-  <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-    {DUE_CHOICES.map((c) => (
-      <button key={c.id} type="button" onClick={() => onChange(value === c.id ? "none" : c.id)} style={pill(value === c.id)}>
-        {c.label}
-      </button>
-    ))}
-    {value === "date" && <input type="date" value={date} onChange={(e) => onDate(e.target.value)} style={{ ...inputStyle, width: "auto", padding: "6px 10px", fontSize: "0.85rem" }} />}
-  </div>
-);
+const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
+
+/** 期限（1回だけ）か、くり返しかを選ぶ欄 */
+const WhenPicker: React.FC<{
+  value: DueChoice;
+  onChange: (c: DueChoice) => void;
+  date: string;
+  onDate: (d: string) => void;
+  repeat: TodoRepeat | null;
+  onRepeat: (r: TodoRepeat | null) => void;
+  today: string;
+}> = ({ value, onChange, date, onDate, repeat, onRepeat, today }) => {
+  const t = new Date(`${today}T00:00:00`);
+  const defaults: Record<TodoRepeat["kind"], TodoRepeat> = {
+    week: { kind: "week", days: [t.getDay()] },
+    month: { kind: "month", day: t.getDate() },
+    year: { kind: "year", md: today.slice(5) },
+  };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+        {!repeat &&
+          DUE_CHOICES.map((c) => (
+            <button key={c.id} type="button" onClick={() => onChange(value === c.id ? "none" : c.id)} style={pill(value === c.id)}>
+              {c.label}
+            </button>
+          ))}
+        <button type="button" onClick={() => onRepeat(repeat ? null : defaults.week)} style={pill(Boolean(repeat))}>
+          ↻ くり返す
+        </button>
+        {!repeat && value === "date" && (
+          <input type="date" value={date} onChange={(e) => onDate(e.target.value)} style={{ ...inputStyle, width: "auto", padding: "6px 10px", fontSize: "0.85rem" }} />
+        )}
+      </div>
+      {repeat && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", border: `1px solid ${LINE}`, borderRadius: 12 }}>
+          <div style={{ display: "flex", gap: 6 }}>
+            {(["week", "month", "year"] as const).map((k) => (
+              <button key={k} type="button" onClick={() => onRepeat(repeat.kind === k ? repeat : defaults[k])} style={pill(repeat.kind === k)}>
+                {k === "week" ? "毎週" : k === "month" ? "毎月" : "毎年"}
+              </button>
+            ))}
+          </div>
+          {repeat.kind === "week" && (
+            <div style={{ display: "flex", gap: 4 }}>
+              {WEEK.map((w, i) => {
+                const on = repeat.days.includes(i);
+                return (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => {
+                      const days = on ? repeat.days.filter((d) => d !== i) : [...repeat.days, i].sort();
+                      if (days.length > 0) onRepeat({ kind: "week", days });
+                    }}
+                    style={{ ...pill(on), flex: 1, padding: "7px 0", textAlign: "center" }}
+                  >
+                    {w}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {repeat.kind === "month" && (
+            <select value={repeat.day} onChange={(e) => onRepeat({ kind: "month", day: Number(e.target.value) })} style={{ ...inputStyle, padding: "8px 10px", fontSize: "0.9rem" }}>
+              {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                <option key={d} value={d}>
+                  {d === 31 ? "末日" : `${d}日`}
+                </option>
+              ))}
+            </select>
+          )}
+          {repeat.kind === "year" && (
+            <input
+              type="date"
+              value={`${today.slice(0, 4)}-${repeat.md}`}
+              onChange={(e) => e.target.value && onRepeat({ kind: "year", md: e.target.value.slice(5) })}
+              style={{ ...inputStyle, padding: "8px 10px", fontSize: "0.9rem" }}
+            />
+          )}
+          <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>
+            {repeatLabel(repeat)}。次は {dueLabel(firstOnOrAfter(repeat, today), today)}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const Check: React.FC<{ done: boolean; onClick: () => void; label: string }> = ({ done, onClick, label }) => (
   <button
@@ -110,6 +189,7 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [text, setText] = useState("");
   const [due, setDue] = useState<DueChoice>("none");
   const [date, setDate] = useState("");
+  const [repeat, setRepeat] = useState<TodoRepeat | null>(null);
   const [composing, setComposing] = useState(() => takeNewIntent("todo"));
   const [justDone, setJustDone] = useState<string[]>([]);
   const [showDone, setShowDone] = useState(false);
@@ -124,8 +204,9 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     const title = text.trim();
     if (!title) return;
     const item: TodoItem = { id: newId(), title, createdAt: Date.now() };
-    const d = choiceDate(due, today, date);
+    const d = repeat ? firstOnOrAfter(repeat, today) : choiceDate(due, today, date);
     if (d) item.due = d;
+    if (repeat) item.repeat = repeat;
     update((prev) => [...prev, item]);
     setText("");
     // 続けて足せるよう、期限と入力欄はそのまま
@@ -134,12 +215,12 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
 
   const toggle = (t: TodoItem): void => {
     if (t.doneAt) {
-      update((prev) => prev.map((x) => (x.id === t.id ? { ...x, doneAt: undefined } : x)));
+      update((prev) => uncompleteTodo(prev, t.id));
       return;
     }
     // 押してすぐ消えると押せたか分からないので、少しだけ済みの見た目で残してから下へ
     setJustDone((p) => [...p, t.id]);
-    update((prev) => prev.map((x) => (x.id === t.id ? { ...x, doneAt: today } : x)));
+    update((prev) => completeTodo(prev, t.id, today, newId));
     setTimeout(() => setJustDone((p) => p.filter((id) => id !== t.id)), 700);
   };
 
@@ -158,7 +239,12 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         >
           {t.title}
         </button>
-        {t.due && <span style={{ fontSize: "0.75rem", color: overdue ? DANGER_COLOR : TEXT_MUTED, flexShrink: 0 }}>{dueLabel(t.due, today)}</span>}
+        {(t.due || t.repeat) && (
+          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1, flexShrink: 0 }}>
+            {t.due && <span style={{ fontSize: "0.75rem", color: overdue ? DANGER_COLOR : TEXT_MUTED }}>{dueLabel(t.due, today)}</span>}
+            {t.repeat && <span style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>↻ {repeatLabel(t.repeat)}</span>}
+          </span>
+        )}
       </div>
     );
   };
@@ -199,7 +285,7 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 </button>
               )}
             </div>
-            {composing && <DuePicker value={due} onChange={setDue} date={date} onDate={setDate} />}
+            {composing && <WhenPicker value={due} onChange={setDue} date={date} onDate={setDate} repeat={repeat} onRepeat={setRepeat} today={today} />}
           </form>
         </div>
       </div>
@@ -259,21 +345,36 @@ const TodoEditor: React.FC<{ item: TodoItem; today: string; onSave: (t: TodoItem
   const [title, setTitle] = useState(item.title);
   const [due, setDue] = useState<DueChoice>(choiceOf(item.due, today));
   const [date, setDate] = useState(item.due ?? "");
+  const [repeat, setRepeat] = useState<TodoRepeat | null>(item.repeat ?? null);
   return (
     <div style={modalOverlayStyle} onClick={onClose}>
       <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
         <h3 style={sectionTitleStyle}>やることを直す</h3>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <input value={title} onChange={(e) => setTitle(e.target.value)} style={inputStyle} />
-          <DuePicker value={due} onChange={(c) => { setDue(c); if (c === "date" && !date) setDate(item.due ?? today); }} date={date} onDate={setDate} />
+          <WhenPicker
+            value={due}
+            onChange={(c) => {
+              setDue(c);
+              if (c === "date" && !date) setDate(item.due ?? today);
+            }}
+            date={date}
+            onDate={setDate}
+            repeat={repeat}
+            onRepeat={setRepeat}
+            today={today}
+          />
           <button
             type="button"
             disabled={!title.trim()}
             onClick={() => {
               const next: TodoItem = { ...item, title: title.trim() };
-              const d = choiceDate(due, today, date);
+              const same = JSON.stringify(repeat) === JSON.stringify(item.repeat ?? null);
+              const d = repeat ? (same && item.due ? item.due : firstOnOrAfter(repeat, today)) : choiceDate(due, today, date);
               if (d) next.due = d;
               else delete next.due;
+              if (repeat) next.repeat = repeat;
+              else delete next.repeat;
               onSave(next);
             }}
             style={primaryButtonStyle}

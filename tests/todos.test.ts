@@ -39,3 +39,33 @@ test("バックアップ：やることがあれば読み、無い古いファ�
   assert.equal(parseBackup("u", base).todos, null);
   assert.deepEqual(parseBackup("u", { ...base, todos: [{ id: "1", title: "おむつ", createdAt: 1 }] }).todos, [{ id: "1", title: "おむつ", createdAt: 1 }]);
 });
+
+test("くり返し：次の回の日付", async () => {
+  const { firstOnOrAfter, nextDue, repeatLabel } = await import("../src/domain/todos.ts");
+  // 2026-12-17 木曜
+  assert.equal(firstOnOrAfter({ kind: "week", days: [1, 4] }, "2026-12-18"), "2026-12-21");
+  assert.equal(firstOnOrAfter({ kind: "month", day: 31 }, "2027-02-01"), "2027-02-28");
+  assert.equal(firstOnOrAfter({ kind: "year", md: "02-29" }, "2027-01-01"), "2027-02-28");
+  // 早めに済ませた → 期限の次の回。遅れて済ませた → 今日より後の回
+  assert.equal(nextDue({ kind: "month", day: 25 }, "2026-12-25", "2026-12-20"), "2027-01-25");
+  assert.equal(nextDue({ kind: "month", day: 25 }, "2026-10-25", "2026-12-20"), "2026-12-25");
+  assert.equal(repeatLabel({ kind: "week", days: [1, 4] }), "毎週 月・木");
+  assert.equal(repeatLabel({ kind: "month", day: 31 }), "毎月 末日");
+});
+
+test("くり返し：済みにすると次の回が足され、取り消すと消える", async () => {
+  const { completeTodo, uncompleteTodo } = await import("../src/domain/todos.ts");
+  const start = [{ id: "a", title: "習い事", due: "2026-12-17", repeat: { kind: "week" as const, days: [4] }, createdAt: 0 }];
+  const done = completeTodo(start, "a", "2026-12-17", () => "b");
+  assert.equal(done.length, 2);
+  assert.equal(done[0].doneAt, "2026-12-17");
+  assert.equal(done[1].due, "2026-12-24");
+  const back = uncompleteTodo(done, "a");
+  assert.equal(back.length, 1);
+  assert.equal(back[0].doneAt, undefined);
+  assert.equal(back[0].nextId, undefined);
+  // 読み込み
+  const r = normalizeTodos([{ id: "x", title: "振込", due: "2026-12-25", repeat: { kind: "month", day: 25 }, createdAt: 1 }, { id: "y", title: "z", repeat: { kind: "week", days: [9] } }]);
+  assert.deepEqual(r[0].repeat, { kind: "month", day: 25 });
+  assert.equal(r[1].repeat, undefined);
+});
