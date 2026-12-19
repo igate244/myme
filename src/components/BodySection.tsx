@@ -247,7 +247,7 @@ const RatingCard: React.FC<{ rating: number | null; onChange: (r: number | null)
               fontWeight: 600,
               cursor: "pointer",
               fontFamily: "inherit",
-              color: on ? "#111214" : TEXT_SUB,
+              color: on ? "#14130f" : TEXT_SUB,
               background: on ? ACCENT_BODY : SURFACE_2,
               border: `1px solid ${on ? ACCENT_BODY : LINE_2}`,
             }}
@@ -532,8 +532,8 @@ function TabBar<K extends string>({ tabs, value, onChange, equal }: { tabs: { ke
             aria-pressed={on}
             style={
               equal
-                ? { all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 7, fontSize: "0.9rem", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", color: on ? "#111214" : TEXT_SUB, background: on ? ACCENT_BODY : "transparent" }
-                : { all: "unset", boxSizing: "border-box", flexShrink: 0, padding: "8px 14px", borderRadius: 999, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit", color: on ? "#111214" : TEXT_SUB, background: on ? ACCENT_BODY : SURFACE_2, border: `1px solid ${on ? ACCENT_BODY : LINE_2}` }
+                ? { all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 7, fontSize: "0.9rem", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", color: on ? "#14130f" : TEXT_SUB, background: on ? ACCENT_BODY : "transparent" }
+                : { all: "unset", boxSizing: "border-box", flexShrink: 0, padding: "8px 14px", borderRadius: 999, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit", color: on ? "#14130f" : TEXT_SUB, background: on ? ACCENT_BODY : SURFACE_2, border: `1px solid ${on ? ACCENT_BODY : LINE_2}` }
             }
           >
             {t.label}

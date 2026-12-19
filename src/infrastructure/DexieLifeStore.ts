@@ -175,6 +175,15 @@ export class DexieLifeStore implements LifeStore {
     await db.appSettings.put({ id: "truthFields", value: fields });
   }
 
+  async getSelfReviewedAt(): Promise<string | undefined> {
+    const row = await db.appSettings.get("selfReviewedAt");
+    return typeof row?.value === "string" ? row.value : undefined;
+  }
+
+  async saveSelfReviewedAt(date: string): Promise<void> {
+    await db.appSettings.put({ id: "selfReviewedAt", value: date });
+  }
+
   /* -------------------------------------------------------------- 人物図鑑 */
 
   async getCompanions(userId: string): Promise<Companion[]> {

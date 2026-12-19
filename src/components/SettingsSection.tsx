@@ -67,7 +67,7 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
               <div style={{ color: TEXT_MAIN, fontWeight: 700, fontSize: "0.95rem", marginBottom: 6 }}>記録の保存先</div>
               {cloud ? (
                 <>
-                  <p style={{ fontSize: "0.82rem", color: "#b9b7b3", margin: "0 0 10px", lineHeight: 1.7 }}>
+                  <p style={{ fontSize: "0.82rem", color: "#c2baab", margin: "0 0 10px", lineHeight: 1.7 }}>
                     クラウド（Firestore）に自動で保存中{migratedAt ? `（${new Date(migratedAt).toLocaleDateString()}に移した）` : ""}。移す前のスマホの記録も消さずに残してある。
                   </p>
                   <button
@@ -82,14 +82,14 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                         window.location.reload();
                       }
                     }}
-                    style={{ ...secondaryButtonStyle, width: "100%", fontSize: "0.78rem", color: "#8b8a87" }}
+                    style={{ ...secondaryButtonStyle, width: "100%", fontSize: "0.78rem", color: "#8f877a" }}
                   >
                     スマホの記録に戻す
                   </button>
                 </>
               ) : (
                 <>
-                  <p style={{ fontSize: "0.82rem", color: "#b9b7b3", margin: "0 0 10px", lineHeight: 1.7 }}>
+                  <p style={{ fontSize: "0.82rem", color: "#c2baab", margin: "0 0 10px", lineHeight: 1.7 }}>
                     今はこのスマホの中だけ。クラウドに移すと保存が自動になる。
                   </p>
                   <button type="button" onClick={() => setMigrating(true)} style={{ ...secondaryButtonStyle, width: "100%", color: ACCENT, borderColor: ACCENT }}>
@@ -104,14 +104,14 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                 <span>Googleドライブのバックアップ</span>
               </div>
 
-              {drive.message && <p style={{ fontSize: "0.8rem", color: "#8b8a87", marginTop: 0 }}>{drive.message}</p>}
+              {drive.message && <p style={{ fontSize: "0.8rem", color: "#8f877a", marginTop: 0 }}>{drive.message}</p>}
 
               {!drive.configured ? (
-                <p style={{ fontSize: "0.8rem", color: "#8b8a87", margin: 0 }}>
+                <p style={{ fontSize: "0.8rem", color: "#8f877a", margin: 0 }}>
                   ドライブ連携の設定が見つからないため利用できません。
                 </p>
               ) : !drive.ready ? (
-                <p style={{ fontSize: "0.8rem", color: "#8b8a87", margin: 0 }}>Google の読み込み中...</p>
+                <p style={{ fontSize: "0.8rem", color: "#8f877a", margin: 0 }}>Google の読み込み中...</p>
               ) : !drive.signedIn ? (
                 <button
                   type="button"
@@ -142,7 +142,7 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                   <button
                     type="button"
                     onClick={drive.disconnect}
-                    style={{ ...secondaryButtonStyle, fontSize: "0.7rem", color: "#8b8a87" }}
+                    style={{ ...secondaryButtonStyle, fontSize: "0.7rem", color: "#8f877a" }}
                   >
                     連携を解除
                   </button>
@@ -177,6 +177,7 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                 ログアウト
               </button>
             </div>
+            <p style={{ textAlign: "center", fontSize: "0.7rem", color: "#6a6357", marginTop: 20 }}>ビルド {__BUILD_TIME__}</p>
         </div>
       </div>
       {migrating && <CloudMigration onClose={() => setMigrating(false)} />}

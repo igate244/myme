@@ -10,14 +10,12 @@ import {
   contentMaxWidth,
   sectionTitleStyle,
   backButtonStyle,
-  chipStyle,
-  chipRowStyle,
 } from "./uiStyles";
 
 type Props = {
   title: string;
   onBack: () => void;
-  /** 戻るボタンの文字（既定は ホーム） */
+  /** 戻るボタンの文字（既定は 年表） */
   backLabel?: string;
   /** タイトル左の小さな目印の色 */
   accentColor?: string;
@@ -30,16 +28,17 @@ type Props = {
 const SectionHeader: React.FC<Props> = ({
   title: ownTitle,
   onBack,
-  backLabel = "ホーム",
+  backLabel = "年表",
   accentColor: ownColor,
   action,
   children,
 }) => {
-  // 「じぶん」などの入口の中で開いているときは、入口の名前とタブを出す
+  // 「じぶん」「これから」の中から開いたときは、戻るボタンに親の名前を出す
   const hub = useHub();
-  const title = hub?.title ?? ownTitle;
-  const accentColor = hub?.color ?? ownColor;
-  const hasBelow = Boolean(children) || Boolean(hub);
+  const title = ownTitle;
+  const accentColor = ownColor;
+  const hasBelow = Boolean(children);
+  const backText = hub?.backLabel ?? backLabel;
   return (
   <div style={fixedHeaderStyle}>
     <div
@@ -54,7 +53,7 @@ const SectionHeader: React.FC<Props> = ({
       }}
     >
       <button type="button" style={backButtonStyle} onClick={onBack}>
-        <span style={{ fontSize: "1.5rem", lineHeight: 1, marginTop: -2 }}>‹</span>{backLabel}
+        <span style={{ fontSize: "1.5rem", lineHeight: 1, marginTop: -2 }}>‹</span>{backText}
       </button>
 
       <h2
@@ -75,23 +74,6 @@ const SectionHeader: React.FC<Props> = ({
 
       {action ?? <div style={{ width: 64 }} />}
     </div>
-
-    {hub && (
-      <div style={{ width: "100%", maxWidth: contentMaxWidth, marginBottom: children ? 10 : 0 }}>
-        <div style={{ ...chipRowStyle, gap: 6 }}>
-          {hub.tabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => hub.onSelect(tab.key)}
-              style={{ ...chipStyle(hub.active === tab.key, hub.color), padding: "7px 14px", fontSize: "0.85rem" }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-    )}
 
     {children && (
       <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 8 }}>

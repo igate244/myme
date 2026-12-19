@@ -72,7 +72,7 @@ export const AutoBackupManager: React.FC = () => {
         position: "fixed",
         bottom: 24,
         right: 24,
-        background: "#1f2024",
+        background: "#25221c",
         color: "#8fc4a1",
         border: "1px solid #8fc4a1",
         padding: "12px 20px",

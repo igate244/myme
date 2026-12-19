@@ -1,6 +1,8 @@
 // src/components/uiStyles.ts
 //
 // 見た目の共通部品。2026年10月に「落ち着いたデザイン」に一新した。
+// 2026-12-19（見た目C）：つよしくんの希望で、ベースはダークのまま暖かみのある落ち着いた色（墨・生成り・砂色）に。
+// 画面の並びは「年表が主役」：ホーム＝家族の年表、下のタブで 年表／じぶん／これから／からだ。
 //   * グラデーション・光彩・すりガラスはやめて、平らな面と細い線で区切る
 //   * 色は基本モノトーン。アクセント（ACCENT）は 1 色だけ、各セクションの色はくすませた色を差し色に使う
 // export している名前は旧版と同じなので、画面側はこのファイルを差し替えるだけで新しい見た目になる。
@@ -9,16 +11,16 @@ import type { CSSProperties } from "react";
 
 /* ---------------------------------------------------------------- 色 */
 
-export const BG_COLOR = "#111214";
-export const SURFACE = "#18191c";
-export const SURFACE_2 = "#1f2024";
-export const LINE = "#2a2b30";
-export const LINE_2 = "#36373d";
-export const TEXT_MAIN = "#e8e6e3";
-export const TEXT_SUB = "#b9b7b3";
-export const TEXT_MUTED = "#8b8a87";
-export const ACCENT = "#a5b4fc";
-export const ACCENT_STRONG = "#818cf8";
+export const BG_COLOR = "#14130f";
+export const SURFACE = "#1d1b16";
+export const SURFACE_2 = "#25221c";
+export const LINE = "#2e2a23";
+export const LINE_2 = "#3b362d";
+export const TEXT_MAIN = "#ece6da";
+export const TEXT_SUB = "#c2baab";
+export const TEXT_MUTED = "#8f877a";
+export const ACCENT = "#e2c39b";
+export const ACCENT_STRONG = "#d4ad7c";
 export const DANGER_COLOR = "#e5786d";
 export const OK_COLOR = "#7fbf9a";
 export const WARN_COLOR = "#d9b26f";
@@ -163,7 +165,7 @@ export const primaryButtonStyle: CSSProperties = {
   border: "none",
   cursor: "pointer",
   background: ACCENT,
-  color: "#14151a",
+  color: "#1a160f",
   fontWeight: 700,
   fontSize: "0.95rem",
 };
@@ -295,3 +297,27 @@ export const progressFillStyle = (percent: number, color: string): CSSProperties
   borderRadius: 2,
   transition: "width 0.3s",
 });
+
+/* ------------------------------------------------- 下のタブ（見た目C） */
+
+/** 下のタブの高さ（安全領域を除く） */
+export const NAV_HEIGHT = 64;
+
+/** タブのあるページの、いちばん上の大きな見出し */
+export const pageTitleStyle: CSSProperties = {
+  fontSize: "1.35rem",
+  fontWeight: 800,
+  margin: 0,
+  color: TEXT_MAIN,
+  letterSpacing: "0.03em",
+};
+
+/** カードの小見出し（「この日の過去」など） */
+export const cardLabelStyle: CSSProperties = {
+  display: "block",
+  fontSize: "0.72rem",
+  color: TEXT_MUTED,
+  fontWeight: 700,
+  marginBottom: 6,
+  letterSpacing: "0.04em",
+};

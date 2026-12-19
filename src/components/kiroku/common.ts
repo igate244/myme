@@ -7,7 +7,7 @@ export const LIFE_TAGS: Array<{ id: LifeLogTag; label: string; color: string }> 
   { id: "family", label: "家族", color: "#d9bd7a" },
   { id: "work", label: "仕事", color: "#8fb4d4" },
   { id: "hobby", label: "趣味", color: "#8fc4a1" },
-  { id: "other", label: "その他", color: "#8b8a87" },
+  { id: "other", label: "その他", color: "#8f877a" },
 ];
 
 /** 子どもの記録の印 */
@@ -16,14 +16,14 @@ export const GROWTH_TAGS: Array<{ id: GrowthTag; label: string; color: string }>
   { id: "event", label: "行事", color: "#d9bd7a" },
   { id: "skill", label: "能力", color: "#8fb4d4" },
   { id: "dialogue", label: "言動", color: "#b4a0d8" },
-  { id: "other", label: "その他", color: "#8b8a87" },
+  { id: "other", label: "その他", color: "#8f877a" },
 ];
 
 export const lifeTag = (tag: string): { label: string; color: string } =>
-  LIFE_TAGS.find((t) => t.id === tag) ?? { label: tag, color: "#8b8a87" };
+  LIFE_TAGS.find((t) => t.id === tag) ?? { label: tag, color: "#8f877a" };
 
 export const growthTag = (tag: string): { label: string; color: string } =>
-  GROWTH_TAGS.find((t) => t.id === tag) ?? { label: tag, color: "#8b8a87" };
+  GROWTH_TAGS.find((t) => t.id === tag) ?? { label: tag, color: "#8f877a" };
 
 /** 子どもごとの色（並び順で決める） */
 export const CHILD_COLORS = ["#8fc4a1", "#d9a07a", "#b4a0d8", "#8cc5c0", "#d39bb8"];

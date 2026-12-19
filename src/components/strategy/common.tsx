@@ -6,7 +6,7 @@ import { DEFAULT_TRUTH_FIELDS, type StrategyItem, type TruthField, type TruthOri
 import { ACCENT } from "../uiStyles";
 
 /** 分野に選べる色（落ち着いた色だけ） */
-export const FIELD_COLORS = ["#8fb4d4", "#d9bd7a", "#8fc4a1", "#d39bb8", "#8cc5c0", "#b4a0d8", "#d9a07a", "#a9a7a3"];
+export const FIELD_COLORS = ["#8fb4d4", "#d9bd7a", "#8fc4a1", "#d39bb8", "#8cc5c0", "#b4a0d8", "#d9a07a", "#a39b8d"];
 
 /** 分野の一覧（自分で編集できる）。画面の間で同じ内容を使えるよう、読み込んだものを共有する */
 let cachedFields: TruthField[] | null = null;

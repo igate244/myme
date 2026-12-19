@@ -47,6 +47,9 @@ export interface LifeStore {
   getCustomEmotions(): Promise<Emotion[]>;
   saveCustomEmotions(emotions: Emotion[]): Promise<void>;
   getTruthFields(): Promise<TruthField[]>;
+  /** 「自分の説明書」を最後に見直した日（YYYY-MM-DD）。2026-12 追加 */
+  getSelfReviewedAt(): Promise<string | undefined>;
+  saveSelfReviewedAt(date: string): Promise<void>;
   saveTruthFields(fields: TruthField[]): Promise<void>;
 
   /* ------------------------------------------------------------ 人物図鑑 */

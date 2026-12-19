@@ -234,6 +234,15 @@ export class FirestoreLifeStore implements LifeStore {
     await this.putSetting("truthFields", fields);
   }
 
+  async getSelfReviewedAt(): Promise<string | undefined> {
+    const v = await this.getSetting("selfReviewedAt");
+    return typeof v === "string" ? v : undefined;
+  }
+
+  async saveSelfReviewedAt(date: string): Promise<void> {
+    await this.putSetting("selfReviewedAt", date);
+  }
+
   /* ------------------------------------------------------------ 人物図鑑 */
 
   async getCompanions(userId: string): Promise<Companion[]> {

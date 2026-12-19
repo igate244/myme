@@ -1,17 +1,11 @@
-// src/components/HubContext.tsx — 「じぶん」「これから」のように、複数の画面をタブで切り替える入口
-//
-// タブの中身は今までの各画面（真理図鑑・名言など）をそのまま使う。
-// 各画面の SectionHeader がこの情報を読んで、入口の名前・戻る・タブを上に出す。
+// src/components/HubContext.tsx — 「じぶん」「これから」の中の画面（好きなもの・真理図鑑・やりたいこと一覧など）を開いたとき、
+// 戻るボタンに親の名前（じぶん / これから）を出すための受け渡し。
+// 2026-12-19（仕組み3・見た目C）でタブの切り替えはやめ、親のページから各画面を開く形にした。
 import { createContext, useContext } from "react";
 
-export type HubTab = { key: string; label: string };
-
 export type HubInfo = {
-  title: string;
-  color: string;
-  tabs: HubTab[];
-  active: string;
-  onSelect: (key: string) => void;
+  /** 戻るボタンの文字（「じぶん」など） */
+  backLabel: string;
 };
 
 export const HubContext = createContext<HubInfo | null>(null);

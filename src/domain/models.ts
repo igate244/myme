@@ -160,7 +160,16 @@ export interface BucketItem {
   doneDate?: string;
   /** サブタスク。旧 checkItems は読み込み時にここへ寄せる */
   checklist: CheckItem[];
+  /** 誰とやるか（"self" と家族の id）。2026-12 追加 */
+  people?: string[];
+  /** 「〇〇が〇歳までに」。2026-12 追加 */
+  target?: BucketTarget;
   createdAt: number;
+}
+
+export interface BucketTarget {
+  person: string;
+  age: number;
 }
 
 export interface BucketItemInput {
@@ -171,6 +180,8 @@ export interface BucketItemInput {
   detail?: string;
   doneDate?: string;
   checklist: CheckItem[];
+  people?: string[];
+  target?: BucketTarget;
 }
 
 const normalizeCheckItem = (raw: unknown, index: number): CheckItem => {
@@ -180,6 +191,20 @@ const normalizeCheckItem = (raw: unknown, index: number): CheckItem => {
     label: str(r.label) ?? "",
     isDone: r.isDone === true,
   };
+};
+
+/** 文字の配列（無ければ undefined） */
+const strList = (v: unknown): string[] | undefined => {
+  if (!Array.isArray(v)) return undefined;
+  const list = v.filter((x): x is string => typeof x === "string" && x.length > 0);
+  return list.length > 0 ? list : undefined;
+};
+
+const normalizeTarget = (v: unknown): BucketTarget | undefined => {
+  const r = asRaw(v);
+  const person = str(r.person);
+  const age = typeof r.age === "number" ? r.age : Number(r.age);
+  return person && Number.isFinite(age) && age > 0 ? { person, age: Math.round(age) } : undefined;
 };
 
 export const normalizeBucketItem = (raw: unknown, fallbackUserId: string): BucketItem => {
@@ -199,6 +224,8 @@ export const normalizeBucketItem = (raw: unknown, fallbackUserId: string): Bucke
     detail: str(r.detail) ?? str(r.description),
     doneDate: str(r.doneDate),
     checklist: rawChecklist.map(normalizeCheckItem),
+    people: strList(r.people),
+    target: normalizeTarget(r.target),
     createdAt: toEpoch(r.createdAt, 0),
   };
 };
@@ -250,7 +277,7 @@ export const normalizeTruthFields = (raw: unknown): TruthField[] => {
       const id = str(r.id);
       const label = str(r.label);
       if (!id || !label) return null;
-      return { id, label, color: str(r.color) ?? "#8b8a87" };
+      return { id, label, color: str(r.color) ?? "#8f877a" };
     })
     .filter((f): f is TruthField => f !== null);
   return list;
@@ -590,6 +617,10 @@ export interface LegacyItem {
    * 記入日と記録作成時刻を分離して、編集しても記入日が保たれるようにする。
    */
   date: string;
+  /** 宛先の家族（"self" と家族の id）。2026-12 追加。forWho（自由記入）も残す */
+  forPeople?: string[];
+  /** 開く日（YYYY-MM-DD）。未来の年表にこの日で出す。2026-12 追加 */
+  openDate?: string;
   createdAt: number;
 }
 
@@ -599,6 +630,8 @@ export interface LegacyItemInput {
   category: LegacyCategory;
   forWho?: string;
   date: string;
+  forPeople?: string[];
+  openDate?: string;
 }
 
 const toDatePart = (epoch: number): string => {
@@ -622,6 +655,8 @@ export const normalizeLegacyItem = (raw: unknown, fallbackUserId: string): Legac
     forWho: str(r.forWho) ?? str(r.targetName),
     // date が無い古いデータは createdAt の日付を記入日として引き継ぐ
     date: str(r.date) ?? toDatePart(createdAt),
+    forPeople: strList(r.forPeople),
+    openDate: str(r.openDate),
     createdAt,
   };
 };

@@ -1,17 +1,18 @@
-// src/views.ts — 画面の識別子（App と HomeMenu の両方から参照する）
+// src/views.ts — 画面の識別子とアドレス（#/〇〇）
 //
-// 2026-12-19 作り直し：入口は「きろく・じぶん・これから・からだ・設定」。
-// じぶん・これからは中にタブを持つ（アドレスは #/jibun/strategy のように）。
-export type SectionView = "kiroku" | "jibun" | "korekara" | "body" | "settings";
+// 2026-12-19（仕組み3・見た目C）：ホーム＝家族の年表。下のタブで じぶん／これから／からだ。
+// じぶん・これからは1ページ（自分の説明書・家族の未来年表）で、そこから今までの各画面を開く。
+//   #/jibun           自分の説明書
+//   #/jibun/strategy  真理図鑑（ほか favorites / quotes / profile）
+//   #/korekara        家族の未来年表
+//   #/korekara/legacy 手紙の一覧（ほか bucketList）
+export type SectionView = "jibun" | "korekara" | "body" | "settings";
 
 export type View = "home" | SectionView;
 
-export type JibunTab = "profile" | "strategy" | "quotes" | "favorites";
-export type KorekaraTab = "bucketList" | "legacy";
-
 export type Route = { view: View; tab?: string };
 
-export const HUB_TABS: Record<"jibun" | "korekara", Array<{ key: string; label: string }>> = {
+export const SUB_SCREENS: Record<"jibun" | "korekara", Array<{ key: string; label: string }>> = {
   jibun: [
     { key: "favorites", label: "好きなもの" },
     { key: "strategy", label: "真理図鑑" },
@@ -19,15 +20,16 @@ export const HUB_TABS: Record<"jibun" | "korekara", Array<{ key: string; label: 
     { key: "profile", label: "自己分析" },
   ],
   korekara: [
-    { key: "bucketList", label: "やりたいこと" },
-    { key: "legacy", label: "遺すもの" },
+    { key: "bucketList", label: "やりたいこと一覧" },
+    { key: "legacy", label: "手紙の一覧" },
   ],
 };
 
-/** 作り直し前のアドレス（#/strategy など）も、新しい場所で開けるようにする */
+/** 前のアドレス（#/strategy、#/kiroku など）も、新しい場所で開けるようにする */
 const OLD_ROUTES: Record<string, Route> = {
-  lifeLog: { view: "kiroku" },
-  growth: { view: "kiroku" },
+  kiroku: { view: "home" },
+  lifeLog: { view: "home" },
+  growth: { view: "home" },
   strategy: { view: "jibun", tab: "strategy" },
   quotes: { view: "jibun", tab: "quotes" },
   favorites: { view: "jibun", tab: "favorites" },
@@ -38,10 +40,9 @@ const OLD_ROUTES: Record<string, Route> = {
 
 export const parseRoute = (hash: string): Route => {
   const [head, tab] = hash.replace(/^#\/?/, "").split("/");
-  if (head === "kiroku" || head === "body" || head === "settings") return { view: head };
+  if (head === "body" || head === "settings") return { view: head };
   if (head === "jibun" || head === "korekara") {
-    const tabs = HUB_TABS[head];
-    return { view: head, tab: tabs.some((t) => t.key === tab) ? tab : tabs[0].key };
+    return SUB_SCREENS[head].some((t) => t.key === tab) ? { view: head, tab } : { view: head };
   }
   return OLD_ROUTES[head] ?? { view: "home" };
 };

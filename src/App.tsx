@@ -6,11 +6,13 @@ import { LifeStoreProvider, useLifeStore } from "./domain/LifeStoreContext";
 import { createAppStore } from "./infrastructure/storageMode";
 import { downloadJson } from "./utils/download";
 import { toFileTimestamp } from "./utils/dateUtils";
-import { HUB_TABS, parseRoute, routeToHash, type Route, type SectionView } from "./views";
+import { parseRoute, routeToHash, type Route } from "./views";
 
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import HomeMenu from "./components/HomeMenu";
 import KirokuSection from "./components/KirokuSection";
+import JibunSection from "./components/JibunSection";
+import KorekaraSection from "./components/KorekaraSection";
+import BottomNav, { type NavKey } from "./components/BottomNav";
 import SettingsSection from "./components/SettingsSection";
 import { HubContext } from "./components/HubContext";
 import BucketListSection from "./components/BucketListSection";
@@ -22,39 +24,34 @@ import BodySection from "./components/BodySection";
 import FavoritesSection from "./components/FavoritesSection";
 import AuthScreen from "./components/AuthScreen";
 import { AutoBackupManager } from "./components/AutoBackupManager";
-import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, DANGER_COLOR, SECTION_COLORS } from "./components/uiStyles";
+import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, DANGER_COLOR, NAV_HEIGHT } from "./components/uiStyles";
 
 // 記録の保存先（この端末 / クラウド）は端末ごとに覚えている。切り替えたらアプリを開き直す
 const store = createAppStore();
 
-// 2026-12-19 作り直し：入口は「きろく・じぶん・これから」＋からだ・設定。
-// じぶん・これからの中身は今までの各画面をタブで切り替えて使う。
+// 2026-12-19（仕組み3・見た目C）：ホーム＝家族の年表。下のタブで じぶん（自分の説明書）／これから（家族の未来年表）／からだ。
+// じぶん・これからのページから、今までの各画面（好きなもの・真理図鑑・名言・自己分析・やりたいこと一覧・手紙の一覧）を開く。
 // 人物名鑑（→人間図鑑アプリ）とカウンター（→KEEP）は画面に出していないが、データは残してある。
+// この前の見た目に戻すときは、GitHub の枝 keep/before-redesign を main に戻して公開し直す（データはどちらの版でも読める）。
 type Screen = React.FC<{ onBack: () => void }>;
 
-const SINGLE: Record<"kiroku" | "body" | "settings", Screen> = {
-  kiroku: KirokuSection,
-  body: BodySection,
-  settings: SettingsSection,
-};
+/** ページ間の移動（タブのあるページに渡す） */
+import type { OpenFn } from "./navigation";
 
-const HUB_SCREENS: Record<"jibun" | "korekara", Record<string, Screen>> = {
+const SUB_SCREENS: Record<"jibun" | "korekara", Record<string, Screen>> = {
   jibun: { favorites: FavoritesSection, strategy: StrategySection, quotes: QuoteSection, profile: ProfileSection },
   korekara: { bucketList: BucketListSection, legacy: LegacySection },
 };
 
-const HUB_INFO: Record<"jibun" | "korekara", { title: string; color: string }> = {
-  jibun: { title: "じぶん", color: SECTION_COLORS.strategy },
-  korekara: { title: "これから", color: SECTION_COLORS.bucketList },
-};
+const BACK_LABEL: Record<"jibun" | "korekara", string> = { jibun: "じぶん", korekara: "これから" };
 
 const centeredScreenStyle: React.CSSProperties = {
   height: "100dvh",
   display: "flex",
   justifyContent: "center",
   alignItems: "center",
-  background: "#111214",
-  color: "#e8e6e3",
+  background: "#14130f",
+  color: "#ece6da",
 };
 
 /** 画面が落ちたときの受け皿。データの書き出しだけはできるようにしておく。 */
@@ -81,7 +78,7 @@ const CrashScreen: React.FC<{ error: Error; onReset: () => void }> = ({ error, o
     <div style={{ ...outerStyle, justifyContent: "center", padding: 16 }}>
       <div style={{ ...cardStyle, maxWidth: 480 }}>
         <h2 style={{ ...sectionTitleStyle, marginBottom: 12 }}>表示中に問題が起きました</h2>
-        <p style={{ color: "#8b8a87", fontSize: "0.9rem", lineHeight: 1.7, marginTop: 0 }}>
+        <p style={{ color: "#8f877a", fontSize: "0.9rem", lineHeight: 1.7, marginTop: 0 }}>
           記録したデータはこの端末に残っています。念のため書き出してから開き直してください。
         </p>
         <pre
@@ -148,17 +145,9 @@ const AppContent: React.FC = () => {
     };
   }, []);
 
-  const open = useCallback((view: SectionView, tab?: string) => {
-    const next = parseRoute(routeToHash({ view, tab }));
-    window.history.pushState({ mymeNav: true }, "", routeToHash(next));
-    setRoute(next);
-    window.scrollTo(0, 0);
-  }, []);
-
-  /** じぶん・これからの中のタブ切り替え（履歴は増やさない。戻るとホームへ） */
-  const selectTab = useCallback((tab: string) => {
-    const next = { ...routeRef.current, tab };
-    window.history.replaceState(window.history.state, "", routeToHash(next));
+  /** 新しい画面を開く（戻るで戻れる） */
+  const push = useCallback((next: Route) => {
+    window.history.pushState({ mymeNav: true }, "", routeToHash(next) || homePath());
     setRoute(next);
     window.scrollTo(0, 0);
   }, []);
@@ -172,24 +161,94 @@ const AppContent: React.FC = () => {
     }
   }, []);
 
+  /** 下のタブ：ホームから出るときは積む、タブ同士は置きかえる（戻るでホームに戻る） */
+  const goNav = useCallback(
+    (key: NavKey) => {
+      const now = routeRef.current;
+      if (key === now.view && !now.tab) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      if (key === "home") {
+        // 下の画面（真理図鑑など）から年表へ：いったん全部閉じてホームへ
+        window.history.replaceState(null, "", homePath());
+        setRoute({ view: "home" });
+        window.scrollTo(0, 0);
+        return;
+      }
+      const next: Route = { view: key };
+      if (now.view === "home") {
+        push(next);
+      } else {
+        window.history.replaceState(window.history.state, "", routeToHash(next));
+        setRoute(next);
+        window.scrollTo(0, 0);
+      }
+    },
+    [push],
+  );
+
+  const open: OpenFn = useCallback(
+    (view, tab) => {
+      if (view === "home") {
+        goNav("home");
+        return;
+      }
+      const now = routeRef.current;
+      if (!tab && view !== "settings") {
+        goNav(view as NavKey);
+        return;
+      }
+      // じぶん・これからの中の画面は、親のページを手前に置いてから開く（戻るで親に戻る）
+      if (tab && now.view !== view) {
+        if (now.view === "home") push({ view });
+        else {
+          window.history.replaceState(window.history.state, "", routeToHash({ view }));
+        }
+      }
+      push({ view, tab });
+    },
+    [goNav, push],
+  );
+
+  /** 親のページ（じぶん・これから）へ戻る */
+  const backTo = useCallback(
+    (view: "jibun" | "korekara") => {
+      if ((window.history.state as { mymeNav?: boolean } | null)?.mymeNav) window.history.back();
+      else {
+        window.history.replaceState(window.history.state, "", routeToHash({ view }));
+        setRoute({ view });
+      }
+    },
+    [],
+  );
+
   if (loading) return <div style={centeredScreenStyle}>読み込み中…</div>;
   if (!user) return <AuthScreen />;
 
   let body: React.ReactNode;
+  let nav: NavKey | null = null;
   if (route.view === "home") {
-    body = <HomeMenu onSelect={open} />;
+    body = <KirokuSection onOpen={open} />;
+    nav = "home";
   } else if (route.view === "jibun" || route.view === "korekara") {
-    const hub = route.view;
-    const tab = route.tab ?? HUB_TABS[hub][0].key;
-    const Screen = HUB_SCREENS[hub][tab] ?? HUB_SCREENS[hub][HUB_TABS[hub][0].key];
-    body = (
-      <HubContext.Provider value={{ ...HUB_INFO[hub], tabs: HUB_TABS[hub], active: tab, onSelect: selectTab }}>
-        <Screen key={tab} onBack={goHome} />
-      </HubContext.Provider>
-    );
+    const parent = route.view;
+    const Sub = route.tab ? SUB_SCREENS[parent][route.tab] : undefined;
+    if (Sub) {
+      body = (
+        <HubContext.Provider value={{ backLabel: BACK_LABEL[parent] }}>
+          <Sub key={route.tab} onBack={() => backTo(parent)} />
+        </HubContext.Provider>
+      );
+    } else {
+      body = parent === "jibun" ? <JibunSection onOpen={open} /> : <KorekaraSection onOpen={open} />;
+      nav = parent;
+    }
+  } else if (route.view === "body") {
+    body = <BodySection onBack={goHome} />;
+    nav = "body";
   } else {
-    const Screen = SINGLE[route.view];
-    body = <Screen onBack={goHome} />;
+    body = <SettingsSection onBack={goHome} />;
   }
 
   return (
@@ -197,6 +256,12 @@ const AppContent: React.FC = () => {
       {/* 画面には出ないが裏で定期バックアップを動かす */}
       <AutoBackupManager />
       {body}
+      {nav && (
+        <>
+          <div style={{ height: `calc(${NAV_HEIGHT}px + env(safe-area-inset-bottom))` }} />
+          <BottomNav active={nav} onSelect={goNav} />
+        </>
+      )}
     </>
   );
 };

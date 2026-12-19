@@ -1,5 +1,7 @@
-// src/components/KirokuSection.tsx — きろく（2026-12-19 作り直し）
+// src/components/KirokuSection.tsx — 家族の年表（ホーム）。2026-12-19 作り直し、同日「見た目C」でホームにした。
 //
+// 毎日の日記は別のアプリで書いているので、ここは節目・家族の出来事・子どもの成長の場所。
+// 上に「これから」（未来の年表の近いもの）と「この日の過去」を出す。
 // 旧「ライフログ」と「子どもの記録」を1本の年表にまとめた画面。
 // ふだんは家族全員の目線。自分・家族の誰かを選ぶと、その人に関係する記録だけになる。
 // 誕生（誕生日）と毎年の日の始まりは、家族の設定から自動で出す（記録としては保存しない）。
@@ -8,12 +10,17 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import type { GrowthLog, LifeLog } from "../domain/models";
-import { buildTimeline, fixedEvents, groupByYear, isRelated, type TimelineEntry } from "../domain/timeline";
+import { buildTimeline, fixedEvents, groupByYear, isRelated, onThisDay, yearsAgo, type TimelineEntry } from "../domain/timeline";
+import { isFutureFor } from "../domain/future";
 import { useBackClose } from "../hooks/useBackClose";
-import { takeNewIntent } from "../navigation";
+import { setNewIntent, takeNewIntent } from "../navigation";
+import type { OpenFn } from "../navigation";
 import { formatExactAge } from "../utils/dateUtils";
 import { newId } from "../utils/id";
-import SectionHeader from "./SectionHeader";
+import PersonRow, { ALL } from "./PersonRow";
+import WriteButton from "./WriteButton";
+import FutureRow from "./korekara/FutureRow";
+import { useFuture } from "./korekara/useFuture";
 import EntryEditor, { type EntryDraft, type EntrySave } from "./kiroku/EntryEditor";
 import MembersSheet from "./kiroku/MembersSheet";
 import { growthTag, lifeTag } from "./kiroku/common";
@@ -22,10 +29,12 @@ import {
   outerStyle,
   scrollAreaStyle,
   contentMaxWidth,
-  addButtonStyle,
+  fixedHeaderStyle,
+  pageTitleStyle,
+  cardLabelStyle,
+  secondaryButtonStyle,
   inputStyle,
   chipStyle,
-  chipRowStyle,
   errorTextStyle,
   emptyStateStyle,
   SURFACE,
@@ -33,15 +42,15 @@ import {
   TEXT_MAIN,
   TEXT_SUB,
   TEXT_MUTED,
-  SECTION_COLORS,
+  ACCENT,
 } from "./uiStyles";
 
-type Props = { onBack: () => void };
+type Props = { onOpen: OpenFn };
 
-const ALL = "__all";
+const smallButton: React.CSSProperties = { ...secondaryButtonStyle, padding: "6px 12px", fontSize: "0.8rem" };
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
 
-const KirokuSection: React.FC<Props> = ({ onBack }) => {
+const KirokuSection: React.FC<Props> = ({ onOpen }) => {
   const { user } = useAuth();
   const store = useLifeStore();
   const [lifeLogs, setLifeLogs] = useState<LifeLog[]>([]);
@@ -60,6 +69,8 @@ const KirokuSection: React.FC<Props> = ({ onBack }) => {
     takeNewIntent("life") ? { kind: "life", item: null } : takeNewIntent("growth") ? { kind: "growth", item: null } : null,
   );
   const [showMembers, setShowMembers] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const future = useFuture(family);
 
   useBackClose(draft !== null, () => setDraft(null));
   useBackClose(showMembers, () => setShowMembers(false));
@@ -102,6 +113,22 @@ const KirokuSection: React.FC<Props> = ({ onBack }) => {
   }, [timeline, who, query, turningOnly, people]);
 
   const years = useMemo(() => groupByYear(shown), [shown]);
+
+  // これから：近い順に3つ（見直しの日は2週間以内のときだけ）
+  const soon = useMemo(() => {
+    const in14 = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+    return future.entries
+      .filter((e) => e.date && e.date >= future.today)
+      .filter((e) => e.kind !== "review" || e.date! <= in14)
+      .filter((e) => who === ALL || isFutureFor(e, who))
+      .slice(0, 3);
+  }, [future.entries, future.today, who]);
+
+  const past = useMemo(() => {
+    if (query || turningOnly) return [];
+    const recs = timeline.filter((e) => e.kind !== "event").filter((e) => who === ALL || isRelated(e, who, people));
+    return onThisDay(recs, future.today).entries.slice(0, 2);
+  }, [timeline, who, people, query, turningOnly, future.today]);
 
   const openNew = (): void => {
     if (who !== ALL && children.some((c) => c.id === who)) setDraft({ kind: "growth", item: null, childId: who });
@@ -159,51 +186,83 @@ const KirokuSection: React.FC<Props> = ({ onBack }) => {
     }
   };
 
-  const whoChips = [{ id: ALL, label: "家族全員" }, ...people.map((p) => ({ id: p.id, label: p.name }))];
 
   return (
     <div style={outerStyle}>
-      <SectionHeader
-        title="きろく"
-        onBack={onBack}
-        accentColor={SECTION_COLORS.lifeLog}
-        action={
-          <button type="button" onClick={openNew} style={addButtonStyle}>
-            ＋ 書く
-          </button>
-        }
-      >
-        <div style={chipRowStyle}>
-          {whoChips.map((c) => (
-            <button key={c.id} type="button" onClick={() => setWho(c.id)} style={chipStyle(who === c.id, c.id === ALL ? undefined : colorOf(c.id))}>
-              {c.label}
+      <div style={fixedHeaderStyle}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <h1 style={{ ...pageTitleStyle, flex: 1 }}>家族の年表</h1>
+            <button type="button" onClick={() => setSearching((v) => !v)} style={{ ...smallButton, color: searching ? ACCENT : undefined }}>
+              探す
             </button>
-          ))}
-          <button type="button" onClick={() => setShowMembers(true)} style={{ ...chipStyle(false), borderStyle: "dashed" }}>
-            家族と毎年の日
-          </button>
-        </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <button type="button" onClick={() => setTurningOnly((v) => !v)} style={{ ...chipStyle(turningOnly, lifeTag("turning_point").color), flexShrink: 0 }}>
-            分岐点
-          </button>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="言葉で探す"
-            style={{ ...inputStyle, flex: 1, minWidth: 0, padding: "7px 12px", fontSize: "0.88rem" }}
+            <button type="button" onClick={() => onOpen("settings")} style={smallButton}>
+              設定
+            </button>
+          </div>
+          <PersonRow
+            people={people}
+            value={who}
+            onChange={setWho}
+            trailing={
+              <button
+                type="button"
+                onClick={() => setShowMembers(true)}
+                style={{ ...smallButton, borderStyle: "dashed", alignSelf: "flex-start", marginTop: 8, flexShrink: 0, whiteSpace: "nowrap" }}
+              >
+                家族と毎年の日
+              </button>
+            }
           />
+          {searching && (
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <button type="button" onClick={() => setTurningOnly((v) => !v)} style={{ ...chipStyle(turningOnly, lifeTag("turning_point").color), flexShrink: 0 }}>
+                分岐点
+              </button>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="言葉で探す"
+                autoFocus
+                style={{ ...inputStyle, flex: 1, minWidth: 0, padding: "7px 12px", fontSize: "0.88rem" }}
+              />
+            </div>
+          )}
         </div>
-      </SectionHeader>
+      </div>
 
       <div style={scrollAreaStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 48, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
+          {!query && !turningOnly && soon.length > 0 && (
+            <section style={{ marginBottom: 18 }}>
+              <div style={{ display: "flex", alignItems: "baseline", marginBottom: 8 }}>
+                <span style={{ ...cardLabelStyle, marginBottom: 0, flex: 1 }}>これから</span>
+                <button type="button" onClick={() => onOpen("korekara")} style={{ background: "transparent", border: "none", color: ACCENT, fontSize: "0.8rem", padding: "4px 0" }}>
+                  未来の年表 ›
+                </button>
+              </div>
+              {soon.map((e, i) => (
+                <FutureRow key={e.id} entry={e} people={people} today={future.today} last={i === soon.length - 1} onOpen={() => onOpen("korekara")} />
+              ))}
+            </section>
+          )}
+          {past.length > 0 && (
+            <section style={{ marginBottom: 18, background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 14px" }}>
+              <span style={cardLabelStyle}>この日の過去</span>
+              {past.map((e) => (
+                <button key={e.id} type="button" onClick={() => open(e)} style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", color: TEXT_MAIN, padding: "4px 0" }}>
+                  <span style={{ fontSize: "0.75rem", color: ACCENT, fontWeight: 700, marginRight: 8 }}>{yearsAgo(e.date, future.today)}年前</span>
+                  <span style={{ fontWeight: 700, ...wrap }}>{e.title}</span>
+                </button>
+              ))}
+            </section>
+          )}
           {loading ? (
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
           ) : shown.length === 0 ? (
-            <p style={emptyStateStyle}>{recordCount === 0 ? "まだ記録がない。「＋ 書く」から残していこう。" : "見つからなかった。"}</p>
+            <p style={emptyStateStyle}>{recordCount === 0 ? "まだ記録がない。右下の「＋」から節目を残していこう。" : "見つからなかった。"}</p>
           ) : (
             years.map(({ year, entries }) => {
               const isCollapsed = collapsed[year] === true;
@@ -295,6 +354,18 @@ const KirokuSection: React.FC<Props> = ({ onBack }) => {
           )}
         </div>
       </div>
+
+      <WriteButton
+        onPick={(c) => {
+          if (c.intent === "life" || c.intent === "growth") {
+            if (c.intent === "growth") setDraft({ kind: "growth", item: null, childId: children.some((ch) => ch.id === who) ? who : undefined });
+            else openNew();
+            return;
+          }
+          setNewIntent(c.intent);
+          onOpen(c.view, c.tab);
+        }}
+      />
 
       {draft && (
         <EntryEditor

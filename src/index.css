@@ -9,8 +9,8 @@
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
-  background-color: #111214;
-  color: #e8e6e3;
+  background-color: #14130f;
+  color: #ece6da;
   font-size: 15px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -64,7 +64,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #a5b4fc;
+  outline: 2px solid #e2c39b;
   outline-offset: 2px;
 }
 
@@ -95,7 +95,7 @@ input[type="date"] {
 
 input::placeholder,
 textarea::placeholder {
-  color: #5f5e5b;
+  color: #6a6357;
 }
 
 /* スマホ前提：何かが横にはみ出しても画面全体が横に揺れないようにする（はみ出しの本体は各画面で直す） */

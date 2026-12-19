@@ -187,7 +187,7 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
                 <input type="date" style={inputStyle} value={letterDate} onChange={(e) => setLetterDate(e.target.value)} required />
               </Field>
             </div>
-            <div style={{ flex: 1, display: "flex", alignItems: "flex-end", paddingBottom: 10, fontSize: "0.9rem", color: "#8b8a87" }}>
+            <div style={{ flex: 1, display: "flex", alignItems: "flex-end", paddingBottom: 10, fontSize: "0.9rem", color: "#8f877a" }}>
               {profile?.birthDate ? <span>(当時 {calculateAge(profile.birthDate, letterDate) ?? "?"}歳)</span> : <span>(年齢不明)</span>}
             </div>
           </div>
@@ -253,7 +253,7 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
             {error && <p style={errorTextStyle}>{error}</p>}
 
             {loading ? (
-              <p style={{ color: "#8b8a87", textAlign: "center" }}>読み込み中...</p>
+              <p style={{ color: "#8f877a", textAlign: "center" }}>読み込み中...</p>
             ) : recipientGroups.length === 0 ? (
               <div style={emptyStateStyle}>
                 <p style={{ margin: 0 }}>まだ宛先がありません。</p>
@@ -287,11 +287,11 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
                       flexDirection: "column",
                       alignItems: "center",
                       textAlign: "center",
-                      background: "#1f2024",
+                      background: "#25221c",
                     }}
                   >
                     <div style={{ fontSize: "2rem", marginBottom: 8,  }}>✉️</div>
-                    <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#e8e6e3", lineHeight: 1.3, wordBreak: "break-all" }}>
+                    <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#ece6da", lineHeight: 1.3, wordBreak: "break-all" }}>
                       {group.targetName}
                     </div>
                     <div
@@ -299,7 +299,7 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
                         fontSize: "0.7rem",
                         color: "#d1a0c4",
                         fontWeight: 600,
-                        background: "rgba(168,85,247,0.1)",
+                        background: "rgba(209,160,196,0.08)",
                         padding: "2px 8px",
                         borderRadius: 12,
                         marginTop: 8,
@@ -395,12 +395,12 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12, gap: 8 }}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#e8e6e3", marginBottom: 4 }}>
+                        <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#ece6da", marginBottom: 4 }}>
                           {letter.title}
                         </div>
                         <div style={{ fontSize: "0.85rem", color: "#b4a0d8", fontWeight: 600 }}>
                           {letter.date}
-                          <span style={{ color: "#8b8a87", marginLeft: 8, fontWeight: 400 }}>
+                          <span style={{ color: "#8f877a", marginLeft: 8, fontWeight: 400 }}>
                             (当時 {authorAge ?? "?"}歳)
                           </span>
                         </div>
@@ -409,7 +409,7 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
                         ✏️
                       </button>
                     </div>
-                    <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.7, color: "#e8e6e3", fontSize: "0.95rem" }}>
+                    <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.7, color: "#ece6da", fontSize: "0.95rem" }}>
                       {letter.content}
                     </div>
                   </div>

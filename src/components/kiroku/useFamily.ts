@@ -9,7 +9,7 @@ import { CHILD_COLORS, SELF_COLOR } from "./common";
 export type FamilyPerson = Person & { color: string; role: "self" | "partner" | "child" | "other" };
 
 const PARTNER_COLOR = "#d39bb8";
-const OTHER_COLOR = "#a9a7a3";
+const OTHER_COLOR = "#a39b8d";
 
 /** 並び：自分 → パートナー → 子ども（年上から）→ ほか */
 export const toPeople = (members: FamilyMember[], selfBirth?: string): FamilyPerson[] => {

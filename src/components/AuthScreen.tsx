@@ -28,7 +28,7 @@ const AuthScreen: React.FC = () => {
         >
           MYME
         </h1>
-        <p style={{ color: "#8b8a87", marginBottom: 32, lineHeight: 1.6 }}>
+        <p style={{ color: "#8f877a", marginBottom: 32, lineHeight: 1.6 }}>
           人生を記録して振り返る
           <br />
           自分用のライフログ
@@ -41,7 +41,7 @@ const AuthScreen: React.FC = () => {
           style={{
             ...primaryButtonStyle,
             background: "#fff",
-            color: "#18191c",
+            color: "#1d1b16",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
