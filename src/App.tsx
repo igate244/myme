@@ -12,6 +12,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import KirokuSection from "./components/KirokuSection";
 import JibunSection from "./components/JibunSection";
 import KorekaraSection from "./components/KorekaraSection";
+import TodoSection from "./components/TodoSection";
 import BottomNav, { type NavKey } from "./components/BottomNav";
 import SettingsSection from "./components/SettingsSection";
 import { HubContext } from "./components/HubContext";
@@ -244,6 +245,9 @@ const AppContent: React.FC = () => {
       body = parent === "jibun" ? <JibunSection onOpen={open} /> : <KorekaraSection onOpen={open} />;
       nav = parent;
     }
+  } else if (route.view === "todo") {
+    body = <TodoSection />;
+    nav = "todo";
   } else if (route.view === "body") {
     body = <BodySection onBack={goHome} />;
     nav = "body";

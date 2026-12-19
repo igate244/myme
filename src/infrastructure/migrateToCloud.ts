@@ -65,6 +65,7 @@ export const copyToCloud = async (uid: string, data: ExportedData): Promise<{ ro
     parsed.favoriteGenres ? "favoriteGenres" : null,
     parsed.favoriteInsights ? "favoriteInsights" : null,
     parsed.annualEvents ? "annualEvents" : null,
+    parsed.todos ? "todos" : null,
   ].filter((k): k is string => k !== null);
   const settingsFound = settingKeys.filter((k) => counts.settings.includes(k)).length;
   rows.push({ label: "プロフィール・設定", local: settingKeys.length, cloud: settingsFound });

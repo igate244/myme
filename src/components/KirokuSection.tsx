@@ -21,6 +21,8 @@ import PersonRow, { ALL } from "./PersonRow";
 import WriteButton from "./WriteButton";
 import FutureRow from "./korekara/FutureRow";
 import { useFuture } from "./korekara/useFuture";
+import { useTodos } from "./todo/useTodos";
+import { dueNow } from "../domain/todos";
 import EntryEditor, { type EntryDraft, type EntrySave } from "./kiroku/EntryEditor";
 import MembersSheet from "./kiroku/MembersSheet";
 import { growthTag, lifeTag } from "./kiroku/common";
@@ -71,6 +73,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
   const [showMembers, setShowMembers] = useState(false);
   const [searching, setSearching] = useState(false);
   const future = useFuture(family);
+  const { todos } = useTodos();
 
   useBackClose(draft !== null, () => setDraft(null));
   useBackClose(showMembers, () => setShowMembers(false));
@@ -235,6 +238,20 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
       <div style={scrollAreaStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 48, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
+          {!query && !turningOnly && dueNow(todos, future.today).length > 0 && (
+            <button
+              type="button"
+              onClick={() => onOpen("todo")}
+              style={{ width: "100%", textAlign: "left", marginBottom: 16, background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 14px", color: TEXT_MAIN, display: "flex", alignItems: "center", gap: 10 }}
+            >
+              <span style={{ width: 8, height: 8, borderRadius: 999, background: ACCENT, flexShrink: 0 }} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ fontSize: "0.78rem", color: ACCENT, fontWeight: 700, marginRight: 8 }}>今日やること {dueNow(todos, future.today).length}</span>
+                <span style={{ fontSize: "0.9rem", ...wrap }}>{dueNow(todos, future.today).slice(0, 3).map((t) => t.title).join("・")}</span>
+              </span>
+              <span style={{ color: TEXT_MUTED }}>›</span>
+            </button>
+          )}
           {!query && !turningOnly && soon.length > 0 && (
             <section style={{ marginBottom: 18 }}>
               <div style={{ display: "flex", alignItems: "baseline", marginBottom: 8 }}>

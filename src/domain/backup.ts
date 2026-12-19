@@ -7,14 +7,14 @@ import { newId as uuidv4 } from "../utils/id";
 import type {
   UserProfile, LifeLog, BucketItem, StrategyItem, Companion, Experiment, LegacyItem,
   CounterItem, CounterLog, GrowthLog, FamilyMember, MoodLog, Emotion, TruthField,
-  FavoriteItem, FavoriteGenre, FavoriteInsight, AnnualEvent,
+  FavoriteItem, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem,
 } from "./models";
 import {
   normalizeUserProfile, normalizeLifeLog, normalizeBucketItem, normalizeStrategyItem,
   normalizeMoodLog, normalizeCustomEmotions, normalizeTruthFields,
   normalizeCompanion, normalizeExperiment, normalizeLegacyItem,
   normalizeCounterItem, normalizeCounterLog, normalizeGrowthLog, normalizeFamilyMember,
-  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents,
+  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents, normalizeTodos,
   rawArray,
 } from "./models";
 
@@ -40,6 +40,7 @@ export interface ParsedBackup {
   favoriteGenres: FavoriteGenre[] | null;
   favoriteInsights: FavoriteInsight[] | null;
   annualEvents: AnnualEvent[] | null;
+  todos: TodoItem[] | null;
 }
 
 /** 読み込んだ記録は今ログインしている人のものとして扱う。中身が何も無いファイルは弾く */
@@ -72,6 +73,8 @@ export const parseBackup = (userId: string, data: unknown): ParsedBackup => {
   const favoriteGenres = Array.isArray(source.favoriteGenres) ? normalizeFavoriteGenres(source.favoriteGenres) : null;
   const favoriteInsights = Array.isArray(source.favoriteInsights) ? normalizeFavoriteInsights(source.favoriteInsights) : null;
   const annualEvents = Array.isArray(source.annualEvents) ? normalizeAnnualEvents(source.annualEvents) : null;
+  // やること（2026-12-20〜）。古いバックアップでは今のやることを残す
+  const todos = Array.isArray(source.todos) ? normalizeTodos(source.todos) : null;
 
   const totalRecords =
     lifeLog.length + bucketList.length + strategies.length + companions.length +
@@ -87,7 +90,7 @@ export const parseBackup = (userId: string, data: unknown): ParsedBackup => {
 
   return {
     profile, lifeLog, bucketList, strategies, companions, experiments, legacies, counterItems, counterLogs,
-    growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents,
+    growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents, todos,
   };
 };
 

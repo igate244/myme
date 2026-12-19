@@ -803,6 +803,33 @@ export interface AnnualEvent {
   people: string[];
 }
 
+/** やること（近いうちにやること。おむつを買う、など）。2026-12-20 追加。人生でやりたいことは BucketItem */
+export interface TodoItem {
+  id: string;
+  title: string;
+  /** いつまでに（YYYY-MM-DD）。無ければ「いつでも」 */
+  due?: string;
+  /** 済んだ日（YYYY-MM-DD）。無ければまだ */
+  doneAt?: string;
+  createdAt: number;
+}
+
+export const normalizeTodos = (raw: unknown): TodoItem[] =>
+  rawArray(raw)
+    .map((row) => {
+      const r = asRaw(row);
+      const id = str(r.id);
+      const title = str(r.title);
+      if (!id || !title) return null;
+      const due = str(r.due);
+      const doneAt = str(r.doneAt);
+      const item: TodoItem = { id, title, createdAt: toEpoch(r.createdAt, 0) };
+      if (due && /^\d{4}-\d{2}-\d{2}$/.test(due)) item.due = due;
+      if (doneAt && /^\d{4}-\d{2}-\d{2}$/.test(doneAt)) item.doneAt = doneAt;
+      return item;
+    })
+    .filter((t): t is TodoItem => t !== null);
+
 export const normalizeAnnualEvents = (raw: unknown): AnnualEvent[] =>
   rawArray(raw)
     .map((row) => {
@@ -940,6 +967,7 @@ export interface ExportedData {
   favoriteInsights?: FavoriteInsight[];
   /** 2026-12-19 に追加。毎年くる日 */
   annualEvents?: AnnualEvent[];
+  todos?: TodoItem[];
 }
 
 /** バックアップ JSON から配列を安全に取り出す */

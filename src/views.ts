@@ -1,12 +1,12 @@
 // src/views.ts — 画面の識別子とアドレス（#/〇〇）
 //
-// 2026-12-19（仕組み3・見た目C）：ホーム＝家族の年表。下のタブで じぶん／これから／からだ。
+// 2026-12-19（仕組み3・見た目C）：ホーム＝家族の年表。下のタブで やること／これから／じぶん／からだ（やることは 12-20 追加、#/todo）。
 // じぶん・これからは1ページ（自分の説明書・家族の未来年表）で、そこから今までの各画面を開く。
 //   #/jibun           自分の説明書
 //   #/jibun/strategy  真理図鑑（ほか favorites / quotes / profile）
 //   #/korekara        家族の未来年表
 //   #/korekara/legacy 手紙の一覧（ほか bucketList）
-export type SectionView = "jibun" | "korekara" | "body" | "settings";
+export type SectionView = "todo" | "jibun" | "korekara" | "body" | "settings";
 
 export type View = "home" | SectionView;
 
@@ -40,7 +40,7 @@ const OLD_ROUTES: Record<string, Route> = {
 
 export const parseRoute = (hash: string): Route => {
   const [head, tab] = hash.replace(/^#\/?/, "").split("/");
-  if (head === "body" || head === "settings") return { view: head };
+  if (head === "todo" || head === "body" || head === "settings") return { view: head };
   if (head === "jibun" || head === "korekara") {
     return SUB_SCREENS[head].some((t) => t.key === tab) ? { view: head, tab } : { view: head };
   }

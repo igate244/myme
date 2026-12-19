@@ -18,14 +18,14 @@ import type {
   CounterItem, CounterItemInput, CounterLog,
   GrowthLog, FamilyMember,
   ExportedData, MoodLog, Emotion, TruthField,
-  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent,
+  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem,
 } from "../domain/models";
 import {
   normalizeUserProfile, normalizeLifeLog, normalizeBucketItem, normalizeStrategyItem,
   normalizeMoodLog, normalizeCustomEmotions, normalizeTruthFields,
   normalizeCompanion, normalizeExperiment, normalizeLegacyItem,
   normalizeCounterItem, normalizeCounterLog, normalizeGrowthLog, normalizeFamilyMember,
-  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents,
+  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents, normalizeTodos,
 } from "../domain/models";
 
 /** 日付の新しい順。同日なら作成が新しい順。 */
@@ -422,6 +422,15 @@ export class DexieLifeStore implements LifeStore {
     await db.appSettings.put({ id: "annualEvents", value: events });
   }
 
+  async getTodos(): Promise<TodoItem[]> {
+    const row = await db.appSettings.get("todos");
+    return normalizeTodos(row?.value);
+  }
+
+  async saveTodos(todos: TodoItem[]): Promise<void> {
+    await db.appSettings.put({ id: "todos", value: todos });
+  }
+
   /* ---------------------------------------------------- バックアップ入出力 */
 
   async exportAllData(userId: string): Promise<ExportedData> {
@@ -440,11 +449,12 @@ export class DexieLifeStore implements LifeStore {
         this.getFamilyMembers(),
       ]);
     const [moodLogs, customEmotions, truthFields] = await Promise.all([this.getMoodLogs(), this.getCustomEmotions(), this.getTruthFields()]);
-    const [favorites, favoriteGenres, favoriteInsights, annualEvents] = await Promise.all([
+    const [favorites, favoriteGenres, favoriteInsights, annualEvents, todos] = await Promise.all([
       this.getFavorites(userId),
       this.getFavoriteGenres(),
       this.getFavoriteInsights(),
       this.getAnnualEvents(),
+      this.getTodos(),
     ]);
 
     return {
@@ -466,13 +476,14 @@ export class DexieLifeStore implements LifeStore {
       favoriteGenres,
       favoriteInsights,
       annualEvents,
+      todos,
     };
   }
 
   async importData(userId: string, data: unknown): Promise<void> {
     const {
       profile, lifeLog, bucketList, strategies, companions, experiments, legacies, counterItems, counterLogs,
-      growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents,
+      growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents, todos,
     } = parseBackup(userId, data);
 
     await db.transaction(
@@ -511,6 +522,7 @@ export class DexieLifeStore implements LifeStore {
         if (favoriteGenres) await db.appSettings.put({ id: "favoriteGenres", value: favoriteGenres });
         if (favoriteInsights) await db.appSettings.put({ id: "favoriteInsights", value: favoriteInsights });
         if (annualEvents) await db.appSettings.put({ id: "annualEvents", value: annualEvents });
+        if (todos) await db.appSettings.put({ id: "todos", value: todos });
       },
     );
   }

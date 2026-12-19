@@ -1,14 +1,29 @@
-// src/components/BottomNav.tsx — 下のタブ（年表／じぶん／これから／からだ）。2026-12-19 見た目C
+// src/components/BottomNav.tsx — 下のタブ（年表／やること／これから／じぶん／からだ）。2026-12-19 見た目C、12-20 やること追加
 import React from "react";
 import { BG_COLOR, LINE, NAV_HEIGHT, TEXT_MAIN, TEXT_MUTED, ACCENT } from "./uiStyles";
 
-export type NavKey = "home" | "jibun" | "korekara" | "body";
+export type NavKey = "home" | "todo" | "jibun" | "korekara" | "body";
 
 const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
   {
     key: "home",
     label: "年表",
     icon: <path d="M6 3v18M6 6h11M6 12h8M6 18h12" />,
+  },
+  {
+    key: "todo",
+    label: "やること",
+    icon: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M8.5 12.2l2.4 2.4 4.6-5" />
+      </>
+    ),
+  },
+  {
+    key: "korekara",
+    label: "これから",
+    icon: <path d="M5 21V4h11l-2 4 2 4H5" />,
   },
   {
     key: "jibun",
@@ -19,11 +34,6 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
         <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
       </>
     ),
-  },
-  {
-    key: "korekara",
-    label: "これから",
-    icon: <path d="M5 21V4h11l-2 4 2 4H5" />,
   },
   {
     key: "body",
@@ -45,7 +55,7 @@ const BottomNav: React.FC<{ active: NavKey; onSelect: (key: NavKey) => void }> =
       paddingBottom: "env(safe-area-inset-bottom)",
     }}
   >
-    <div style={{ maxWidth: 600, margin: "0 auto", height: NAV_HEIGHT, display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+    <div style={{ maxWidth: 600, margin: "0 auto", height: NAV_HEIGHT, display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
       {ITEMS.map((it) => {
         const on = it.key === active;
         return (

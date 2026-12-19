@@ -21,14 +21,14 @@ import type {
   CounterItem, CounterItemInput, CounterLog,
   GrowthLog, FamilyMember,
   ExportedData, MoodLog, Emotion, TruthField,
-  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent,
+  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem,
 } from "../domain/models";
 import {
   normalizeUserProfile, normalizeLifeLog, normalizeBucketItem, normalizeStrategyItem,
   normalizeMoodLog, normalizeCustomEmotions, normalizeTruthFields,
   normalizeCompanion, normalizeExperiment, normalizeLegacyItem,
   normalizeCounterItem, normalizeCounterLog, normalizeGrowthLog, normalizeFamilyMember,
-  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents,
+  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents, normalizeTodos,
 } from "../domain/models";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -456,6 +456,14 @@ export class FirestoreLifeStore implements LifeStore {
     await this.putSetting("annualEvents", events);
   }
 
+  async getTodos(): Promise<TodoItem[]> {
+    return normalizeTodos(await this.getSetting("todos"));
+  }
+
+  async saveTodos(todos: TodoItem[]): Promise<void> {
+    await this.putSetting("todos", todos);
+  }
+
   /* ---------------------------------------------------- バックアップ入出力 */
 
   async exportAllData(userId: string): Promise<ExportedData> {
@@ -473,7 +481,7 @@ export class FirestoreLifeStore implements LifeStore {
         this.getGrowthLogs(),
         this.getFamilyMembers(),
       ]);
-    const [moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents] = await Promise.all([
+    const [moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents, todos] = await Promise.all([
       this.getMoodLogs(),
       this.getCustomEmotions(),
       this.getTruthFields(),
@@ -481,6 +489,7 @@ export class FirestoreLifeStore implements LifeStore {
       this.getFavoriteGenres(),
       this.getFavoriteInsights(),
       this.getAnnualEvents(),
+      this.getTodos(),
     ]);
     return {
       profile,
@@ -501,6 +510,7 @@ export class FirestoreLifeStore implements LifeStore {
       favoriteGenres,
       favoriteInsights,
       annualEvents,
+      todos,
     };
   }
 
@@ -546,6 +556,7 @@ export class FirestoreLifeStore implements LifeStore {
     if (parsed.favoriteGenres) addSetting("favoriteGenres", parsed.favoriteGenres);
     if (parsed.favoriteInsights) addSetting("favoriteInsights", parsed.favoriteInsights);
     if (parsed.annualEvents) addSetting("annualEvents", parsed.annualEvents);
+    if (parsed.todos) addSetting("todos", parsed.todos);
 
     // Firestore の 1 回のまとめ書きは 500 件まで
     for (let i = 0; i < ops.length; i += 400) {

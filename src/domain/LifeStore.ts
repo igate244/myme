@@ -13,7 +13,7 @@ import type {
   CounterItem, CounterItemInput, CounterLog,
   GrowthLog, FamilyMember,
   MoodLog, Emotion, TruthField,
-  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent,
+  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem,
   ExportedData,
 } from "./models";
 
@@ -105,6 +105,9 @@ export interface LifeStore {
   /* ---------------------------------------------------------- 毎年くる日 */
   getAnnualEvents(): Promise<AnnualEvent[]>;
   saveAnnualEvents(events: AnnualEvent[]): Promise<void>;
+  /** やること（2026-12-20 追加） */
+  getTodos(): Promise<TodoItem[]>;
+  saveTodos(todos: TodoItem[]): Promise<void>;
 
   /* ---------------------------------------------------- バックアップ入出力 */
   exportAllData(userId: string): Promise<ExportedData>;
