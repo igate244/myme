@@ -15,7 +15,7 @@ export type FutureEntry = {
   date?: string;
   title: string;
   people: string[];
-  /** 「色葉が10歳になるまでに」「8歳になる」など */
+  /** 「〇〇が10歳になるまでに」「8歳になる」など */
   note?: string;
   item?: BucketItem | LegacyItem;
 };
