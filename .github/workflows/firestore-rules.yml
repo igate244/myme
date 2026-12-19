@@ -1,6 +1,5 @@
 # Firestore のルール（firestore.rules）を反映する。
-# 持ち主の uid は GitHub の変数 MYME_OWNER_UID から入れる（公開リポジトリなのでファイルには書かない）。
-# 変数が無い・形がおかしいときは反映しない（全員締め出しになるのを防ぐ）。
+# 持ち主の uid が入っていないときは反映しない（全員締め出しになるのを防ぐ）。
 name: firestore-rules
 
 on:
@@ -24,16 +23,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: 持ち主の uid を入れる
-        env:
-          OWNER_UID: ${{ vars.MYME_OWNER_UID }}
+      - name: ルールの確認
         run: |
-          if ! printf '%s' "$OWNER_UID" | grep -Eq '^[A-Za-z0-9]{20,40}$'; then
-            echo "MYME_OWNER_UID が未設定か形が違うので、ルールは反映しません"; exit 1
-          fi
-          sed -i "s/__OWNER_UID__/${OWNER_UID}/" firestore.rules
-          if grep -q "__OWNER_UID__" firestore.rules; then echo "置き換え漏れ"; exit 1; fi
-          echo "置き換えOK"
+          # 持ち主の uid が入っていないルールを反映すると全員締め出しになるので止める
+          grep -Eq "uid == '[A-Za-z0-9]{20,40}'" firestore.rules || { echo "持ち主の uid が入っていません"; exit 1; }
       - name: ルールを反映
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
