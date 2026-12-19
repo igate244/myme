@@ -61,3 +61,10 @@ test("同じ日・探す・タグ・月ごと", () => {
   assert.equal(tagCounts(list)[0].count, 1);
   assert.deepEqual([...byMonth(list).keys()].sort(), ["2019-04", "2024-12", "2025-12", "2026-12"]);
 });
+
+test("写真の id：大きい写真と小さい写真", async () => {
+  const { splitPhoto, joinPhoto } = await import("../src/domain/photos.ts");
+  assert.deepEqual(splitPhoto("A|B"), { full: "A", thumb: "B" });
+  assert.deepEqual(splitPhoto("A"), { full: "A", thumb: null });
+  assert.equal(joinPhoto("A", "B"), "A|B");
+});

@@ -5,6 +5,7 @@ import React, { useRef, useState } from "react";
 import type { DiaryEntry } from "../../domain/models";
 import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
 import { shrinkImage } from "../../utils/image";
+import { joinPhoto } from "../../domain/photos";
 import { newId } from "../../utils/id";
 import DiaryPhoto from "./DiaryPhoto";
 import {
@@ -54,16 +55,22 @@ const DiaryEditor: React.FC<{
     for (const file of Array.from(files)) {
       setUploading((n) => n + 1);
       try {
-        const small = await shrinkImage(file);
-        const name = `${date}_${Date.now()}.jpg`;
+        // 大きい写真（長い辺1600px）と、一覧用の小さい写真（360px、20KBほど）を両方ドライブに置く
+        const [big, small] = await Promise.all([shrinkImage(file), shrinkImage(file, 360, 0.72)]);
+        const stamp = `${date}_${Date.now()}`;
+        const upload = async (): Promise<string> => {
+          const full = await driveService.uploadPhoto(big, `${stamp}.jpg`);
+          const thumb = await driveService.uploadPhoto(small, `${stamp}_小.jpg`);
+          return joinPhoto(full, thumb);
+        };
         let id: string;
         try {
-          id = await driveService.uploadPhoto(small, name);
+          id = await upload();
         } catch (e) {
           // ドライブにつながっていなければ、Google の確認を出してから1回だけやり直す
           if (!(e instanceof DriveAuthError)) throw e;
           await driveService.signIn();
-          id = await driveService.uploadPhoto(small, name);
+          id = await upload();
         }
         setPhotos((p) => [...p, id]);
       } catch (e) {

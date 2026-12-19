@@ -20,6 +20,7 @@ const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const FOLDER_NAME = "MYME_Backup";
 /** 日記の写真の置き場所（2026-12-20〜）。MYMEが作ったフォルダだけ触れる許可なので、MYMEが自分で作る */
 export const PHOTO_FOLDER_NAME = "MYME 日記写真";
+const PHOTO_CACHE = "myme-photo-thumbs";
 const TOKEN_STORAGE_KEY = "myme.driveToken";
 const DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files";
 const DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
@@ -340,12 +341,36 @@ export class GoogleDriveService {
     return id;
   }
 
-  /** 写真を読んで、画面に出せるアドレス（blob:）を返す。1回読んだものは覚えておく */
-  async photoUrl(fileId: string): Promise<string> {
+  /**
+   * 写真を読んで、画面に出せるアドレス（blob:）を返す。
+   * 小さい写真（一覧用、1枚20KBほど）は端末にも控えて（Cache Storage）、次からはドライブに取りに行かない。
+   * 大きい写真は押したときだけ読み、開いている間だけ覚えておく。
+   */
+  async photoUrl(fileId: string, keepOnDevice = false): Promise<string> {
     const cached = this.photoCache.get(fileId);
     if (cached) return cached;
-    const res = await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(fileId)}?alt=media`);
-    const url = URL.createObjectURL(await res.blob());
+    const key = `https://myme-photo.invalid/${encodeURIComponent(fileId)}`;
+    let blob: Blob | null = null;
+    if (keepOnDevice && "caches" in window) {
+      try {
+        const hit = await (await caches.open(PHOTO_CACHE)).match(key);
+        if (hit) blob = await hit.blob();
+      } catch {
+        /* 控えが使えなくても読める */
+      }
+    }
+    if (!blob) {
+      const res = await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(fileId)}?alt=media`);
+      blob = await res.blob();
+      if (keepOnDevice && "caches" in window) {
+        try {
+          await (await caches.open(PHOTO_CACHE)).put(key, new Response(blob, { headers: { "Content-Type": blob.type || "image/jpeg" } }));
+        } catch {
+          /* 容量いっぱいなどは気にしない */
+        }
+      }
+    }
+    const url = URL.createObjectURL(blob);
     this.photoCache.set(fileId, url);
     return url;
   }
