@@ -7,14 +7,14 @@ import { newId as uuidv4 } from "../utils/id";
 import type {
   UserProfile, LifeLog, BucketItem, StrategyItem, Companion, Experiment, LegacyItem,
   CounterItem, CounterLog, GrowthLog, FamilyMember, MoodLog, Emotion, TruthField,
-  FavoriteItem, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem,
+  FavoriteItem, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem, DiaryEntry,
 } from "./models";
 import {
   normalizeUserProfile, normalizeLifeLog, normalizeBucketItem, normalizeStrategyItem,
   normalizeMoodLog, normalizeCustomEmotions, normalizeTruthFields,
   normalizeCompanion, normalizeExperiment, normalizeLegacyItem,
   normalizeCounterItem, normalizeCounterLog, normalizeGrowthLog, normalizeFamilyMember,
-  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents, normalizeTodos,
+  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents, normalizeTodos, normalizeDiaryEntry,
   rawArray,
 } from "./models";
 
@@ -41,6 +41,7 @@ export interface ParsedBackup {
   favoriteInsights: FavoriteInsight[] | null;
   annualEvents: AnnualEvent[] | null;
   todos: TodoItem[] | null;
+  diary: DiaryEntry[] | null;
 }
 
 /** 読み込んだ記録は今ログインしている人のものとして扱う。中身が何も無いファイルは弾く */
@@ -75,11 +76,13 @@ export const parseBackup = (userId: string, data: unknown): ParsedBackup => {
   const annualEvents = Array.isArray(source.annualEvents) ? normalizeAnnualEvents(source.annualEvents) : null;
   // やること（2026-12-20〜）。古いバックアップでは今のやることを残す
   const todos = Array.isArray(source.todos) ? normalizeTodos(source.todos) : null;
+  // 日記（2026-12-20〜）。古いバックアップでは今の日記を残す
+  const diary = Array.isArray(source.diary) ? source.diary.map(normalizeDiaryEntry).filter(isNotNull) : null;
 
   const totalRecords =
     lifeLog.length + bucketList.length + strategies.length + companions.length +
     experiments.length + legacies.length + counterItems.length + growthLogs.length + familyMembers.length +
-    (favorites?.length ?? 0);
+    (favorites?.length ?? 0) + (diary?.length ?? 0);
 
   // 中身が何も読み取れないファイルで既存データを消してしまわないよう先に弾く
   if (totalRecords === 0 && (typeof profileRaw !== "object" || profileRaw === null)) {
@@ -90,7 +93,7 @@ export const parseBackup = (userId: string, data: unknown): ParsedBackup => {
 
   return {
     profile, lifeLog, bucketList, strategies, companions, experiments, legacies, counterItems, counterLogs,
-    growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents, todos,
+    growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents, todos, diary,
   };
 };
 

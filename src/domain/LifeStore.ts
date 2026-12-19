@@ -13,7 +13,7 @@ import type {
   CounterItem, CounterItemInput, CounterLog,
   GrowthLog, FamilyMember,
   MoodLog, Emotion, TruthField,
-  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem,
+  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem, DiaryEntry,
   ExportedData,
 } from "./models";
 
@@ -107,6 +107,13 @@ export interface LifeStore {
   saveAnnualEvents(events: AnnualEvent[]): Promise<void>;
   /** やること（2026-12-20 追加） */
   getTodos(): Promise<TodoItem[]>;
+  /** 日記（2026-12-20 追加） */
+  getDiary(): Promise<DiaryEntry[]>;
+  /** previousDate：日付を変えたときの前の日付 */
+  saveDiaryEntry(entry: DiaryEntry, previousDate?: string): Promise<void>;
+  deleteDiaryEntry(entry: DiaryEntry): Promise<void>;
+  /** 10年日記の取り込み（同じ id はMYMEで直したもの以外を書きかえる） */
+  importDiary(entries: DiaryEntry[]): Promise<{ added: number; updated: number; kept: number }>;
   saveTodos(todos: TodoItem[]): Promise<void>;
 
   /* ---------------------------------------------------- バックアップ入出力 */

@@ -4,6 +4,7 @@
 // 読み込み時は必ず normalizeXxx() を通して、古い形式で保存されたデータも
 // 現在の形に揃えてから画面へ渡す。保存するのは現在の形の項目だけ。
 
+import { mergeImport } from "../domain/diary";
 import { newId as uuidv4 } from "../utils/id";
 import { db } from "./db";
 import { parseBackup } from "../domain/backup";
@@ -18,14 +19,14 @@ import type {
   CounterItem, CounterItemInput, CounterLog,
   GrowthLog, FamilyMember,
   ExportedData, MoodLog, Emotion, TruthField,
-  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem,
+  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem, DiaryEntry,
 } from "../domain/models";
 import {
   normalizeUserProfile, normalizeLifeLog, normalizeBucketItem, normalizeStrategyItem,
   normalizeMoodLog, normalizeCustomEmotions, normalizeTruthFields,
   normalizeCompanion, normalizeExperiment, normalizeLegacyItem,
   normalizeCounterItem, normalizeCounterLog, normalizeGrowthLog, normalizeFamilyMember,
-  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents, normalizeTodos,
+  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents, normalizeTodos, normalizeDiaryEntry,
 } from "../domain/models";
 
 /** 日付の新しい順。同日なら作成が新しい順。 */
@@ -422,6 +423,25 @@ export class DexieLifeStore implements LifeStore {
     await db.appSettings.put({ id: "annualEvents", value: events });
   }
 
+  async getDiary(): Promise<DiaryEntry[]> {
+    const rows = await db.diary.toArray();
+    return rows.map(normalizeDiaryEntry).filter((e): e is DiaryEntry => e !== null).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  }
+
+  async saveDiaryEntry(entry: DiaryEntry): Promise<void> {
+    await db.diary.put(entry);
+  }
+
+  async deleteDiaryEntry(entry: DiaryEntry): Promise<void> {
+    await db.diary.delete(entry.id);
+  }
+
+  async importDiary(entries: DiaryEntry[]): Promise<{ added: number; updated: number; kept: number }> {
+    const result = mergeImport(await this.getDiary(), entries);
+    await db.diary.bulkPut(result.next);
+    return { added: result.added, updated: result.updated, kept: result.kept };
+  }
+
   async getTodos(): Promise<TodoItem[]> {
     const row = await db.appSettings.get("todos");
     return normalizeTodos(row?.value);
@@ -449,12 +469,13 @@ export class DexieLifeStore implements LifeStore {
         this.getFamilyMembers(),
       ]);
     const [moodLogs, customEmotions, truthFields] = await Promise.all([this.getMoodLogs(), this.getCustomEmotions(), this.getTruthFields()]);
-    const [favorites, favoriteGenres, favoriteInsights, annualEvents, todos] = await Promise.all([
+    const [favorites, favoriteGenres, favoriteInsights, annualEvents, todos, diary] = await Promise.all([
       this.getFavorites(userId),
       this.getFavoriteGenres(),
       this.getFavoriteInsights(),
       this.getAnnualEvents(),
       this.getTodos(),
+      this.getDiary(),
     ]);
 
     return {
@@ -477,13 +498,14 @@ export class DexieLifeStore implements LifeStore {
       favoriteInsights,
       annualEvents,
       todos,
+      diary,
     };
   }
 
   async importData(userId: string, data: unknown): Promise<void> {
     const {
       profile, lifeLog, bucketList, strategies, companions, experiments, legacies, counterItems, counterLogs,
-      growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents, todos,
+      growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents, todos, diary,
     } = parseBackup(userId, data);
 
     await db.transaction(
@@ -491,7 +513,7 @@ export class DexieLifeStore implements LifeStore {
       [
         db.userProfile, db.lifeLogs, db.bucketList, db.strategies, db.companions,
         db.experiments, db.legacies, db.counterItems, db.counterLogs,
-        db.growthLogs, db.familyMembers, db.moodLogs, db.appSettings, db.favorites,
+        db.growthLogs, db.familyMembers, db.moodLogs, db.appSettings, db.favorites, db.diary,
       ],
       async () => {
         await Promise.all([
@@ -523,6 +545,10 @@ export class DexieLifeStore implements LifeStore {
         if (favoriteInsights) await db.appSettings.put({ id: "favoriteInsights", value: favoriteInsights });
         if (annualEvents) await db.appSettings.put({ id: "annualEvents", value: annualEvents });
         if (todos) await db.appSettings.put({ id: "todos", value: todos });
+        if (diary) {
+          await db.diary.clear();
+          if (diary.length) await db.diary.bulkPut(diary);
+        }
       },
     );
   }

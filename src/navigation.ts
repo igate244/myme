@@ -2,7 +2,7 @@
 //
 // 開く前に setNewIntent("truth") などをしておくと、開いた画面が最初の表示で takeNewIntent("truth") を読んで
 // 追加のシートを開く。1回読んだら消える。
-export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo";
+export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary";
 
 let pending: NewIntent | null = null;
 

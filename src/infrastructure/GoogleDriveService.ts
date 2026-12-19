@@ -18,6 +18,8 @@ import { GOOGLE_CLIENT_ID } from "../config";
 const CLIENT_ID: string | undefined = GOOGLE_CLIENT_ID;
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const FOLDER_NAME = "MYME_Backup";
+/** 日記の写真の置き場所（2026-12-20〜）。MYMEが作ったフォルダだけ触れる許可なので、MYMEが自分で作る */
+export const PHOTO_FOLDER_NAME = "MYME 日記写真";
 const TOKEN_STORAGE_KEY = "myme.driveToken";
 const DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files";
 const DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
@@ -92,6 +94,8 @@ export class GoogleDriveService {
   private tokenClient: TokenClient | null = null;
   private token: StoredToken | null = readStoredToken();
   private folderId: string | null = null;
+  private photoFolderId: string | null = null;
+  private photoCache = new Map<string, string>();
   private ready = false;
   private initPromise: Promise<void> | null = null;
   private pending: { resolve: () => void; reject: (error: Error) => void } | null = null;
@@ -230,6 +234,7 @@ export class GoogleDriveService {
       window.google.accounts.oauth2.revoke(token.accessToken);
     }
     this.folderId = null;
+    this.photoFolderId = null;
     this.setToken(null);
   }
 
@@ -291,6 +296,58 @@ export class GoogleDriveService {
 
     this.folderId = created.id;
     return created.id;
+  }
+
+  /* ------------------------------------------------------------ 日記の写真 */
+
+  private async getPhotoFolderId(): Promise<string> {
+    if (this.photoFolderId) return this.photoFolderId;
+    const query = ["mimeType='application/vnd.google-apps.folder'", `name='${PHOTO_FOLDER_NAME}'`, "trashed=false"].join(" and ");
+    const res = await this.authorizedFetch(`${DRIVE_FILES_URL}?q=${encodeURIComponent(query)}&fields=${encodeURIComponent("files(id)")}&spaces=drive`);
+    const found = ((await res.json()) as { files?: Array<{ id?: string }> }).files?.[0]?.id;
+    if (found) {
+      this.photoFolderId = found;
+      return found;
+    }
+    const created = await this.authorizedFetch(`${DRIVE_FILES_URL}?fields=id`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: PHOTO_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }),
+    });
+    const id = ((await created.json()) as { id?: string }).id;
+    if (!id) throw new Error("写真のフォルダを作れませんでした");
+    this.photoFolderId = id;
+    return id;
+  }
+
+  /** 写真を1枚ドライブに置いて、その id を返す */
+  async uploadPhoto(blob: Blob, fileName: string): Promise<string> {
+    const folderId = await this.getPhotoFolderId();
+    const boundary = `myme-${Date.now().toString(36)}`;
+    const metadata = { name: fileName, mimeType: blob.type || "image/jpeg", parents: [folderId] };
+    const body = new Blob([
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${metadata.mimeType}\r\n\r\n`,
+      blob,
+      `\r\n--${boundary}--`,
+    ]);
+    const res = await this.authorizedFetch(`${DRIVE_UPLOAD_URL}?uploadType=multipart&fields=id`, {
+      method: "POST",
+      headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+      body,
+    });
+    const id = ((await res.json()) as { id?: string }).id;
+    if (!id) throw new Error("写真を置けませんでした");
+    return id;
+  }
+
+  /** 写真を読んで、画面に出せるアドレス（blob:）を返す。1回読んだものは覚えておく */
+  async photoUrl(fileId: string): Promise<string> {
+    const cached = this.photoCache.get(fileId);
+    if (cached) return cached;
+    const res = await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(fileId)}?alt=media`);
+    const url = URL.createObjectURL(await res.blob());
+    this.photoCache.set(fileId, url);
+    return url;
   }
 
   async uploadBackup(fileName: string, content: string): Promise<void> {

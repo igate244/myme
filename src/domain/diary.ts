@@ -1,0 +1,112 @@
+// src/domain/diary.ts — 日記（10年日記の書き出しの読み取り・並べ方）。テスト済みの純粋関数
+//
+// 10年日記の書き出し（テキスト）の形：
+//   1件ごとに「=====…」の行で区切り。1行目「YYYY/MM/DD 令和N年 」、
+//   2行目に「県 市  13℃」（場所と気温）があることがあり、その次に「#人生 #旅行」のようなタグだけの行があることがある。残りが本文。
+// 写真・書いた時刻・天気のマークは書き出しに入っていない。
+import type { DiaryEntry } from "./models";
+
+const SEP = /\r?\n=+\r?\n/;
+const HEAD = /^(\d{4})\/(\d{2})\/(\d{2})\b/;
+const PLACE = /^(.*?)\s*(-?\d+(?:\.\d+)?)℃\s*$/;
+const TAGS = /^(\s*#\S+)+\s*$/;
+/** 気温のない場所だけの行（「宮崎県 日向市」） */
+const PLACE_ONLY = /^\S{2,5}[都道府県]\s+\S{1,8}[市区町村郡]\s*$/;
+
+/** 書き出しを読む。id は「10n-日付-その日の何件目」なので、何回取り込んでも同じ日記は同じ id になる */
+export const parseTenNikki = (text: string, now = Date.now()): DiaryEntry[] => {
+  const blocks = text.replace(/^\uFEFF/, "").split(SEP);
+  const perDay = new Map<string, number>();
+  const out: DiaryEntry[] = [];
+  // 書き出しは新しい順。同じ日に2件あるときの順番を保つため、古い順に読む
+  for (const raw of [...blocks].reverse()) {
+    const lines = raw.replace(/^\s*\n/, "").split(/\r?\n/);
+    const m = HEAD.exec(lines[0] ?? "");
+    if (!m) continue;
+    const date = `${m[1]}-${m[2]}-${m[3]}`;
+    let i = 1;
+    const skipBlank = (): void => {
+      while (i < lines.length && lines[i].trim() === "") i += 1;
+    };
+    skipBlank();
+    let place: string | undefined;
+    let temp: number | undefined;
+    let tags: string[] = [];
+    const pm = lines[i] !== undefined ? PLACE.exec(lines[i]) : null;
+    if (pm && lines[i].length <= 60) {
+      const p = pm[1].replace(/\bnull\b/g, "").replace(/\s+/g, " ").trim();
+      if (p) place = p;
+      temp = Number(pm[2]);
+      i += 1;
+      skipBlank();
+    } else if (lines[i] !== undefined && PLACE_ONLY.test(lines[i])) {
+      place = lines[i].replace(/\s+/g, " ").trim();
+      i += 1;
+      skipBlank();
+    }
+    if (lines[i] !== undefined && TAGS.test(lines[i])) {
+      tags = [...new Set(lines[i].trim().split(/\s+/).map((t) => t.replace(/^#/, "")).filter(Boolean))];
+      i += 1;
+    }
+    const body = lines.slice(i).join("\n").replace(/\s+$/, "");
+    const n = perDay.get(date) ?? 0;
+    perDay.set(date, n + 1);
+    const e: DiaryEntry = { id: `10n-${date}-${n}`, date, text: body, tags, source: "10nikki", createdAt: now, updatedAt: now };
+    if (place) e.place = place;
+    if (temp !== undefined && Number.isFinite(temp)) e.temp = temp;
+    out.push(e);
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+};
+
+/** 取り込み：同じ id があってもMYMEで直したものは残す。写真は今のを残す */
+export const mergeImport = (current: DiaryEntry[], incoming: DiaryEntry[]): { next: DiaryEntry[]; added: number; updated: number; kept: number } => {
+  const map = new Map(current.map((e) => [e.id, e]));
+  let added = 0;
+  let updated = 0;
+  let kept = 0;
+  for (const e of incoming) {
+    const old = map.get(e.id);
+    if (!old) {
+      map.set(e.id, e);
+      added += 1;
+    } else if (old.edited) {
+      kept += 1;
+    } else if (old.text !== e.text || old.tags.join() !== e.tags.join() || old.place !== e.place || old.temp !== e.temp) {
+      const merged: DiaryEntry = { ...e, createdAt: old.createdAt, updatedAt: e.updatedAt };
+      if (old.photos) merged.photos = old.photos;
+      map.set(e.id, merged);
+      updated += 1;
+    }
+  }
+  return { next: [...map.values()], added, updated, kept };
+};
+
+/** 月ごとにまとめる（クラウドの置き方） */
+export const byMonth = (entries: DiaryEntry[]): Map<string, DiaryEntry[]> => {
+  const map = new Map<string, DiaryEntry[]>();
+  for (const e of entries) {
+    const k = e.date.slice(0, 7);
+    map.set(k, [...(map.get(k) ?? []), e]);
+  }
+  return map;
+};
+
+/** 同じ月日の日記（新しい年から）。10年日記の「10年」 */
+export const sameDay = (entries: DiaryEntry[], date: string): DiaryEntry[] =>
+  entries.filter((e) => e.date.slice(5) === date.slice(5)).sort((a, b) => b.date.localeCompare(a.date) || a.createdAt - b.createdAt);
+
+/** 言葉とタグで探す（言葉はスペース区切りで全部ふくむもの） */
+export const searchDiary = (entries: DiaryEntry[], words: string, tag: string | null): DiaryEntry[] => {
+  const ws = words.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return entries
+    .filter((e) => (!tag || e.tags.includes(tag)) && ws.every((w) => e.text.toLowerCase().includes(w) || (e.place ?? "").toLowerCase().includes(w)))
+    .sort((a, b) => b.date.localeCompare(a.date));
+};
+
+/** 使われているタグ（多い順） */
+export const tagCounts = (entries: DiaryEntry[]): Array<{ tag: string; count: number }> => {
+  const m = new Map<string, number>();
+  for (const e of entries) for (const t of e.tags) m.set(t, (m.get(t) ?? 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag, count]) => ({ tag, count }));
+};

@@ -10,6 +10,7 @@ test("アドレスと画面：新しい形・古い形・知らない形", () =>
   assert.deepEqual(parseRoute("#/growth"), { view: "timeline" });
   assert.deepEqual(parseRoute("#/kiroku"), { view: "timeline" });
   assert.deepEqual(parseRoute("#/timeline"), { view: "timeline" });
+  assert.deepEqual(parseRoute("#/hibi"), { view: "hibi" });
   assert.deepEqual(parseRoute("#/todo"), { view: "home" });
   assert.deepEqual(parseRoute(""), { view: "home" });
   assert.deepEqual(parseRoute("#/nope"), { view: "home" });

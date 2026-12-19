@@ -1,0 +1,43 @@
+// src/components/hibi/SearchSheet.tsx — 日記を言葉とタグで探す
+import React, { useMemo, useState } from "react";
+import { searchDiary, tagCounts } from "../../domain/diary";
+import type { DiaryEntry } from "../../domain/models";
+import { BG_COLOR, LINE, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, inputStyle, chipStyle, secondaryButtonStyle } from "../uiStyles";
+
+const SearchSheet: React.FC<{ entries: DiaryEntry[]; onPick: (e: DiaryEntry) => void; onClose: () => void }> = ({ entries, onPick, onClose }) => {
+  const [words, setWords] = useState("");
+  const [tag, setTag] = useState<string | null>(null);
+  const tags = useMemo(() => tagCounts(entries), [entries]);
+  const results = useMemo(() => (words.trim() || tag ? searchDiary(entries, words, tag) : []), [entries, words, tag]);
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: BG_COLOR, display: "flex", flexDirection: "column" }}>
+      <div style={{ padding: "calc(10px + env(safe-area-inset-top)) 14px 12px", borderBottom: `1px solid ${LINE}`, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", gap: 8 }}>
+          <input value={words} onChange={(e) => setWords(e.target.value)} placeholder="言葉で探す（スペースで区切ると全部ふくむもの）" autoFocus type="search" style={{ ...inputStyle, flex: 1 }} />
+          <button type="button" onClick={onClose} style={{ ...secondaryButtonStyle, border: "none" }}>閉じる</button>
+        </div>
+        {tags.length > 0 && (
+          <div style={{ display: "flex", gap: 6, overflowX: "auto" }}>
+            {tags.map((t) => (
+              <button key={t.tag} type="button" onClick={() => setTag(tag === t.tag ? null : t.tag)} style={chipStyle(tag === t.tag)}>
+                #{t.tag} {t.count}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: "12px 14px 24px", maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+        {(words.trim() || tag) && <p style={{ fontSize: "0.78rem", color: TEXT_MUTED, margin: "0 0 10px" }}>{results.length}件</p>}
+        {results.slice(0, 200).map((e) => (
+          <button key={e.id} type="button" onClick={() => onPick(e)} style={{ display: "block", width: "100%", textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "10px 12px", marginBottom: 8, color: TEXT_MAIN }}>
+            <span style={{ fontSize: "0.75rem", color: ACCENT, fontWeight: 700 }}>{e.date.replaceAll("-", "/")}</span>
+            <span style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: "0.9rem", color: TEXT_SUB, lineHeight: 1.6, marginTop: 2 }}>{e.text}</span>
+          </button>
+        ))}
+        {results.length > 200 && <p style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>多いので新しい200件だけ出してる。言葉を足して絞ってね。</p>}
+      </div>
+    </div>
+  );
+};
+
+export default SearchSheet;

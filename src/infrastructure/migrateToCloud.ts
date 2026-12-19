@@ -25,6 +25,7 @@ const LABELS: Record<CloudCollection, string> = {
   familyMembers: "子ども（家族）",
   moodLogs: "気持ちの記録",
   favorites: "好きなもの",
+  diaryMonths: "日記（月ごと）",
 };
 
 /** 端末内の記録を全部読む（書き出しファイルにもこれを使う） */
@@ -55,6 +56,7 @@ export const copyToCloud = async (uid: string, data: ExportedData): Promise<{ ro
     familyMembers: parsed.familyMembers.length,
     moodLogs: parsed.moodLogs.length,
     favorites: parsed.favorites?.length ?? 0,
+    diaryMonths: parsed.diary ? new Set(parsed.diary.map((e) => e.date.slice(0, 7))).size : 0,
   };
   const rows: CountRow[] = CLOUD_COLLECTIONS.map(([name]) => ({ label: LABELS[name], local: expected[name], cloud: counts[name] }));
 

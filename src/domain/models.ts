@@ -852,6 +852,51 @@ export const normalizeTodos = (raw: unknown): TodoItem[] =>
     })
     .filter((t): t is TodoItem => t !== null);
 
+/** 日記（2026-12-20 追加。10年日記から取り込んだものと、MYMEで書いたもの）。クラウドでは月ごとに1文書にまとめて置く */
+export interface DiaryEntry {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  text: string;
+  tags: string[];
+  /** 場所（10年日記の「県 市」） */
+  place?: string;
+  /** 気温（℃） */
+  temp?: number;
+  /** Google ドライブの写真の id */
+  photos?: string[];
+  /** どこで書いたか */
+  source: "10nikki" | "myme";
+  /** MYMEで直した（10年日記の取り込み直しで上書きしない） */
+  edited?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export const normalizeDiaryEntry = (raw: unknown): DiaryEntry | null => {
+  const r = asRaw(raw);
+  const id = str(r.id);
+  const date = str(r.date);
+  if (!id || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const e: DiaryEntry = {
+    id,
+    date,
+    text: typeof r.text === "string" ? r.text : "",
+    tags: strArray(r.tags),
+    source: r.source === "10nikki" ? "10nikki" : "myme",
+    createdAt: toEpoch(r.createdAt, 0),
+    updatedAt: toEpoch(r.updatedAt, 0),
+  };
+  const place = str(r.place);
+  if (place) e.place = place;
+  const temp = typeof r.temp === "number" ? r.temp : Number.NaN;
+  if (Number.isFinite(temp)) e.temp = temp;
+  const photos = strArray(r.photos);
+  if (photos.length > 0) e.photos = photos;
+  if (r.edited === true) e.edited = true;
+  return e;
+};
+
 export const normalizeAnnualEvents = (raw: unknown): AnnualEvent[] =>
   rawArray(raw)
     .map((row) => {
@@ -990,6 +1035,7 @@ export interface ExportedData {
   /** 2026-12-19 に追加。毎年くる日 */
   annualEvents?: AnnualEvent[];
   todos?: TodoItem[];
+  diary?: DiaryEntry[];
 }
 
 /** バックアップ JSON から配列を安全に取り出す */

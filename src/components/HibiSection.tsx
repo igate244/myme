@@ -1,0 +1,312 @@
+// src/components/HibiSection.tsx — 日々（日記＋からだ）。2026-12-20 追加
+//
+// 毎日の日記を10年日記から引っ越せるようにした場所。からだ（睡眠・歩数）もこの日の分を一緒に出す。
+//   * 上で日付を動かす（押すとカレンダー）。その日の日記 → その日のからだ → 同じ日の過去の日記（10年日記の「10年」）
+//   * 右下の「＋」で今日の日記を書く。写真は Google ドライブの「MYME 日記写真」に置く
+//   * 下の「10年日記から取り込む」で書き出しファイルを読み込む（何度でも。二重にはならない）
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
+import { parseTenNikki, sameDay, tagCounts } from "../domain/diary";
+import type { BodyDay } from "../domain/body";
+import type { DiaryEntry } from "../domain/models";
+import { fetchBodyDays, loadCachedBodyDays } from "../infrastructure/bodyRemote";
+import { useBackClose } from "../hooks/useBackClose";
+import { takeNewIntent, type OpenFn } from "../navigation";
+import { addDays } from "../domain/todos";
+import { todayString } from "./strategy/common";
+import { useDiary } from "./hibi/useDiary";
+import DiaryEditor from "./hibi/DiaryEditor";
+import DiaryPhoto from "./hibi/DiaryPhoto";
+import CalendarSheet from "./hibi/CalendarSheet";
+import SearchSheet from "./hibi/SearchSheet";
+import {
+  outerStyle,
+  scrollAreaStyle,
+  contentMaxWidth,
+  fixedHeaderStyle,
+  pageTitleStyle,
+  cardLabelStyle,
+  secondaryButtonStyle,
+  errorTextStyle,
+  SURFACE,
+  LINE,
+  LINE_2,
+  TEXT_MAIN,
+  TEXT_SUB,
+  TEXT_MUTED,
+  ACCENT,
+  DANGER_COLOR,
+  NAV_HEIGHT,
+  SECTION_COLORS,
+} from "./uiStyles";
+
+const WEEK = "日月火水木金土";
+const wd = (date: string): string => WEEK[new Date(`${date}T00:00:00`).getDay()];
+const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
+const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "pre-wrap" };
+
+type Editing = { entry: DiaryEntry | null; date: string } | null;
+
+const EntryBody: React.FC<{ e: DiaryEntry; onOpen: () => void; onPhoto: (url: string) => void; big?: boolean }> = ({ e, onOpen, onPhoto, big }) => (
+  <div>
+    <button type="button" onClick={onOpen} style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: 0, color: TEXT_MAIN }}>
+      {e.text ? (
+        <span style={{ display: "block", fontSize: big ? "1rem" : "0.93rem", lineHeight: 1.85, ...wrap }}>{e.text}</span>
+      ) : (
+        <span style={{ color: TEXT_MUTED, fontSize: "0.85rem" }}>（文章なし）</span>
+      )}
+    </button>
+    {e.photos && e.photos.length > 0 && (
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+        {e.photos.map((p) => (
+          <DiaryPhoto key={p} fileId={p} size={big ? 110 : 84} onOpen={onPhoto} />
+        ))}
+      </div>
+    )}
+    {(e.tags.length > 0 || e.place) && (
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 10, fontSize: "0.72rem", color: TEXT_MUTED }}>
+        {e.tags.map((t) => (
+          <span key={t} style={{ border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "0 8px" }}>#{t}</span>
+        ))}
+        {e.place && <span>📍 {e.place}{e.temp !== undefined ? `  ${e.temp}℃` : ""}</span>}
+      </div>
+    )}
+  </div>
+);
+
+const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
+  const { user } = useAuth();
+  const diary = useDiary();
+  const today = todayString();
+  const [date, setDate] = useState(today);
+  const [editing, setEditing] = useState<Editing>(() => (takeNewIntent("diary") ? { entry: null, date: todayString() } : null));
+  const [calendar, setCalendar] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
+  const [importing, setImporting] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  useBackClose(editing !== null, () => setEditing(null));
+  useBackClose(calendar, () => setCalendar(false));
+  useBackClose(searching, () => setSearching(false));
+  useBackClose(photo !== null, () => setPhoto(null));
+
+  useEffect(() => {
+    if (!user) return;
+    fetchBodyDays(user.uid).then(setBody, (e: unknown) => console.error(e));
+  }, [user]);
+
+  const todays = useMemo(() => diary.entries.filter((e) => e.date === date).sort((a, b) => a.createdAt - b.createdAt), [diary.entries, date]);
+  const past = useMemo(() => sameDay(diary.entries, date).filter((e) => e.date !== date), [diary.entries, date]);
+  const written = useMemo(() => new Set(diary.entries.map((e) => e.date)), [diary.entries]);
+  const allTags = useMemo(() => tagCounts(diary.entries).map((t) => t.tag), [diary.entries]);
+  const bd = body.find((b) => b.date === date);
+  const first = diary.entries.length > 0 ? diary.entries[diary.entries.length - 1].date.slice(0, 4) : null;
+  const d = new Date(`${date}T00:00:00`);
+
+  const runImport = async (file: File): Promise<void> => {
+    try {
+      const list = parseTenNikki(await file.text());
+      if (list.length === 0) {
+        window.alert("このファイルからは日記が読み取れなかった。10年日記の書き出し（テキスト）を選んでね");
+        return;
+      }
+      const span = `${list[list.length - 1].date.replaceAll("-", "/")}〜${list[0].date.replaceAll("-", "/")}`;
+      if (!window.confirm(`${list.length}件の日記（${span}）を取り込む？\n同じ日記は二重にならない。MYMEで直した日記はそのまま残すよ。`)) return;
+      setImporting("取り込み中…");
+      const r = await diary.importAll(list);
+      setImporting(`取り込んだ：新しく ${r.added}件・書きかえ ${r.updated}件・MYMEで直したので残した ${r.kept}件`);
+    } catch (e) {
+      console.error(e);
+      setImporting("取り込みに失敗しました。電波のあるところで、もう一度試してね");
+    }
+  };
+
+  const nav: React.CSSProperties = { background: "transparent", border: "none", color: TEXT_SUB, fontSize: "1.4rem", padding: "4px 14px" };
+
+  return (
+    <div style={outerStyle}>
+      <div style={fixedHeaderStyle}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+            <h1 style={pageTitleStyle}>日々</h1>
+            {diary.entries.length > 0 && (
+              <span style={{ fontSize: "0.75rem", color: TEXT_MUTED }}>
+                日記 {diary.entries.length.toLocaleString()}件{first ? `・${first}年から` : ""}
+              </span>
+            )}
+            <button type="button" onClick={() => setSearching(true)} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "6px 12px", fontSize: "0.8rem" }}>
+              探す
+            </button>
+          </div>
+          <div style={{ display: "flex", alignItems: "center" }}>
+            <button type="button" onClick={() => setDate(addDays(date, -1))} style={nav} aria-label="前の日">‹</button>
+            <button type="button" onClick={() => setCalendar(true)} style={{ flex: 1, background: "transparent", border: "none", color: TEXT_MAIN, padding: "4px 0" }}>
+              <span style={{ fontSize: "1.25rem", fontWeight: 800 }}>{d.getMonth() + 1}月{d.getDate()}日</span>
+              <span style={{ fontSize: "0.85rem", color: wd(date) === "日" ? DANGER_COLOR : TEXT_SUB, marginLeft: 6 }}>（{wd(date)}）</span>
+              {date.slice(0, 4) !== today.slice(0, 4) && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED, marginLeft: 6 }}>{date.slice(0, 4)}年</span>}
+            </button>
+            <button type="button" onClick={() => setDate(addDays(date, 1))} style={nav} aria-label="次の日">›</button>
+          </div>
+          {date !== today && (
+            <button type="button" onClick={() => setDate(today)} style={{ alignSelf: "center", background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, color: ACCENT, fontSize: "0.75rem", padding: "3px 12px", marginTop: -4 }}>
+              今日へ
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div style={scrollAreaStyle}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 90, minWidth: 0 }}>
+          {diary.error && <p style={errorTextStyle}>{diary.error}</p>}
+
+          {!diary.loaded ? (
+            <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
+          ) : todays.length > 0 ? (
+            todays.map((e) => (
+              <section key={e.id} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 16, padding: "16px 16px 14px", marginBottom: 12 }}>
+                <EntryBody e={e} big onOpen={() => setEditing({ entry: e, date: e.date })} onPhoto={setPhoto} />
+              </section>
+            ))
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditing({ entry: null, date })}
+              style={{ width: "100%", padding: "28px 16px", marginBottom: 12, borderRadius: 16, border: `1px dashed ${LINE_2}`, background: "transparent", color: TEXT_SUB, fontSize: "0.95rem" }}
+            >
+              ✎ {date === today ? "今日の日記を書く" : "この日の日記を書く"}
+            </button>
+          )}
+
+          {bd && (bd.sleepMin !== null || bd.steps !== null) && (
+            <button
+              type="button"
+              onClick={() => onOpen("body")}
+              style={{ width: "100%", textAlign: "left", display: "flex", gap: 18, alignItems: "center", background: "transparent", border: `1px solid ${LINE}`, borderRadius: 14, padding: "10px 14px", marginBottom: 18, color: TEXT_MAIN }}
+            >
+              <span style={{ ...cardLabelStyle, marginBottom: 0, color: SECTION_COLORS.body }}>からだ</span>
+              {bd.sleepMin !== null && (
+                <span style={{ fontSize: "0.85rem" }}>
+                  <span style={{ color: TEXT_MUTED, fontSize: "0.72rem" }}>睡眠 </span>
+                  {hm(bd.sleepMin)}
+                </span>
+              )}
+              {bd.steps !== null && (
+                <span style={{ fontSize: "0.85rem" }}>
+                  <span style={{ color: TEXT_MUTED, fontSize: "0.72rem" }}>歩数 </span>
+                  {bd.steps.toLocaleString()}
+                </span>
+              )}
+              <span style={{ marginLeft: "auto", color: TEXT_MUTED }}>›</span>
+            </button>
+          )}
+
+          {past.length > 0 && (
+            <section>
+              <span style={{ ...cardLabelStyle, fontSize: "0.78rem" }}>この日の過去</span>
+              {past.map((e) => {
+                const ago = Number(date.slice(0, 4)) - Number(e.date.slice(0, 4));
+                return (
+                  <div key={e.id} style={{ borderLeft: `2px solid ${LINE_2}`, paddingLeft: 14, marginBottom: 18 }}>
+                    <div style={{ display: "flex", gap: 8, alignItems: "baseline", marginBottom: 4 }}>
+                      <span style={{ fontWeight: 800, color: TEXT_MAIN }}>{e.date.slice(0, 4)}年</span>
+                      <span style={{ fontSize: "0.75rem", color: wd(e.date) === "日" ? DANGER_COLOR : TEXT_MUTED }}>{wd(e.date)}曜日</span>
+                      <span style={{ fontSize: "0.72rem", color: ACCENT }}>{ago > 0 ? `${ago}年前` : `${-ago}年後`}</span>
+                    </div>
+                    <EntryBody e={e} onOpen={() => setEditing({ entry: e, date: e.date })} onPhoto={setPhoto} />
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
+          <div style={{ marginTop: 32, paddingTop: 16, borderTop: `1px solid ${LINE}`, display: "flex", flexDirection: "column", gap: 8 }}>
+            <button type="button" onClick={() => onOpen("body")} style={{ ...secondaryButtonStyle, width: "100%" }}>
+              からだをくわしく見る
+            </button>
+            <button type="button" onClick={() => fileRef.current?.click()} style={{ ...secondaryButtonStyle, width: "100%" }}>
+              10年日記から取り込む
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".txt,text/plain"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void runImport(f);
+              }}
+            />
+            {importing && <p style={{ margin: 0, fontSize: "0.82rem", color: TEXT_SUB, textAlign: "center" }}>{importing}</p>}
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        aria-label="日記を書く"
+        onClick={() => setEditing({ entry: todays[0] && date === today ? todays[0] : null, date })}
+        style={{
+          position: "fixed",
+          right: 18,
+          bottom: `calc(${NAV_HEIGHT + 18}px + env(safe-area-inset-bottom))`,
+          width: 58,
+          height: 58,
+          borderRadius: 999,
+          border: "none",
+          background: ACCENT,
+          color: "#1a160f",
+          fontSize: "1.4rem",
+          boxShadow: "0 6px 18px rgba(0,0,0,0.5)",
+          zIndex: 150,
+        }}
+      >
+        ✎
+      </button>
+
+      {editing && (
+        <DiaryEditor
+          entry={editing.entry}
+          date={editing.date}
+          allTags={allTags}
+          onSave={async (e, prev) => {
+            await diary.save(e, prev);
+            setDate(e.date);
+          }}
+          onDelete={editing.entry ? () => diary.remove(editing.entry!) : undefined}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {calendar && (
+        <CalendarSheet
+          date={date}
+          today={today}
+          written={written}
+          onPick={(p) => {
+            setDate(p);
+            setCalendar(false);
+          }}
+          onClose={() => setCalendar(false)}
+        />
+      )}
+      {searching && (
+        <SearchSheet
+          entries={diary.entries}
+          onPick={(e) => {
+            setDate(e.date);
+            setSearching(false);
+          }}
+          onClose={() => setSearching(false)}
+        />
+      )}
+      {photo && (
+        <div onClick={() => setPhoto(null)} style={{ position: "fixed", inset: 0, zIndex: 1100, background: "rgba(0,0,0,0.92)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <img src={photo} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default HibiSection;

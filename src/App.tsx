@@ -13,6 +13,7 @@ import KirokuSection from "./components/KirokuSection";
 import JibunSection from "./components/JibunSection";
 import KorekaraSection from "./components/KorekaraSection";
 import TodoSection from "./components/TodoSection";
+import HibiSection from "./components/HibiSection";
 import BottomNav, { type NavKey } from "./components/BottomNav";
 import SettingsSection from "./components/SettingsSection";
 import { HubContext } from "./components/HubContext";
@@ -196,7 +197,7 @@ const AppContent: React.FC = () => {
         return;
       }
       const now = routeRef.current;
-      if (!tab && view !== "settings") {
+      if (!tab && view !== "settings" && view !== "body") {
         goNav(view as NavKey);
         return;
       }
@@ -214,7 +215,7 @@ const AppContent: React.FC = () => {
 
   /** 親のページ（じぶん・これから）へ戻る */
   const backTo = useCallback(
-    (view: "jibun" | "korekara") => {
+    (view: "jibun" | "korekara" | "hibi") => {
       if ((window.history.state as { mymeNav?: boolean } | null)?.mymeNav) window.history.back();
       else {
         window.history.replaceState(window.history.state, "", routeToHash({ view }));
@@ -248,9 +249,16 @@ const AppContent: React.FC = () => {
       body = parent === "jibun" ? <JibunSection onOpen={open} /> : <KorekaraSection onOpen={open} />;
       nav = parent;
     }
+  } else if (route.view === "hibi") {
+    body = <HibiSection onOpen={open} />;
+    nav = "hibi";
   } else if (route.view === "body") {
-    body = <BodySection onBack={goHome} />;
-    nav = "body";
+    // からだは日々の中から開く（戻るで日々へ）
+    body = (
+      <HubContext.Provider value={{ backLabel: "日々" }}>
+        <BodySection onBack={() => backTo("hibi")} />
+      </HubContext.Provider>
+    );
   } else {
     body = <SettingsSection onBack={goHome} />;
   }

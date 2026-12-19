@@ -7,6 +7,7 @@
 // 読み込みは端末内 DB と同じく normalizeXxx() を通す。
 // 書き込みは端末の控えにすぐ入るので、電波が無いときは届くのを待たずに先へ進む（つながったら送られる）。
 
+import { byMonth, mergeImport } from "../domain/diary";
 import { newId as uuidv4 } from "../utils/id";
 import { loadAuth, loadFirestore } from "./firebaseClient";
 import { parseBackup, type ParsedBackup } from "../domain/backup";
@@ -21,14 +22,14 @@ import type {
   CounterItem, CounterItemInput, CounterLog,
   GrowthLog, FamilyMember,
   ExportedData, MoodLog, Emotion, TruthField,
-  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem,
+  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent, TodoItem, DiaryEntry,
 } from "../domain/models";
 import {
   normalizeUserProfile, normalizeLifeLog, normalizeBucketItem, normalizeStrategyItem,
   normalizeMoodLog, normalizeCustomEmotions, normalizeTruthFields,
   normalizeCompanion, normalizeExperiment, normalizeLegacyItem,
   normalizeCounterItem, normalizeCounterLog, normalizeGrowthLog, normalizeFamilyMember,
-  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents, normalizeTodos,
+  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents, normalizeTodos, normalizeDiaryEntry,
 } from "../domain/models";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -47,6 +48,8 @@ export const CLOUD_COLLECTIONS = [
   ["familyMembers", "familyMembers"],
   ["moodLogs", "moodLogs"],
   ["favorites", "favorites"],
+  /** 日記は月ごとに1文書（{ entries: DiaryEntry[] }、id は YYYY-MM）。読み込みの回数を少なくするため */
+  ["diaryMonths", "diary"],
 ] as const;
 
 export type CloudCollection = (typeof CLOUD_COLLECTIONS)[number][0];
@@ -456,6 +459,61 @@ export class FirestoreLifeStore implements LifeStore {
     await this.putSetting("annualEvents", events);
   }
 
+  /* ------------------------------------------------------------ 日記（月ごと） */
+
+  async getDiary(): Promise<DiaryEntry[]> {
+    const months = await this.rows("diaryMonths");
+    const list: DiaryEntry[] = [];
+    for (const m of months) {
+      const entries = (m as { entries?: unknown }).entries;
+      if (Array.isArray(entries)) for (const e of entries) {
+        const n = normalizeDiaryEntry(e);
+        if (n) list.push(n);
+      }
+    }
+    return list.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  }
+
+  /** その月の文書を読んで1件だけ差し替える（電波が無くても書けるよう、まとめ書きの仕組みは使わない） */
+  private async changeMonth(month: string, change: (list: DiaryEntry[]) => DiaryEntry[]): Promise<void> {
+    const { db, mod, uid } = await this.ctx();
+    const ref = mod.doc(db, "users", uid, "diaryMonths", month);
+    const snap = await mod.getDoc(ref);
+    const raw = snap.exists() ? snap.data()?.entries : [];
+    const list = (Array.isArray(raw) ? raw : []).map(normalizeDiaryEntry).filter(isNotNull);
+    const next = change(list);
+    await settle(next.length === 0 ? mod.deleteDoc(ref) : mod.setDoc(ref, { entries: next }));
+  }
+
+  async saveDiaryEntry(entry: DiaryEntry, previousDate?: string): Promise<void> {
+    // 日付を別の月に変えたときは前の月からも消す
+    if (previousDate && previousDate.slice(0, 7) !== entry.date.slice(0, 7)) {
+      await this.changeMonth(previousDate.slice(0, 7), (list) => list.filter((e) => e.id !== entry.id));
+    }
+    await this.changeMonth(entry.date.slice(0, 7), (list) => [...list.filter((e) => e.id !== entry.id), entry]);
+  }
+
+  async deleteDiaryEntry(entry: DiaryEntry): Promise<void> {
+    await this.changeMonth(entry.date.slice(0, 7), (list) => list.filter((e) => e.id !== entry.id));
+  }
+
+  async importDiary(entries: DiaryEntry[]): Promise<{ added: number; updated: number; kept: number }> {
+    const current = await this.getDiary();
+    const result = mergeImport(current, entries);
+    const touched = new Set(entries.map((e) => e.date.slice(0, 7)));
+    const months = byMonth(result.next);
+    const { db, mod, uid } = await this.ctx();
+    const list = [...touched];
+    for (let i = 0; i < list.length; i += 300) {
+      const batch = mod.writeBatch(db);
+      for (const month of list.slice(i, i + 300)) {
+        batch.set(mod.doc(db, "users", uid, "diaryMonths", month), { entries: months.get(month) ?? [] });
+      }
+      await batch.commit();
+    }
+    return { added: result.added, updated: result.updated, kept: result.kept };
+  }
+
   async getTodos(): Promise<TodoItem[]> {
     return normalizeTodos(await this.getSetting("todos"));
   }
@@ -481,7 +539,7 @@ export class FirestoreLifeStore implements LifeStore {
         this.getGrowthLogs(),
         this.getFamilyMembers(),
       ]);
-    const [moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents, todos] = await Promise.all([
+    const [moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents, todos, diary] = await Promise.all([
       this.getMoodLogs(),
       this.getCustomEmotions(),
       this.getTruthFields(),
@@ -490,6 +548,7 @@ export class FirestoreLifeStore implements LifeStore {
       this.getFavoriteInsights(),
       this.getAnnualEvents(),
       this.getTodos(),
+      this.getDiary(),
     ]);
     return {
       profile,
@@ -511,6 +570,7 @@ export class FirestoreLifeStore implements LifeStore {
       favoriteInsights,
       annualEvents,
       todos,
+      diary,
     };
   }
 
@@ -524,7 +584,7 @@ export class FirestoreLifeStore implements LifeStore {
     const ops: Array<(batch: any) => void> = [];
 
     // 今ある分を消す（バックアップに入っていない設定・好きなものは残す）
-    const keepWhenMissing: Partial<Record<CloudCollection, boolean>> = { favorites: parsed.favorites === null };
+    const keepWhenMissing: Partial<Record<CloudCollection, boolean>> = { favorites: parsed.favorites === null, diaryMonths: parsed.diary === null };
     for (const [name] of CLOUD_COLLECTIONS) {
       if (keepWhenMissing[name]) continue;
       const snap = await mod.getDocsFromServer(mod.collection(db, "users", uid, name));
@@ -551,6 +611,7 @@ export class FirestoreLifeStore implements LifeStore {
     for (const r of parsed.familyMembers) add("familyMembers", r.id, r);
     for (const r of parsed.moodLogs) add("moodLogs", r.id, r);
     if (parsed.favorites) for (const r of parsed.favorites) add("favorites", r.id, r);
+    if (parsed.diary) for (const [month, entries] of byMonth(parsed.diary)) add("diaryMonths", month, { entries });
     if (parsed.customEmotions) addSetting("customEmotions", parsed.customEmotions);
     if (parsed.truthFields) addSetting("truthFields", parsed.truthFields);
     if (parsed.favoriteGenres) addSetting("favoriteGenres", parsed.favoriteGenres);
