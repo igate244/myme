@@ -1,4 +1,4 @@
-// src/components/LegacySection.tsx — 伝承の書（残す手紙）
+// src/components/LegacySection.tsx — 遺すもの（これから）
 //
 // 修正点:
 //  * 編集を「削除して作り直す」方式から通常の更新に変更。

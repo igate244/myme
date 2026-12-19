@@ -18,14 +18,14 @@ import type {
   CounterItem, CounterItemInput, CounterLog,
   GrowthLog, FamilyMember,
   ExportedData, MoodLog, Emotion, TruthField,
-  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight,
+  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent,
 } from "../domain/models";
 import {
   normalizeUserProfile, normalizeLifeLog, normalizeBucketItem, normalizeStrategyItem,
   normalizeMoodLog, normalizeCustomEmotions, normalizeTruthFields,
   normalizeCompanion, normalizeExperiment, normalizeLegacyItem,
   normalizeCounterItem, normalizeCounterLog, normalizeGrowthLog, normalizeFamilyMember,
-  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights,
+  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents,
 } from "../domain/models";
 
 /** 日付の新しい順。同日なら作成が新しい順。 */
@@ -55,7 +55,7 @@ export class DexieLifeStore implements LifeStore {
     return profile;
   }
 
-  /* ------------------------------------------------------------ 冒険の記録 */
+  /* ------------------------------------------------------------ ライフログ（きろく）*/
 
   async getLifeLogs(userId: string): Promise<LifeLog[]> {
     const rows = await db.lifeLogs.where("userId").equals(userId).toArray();
@@ -70,6 +70,7 @@ export class DexieLifeStore implements LifeStore {
       title: input.title,
       detail: input.detail,
       tags: input.tags,
+      people: input.people,
       createdAt: Date.now(),
     };
     await db.lifeLogs.put(log);
@@ -88,7 +89,7 @@ export class DexieLifeStore implements LifeStore {
     await db.lifeLogs.delete(itemId);
   }
 
-  /* -------------------------------------------------------------- クエスト */
+  /* -------------------------------------------------------------- やりたいこと */
 
   async getBucketList(userId: string): Promise<BucketItem[]> {
     const rows = await db.bucketList.where("userId").equals(userId).toArray();
@@ -103,7 +104,7 @@ export class DexieLifeStore implements LifeStore {
 
   async updateBucketItem(userId: string, itemId: string, input: BucketItemInput): Promise<BucketItem> {
     const existing = await db.bucketList.get(itemId);
-    if (!existing) throw new Error("クエストが見つかりませんでした");
+    if (!existing) throw new Error("見つかりませんでした");
     const updated: BucketItem = { ...normalizeBucketItem(existing, userId), ...input };
     await db.bucketList.put(updated);
     return updated;
@@ -113,7 +114,7 @@ export class DexieLifeStore implements LifeStore {
     await db.bucketList.delete(itemId);
   }
 
-  /* -------------------------------------------------------------- 攻略の書 */
+  /* -------------------------------------------------------------- 真理図鑑・名言 */
 
   async getStrategies(userId: string): Promise<StrategyItem[]> {
     const rows = await db.strategies.where("userId").equals(userId).toArray();
@@ -199,7 +200,7 @@ export class DexieLifeStore implements LifeStore {
     await db.companions.delete(itemId);
   }
 
-  /* -------------------------------------------------------------- 伝承の書 */
+  /* -------------------------------------------------------------- 遺すもの */
 
   async getLegacies(userId: string): Promise<LegacyItem[]> {
     const rows = await db.legacies.where("userId").equals(userId).toArray();
@@ -329,7 +330,7 @@ export class DexieLifeStore implements LifeStore {
     return this.logsFor(itemId);
   }
 
-  /* -------------------------------------------------------------- 育成記録 */
+  /* -------------------------------------------------------------- 子どもの記録（きろく）*/
 
   async getGrowthLogs(childId?: string): Promise<GrowthLog[]> {
     const rows = childId
@@ -403,6 +404,15 @@ export class DexieLifeStore implements LifeStore {
     await db.appSettings.put({ id: "favoriteInsights", value: insights });
   }
 
+  async getAnnualEvents(): Promise<AnnualEvent[]> {
+    const row = await db.appSettings.get("annualEvents");
+    return normalizeAnnualEvents(row?.value);
+  }
+
+  async saveAnnualEvents(events: AnnualEvent[]): Promise<void> {
+    await db.appSettings.put({ id: "annualEvents", value: events });
+  }
+
   /* ---------------------------------------------------- バックアップ入出力 */
 
   async exportAllData(userId: string): Promise<ExportedData> {
@@ -421,10 +431,11 @@ export class DexieLifeStore implements LifeStore {
         this.getFamilyMembers(),
       ]);
     const [moodLogs, customEmotions, truthFields] = await Promise.all([this.getMoodLogs(), this.getCustomEmotions(), this.getTruthFields()]);
-    const [favorites, favoriteGenres, favoriteInsights] = await Promise.all([
+    const [favorites, favoriteGenres, favoriteInsights, annualEvents] = await Promise.all([
       this.getFavorites(userId),
       this.getFavoriteGenres(),
       this.getFavoriteInsights(),
+      this.getAnnualEvents(),
     ]);
 
     return {
@@ -445,13 +456,14 @@ export class DexieLifeStore implements LifeStore {
       favorites,
       favoriteGenres,
       favoriteInsights,
+      annualEvents,
     };
   }
 
   async importData(userId: string, data: unknown): Promise<void> {
     const {
       profile, lifeLog, bucketList, strategies, companions, experiments, legacies, counterItems, counterLogs,
-      growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights,
+      growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents,
     } = parseBackup(userId, data);
 
     await db.transaction(
@@ -489,6 +501,7 @@ export class DexieLifeStore implements LifeStore {
         }
         if (favoriteGenres) await db.appSettings.put({ id: "favoriteGenres", value: favoriteGenres });
         if (favoriteInsights) await db.appSettings.put({ id: "favoriteInsights", value: favoriteInsights });
+        if (annualEvents) await db.appSettings.put({ id: "annualEvents", value: annualEvents });
       },
     );
   }

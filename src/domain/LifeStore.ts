@@ -13,7 +13,7 @@ import type {
   CounterItem, CounterItemInput, CounterLog,
   GrowthLog, FamilyMember,
   MoodLog, Emotion, TruthField,
-  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight,
+  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight, AnnualEvent,
   ExportedData,
 } from "./models";
 
@@ -22,19 +22,19 @@ export interface LifeStore {
   getUserProfile(userId: string): Promise<UserProfile | null>;
   saveUserProfile(userId: string, input: UserProfileInput): Promise<UserProfile>;
 
-  /* ------------------------------------------------------------ 冒険の記録 */
+  /* ------------------------------------------------------------ ライフログ（きろく）*/
   getLifeLogs(userId: string): Promise<LifeLog[]>;
   addLifeLog(userId: string, input: LifeLogInput): Promise<LifeLog>;
   updateLifeLog(userId: string, itemId: string, input: LifeLogInput): Promise<LifeLog>;
   deleteLifeLog(userId: string, itemId: string): Promise<void>;
 
-  /* -------------------------------------------------------------- クエスト */
+  /* -------------------------------------------------------------- やりたいこと */
   getBucketList(userId: string): Promise<BucketItem[]>;
   addBucketItem(userId: string, input: BucketItemInput): Promise<BucketItem>;
   updateBucketItem(userId: string, itemId: string, input: BucketItemInput): Promise<BucketItem>;
   deleteBucketItem(userId: string, itemId: string): Promise<void>;
 
-  /* -------------------------------------------------------------- 攻略の書 */
+  /* -------------------------------------------------------------- 真理図鑑・名言 */
   getStrategies(userId: string): Promise<StrategyItem[]>;
   addStrategyItem(userId: string, input: StrategyItemInput): Promise<StrategyItem>;
   updateStrategyItem(userId: string, itemId: string, input: StrategyItemInput): Promise<StrategyItem>;
@@ -55,7 +55,7 @@ export interface LifeStore {
   updateCompanion(userId: string, itemId: string, input: CompanionInput): Promise<Companion>;
   deleteCompanion(userId: string, itemId: string): Promise<void>;
 
-  /* -------------------------------------------------------------- 伝承の書 */
+  /* -------------------------------------------------------------- 遺すもの */
   getLegacies(userId: string): Promise<LegacyItem[]>;
   addLegacyItem(userId: string, input: LegacyItemInput): Promise<LegacyItem>;
   /** 手紙の編集。ID と作成時刻は保ったまま内容だけ差し替える */
@@ -80,7 +80,7 @@ export interface LifeStore {
   /** 指定日の記録を 1 件だけ取り消す */
   removeCounterLog(userId: string, itemId: string, date: string): Promise<CounterLog[]>;
 
-  /* -------------------------------------------------------------- 育成記録 */
+  /* -------------------------------------------------------------- 子どもの記録（きろく）*/
   getGrowthLogs(childId?: string): Promise<GrowthLog[]>;
   saveGrowthLog(log: GrowthLog): Promise<void>;
   deleteGrowthLog(id: string): Promise<void>;
@@ -98,6 +98,10 @@ export interface LifeStore {
   saveFavoriteGenres(genres: FavoriteGenre[]): Promise<void>;
   getFavoriteInsights(): Promise<FavoriteInsight[]>;
   saveFavoriteInsights(insights: FavoriteInsight[]): Promise<void>;
+
+  /* ---------------------------------------------------------- 毎年くる日 */
+  getAnnualEvents(): Promise<AnnualEvent[]>;
+  saveAnnualEvents(events: AnnualEvent[]): Promise<void>;
 
   /* ---------------------------------------------------- バックアップ入出力 */
   exportAllData(userId: string): Promise<ExportedData>;

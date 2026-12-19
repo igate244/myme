@@ -7,14 +7,14 @@ import { newId as uuidv4 } from "../utils/id";
 import type {
   UserProfile, LifeLog, BucketItem, StrategyItem, Companion, Experiment, LegacyItem,
   CounterItem, CounterLog, GrowthLog, FamilyMember, MoodLog, Emotion, TruthField,
-  FavoriteItem, FavoriteGenre, FavoriteInsight,
+  FavoriteItem, FavoriteGenre, FavoriteInsight, AnnualEvent,
 } from "./models";
 import {
   normalizeUserProfile, normalizeLifeLog, normalizeBucketItem, normalizeStrategyItem,
   normalizeMoodLog, normalizeCustomEmotions, normalizeTruthFields,
   normalizeCompanion, normalizeExperiment, normalizeLegacyItem,
   normalizeCounterItem, normalizeCounterLog, normalizeGrowthLog, normalizeFamilyMember,
-  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights,
+  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeAnnualEvents,
   rawArray,
 } from "./models";
 
@@ -39,6 +39,7 @@ export interface ParsedBackup {
   favorites: FavoriteItem[] | null;
   favoriteGenres: FavoriteGenre[] | null;
   favoriteInsights: FavoriteInsight[] | null;
+  annualEvents: AnnualEvent[] | null;
 }
 
 /** 読み込んだ記録は今ログインしている人のものとして扱う。中身が何も無いファイルは弾く */
@@ -70,6 +71,7 @@ export const parseBackup = (userId: string, data: unknown): ParsedBackup => {
     : null;
   const favoriteGenres = Array.isArray(source.favoriteGenres) ? normalizeFavoriteGenres(source.favoriteGenres) : null;
   const favoriteInsights = Array.isArray(source.favoriteInsights) ? normalizeFavoriteInsights(source.favoriteInsights) : null;
+  const annualEvents = Array.isArray(source.annualEvents) ? normalizeAnnualEvents(source.annualEvents) : null;
 
   const totalRecords =
     lifeLog.length + bucketList.length + strategies.length + companions.length +
@@ -85,12 +87,12 @@ export const parseBackup = (userId: string, data: unknown): ParsedBackup => {
 
   return {
     profile, lifeLog, bucketList, strategies, companions, experiments, legacies, counterItems, counterLogs,
-    growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights,
+    growthLogs, familyMembers, moodLogs, customEmotions, truthFields, favorites, favoriteGenres, favoriteInsights, annualEvents,
   };
 };
 
 /**
- * 伝承の書は以前「宛先ごとに letters 配列を持つ」形式だった。
+ * 遺すもの（旧・伝承の書）は以前「宛先ごとに letters 配列を持つ」形式だった。
  * その形式のバックアップも 1 通ずつの形に展開して読み込めるようにする。
  */
 const flattenLegacies = (value: unknown, userId: string): LegacyItem[] => {

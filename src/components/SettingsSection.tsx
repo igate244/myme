@@ -1,0 +1,187 @@
+// src/components/SettingsSection.tsx — 設定（2026-12-19：「自分」画面から分けた）
+//
+// 記録の保存先（この端末 / クラウド）、Google ドライブのバックアップ、ファイルへの書き出し・読み込み、ログアウト。
+import React, { useState } from "react";
+import { useAuth } from "../auth/AuthContext";
+import { useLifeStore } from "../domain/LifeStoreContext";
+import { useDriveSync } from "../hooks/useDriveSync";
+import { useBackClose } from "../hooks/useBackClose";
+import { getMigratedAt, getStorageMode, setStorageMode } from "../infrastructure/storageMode";
+import { toFileTimestamp } from "../utils/dateUtils";
+import { downloadJson } from "../utils/download";
+import SectionHeader from "./SectionHeader";
+import CloudMigration from "./CloudMigration";
+import {
+  outerStyle, scrollAreaStyle, contentMaxWidth, cardStyle,
+  primaryButtonStyle, secondaryButtonStyle, errorTextStyle,
+  DANGER_COLOR, ACCENT, TEXT_MAIN, SECTION_COLORS,
+} from "./uiStyles";
+
+type Props = { onBack: () => void };
+
+const SettingsSection: React.FC<Props> = ({ onBack }) => {
+  const { user, logout } = useAuth();
+  const store = useLifeStore();
+  const drive = useDriveSync();
+  const [migrating, setMigrating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const cloud = getStorageMode() === "cloud";
+  const migratedAt = getMigratedAt();
+  const busy = drive.busy;
+  useBackClose(migrating, () => setMigrating(false));
+
+  const handleLocalExport = async (): Promise<void> => {
+    if (!user) return;
+    try {
+      const data = await store.exportAllData(user.uid);
+      downloadJson(`MYME_Backup_${toFileTimestamp()}.json`, data);
+    } catch (exportError) {
+      console.error(exportError);
+      setError("書き出しに失敗しました");
+    }
+  };
+
+  /** 書き出したファイル（旧 MYME のものも可）から戻す。今の記録は置き換わる */
+  const handleLocalImport = async (file: File): Promise<void> => {
+    if (!user) return;
+    if (!window.confirm(`「${file.name}」の内容で、今の記録をすべて置き換えます。よろしいですか？`)) return;
+    try {
+      setError(null);
+      const data: unknown = JSON.parse(await file.text());
+      await store.importData(user.uid, data);
+      window.alert("読み込みました。画面を開き直します。");
+      window.location.reload();
+    } catch (importError) {
+      console.error(importError);
+      setError(importError instanceof Error ? `読み込みに失敗しました：${importError.message}` : "読み込みに失敗しました");
+    }
+  };
+
+  return (
+    <div style={outerStyle}>
+      <SectionHeader title="設定" onBack={onBack} accentColor={SECTION_COLORS.profile} />
+      <div style={scrollAreaStyle}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 12, paddingBottom: 40 }}>
+          {error && <p style={errorTextStyle}>{error}</p>}
+            <div style={{ ...cardStyle, margin: "16px 0 0", padding: 16 }}>
+              <div style={{ color: TEXT_MAIN, fontWeight: 700, fontSize: "0.95rem", marginBottom: 6 }}>記録の保存先</div>
+              {cloud ? (
+                <>
+                  <p style={{ fontSize: "0.82rem", color: "#b9b7b3", margin: "0 0 10px", lineHeight: 1.7 }}>
+                    クラウド（Firestore）に自動で保存中{migratedAt ? `（${new Date(migratedAt).toLocaleDateString()}に移した）` : ""}。移す前のスマホの記録も消さずに残してある。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "スマホの中の記録（クラウドに移した時点のもの）に戻す？\nクラウドに移してから書いた分は、戻した先には入ってない（クラウドには残る）。",
+                        )
+                      ) {
+                        setStorageMode("local");
+                        window.location.reload();
+                      }
+                    }}
+                    style={{ ...secondaryButtonStyle, width: "100%", fontSize: "0.78rem", color: "#8b8a87" }}
+                  >
+                    スマホの記録に戻す
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p style={{ fontSize: "0.82rem", color: "#b9b7b3", margin: "0 0 10px", lineHeight: 1.7 }}>
+                    今はこのスマホの中だけ。クラウドに移すと保存が自動になる。
+                  </p>
+                  <button type="button" onClick={() => setMigrating(true)} style={{ ...secondaryButtonStyle, width: "100%", color: ACCENT, borderColor: ACCENT }}>
+                    クラウドに移す
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div style={{ ...cardStyle, margin: "16px 0 0", padding: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, color: TEXT_MAIN, fontWeight: 700, fontSize: "0.95rem" }}>
+                <span>Googleドライブのバックアップ</span>
+              </div>
+
+              {drive.message && <p style={{ fontSize: "0.8rem", color: "#8b8a87", marginTop: 0 }}>{drive.message}</p>}
+
+              {!drive.configured ? (
+                <p style={{ fontSize: "0.8rem", color: "#8b8a87", margin: 0 }}>
+                  ドライブ連携の設定が見つからないため利用できません。
+                </p>
+              ) : !drive.ready ? (
+                <p style={{ fontSize: "0.8rem", color: "#8b8a87", margin: 0 }}>Google の読み込み中...</p>
+              ) : !drive.signedIn ? (
+                <button
+                  type="button"
+                  onClick={() => void drive.connect()}
+                  disabled={busy}
+                  style={{ ...secondaryButtonStyle, width: "100%", color: ACCENT, borderColor: ACCENT }}
+                >
+                  Googleアカウントと連携する
+                </button>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => void drive.backupNow({ label: "Manual" })}
+                    disabled={busy}
+                    style={primaryButtonStyle}
+                  >
+                    今すぐバックアップを作成
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void drive.restoreLatest()}
+                    disabled={busy}
+                    style={secondaryButtonStyle}
+                  >
+                    ドライブの最新バックアップから戻す
+                  </button>
+                  <button
+                    type="button"
+                    onClick={drive.disconnect}
+                    style={{ ...secondaryButtonStyle, fontSize: "0.7rem", color: "#8b8a87" }}
+                  >
+                    連携を解除
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button type="button" onClick={() => void handleLocalExport()} style={{ ...secondaryButtonStyle, flex: 1, fontSize: "0.8rem" }}>
+                ファイルに書き出す
+              </button>
+              <label style={{ ...secondaryButtonStyle, flex: 1, fontSize: "0.8rem", textAlign: "center" }}>
+                ファイルから戻す
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void handleLocalImport(file);
+                  }}
+                />
+              </label>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                style={{ ...secondaryButtonStyle, flex: 1, borderColor: DANGER_COLOR, color: DANGER_COLOR, fontSize: "0.8rem" }}
+              >
+                ログアウト
+              </button>
+            </div>
+        </div>
+      </div>
+      {migrating && <CloudMigration onClose={() => setMigrating(false)} />}
+    </div>
+  );
+};
+
+export default SettingsSection;

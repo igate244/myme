@@ -23,7 +23,14 @@
 - 見た目は「落ち着いたデザイン」。グラデーション・光彩・ゲーム風の言い回しは使わない。色は `src/components/uiStyles.ts` のトークンから
 - オーナーへの報告は短く、くだけた日本語で。結果と「スマホで何をすればいいか」だけ
 
-## 構成
+## 構成（2026-12-19 作り直し：入口は「きろく・じぶん・これから」＋からだ・設定）
+- ホーム（`HomeMenu.tsx`）：もうすぐ来る日（誕生日・毎年の日）→ この日の過去 → 今日の真理 → からだ（端末の控えの最新日）→ 2列のタイル（きろく・じぶん・これから・からだ）。右下の「＋ 書く」で何を書くか選ぶと、開いた先ですぐ新規入力が出る（`src/navigation.ts` の setNewIntent / takeNewIntent）
+- **きろく**（`KirokuSection.tsx`、`src/components/kiroku/`、集計は `src/domain/timeline.ts`）：旧ライフログ＋旧子どもの記録を1本の年表に。ふだんは「家族全員」、自分・家族の誰かを選ぶとその人に関係する記録だけ（`isRelated`：出来事の `people`（無い古い記録は自分だけ）か、本文に名前が出てくるもの。子どもの記録はその子）。誕生（家族・プロフィールの誕生日）と毎年の日の始まりは自動で年表に出す（保存はしない）
+  - 家族は `familyMembers`（`role`：partner / child / other。無い古いデータは child）。人物名鑑（画面なし）から名前と誕生日を持ってこられる
+  - 毎年の日（結婚記念日など）は appSettings の `annualEvents`（バックアップにも入る）
+- **じぶん**：好きなもの・真理図鑑・名言・自己分析（ProfileSection）を `HubContext` のタブで切り替え。**これから**：やりたいこと・遺すもの。タブの中身は今までの各画面そのまま（SectionHeader が入口の名前とタブを出す）
+- **設定**（`SettingsSection.tsx`）：記録の保存先、ドライブのバックアップ、ファイル書き出し・読み込み、ログアウト
+- アドレス：`#/kiroku`・`#/jibun/strategy`・`#/korekara/legacy`・`#/body`・`#/settings`（`src/views.ts`。作り直し前の `#/strategy` なども新しい場所で開く）
 - `src/App.tsx` 画面の切り替え（`SECTIONS` の表に1行足せば画面が増える）。画面はアドレスの `#/〇〇`（例 `#/favorites`）と対応していて、開き直しても同じ画面、戻るボタンでホームに戻る
 - `src/components/*Section.tsx` 各画面
   - ライフログ（YearlyGoals）・子どもの記録（Growth）・やりたいこと（BucketList）・真理図鑑（Strategy）・名言（Quote）・遺すもの（Legacy）・自分（Profile：プロフィール、ドライブのバックアップ、ファイル書き出し／読み込み）

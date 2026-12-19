@@ -1,4 +1,5 @@
-// src/components/BucketListSection.tsx — クエスト（やりたいことリスト）
+// src/components/BucketListSection.tsx — やりたいこと（これから）
+import { takeNewIntent } from "../navigation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { newId as uuidv4 } from "../utils/id";
 import { useAuth } from "../auth/AuthContext";
@@ -56,7 +57,7 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
   const [filterStatus, setFilterStatus] = useState<BucketStatus | "all">("all");
   const [filterCat, setFilterCat] = useState<string>("all");
 
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(() => takeNewIntent("bucket"));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("other");

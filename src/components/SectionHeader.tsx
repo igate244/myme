@@ -4,11 +4,14 @@
 // 全画面でほぼ同じ形だったため、1 つの部品にまとめた。
 
 import React from "react";
+import { useHub } from "./HubContext";
 import {
   fixedHeaderStyle,
   contentMaxWidth,
   sectionTitleStyle,
   backButtonStyle,
+  chipStyle,
+  chipRowStyle,
 } from "./uiStyles";
 
 type Props = {
@@ -25,13 +28,19 @@ type Props = {
 };
 
 const SectionHeader: React.FC<Props> = ({
-  title,
+  title: ownTitle,
   onBack,
   backLabel = "ホーム",
-  accentColor,
+  accentColor: ownColor,
   action,
   children,
-}) => (
+}) => {
+  // 「じぶん」などの入口の中で開いているときは、入口の名前とタブを出す
+  const hub = useHub();
+  const title = hub?.title ?? ownTitle;
+  const accentColor = hub?.color ?? ownColor;
+  const hasBelow = Boolean(children) || Boolean(hub);
+  return (
   <div style={fixedHeaderStyle}>
     <div
       style={{
@@ -41,7 +50,7 @@ const SectionHeader: React.FC<Props> = ({
         alignItems: "center",
         justifyContent: "space-between",
         gap: 8,
-        marginBottom: children ? 12 : 0,
+        marginBottom: hasBelow ? 12 : 0,
       }}
     >
       <button type="button" style={backButtonStyle} onClick={onBack}>
@@ -67,12 +76,30 @@ const SectionHeader: React.FC<Props> = ({
       {action ?? <div style={{ width: 64 }} />}
     </div>
 
+    {hub && (
+      <div style={{ width: "100%", maxWidth: contentMaxWidth, marginBottom: children ? 10 : 0 }}>
+        <div style={{ ...chipRowStyle, gap: 6 }}>
+          {hub.tabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => hub.onSelect(tab.key)}
+              style={{ ...chipStyle(hub.active === tab.key, hub.color), padding: "7px 14px", fontSize: "0.85rem" }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    )}
+
     {children && (
       <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 8 }}>
         {children}
       </div>
     )}
   </div>
-);
+  );
+};
 
 export default SectionHeader;

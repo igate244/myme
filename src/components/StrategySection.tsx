@@ -6,6 +6,7 @@
 //   * 中身のない「〇〇とは」は「まだ見つけてない真理」として下に並べる
 // 名言は別セクション（QuoteSection）。気持ちから開く入口はなくした（付けた気持ち・「何があった？」の記録はデータに残してある）。
 // 内部の名前（strategies / StrategySection / view "strategy"）は旧データ・バックアップとの互換のため変えていない。
+import { takeNewIntent } from "../navigation";
 import React, { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
@@ -97,7 +98,7 @@ const StrategySection: React.FC<Props> = ({ onBack }) => {
   const [showFieldSettings, setShowFieldSettings] = useState(false);
   const { fields, save: saveFields, fieldsOf } = useTruthFields();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ item: StrategyItem | null; kind?: StrategyKind } | null>(null);
+  const [editing, setEditing] = useState<{ item: StrategyItem | null; kind?: StrategyKind } | null>(() => (takeNewIntent("truth") ? { item: null } : null));
   const [lifeLogs, setLifeLogs] = useState<LifeLog[]>([]);
 
   useEffect(() => {

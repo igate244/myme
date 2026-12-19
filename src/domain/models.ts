@@ -110,6 +110,8 @@ export interface LifeLog {
   /** 本文。旧 content は読み込み時にここへ寄せる */
   detail?: string;
   tags: LifeLogTag[];
+  /** 関係する人（"self" か家族の id）。2026-12-19 追加。無い古い記録は自分だけの記録として扱う */
+  people?: string[];
   createdAt: number;
 }
 
@@ -118,6 +120,7 @@ export interface LifeLogInput {
   title: string;
   detail?: string;
   tags: LifeLogTag[];
+  people?: string[];
 }
 
 export const normalizeLifeLog = (raw: unknown, fallbackUserId: string): LifeLog => {
@@ -129,6 +132,7 @@ export const normalizeLifeLog = (raw: unknown, fallbackUserId: string): LifeLog 
     title: str(r.title) ?? "無題",
     detail: str(r.detail) ?? str(r.content),
     tags: strArray(r.tags),
+    people: Array.isArray(r.people) ? strArray(r.people) : undefined,
     createdAt: toEpoch(r.createdAt, 0),
   };
 };
@@ -717,12 +721,16 @@ export interface GrowthLog {
   createdAt: number;
 }
 
+export type FamilyRole = "child" | "partner" | "other";
+
+/** 家族（年表の「目線」に出る人）。もとは子どもだけだったので、role が無い人は子ども */
 export interface FamilyMember {
   id: string;
   name: string;
   order: number;
   birthDate?: string;
   themeColor?: string;
+  role?: FamilyRole;
 }
 
 export const normalizeGrowthLog = (raw: unknown): GrowthLog => {
@@ -746,8 +754,31 @@ export const normalizeFamilyMember = (raw: unknown, index = 0): FamilyMember => 
     order: num(r.order) ?? index,
     birthDate: str(r.birthDate),
     themeColor: str(r.themeColor),
+    role: oneOf(r.role, ["child", "partner", "other"] as const, "child"),
   };
 };
+
+/** 毎年くる日（結婚記念日など）。誕生日は家族・プロフィールの誕生日から自動で出すのでここには入れない */
+export interface AnnualEvent {
+  id: string;
+  label: string;
+  /** YYYY-MM-DD（始まった年が分かるとき）か MM-DD */
+  date: string;
+  /** 関係する人（"self" か家族の id）。空なら家族全員 */
+  people: string[];
+}
+
+export const normalizeAnnualEvents = (raw: unknown): AnnualEvent[] =>
+  rawArray(raw)
+    .map((row) => {
+      const r = asRaw(row);
+      const id = str(r.id);
+      const label = str(r.label);
+      const date = str(r.date);
+      if (!id || !label || !date || !/^(\d{4}-)?\d{2}-\d{2}$/.test(date)) return null;
+      return { id, label, date, people: strArray(r.people) };
+    })
+    .filter((x): x is AnnualEvent => x !== null);
 
 /* --------------------------------------------------------- エクスポート形式 */
 
@@ -872,6 +903,8 @@ export interface ExportedData {
   favorites?: FavoriteItem[];
   favoriteGenres?: FavoriteGenre[];
   favoriteInsights?: FavoriteInsight[];
+  /** 2026-12-19 に追加。毎年くる日 */
+  annualEvents?: AnnualEvent[];
 }
 
 /** バックアップ JSON から配列を安全に取り出す */
