@@ -752,6 +752,105 @@ export const normalizeFamilyMember = (raw: unknown, index = 0): FamilyMember => 
 /* --------------------------------------------------------- エクスポート形式 */
 
 // バックアップファイルの形。過去のバックアップを読み込めるようキー名は変更しない。
+/* ------------------------------------------------------ 好きなもの（2026-12-19） */
+
+/** 好きなもののジャンル。名前・アイコン・並びは自分で編集できる（appSettings の favoriteGenres） */
+export interface FavoriteGenre {
+  id: string;
+  label: string;
+  icon: string;
+}
+
+/** 最初から用意しているジャンル。id は保存データに入るので変えないこと（名前は編集できる） */
+export const DEFAULT_FAVORITE_GENRES: FavoriteGenre[] = [
+  { id: "manga", label: "漫画", icon: "📚" },
+  { id: "anime", label: "アニメ", icon: "📺" },
+  { id: "artist", label: "アーティスト", icon: "🎵" },
+  { id: "comedian", label: "芸人", icon: "🎤" },
+  { id: "movie", label: "映画", icon: "🎬" },
+];
+
+export const normalizeFavoriteGenres = (raw: unknown): FavoriteGenre[] => {
+  if (!Array.isArray(raw)) return DEFAULT_FAVORITE_GENRES;
+  return raw
+    .map((row) => {
+      const r = asRaw(row);
+      const id = str(r.id);
+      const label = str(r.label);
+      if (!id || !label) return null;
+      return { id, label, icon: str(r.icon) ?? "・" };
+    })
+    .filter((g): g is FavoriteGenre => g !== null);
+};
+
+export type FavoriteFeeling = "like" | "dislike";
+export const FAVORITE_FEELINGS = ["like", "dislike"] as const;
+
+/** 好きなもの・嫌いなもの 1 件 */
+export interface FavoriteItem {
+  id: string;
+  userId: string;
+  genreId: string;
+  feeling: FavoriteFeeling;
+  title: string;
+  /** どれくらい（1〜3）。好きなら好き度、嫌いなら苦手度 */
+  level: 1 | 2 | 3;
+  /** 惹かれる／引っかかるポイント（自分で付ける短い言葉） */
+  points: string[];
+  /** なぜ好き（嫌い）か */
+  reason?: string;
+  /** いつから・きっかけ */
+  since?: string;
+  memo?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type FavoriteItemInput = Omit<FavoriteItem, "id" | "userId" | "createdAt" | "updatedAt">;
+
+const toLevel = (value: unknown): 1 | 2 | 3 => {
+  const n = num(value);
+  return n === 1 || n === 3 ? n : 2;
+};
+
+export const normalizeFavoriteItem = (raw: unknown, userId: string): FavoriteItem => {
+  const r = asRaw(raw);
+  const now = Date.now();
+  const createdAt = toEpoch(r.createdAt, now);
+  return {
+    id: str(r.id) ?? "",
+    userId: str(r.userId) ?? userId,
+    genreId: str(r.genreId) ?? "other",
+    feeling: oneOf(r.feeling, FAVORITE_FEELINGS, "like"),
+    title: str(r.title) ?? "",
+    level: toLevel(r.level),
+    points: [...new Set(strArray(r.points).map((p) => p.trim()).filter(Boolean))],
+    reason: str(r.reason),
+    since: str(r.since),
+    memo: str(r.memo),
+    createdAt,
+    updatedAt: toEpoch(r.updatedAt, createdAt),
+  };
+};
+
+/** 見つめ直して気づいたこと（appSettings の favoriteInsights） */
+export interface FavoriteInsight {
+  id: string;
+  date: string;
+  text: string;
+}
+
+export const normalizeFavoriteInsights = (raw: unknown): FavoriteInsight[] =>
+  rawArray(raw)
+    .map((row) => {
+      const r = asRaw(row);
+      const id = str(r.id);
+      const text = str(r.text);
+      if (!id || !text) return null;
+      return { id, text, date: str(r.date) ?? "" };
+    })
+    .filter((x): x is FavoriteInsight => x !== null);
+
 export interface ExportedData {
   profile: UserProfile | null;
   lifeLog: LifeLog[];
@@ -769,6 +868,10 @@ export interface ExportedData {
   customEmotions?: Emotion[];
   /** 2026-10-21 に追加。自分で編集した真理図鑑の分野 */
   truthFields?: TruthField[];
+  /** 2026-12-19 に追加。好きなもの・嫌いなもの */
+  favorites?: FavoriteItem[];
+  favoriteGenres?: FavoriteGenre[];
+  favoriteInsights?: FavoriteInsight[];
 }
 
 /** バックアップ JSON から配列を安全に取り出す */

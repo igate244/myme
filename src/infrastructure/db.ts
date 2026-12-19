@@ -9,7 +9,7 @@ import Dexie from "dexie";
 import type { Table } from "dexie";
 import type {
   UserProfile, LifeLog, BucketItem, StrategyItem, Companion,
-  Experiment, LegacyItem, CounterItem, CounterLog, GrowthLog, FamilyMember, MoodLog,
+  Experiment, LegacyItem, CounterItem, CounterLog, GrowthLog, FamilyMember, MoodLog, FavoriteItem,
 } from "../domain/models";
 
 export type MymeDatabase = Dexie & {
@@ -26,6 +26,7 @@ export type MymeDatabase = Dexie & {
   familyMembers: Table<FamilyMember, string>;
   moodLogs: Table<MoodLog, string>;
   appSettings: Table<{ id: string; value: unknown }, string>;
+  favorites: Table<FavoriteItem, string>;
 };
 
 export const db = new Dexie("MymeDatabase") as MymeDatabase;
@@ -81,4 +82,23 @@ db.version(4).stores({
   familyMembers: "id, order",
   moodLogs: "id, date",
   appSettings: "id",
+});
+
+// --- v5 の変更点（2026-12-19：好きなもの） ---
+//  * favorites：好きなもの・嫌いなもの（ジャンルの一覧と気づきは appSettings に置く）
+db.version(5).stores({
+  lifeLogs: "id, userId, date",
+  bucketList: "id, userId, status",
+  strategies: "id, userId, category",
+  companions: "id, userId, category",
+  experiments: "id, userId, status",
+  userProfile: "id",
+  legacies: "id, userId, forWho",
+  counterItems: "id, userId, order",
+  counterLogs: "++id, itemId, date, [itemId+date]",
+  growthLogs: "id, childId, date",
+  familyMembers: "id, order",
+  moodLogs: "id, date",
+  appSettings: "id",
+  favorites: "id, userId, genreId",
 });

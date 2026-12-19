@@ -18,6 +18,7 @@ import ProfileSection from "./components/ProfileSection";
 import LegacySection from "./components/LegacySection";
 import GrowthSection from "./components/GrowthSection";
 import BodySection from "./components/BodySection";
+import FavoritesSection from "./components/FavoritesSection";
 import AuthScreen from "./components/AuthScreen";
 import { AutoBackupManager } from "./components/AutoBackupManager";
 import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, DANGER_COLOR } from "./components/uiStyles";
@@ -36,6 +37,7 @@ const SECTIONS: Record<SectionView, React.FC<{ onBack: () => void }>> = {
   legacy: LegacySection,
   growth: GrowthSection,
   body: BodySection,
+  favorites: FavoritesSection,
 };
 
 const centeredScreenStyle: React.CSSProperties = {

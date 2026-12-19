@@ -17,12 +17,14 @@ import type {
   CounterItem, CounterItemInput, CounterLog,
   GrowthLog, FamilyMember,
   ExportedData, MoodLog, Emotion, TruthField,
+  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight,
 } from "../domain/models";
 import {
   normalizeUserProfile, normalizeLifeLog, normalizeBucketItem, normalizeStrategyItem,
   normalizeMoodLog, normalizeCustomEmotions, normalizeTruthFields,
   normalizeCompanion, normalizeExperiment, normalizeLegacyItem,
   normalizeCounterItem, normalizeCounterLog, normalizeGrowthLog, normalizeFamilyMember,
+  normalizeFavoriteItem, normalizeFavoriteGenres, normalizeFavoriteInsights,
   rawArray,
 } from "../domain/models";
 
@@ -357,6 +359,50 @@ export class DexieLifeStore implements LifeStore {
     await db.familyMembers.delete(id);
   }
 
+  /* ------------------------------------------------------------ 好きなもの */
+
+  async getFavorites(userId: string): Promise<FavoriteItem[]> {
+    const rows = await db.favorites.where("userId").equals(userId).toArray();
+    return rows.map((row) => normalizeFavoriteItem(row, userId)).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  async addFavorite(userId: string, input: FavoriteItemInput): Promise<FavoriteItem> {
+    const now = Date.now();
+    const item: FavoriteItem = { ...input, id: uuidv4(), userId, createdAt: now, updatedAt: now };
+    await db.favorites.put(item);
+    return item;
+  }
+
+  async updateFavorite(userId: string, itemId: string, input: FavoriteItemInput): Promise<FavoriteItem> {
+    const existing = await db.favorites.get(itemId);
+    if (!existing) throw new Error("見つかりませんでした");
+    const updated: FavoriteItem = { ...normalizeFavoriteItem(existing, userId), ...input, updatedAt: Date.now() };
+    await db.favorites.put(updated);
+    return updated;
+  }
+
+  async deleteFavorite(_userId: string, itemId: string): Promise<void> {
+    await db.favorites.delete(itemId);
+  }
+
+  async getFavoriteGenres(): Promise<FavoriteGenre[]> {
+    const row = await db.appSettings.get("favoriteGenres");
+    return normalizeFavoriteGenres(row?.value);
+  }
+
+  async saveFavoriteGenres(genres: FavoriteGenre[]): Promise<void> {
+    await db.appSettings.put({ id: "favoriteGenres", value: genres });
+  }
+
+  async getFavoriteInsights(): Promise<FavoriteInsight[]> {
+    const row = await db.appSettings.get("favoriteInsights");
+    return normalizeFavoriteInsights(row?.value);
+  }
+
+  async saveFavoriteInsights(insights: FavoriteInsight[]): Promise<void> {
+    await db.appSettings.put({ id: "favoriteInsights", value: insights });
+  }
+
   /* ---------------------------------------------------- バックアップ入出力 */
 
   async exportAllData(userId: string): Promise<ExportedData> {
@@ -375,6 +421,11 @@ export class DexieLifeStore implements LifeStore {
         this.getFamilyMembers(),
       ]);
     const [moodLogs, customEmotions, truthFields] = await Promise.all([this.getMoodLogs(), this.getCustomEmotions(), this.getTruthFields()]);
+    const [favorites, favoriteGenres, favoriteInsights] = await Promise.all([
+      this.getFavorites(userId),
+      this.getFavoriteGenres(),
+      this.getFavoriteInsights(),
+    ]);
 
     return {
       profile,
@@ -391,6 +442,9 @@ export class DexieLifeStore implements LifeStore {
       moodLogs,
       customEmotions,
       truthFields,
+      favorites,
+      favoriteGenres,
+      favoriteInsights,
     };
   }
 
@@ -416,10 +470,17 @@ export class DexieLifeStore implements LifeStore {
     // 古いバックアップ（気持ちの設定が無い）を読んだときは、今の設定を消さずに残す
     const customEmotions = Array.isArray(source.customEmotions) ? normalizeCustomEmotions(source.customEmotions) : null;
     const truthFields = Array.isArray(source.truthFields) ? normalizeTruthFields(source.truthFields) : null;
+    // 好きなもの（2026-12-19〜）。これより古いバックアップを読んだときは、今の好きなものを消さずに残す
+    const favorites = Array.isArray(source.favorites)
+      ? source.favorites.map((row) => normalizeFavoriteItem(row, userId)).filter((f) => f.id && f.title).map((f) => ({ ...f, userId }))
+      : null;
+    const favoriteGenres = Array.isArray(source.favoriteGenres) ? normalizeFavoriteGenres(source.favoriteGenres) : null;
+    const favoriteInsights = Array.isArray(source.favoriteInsights) ? normalizeFavoriteInsights(source.favoriteInsights) : null;
 
     const totalRecords =
       lifeLog.length + bucketList.length + strategies.length + companions.length +
-      experiments.length + legacies.length + counterItems.length + growthLogs.length + familyMembers.length;
+      experiments.length + legacies.length + counterItems.length + growthLogs.length + familyMembers.length +
+      (favorites?.length ?? 0);
 
     // 中身が何も読み取れないファイルで既存データを消してしまわないよう先に弾く
     if (totalRecords === 0 && (typeof profileRaw !== "object" || profileRaw === null)) {
@@ -433,7 +494,7 @@ export class DexieLifeStore implements LifeStore {
       [
         db.userProfile, db.lifeLogs, db.bucketList, db.strategies, db.companions,
         db.experiments, db.legacies, db.counterItems, db.counterLogs,
-        db.growthLogs, db.familyMembers, db.moodLogs, db.appSettings,
+        db.growthLogs, db.familyMembers, db.moodLogs, db.appSettings, db.favorites,
       ],
       async () => {
         await Promise.all([
@@ -457,6 +518,12 @@ export class DexieLifeStore implements LifeStore {
         if (moodLogs.length) await db.moodLogs.bulkPut(moodLogs);
         if (customEmotions) await db.appSettings.put({ id: "customEmotions", value: customEmotions });
         if (truthFields) await db.appSettings.put({ id: "truthFields", value: truthFields });
+        if (favorites) {
+          await db.favorites.clear();
+          if (favorites.length) await db.favorites.bulkPut(favorites);
+        }
+        if (favoriteGenres) await db.appSettings.put({ id: "favoriteGenres", value: favoriteGenres });
+        if (favoriteInsights) await db.appSettings.put({ id: "favoriteInsights", value: favoriteInsights });
       },
     );
   }

@@ -8,6 +8,7 @@ export type SectionView =
   | "profile"
   | "legacy"
   | "growth"
-  | "body";
+  | "body"
+  | "favorites";
 
 export type View = "home" | SectionView;

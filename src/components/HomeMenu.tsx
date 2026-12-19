@@ -38,6 +38,7 @@ const MENU_ITEMS: MenuItem[] = [
   { view: "quotes", title: "名言", desc: "刺さった言葉", icon: "💬" },
   { view: "legacy", title: "遺すもの", desc: "手紙・思い出", icon: "✉️" },
   { view: "body", title: "からだ", desc: "歩数・睡眠・心拍", icon: "🫀" },
+  { view: "favorites", title: "好きなもの", desc: "好き・嫌いから自分を知る", icon: "🎞️" },
   { view: "profile", title: "自分", desc: "プロフィール・設定", icon: "👤", wide: true },
 ];
 

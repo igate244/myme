@@ -13,6 +13,7 @@ import type {
   CounterItem, CounterItemInput, CounterLog,
   GrowthLog, FamilyMember,
   MoodLog, Emotion, TruthField,
+  FavoriteItem, FavoriteItemInput, FavoriteGenre, FavoriteInsight,
   ExportedData,
 } from "./models";
 
@@ -87,6 +88,16 @@ export interface LifeStore {
   getFamilyMembers(): Promise<FamilyMember[]>;
   saveFamilyMember(member: FamilyMember): Promise<void>;
   deleteFamilyMember(id: string): Promise<void>;
+
+  /* ------------------------------------------------------------ 好きなもの */
+  getFavorites(userId: string): Promise<FavoriteItem[]>;
+  addFavorite(userId: string, input: FavoriteItemInput): Promise<FavoriteItem>;
+  updateFavorite(userId: string, itemId: string, input: FavoriteItemInput): Promise<FavoriteItem>;
+  deleteFavorite(userId: string, itemId: string): Promise<void>;
+  getFavoriteGenres(): Promise<FavoriteGenre[]>;
+  saveFavoriteGenres(genres: FavoriteGenre[]): Promise<void>;
+  getFavoriteInsights(): Promise<FavoriteInsight[]>;
+  saveFavoriteInsights(insights: FavoriteInsight[]): Promise<void>;
 
   /* ---------------------------------------------------- バックアップ入出力 */
   exportAllData(userId: string): Promise<ExportedData>;
