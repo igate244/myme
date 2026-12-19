@@ -1,0 +1,44 @@
+# Firestore のルール（firestore.rules）を反映する。
+# 持ち主の uid は GitHub の変数 MYME_OWNER_UID から入れる（公開リポジトリなのでファイルには書かない）。
+# 変数が無い・形がおかしいときは反映しない（全員締め出しになるのを防ぐ）。
+name: firestore-rules
+
+on:
+  push:
+    branches: [main]
+    paths: [firestore.rules, .github/workflows/firestore-rules.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firestore-rules
+  cancel-in-progress: false
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 持ち主の uid を入れる
+        env:
+          OWNER_UID: ${{ vars.MYME_OWNER_UID }}
+        run: |
+          if ! printf '%s' "$OWNER_UID" | grep -Eq '^[A-Za-z0-9]{20,40}$'; then
+            echo "MYME_OWNER_UID が未設定か形が違うので、ルールは反映しません"; exit 1
+          fi
+          sed -i "s/__OWNER_UID__/${OWNER_UID}/" firestore.rules
+          if grep -q "__OWNER_UID__" firestore.rules; then echo "置き換え漏れ"; exit 1; fi
+          echo "置き換えOK"
+      - name: ルールを反映
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx -y firebase-tools@13 deploy --only firestore:rules --project myme-c829c --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
