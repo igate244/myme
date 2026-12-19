@@ -86,6 +86,8 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
   const [importing, setImporting] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+  const [slide, setSlide] = useState<0 | 1 | -1>(0);
   useBackClose(editing !== null, () => setEditing(null));
   useBackClose(calendar, () => setCalendar(false));
   useBackClose(searching, () => setSearching(false));
@@ -122,6 +124,25 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     }
   };
 
+  /** 左右にスワイプで前の日・次の日（左へ払うと次の日、右へ払うと前の日） */
+  const move = (days: number): void => {
+    setSlide(days > 0 ? 1 : -1);
+    setDate((cur) => addDays(cur, days));
+  };
+  const onTouchStart = (e: React.TouchEvent): void => {
+    const t = e.touches[0];
+    touch.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now() } : null;
+  };
+  const onTouchEnd = (e: React.TouchEvent): void => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.8 && Date.now() - start.t < 800) move(dx < 0 ? 1 : -1);
+  };
+
   const nav: React.CSSProperties = { background: "transparent", border: "none", color: TEXT_SUB, fontSize: "1.4rem", padding: "4px 14px" };
 
   return (
@@ -140,24 +161,27 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </button>
           </div>
           <div style={{ display: "flex", alignItems: "center" }}>
-            <button type="button" onClick={() => setDate(addDays(date, -1))} style={nav} aria-label="前の日">‹</button>
+            <button type="button" onClick={() => move(-1)} style={nav} aria-label="前の日">‹</button>
             <button type="button" onClick={() => setCalendar(true)} style={{ flex: 1, background: "transparent", border: "none", color: TEXT_MAIN, padding: "4px 0" }}>
               <span style={{ fontSize: "1.25rem", fontWeight: 800 }}>{d.getMonth() + 1}月{d.getDate()}日</span>
               <span style={{ fontSize: "0.85rem", color: wd(date) === "日" ? DANGER_COLOR : TEXT_SUB, marginLeft: 6 }}>（{wd(date)}）</span>
               {date.slice(0, 4) !== today.slice(0, 4) && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED, marginLeft: 6 }}>{date.slice(0, 4)}年</span>}
             </button>
-            <button type="button" onClick={() => setDate(addDays(date, 1))} style={nav} aria-label="次の日">›</button>
+            <button type="button" onClick={() => move(1)} style={nav} aria-label="次の日">›</button>
           </div>
           {date !== today && (
-            <button type="button" onClick={() => setDate(today)} style={{ alignSelf: "center", background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, color: ACCENT, fontSize: "0.75rem", padding: "3px 12px", marginTop: -4 }}>
+            <button type="button" onClick={() => { setSlide(0); setDate(today); }} style={{ alignSelf: "center", background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, color: ACCENT, fontSize: "0.75rem", padding: "3px 12px", marginTop: -4 }}>
               今日へ
             </button>
           )}
         </div>
       </div>
 
-      <div style={scrollAreaStyle}>
-        <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 90, minWidth: 0 }}>
+      <div style={{ ...scrollAreaStyle, minHeight: "70dvh", touchAction: "pan-y" }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <div
+          key={date}
+          style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 90, minWidth: 0, animation: slide === 0 ? undefined : `${slide > 0 ? "hibiFromRight" : "hibiFromLeft"} 0.22s ease-out` }}
+        >
           {diary.error && <p style={errorTextStyle}>{diary.error}</p>}
 
           {!diary.loaded ? (
@@ -272,6 +296,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           allTags={allTags}
           onSave={async (e, prev) => {
             await diary.save(e, prev);
+            setSlide(0);
             setDate(e.date);
           }}
           onDelete={editing.entry ? () => diary.remove(editing.entry!) : undefined}
@@ -284,6 +309,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           today={today}
           written={written}
           onPick={(p) => {
+            setSlide(0);
             setDate(p);
             setCalendar(false);
           }}
@@ -294,6 +320,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         <SearchSheet
           entries={diary.entries}
           onPick={(e) => {
+            setSlide(0);
             setDate(e.date);
             setSearching(false);
           }}

@@ -103,3 +103,13 @@ html,
 body {
   overflow-x: clip;
 }
+
+/* 日々：前の日・次の日へ移るときの小さな動き（2026-12-20） */
+@keyframes hibiFromRight {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hibiFromLeft {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
