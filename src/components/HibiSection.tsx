@@ -251,9 +251,9 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               {past.map((e) => {
                 const ago = Number(date.slice(0, 4)) - Number(e.date.slice(0, 4));
                 return (
-                  <div key={e.id} style={{ borderLeft: `2px solid ${LINE_2}`, paddingLeft: 14, marginBottom: 18 }}>
-                    <div style={{ display: "flex", gap: 8, alignItems: "baseline", marginBottom: 4 }}>
-                      <span style={{ fontWeight: 800, color: TEXT_MAIN }}>{e.date.slice(0, 4)}年</span>
+                  <div key={e.id} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 14px 14px", marginBottom: 12 }}>
+                    <div style={{ display: "flex", gap: 8, alignItems: "baseline", paddingBottom: 8, marginBottom: 10, borderBottom: `1px solid ${LINE}` }}>
+                      <span style={{ fontWeight: 800, fontSize: "1.05rem", color: TEXT_MAIN }}>{e.date.slice(0, 4)}年</span>
                       <span style={{ fontSize: "0.75rem", color: wd(e.date) === "日" ? DANGER_COLOR : TEXT_MUTED }}>{wd(e.date)}曜日</span>
                       <span style={{ fontSize: "0.72rem", color: ACCENT }}>{ago > 0 ? `${ago}年前` : `${-ago}年後`}</span>
                     </div>
