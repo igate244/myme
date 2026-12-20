@@ -3,7 +3,7 @@
 // 本人の声：「好きに飛ぶけど正規の飛び方が分からない、親切じゃない」「好きなアーティストとかを集めて一覧で見たい」。
 // 自分を客観的に見る本・アプリでよくある3つの仕組みを組み合わせた：
 //   * 質問カード（Q&A日記・取扱説明書）：決まった質問に一言で答える。空欄はAIが日記から下書き
-//   * 価値観カード：言葉を並べて大事な順に5つ選ぶ（考え方の箱）
+//   * 価値観カード：言葉を並べて大事な順に10個まで選ぶ（考え方の箱）
 //   * コレクション：好きなアーティスト・本・食べものなどを名前だけ足して一覧に
 // 一番上の「ひと言でいうと」は答えからAIがまとめる。保存は設定の selfQA（本人の Firestore だけ）。
 import type { DiaryEntry, FavoriteItem } from "./models";
@@ -60,8 +60,9 @@ export const VALUE_WORDS = [
   "家族", "自由", "挑戦", "安定", "成長", "健康", "お金", "仕事", "友情", "誠実",
   "楽しさ", "学び", "冒険", "創造", "貢献", "信頼", "時間", "静けさ", "達成", "認められること",
   "遊び", "思いやり", "正直", "責任", "自立", "好奇心", "美しさ", "効率", "つながり", "感謝",
+  "ユーモア", "努力", "影響力", "リーダーシップ", "専門性", "平和", "伝統", "公平", "勇気", "シンプル",
 ];
-export const VALUE_MAX = 5;
+export const VALUE_MAX = 10; // 本人「10個くらい選びたい、重要順」（12-20 夜。最初は5）
 
 /** コレクションの種類。id は保存に入るので変えないこと */
 export const COLLECTION_CATS: Array<{ id: string; label: string; icon: string; placeholder: string }> = [
@@ -139,9 +140,18 @@ export const boxProgress = (qa: SelfQA, box: BoxId): { answered: number; drafts:
   };
 };
 
-/** 価値観カード：押すと足す（5つまで）、もう一度押すと外す */
+/** 価値観カード：押すと足す（VALUE_MAX まで）、もう一度押すと外す */
 export const toggleValue = (values: string[], word: string): string[] =>
   values.includes(word) ? values.filter((v) => v !== word) : values.length >= VALUE_MAX ? values : [...values, word];
+
+/** 価値観の順番を1つ下げる */
+export const lowerValue = (values: string[], word: string): string[] => {
+  const i = values.indexOf(word);
+  if (i < 0 || i >= values.length - 1) return values;
+  const next = [...values];
+  [next[i], next[i + 1]] = [next[i + 1], next[i]];
+  return next;
+};
 
 /** 価値観の順番を1つ上げる */
 export const raiseValue = (values: string[], word: string): string[] => {

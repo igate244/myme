@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeSelfQA, emptySelfQA, boxProgress, toggleValue, raiseValue, favoritesToCollection, draftAnswers, summarize, QUESTIONS } from "../src/domain/selfQA.ts";
+import { normalizeSelfQA, emptySelfQA, boxProgress, toggleValue, raiseValue, lowerValue, favoritesToCollection, draftAnswers, summarize, QUESTIONS } from "../src/domain/selfQA.ts";
 import type { DiaryEntry, FavoriteItem } from "../src/domain/models.ts";
 
 const entry = (date: string, text: string): DiaryEntry => ({ id: date, date, text, tags: [], source: "myme", createdAt: 0, updatedAt: 0 }) as DiaryEntry;
@@ -16,14 +16,17 @@ test("normalize と 進み具合", () => {
   assert.equal(p.total, QUESTIONS.filter((q) => q.box === "likes").length);
 });
 
-test("価値観：5つまで、押し直しで外す、順番を上げる", () => {
+test("価値観：10個まで、押し直しで外す、順番を上げ下げ", () => {
   let v: string[] = [];
-  for (const w of ["a", "b", "c", "d", "e", "f"]) v = toggleValue(v, w);
-  assert.deepEqual(v, ["a", "b", "c", "d", "e"]);
-  v = toggleValue(v, "b");
-  assert.deepEqual(v, ["a", "c", "d", "e"]);
+  for (const w of "abcdefghijk".split("")) v = toggleValue(v, w);
+  assert.equal(v.length, 10);
+  assert.ok(!v.includes("k"));
+  v = ["a", "c", "d", "e"];
+  assert.deepEqual(toggleValue(["a", "b", "c", "d", "e"], "b"), v);
   assert.deepEqual(raiseValue(v, "d"), ["a", "d", "c", "e"]);
   assert.deepEqual(raiseValue(v, "a"), v);
+  assert.deepEqual(lowerValue(v, "a"), ["c", "a", "d", "e"]);
+  assert.deepEqual(lowerValue(v, "e"), v);
 });
 
 test("前の好きなものをコレクションへ（同じ名前・苦手はとばす）", () => {

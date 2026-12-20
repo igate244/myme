@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.16",
+    date: "2026-12-20",
+    title: "価値観を10個まで",
+    changes: ["価値観は大事な順に10個まで選べるように。↑↓で順番を入れかえられる。言葉も10個増やした"],
+  },
+  {
     version: "2.15",
     date: "2026-12-20",
     title: "下のタブの1回目が効かないのを直す",

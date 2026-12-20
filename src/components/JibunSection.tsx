@@ -23,6 +23,7 @@ import {
   draftAnswers,
   emptySelfQA,
   favoritesToCollection,
+  lowerValue,
   raiseValue,
   summarize,
   toggleValue,
@@ -251,18 +252,31 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
 
   const valuesView = (
     <section style={{ marginBottom: 18 }}>
-      <span style={cardLabelStyle}>大事にしている価値観（大事な順に{VALUE_MAX}つ）</span>
+      <span style={cardLabelStyle}>大事にしている価値観（大事な順に{VALUE_MAX}個まで）</span>
       {qa.values.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
           {qa.values.map((v, i) => (
             <div key={v} style={{ display: "flex", alignItems: "center", gap: 10, background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 10, padding: "7px 12px" }}>
-              <span style={{ color: ACCENT, fontWeight: 700, width: 16 }}>{i + 1}</span>
+              <span style={{ color: ACCENT, fontWeight: 700, width: 20, fontVariantNumeric: "tabular-nums" }}>{i + 1}</span>
               <span style={{ flex: 1, color: TEXT_MAIN, fontSize: "0.95rem" }}>{v}</span>
-              {i > 0 && (
-                <button type="button" onClick={() => save({ ...qa, values: raiseValue(qa.values, v) })} aria-label={`${v}を上へ`} style={{ ...linkBtn, color: TEXT_SUB, fontSize: "0.9rem", padding: "0 6px" }}>
-                  ↑
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={i === 0}
+                onClick={() => save({ ...qa, values: raiseValue(qa.values, v) })}
+                aria-label={`${v}を上へ`}
+                style={{ ...linkBtn, color: i === 0 ? LINE_2 : TEXT_SUB, fontSize: "0.95rem", padding: "2px 8px" }}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                disabled={i === qa.values.length - 1}
+                onClick={() => save({ ...qa, values: lowerValue(qa.values, v) })}
+                aria-label={`${v}を下へ`}
+                style={{ ...linkBtn, color: i === qa.values.length - 1 ? LINE_2 : TEXT_SUB, fontSize: "0.95rem", padding: "2px 8px" }}
+              >
+                ↓
+              </button>
               <button type="button" onClick={() => save({ ...qa, values: toggleValue(qa.values, v) })} aria-label={`${v}を外す`} style={{ ...linkBtn, color: TEXT_MUTED, fontSize: "0.9rem", padding: "0 4px" }}>
                 ×
               </button>
@@ -283,7 +297,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           </button>
         ))}
       </div>
-      <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginTop: 6 }}>押した順に並ぶ。↑で順番を上げる、×で外す。</span>
+      <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginTop: 6 }}>押した順に並ぶ。↑↓で順番を入れかえ、×で外す。</span>
     </section>
   );
 
