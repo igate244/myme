@@ -8,6 +8,8 @@ import { shrinkImage } from "../../utils/image";
 import { joinPhoto } from "../../domain/photos";
 import { newId } from "../../utils/id";
 import DiaryPhoto from "./DiaryPhoto";
+import { saveThumb } from "./photoThumbs";
+import { useLifeStore } from "../../domain/LifeStoreContext";
 import {
   inputStyle,
   primaryButtonStyle,
@@ -35,6 +37,7 @@ const DiaryEditor: React.FC<{
   onDelete?: () => Promise<void>;
   onClose: () => void;
 }> = ({ entry, date: initialDate, allTags, onSave, onDelete, onClose }) => {
+  const store = useLifeStore();
   const [date, setDate] = useState(entry?.date ?? initialDate);
   const [text, setText] = useState(entry?.text ?? "");
   const [tags, setTags] = useState<string[]>(entry?.tags ?? []);
@@ -61,6 +64,7 @@ const DiaryEditor: React.FC<{
         const upload = async (): Promise<string> => {
           const full = await driveService.uploadPhoto(big, `${stamp}.jpg`);
           const thumb = await driveService.uploadPhoto(small, `${stamp}_小.jpg`);
+          void saveThumb(store, thumb, small);
           return joinPhoto(full, thumb);
         };
         let id: string;

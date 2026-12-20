@@ -456,6 +456,15 @@ export class DexieLifeStore implements LifeStore {
     return out.length;
   }
 
+  async getPhotoThumb(id: string): Promise<string | null> {
+    const row = await db.appSettings.get(`thumb:${id}`);
+    return typeof row?.value === "string" ? row.value : null;
+  }
+
+  async savePhotoThumb(id: string, dataUrl: string): Promise<void> {
+    await db.appSettings.put({ id: `thumb:${id}`, value: dataUrl });
+  }
+
   async getTodos(): Promise<TodoItem[]> {
     const row = await db.appSettings.get("todos");
     return normalizeTodos(row?.value);

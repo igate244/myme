@@ -10,6 +10,8 @@ import { driveService, DriveAuthError, DriveReadAuthError } from "../../infrastr
 import { joinPhoto, parsePastPhotoName, pastPhotoDriveNames } from "../../domain/photos";
 import { shrinkImage } from "../../utils/image";
 import type { DiaryEntry } from "../../domain/models";
+import { useLifeStore } from "../../domain/LifeStoreContext";
+import { saveThumb } from "./photoThumbs";
 import {
   modalOverlayStyle,
   modalContentStyle,
@@ -57,6 +59,7 @@ const PastPhotoImport: React.FC<{
   const [phase, setPhase] = useState<Phase>({ kind: "pick" });
   const fileRef = useRef<HTMLInputElement>(null);
   const stopRef = useRef(false);
+  const store = useLifeStore();
   /** 一時的な読み取りの許可（ドライブから全部取り込むときだけ） */
   const readRef = useRef<string | null>(null);
   const [relinked, setRelinked] = useState<boolean | null>(null);
@@ -172,7 +175,9 @@ const PastPhotoImport: React.FC<{
               existing.set(names.full, full);
             }
             if (!thumb && blob) {
-              thumb = await driveService.uploadPhoto(await shrinkImage(blob, 360, 0.72), names.thumb);
+              const small = await shrinkImage(blob, 360, 0.72);
+              thumb = await driveService.uploadPhoto(small, names.thumb);
+              void saveThumb(store, thumb, small);
               existing.set(names.thumb, thumb);
             }
             if (!full || !thumb) throw new Error("写真を置けなかった");

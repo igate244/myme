@@ -544,6 +544,18 @@ export class FirestoreLifeStore implements LifeStore {
     return changed;
   }
 
+  async getPhotoThumb(id: string): Promise<string | null> {
+    const { db, mod, uid } = await this.ctx();
+    const snap = await mod.getDoc(mod.doc(db, "users", uid, "photoThumbs", id));
+    const data = snap.exists() ? snap.data()?.data : null;
+    return typeof data === "string" ? data : null;
+  }
+
+  async savePhotoThumb(id: string, dataUrl: string): Promise<void> {
+    const { db, mod, uid } = await this.ctx();
+    await settle(mod.setDoc(mod.doc(db, "users", uid, "photoThumbs", id), { data: dataUrl }));
+  }
+
   async getTodos(): Promise<TodoItem[]> {
     return normalizeTodos(await this.getSetting("todos"));
   }

@@ -426,6 +426,41 @@ export class GoogleDriveService {
     return id;
   }
 
+  /** 端末に控えた小さい写真（無ければ null。ドライブには取りに行かない） */
+  async cachedThumb(key: string): Promise<string | null> {
+    const mem = this.photoCache.get(key);
+    if (mem) return mem;
+    if (!("caches" in window)) return null;
+    try {
+      const hit = await (await caches.open(PHOTO_CACHE)).match(`https://myme-photo.invalid/${encodeURIComponent(key)}`);
+      if (!hit) return null;
+      const url = URL.createObjectURL(await hit.blob());
+      this.photoCache.set(key, url);
+      return url;
+    } catch {
+      return null;
+    }
+  }
+
+  /** 小さい写真を端末に控えて、画面に出せるアドレスを返す */
+  async keepThumb(key: string, blob: Blob): Promise<string> {
+    if ("caches" in window) {
+      try {
+        await (await caches.open(PHOTO_CACHE)).put(`https://myme-photo.invalid/${encodeURIComponent(key)}`, new Response(blob, { headers: { "Content-Type": blob.type || "image/jpeg" } }));
+      } catch {
+        /* 控えられなくても出せる */
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    this.photoCache.set(key, url);
+    return url;
+  }
+
+  /** ドライブの写真をそのまま読む（控えない） */
+  async photoBlob(fileId: string): Promise<Blob> {
+    return (await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(fileId)}?alt=media`)).blob();
+  }
+
   /**
    * 写真を読んで、画面に出せるアドレス（blob:）を返す。
    * 小さい写真（一覧用、1枚20KBほど）は端末にも控えて（Cache Storage）、次からはドライブに取りに行かない。

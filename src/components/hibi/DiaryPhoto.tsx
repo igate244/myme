@@ -1,21 +1,23 @@
 // src/components/hibi/DiaryPhoto.tsx — ドライブに置いた日記の写真を1枚出す
-// 一覧では小さい写真（端末にも控える）を出し、押したときだけ大きい写真を読む。
+// 一覧では小さい写真（端末の控え → クラウド → ドライブの順に探す。photoThumbs.ts）を出し、押したときだけ大きい写真を読む。
 import React, { useEffect, useRef, useState } from "react";
 import { splitPhoto } from "../../domain/photos";
 import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
+import { useLifeStore } from "../../domain/LifeStoreContext";
+import { thumbUrl } from "./photoThumbs";
 import { SURFACE_2, TEXT_MUTED, ACCENT } from "../uiStyles";
 
 const DiaryPhoto: React.FC<{ fileId: string; size?: number; onOpen?: (url: string) => void }> = ({ fileId, size = 96, onOpen }) => {
-  const { full, thumb } = splitPhoto(fileId);
+  const { full } = splitPhoto(fileId);
   const [url, setUrl] = useState<string | null>(null);
   const [state, setState] = useState<"wait" | "loading" | "auth" | "error" | "ok">("wait");
   const [opening, setOpening] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
+  const store = useLifeStore();
 
   const load = (): void => {
     setState("loading");
-    driveService
-      .photoUrl(thumb ?? full, Boolean(thumb))
+    thumbUrl(store, fileId)
       .then((u) => {
         setUrl(u);
         setState("ok");
@@ -42,13 +44,10 @@ const DiaryPhoto: React.FC<{ fileId: string; size?: number; onOpen?: (url: strin
 
   const open = (): void => {
     if (!onOpen) return;
-    if (!thumb && url) {
-      onOpen(url);
-      return;
-    }
     setOpening(true);
-    driveService
-      .photoUrl(full)
+    // 大きい写真はドライブから。連携が切れていたら、押した流れのまま（先に）つなぎ直してから読む
+    (driveService.isSignedIn ? Promise.resolve() : driveService.signIn())
+      .then(() => driveService.photoUrl(full))
       .then(onOpen, () => url && onOpen(url))
       .finally(() => setOpening(false));
   };

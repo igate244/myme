@@ -22,6 +22,9 @@ import DiaryPhoto from "./hibi/DiaryPhoto";
 import CalendarSheet from "./hibi/CalendarSheet";
 import SearchSheet from "./hibi/SearchSheet";
 import PastPhotoImport from "./hibi/PastPhotoImport";
+import { backfillThumbs } from "./hibi/photoThumbs";
+import { driveService } from "../infrastructure/GoogleDriveService";
+import { useLifeStore } from "../domain/LifeStoreContext";
 import {
   outerStyle,
   scrollAreaStyle,
@@ -97,6 +100,15 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   useBackClose(searching, () => setSearching(false));
   useBackClose(photo !== null, () => setPhoto(null));
   useBackClose(photoImport, () => setPhotoImport(false));
+
+  // ドライブにつながっている間に、前の写真の小さい版をクラウドへ（次から連携が切れていても一覧に出る）
+  const store = useLifeStore();
+  useEffect(() => {
+    if (!diary.loaded) return;
+    const run = (): void => void backfillThumbs(store, diary.entries);
+    run();
+    return driveService.subscribe(run);
+  }, [store, diary.loaded, diary.entries]);
 
   useEffect(() => {
     if (!user) return;

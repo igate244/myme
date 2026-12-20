@@ -116,6 +116,9 @@ export interface LifeStore {
   importDiary(entries: DiaryEntry[]): Promise<{ added: number; updated: number; kept: number }>;
   /** 過去写真をまとめて日記につける（日付→写真の一覧）。つけた日数を返す */
   attachDiaryPhotos(byDate: Map<string, string[]>): Promise<number>;
+  /** 日記の写真の小さい版（data: URL）。ドライブの連携が切れていても一覧に出せるように置いておく（2026-12-20） */
+  getPhotoThumb(id: string): Promise<string | null>;
+  savePhotoThumb(id: string, dataUrl: string): Promise<void>;
   saveTodos(todos: TodoItem[]): Promise<void>;
 
   /* ---------------------------------------------------- バックアップ入出力 */
