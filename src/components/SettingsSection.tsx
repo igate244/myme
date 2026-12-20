@@ -12,6 +12,8 @@ import { downloadJson } from "../utils/download";
 import SectionHeader from "./SectionHeader";
 import CloudMigration from "./CloudMigration";
 import GeminiSettings from "./ai/GeminiSettings";
+import ChangelogPage from "./ChangelogPage";
+import { CURRENT_VERSION } from "../changelog";
 import {
   outerStyle, scrollAreaStyle, contentMaxWidth, cardStyle,
   primaryButtonStyle, secondaryButtonStyle, errorTextStyle,
@@ -25,6 +27,8 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
   const store = useLifeStore();
   const drive = useDriveSync();
   const [migrating, setMigrating] = useState(false);
+  const [changelog, setChangelog] = useState(false);
+  useBackClose(changelog, () => setChangelog(false));
   const [error, setError] = useState<string | null>(null);
   const cloud = getStorageMode() === "cloud";
   const migratedAt = getMigratedAt();
@@ -180,7 +184,17 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                 ログアウト
               </button>
             </div>
-            <p style={{ textAlign: "center", fontSize: "0.7rem", color: "#6a6357", marginTop: 20 }}>ビルド {__BUILD_TIME__}</p>
+            <button
+              type="button"
+              onClick={() => setChangelog(true)}
+              style={{ ...cardStyle, margin: "16px 0 0", padding: "14px 16px", display: "flex", alignItems: "center", textAlign: "left", color: TEXT_MAIN, cursor: "pointer" }}
+            >
+              <span style={{ fontWeight: 700, fontSize: "0.95rem" }}>改訂履歴</span>
+              <span style={{ marginLeft: 8, fontSize: "0.8rem", color: "#8f877a" }}>v{CURRENT_VERSION}</span>
+              <span style={{ marginLeft: "auto", color: "#8f877a" }}>›</span>
+            </button>
+            <p style={{ textAlign: "center", fontSize: "0.7rem", color: "#6a6357", marginTop: 20 }}>MYME v{CURRENT_VERSION}・ビルド {__BUILD_TIME__}</p>
+            {changelog && <ChangelogPage onClose={() => setChangelog(false)} />}
         </div>
       </div>
       {migrating && <CloudMigration onClose={() => setMigrating(false)} />}

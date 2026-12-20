@@ -101,3 +101,6 @@ npm run dev   # http://localhost:5173/?demo
 
 ## 要件・今後
 `docs/requirements.md` が最新の要件。方針変更があったらそこも更新する。
+
+## 改訂履歴（2026-12-20〜）
+- `src/changelog.ts` に新しい順で書く（設定の「改訂履歴」と、設定の一番下の版番号に出る）。変更を公開したら1行足し、まとまった変更ごとに 2.x を1つ上げて package.json の version も合わせる。
