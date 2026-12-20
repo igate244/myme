@@ -45,7 +45,7 @@ type Phase =
 
 /** そのまま使っても重くない大きさなら元の写真を大きい写真にする（10年日記の書き出しは1枚100〜300KBほど） */
 const KEEP_ORIGINAL_BYTES = 700_000;
-const WORKERS = 3;
+const WORKERS = 6;
 const SAVE_EVERY = 40;
 
 const PastPhotoImport: React.FC<{
