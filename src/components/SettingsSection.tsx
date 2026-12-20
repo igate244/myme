@@ -11,6 +11,7 @@ import { toFileTimestamp } from "../utils/dateUtils";
 import { downloadJson } from "../utils/download";
 import SectionHeader from "./SectionHeader";
 import CloudMigration from "./CloudMigration";
+import GeminiSettings from "./ai/GeminiSettings";
 import {
   outerStyle, scrollAreaStyle, contentMaxWidth, cardStyle,
   primaryButtonStyle, secondaryButtonStyle, errorTextStyle,
@@ -98,6 +99,8 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                 </>
               )}
             </div>
+
+            <GeminiSettings />
 
             <div style={{ ...cardStyle, margin: "16px 0 0", padding: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, color: TEXT_MAIN, fontWeight: 700, fontSize: "0.95rem" }}>

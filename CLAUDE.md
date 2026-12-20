@@ -43,6 +43,10 @@
   - 写真・動画はその場では上げない（2026-12-20〜、`hibi/uploadQueue.ts`）：選ぶと端末の別DB `MymeUploads` に置き、日記には `pending:id` で入れてすぐ保存できる。ドライブにつながっていれば写真はすぐ、動画は Wi-Fi のときに裏で上げ、上がったら日記の pending を本物に差し替え（控え localStorage `myme.uploadDone`）。日々の上に「アップ待ち」と「今すぐ上げる」（押した流れでつなぎ直して動画も上げる）。日記から外した待ちは6時間後に消す
   - 動画（2026-12-20）：日記の「＋写真・動画」で選ぶ。ドライブの「MYME 日記写真」に resumable で置き（5MB超えのため）、photos に `video:id` で入れる。最初の1コマ（360px）をクラウド photoThumbs `id#t` に。一覧は▶つき、押すとドライブの再生画面（`drive.google.com/file/d/id/view`）。小さい絵の裏での移し替え（backfill）は動画を飛ばす。10年日記では動画は有料だったので昔の動画はない。ドライブは5TBあるので容量の確認は出さない（本人）
   - 場所と気温（2026-12-20、本人「押したときだけ」）：日記の「📍 今の場所」を押すと位置情報 → Nominatim（県・市）と Open-Meteo（気温）に緯度経度だけ送って入れる（`src/utils/locate.ts`）。自動では取らない。場所を手で変えると気温は外す
+  - Gemini（2026-12-20、有料枠で使う）：キーは設定「Gemini（AI）」に貼る → `settings/geminiKey`（バックアップの書き出しには入らない）。呼ぶのは `src/infrastructure/gemini.ts`（モデルは `gemini-flash-latest`）、受け渡しは `src/domain/aiDiary.ts`
+    - 声で日記：日記の「🎙 話して書く」→ 録音（webm）を Gemini で清書して本文に足す（`ai/VoiceButton.tsx`、最長10分）
+    - 日記に聞く：検索の「AIに聞く」（`ai/AskPanel.tsx`）。1回目は質問から探す言葉だけ出させ（日記は送らない）、手元で絞った日記（最大6万字）だけを渡して答えさせる。根拠の日付を押すとその日へ
+    - やること候補：日記を保存したとき（直近3日の日記で文章が変わったら）Gemini がこれからやることを抜き出し、日々に「日記から「やること」候補」→「足す」でやることへ（端末に控える `myme.todoSuggest`）
 - アイコン長押しのメニュー（`public/app.webmanifest` の shortcuts）：「日記を書く」`/?new=diary#/hibi`・「やることを足す」`/?new=todo`。`navigation.ts` が起動時に ?new を読んで setNewIntent し、アドレスから消す（2026-12-20）
   - 日記の中身は本人のクラウドだけ。テストの見本は作りもの
 - **これから＝家族の未来年表**（`KorekaraSection.tsx`、`src/components/korekara/`、組み立ては `src/domain/future.ts`）：やりたいこと（`people` 誰と・`target` 〇〇が〇歳までに → `deadline` にもその日を入れる）・未来への手紙（`forPeople`・`openDate` ひらく日）・これから1年の誕生日／毎年の日・自分の説明書の見直し日を日付順に。日付のないやりたいことは「いつか」。下から今までの「やりたいこと一覧」（BucketListSection）「手紙の一覧」（LegacySection）を開ける

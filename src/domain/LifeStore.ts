@@ -118,6 +118,9 @@ export interface LifeStore {
   attachDiaryPhotos(byDate: Map<string, string[]>): Promise<number>;
   /** 日記の写真の小さい版（data: URL）。ドライブの連携が切れていても一覧に出せるように置いておく（2026-12-20） */
   getPhotoThumb(id: string): Promise<string | null>;
+  /** Gemini の APIキー（本人が設定に貼る。2026-12-20） */
+  getGeminiKey(): Promise<string>;
+  saveGeminiKey(key: string): Promise<void>;
   savePhotoThumb(id: string, dataUrl: string): Promise<void>;
   saveTodos(todos: TodoItem[]): Promise<void>;
 

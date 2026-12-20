@@ -544,6 +544,15 @@ export class FirestoreLifeStore implements LifeStore {
     return changed;
   }
 
+  async getGeminiKey(): Promise<string> {
+    const v = await this.getSetting("geminiKey");
+    return typeof v === "string" ? v : "";
+  }
+
+  async saveGeminiKey(key: string): Promise<void> {
+    await this.putSetting("geminiKey", key);
+  }
+
   async getPhotoThumb(id: string): Promise<string | null> {
     const { db, mod, uid } = await this.ctx();
     const snap = await mod.getDoc(mod.doc(db, "users", uid, "photoThumbs", id));

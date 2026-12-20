@@ -10,12 +10,16 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { parseTenNikki, sameDay, tagCounts } from "../domain/diary";
 import type { BodyDay } from "../domain/body";
-import type { DiaryEntry } from "../domain/models";
+import type { DiaryEntry, TodoItem } from "../domain/models";
 import { cacheRating, fetchBodyDays, fetchRatings, loadCachedBodyDays, loadCachedRatings, saveRating, type RatingMap } from "../infrastructure/bodyRemote";
 import { RATING_LABELS } from "../domain/body";
 import { useBackClose } from "../hooks/useBackClose";
 import { takeHibiDate, takeNewIntent, type OpenFn } from "../navigation";
-import { addDays } from "../domain/todos";
+import { addDays, dueLabel } from "../domain/todos";
+import { newId } from "../utils/id";
+import { todoCandidates, type TodoCandidate } from "../domain/aiDiary";
+import { askGemini } from "../infrastructure/gemini";
+import { useGeminiKey } from "./ai/useGeminiKey";
 import { todayString } from "./strategy/common";
 import { useDiary } from "./hibi/useDiary";
 import DiaryEditor from "./hibi/DiaryEditor";
@@ -161,6 +165,41 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       conn?.removeEventListener?.("change", kick);
     };
   }, [store]);
+
+  // 日記から「やること」候補（Gemini）。保存した日記に、これからやることが書いてあれば出す。端末に控えて、足すか閉じるまで残す
+  const { key: geminiKey } = useGeminiKey();
+  const SUGGEST_KEY = "myme.todoSuggest";
+  const [suggest, setSuggest] = useState<{ date: string; items: TodoCandidate[] } | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SUGGEST_KEY) ?? "null") as { date: string; items: TodoCandidate[] } | null;
+    } catch {
+      return null;
+    }
+  });
+  const keepSuggest = (v: { date: string; items: TodoCandidate[] } | null): void => {
+    setSuggest(v && v.items.length > 0 ? v : null);
+    try {
+      if (v && v.items.length > 0) localStorage.setItem(SUGGEST_KEY, JSON.stringify(v));
+      else localStorage.removeItem(SUGGEST_KEY);
+    } catch {
+      /* 控えられなくても出せる */
+    }
+  };
+  const findTodos = (e: DiaryEntry, beforeText: string | undefined): void => {
+    if (!geminiKey || !e.text.trim() || e.text === beforeText || e.date < addDays(today, -3)) return;
+    void store
+      .getTodos()
+      .then((todos) => todoCandidates((parts, opts) => askGemini(geminiKey, parts, opts), e, today, todos))
+      .then((items) => items.length > 0 && keepSuggest({ date: e.date, items }))
+      .catch((err: unknown) => console.error(err));
+  };
+  const addSuggested = async (c: TodoCandidate): Promise<void> => {
+    const todos = await store.getTodos();
+    const item: TodoItem = { id: newId(), title: c.title, createdAt: Date.now() };
+    if (c.due) item.due = c.due;
+    await store.saveTodos([...todos, item]);
+    keepSuggest(suggest ? { ...suggest, items: suggest.items.filter((x) => x !== c) } : null);
+  };
 
   /** 「今すぐ上げる」：押した流れでドライブにつないでから、動画も含めて全部上げる */
   const pushNow = (): void => {
@@ -353,6 +392,28 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </div>
           )}
 
+          {suggest && suggest.date === date && (
+            <div style={{ border: `1px solid ${ACCENT}55`, borderRadius: 14, padding: "10px 12px", marginBottom: 18 }}>
+              <div style={{ display: "flex", alignItems: "center", marginBottom: 6 }}>
+                <span style={{ ...cardLabelStyle, marginBottom: 0, color: ACCENT }}>日記から「やること」候補</span>
+                <button type="button" onClick={() => keepSuggest(null)} style={{ marginLeft: "auto", background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.78rem" }}>
+                  閉じる
+                </button>
+              </div>
+              {suggest.items.map((c) => (
+                <div key={c.title} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderTop: `1px solid ${LINE}` }}>
+                  <span style={{ flex: 1, fontSize: "0.9rem", color: TEXT_MAIN }}>
+                    {c.title}
+                    {c.due && <span style={{ fontSize: "0.72rem", color: TEXT_MUTED, marginLeft: 6 }}>{dueLabel(c.due, today)}</span>}
+                  </span>
+                  <button type="button" onClick={() => void addSuggested(c)} style={{ ...secondaryButtonStyle, padding: "4px 12px", fontSize: "0.8rem" }}>
+                    足す
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           {past.length > 0 && (
             <section>
               <span style={{ ...cardLabelStyle, fontSize: "0.78rem" }}>この日の過去</span>
@@ -426,7 +487,9 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           date={editing.date}
           allTags={allTags}
           onSave={async (e, prev) => {
+            const before = editing.entry?.text;
             await diary.save(e, prev);
+            findTodos(e, before);
             setSlide(0);
             setDate(e.date);
             void processQueue(store).then(() => diary.reload());

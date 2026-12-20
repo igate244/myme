@@ -456,6 +456,15 @@ export class DexieLifeStore implements LifeStore {
     return out.length;
   }
 
+  async getGeminiKey(): Promise<string> {
+    const row = await db.appSettings.get("geminiKey");
+    return typeof row?.value === "string" ? row.value : "";
+  }
+
+  async saveGeminiKey(key: string): Promise<void> {
+    await db.appSettings.put({ id: "geminiKey", value: key });
+  }
+
   async getPhotoThumb(id: string): Promise<string | null> {
     const row = await db.appSettings.get(`thumb:${id}`);
     return typeof row?.value === "string" ? row.value : null;

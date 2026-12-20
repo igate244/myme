@@ -8,6 +8,7 @@ import { LocateError, locateHere } from "../../utils/locate";
 import { enqueue, resolveRefs } from "./uploadQueue";
 import { newId } from "../../utils/id";
 import DiaryPhoto from "./DiaryPhoto";
+import VoiceButton from "../ai/VoiceButton";
 import {
   inputStyle,
   primaryButtonStyle,
@@ -238,6 +239,13 @@ const DiaryEditor: React.FC<{
             </span>
           ))}
           {uploading > 0 && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>読み込み中…</span>}
+          <VoiceButton
+            onText={(t) => {
+              setError(null);
+              setText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, "")}\n${t}` : t));
+            }}
+            onError={setError}
+          />
           <button type="button" onClick={() => fileRef.current?.click()} style={{ ...secondaryButtonStyle, padding: "8px 12px", fontSize: "0.85rem" }}>
             ＋ 写真・動画
           </button>
