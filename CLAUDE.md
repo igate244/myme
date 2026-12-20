@@ -25,7 +25,7 @@
 
 ## 構成（2026-12-19 作り直し → 同日「仕組み3・見た目C」）
 - 前提：毎日の日記は別のアプリ（10年日記）で書いている。MYME は節目・家族の出来事・未来・自分の説明書の場所で、毎日書かせる仕組みは入れない
-- 見た目：暖かみのあるダーク（墨・生成り・砂色）。色は `uiStyles.ts` に集めてある。下のタブ（`BottomNav.tsx`）で やること（ホーム・開いたら最初に出る）／日々（からだは日々の中から開く）／年表／これから／じぶん（2026-12-20 本人の指定の並び）。右下の「＋」（`WriteButton.tsx`）で何を残すか選ぶと、開いた先ですぐ新規入力が出る（`src/navigation.ts` の setNewIntent / takeNewIntent）
+- 見た目：暖かみのあるダーク（墨・生成り・砂色）。色は `uiStyles.ts` に集めてある。下のタブ（`BottomNav.tsx`）で やること（ホーム・開いたら最初に出る）／日記（2026-12-21 に「日々」から改名、本人の指定。中身は HibiSection のまま。からだは日記の中から開く）／年表／これから／じぶん（2026-12-20 本人の指定の並び）。右下の「＋」（`WriteButton.tsx`）で何を残すか選ぶと、開いた先ですぐ新規入力が出る（`src/navigation.ts` の setNewIntent / takeNewIntent）
 - **年表**（`#/timeline`、`KirokuSection.tsx`、`src/components/kiroku/`、集計は `src/domain/timeline.ts`）：旧ライフログ＋旧子どもの記録を1本の年表に。上の家族の丸いアイコン（`PersonRow.tsx`）で目線を切り替え（`isRelated`：出来事の `people`（無い古い記録は自分だけ）か、本文に名前が出てくるもの。子どもの記録はその子）。誕生と毎年の日の始まりは自動で出す（保存はしない）。上に「これから」（近い3つ）と「この日の過去」
   - 家族は `familyMembers`（`role`：partner / child / other。無い古いデータは child）。人物名鑑（画面なし）から名前と誕生日を持ってこられる
   - 毎年の日（結婚記念日など）は appSettings の `annualEvents`（バックアップにも入る）
@@ -115,3 +115,9 @@ npm run dev   # http://localhost:5173/?demo
 - `index.html` の viewport に `interactive-widget=resizes-content`。Android Chrome ではキーボードで画面（innerHeight）ごと縮むので、`position: fixed; inset: 0` の入力画面は何もしなくても追従し、閉じると戻る（以前は visualViewport で高さを付けていて、戻るでキーボードを閉じると縮んだまま残った）。
 - `useKeyboardViewport` は iPhone などの保険。入力欄にフォーカスがあるときだけ効き、300ms ごとに測り直す。
 - `useKeyboardClass`（App で呼ぶ）がキーボードの間 `<html class="kb-open">` を付け、`.hide-on-kb`（下のタブ・＋ボタン）を隠す。
+
+## 「今日」の日付（2026-12-21、v2.29）
+- `useToday`（`src/hooks/useToday.ts`）：端末の時計で今日を出し、アプリに戻ったとき・1分ごとに測り直す。開いたまま夜を越すと日記が昨日のまま開いた不具合の直し。日記（HibiSection）は日をまたいだら今日へ、10分以上裏に置いて戻ったら（書いている最中でなければ）今日へ戻す。ToDo も useToday。
+- 日付の横にいつも「今日」ボタン。
+- マニフェストに `launch_handler: navigate-existing`（長押しメニューから開いたとき、開いているアプリにも ?new= を届ける）。
+- 日付は toISOString で作らない（日本時間の朝9時前は前の日になる）。

@@ -9,7 +9,7 @@ export type WriteChoice = { intent: NewIntent; label: string; desc: string; view
 
 export const WRITE_CHOICES: WriteChoice[] = [
   { intent: "todo", label: "ToDo", desc: "近いうちに", view: "home" },
-  { intent: "diary", label: "今日の日記", desc: "日々", view: "hibi" },
+  { intent: "diary", label: "今日の日記", desc: "日記", view: "hibi" },
   { intent: "life", label: "出来事・節目", desc: "年表", view: "timeline" },
   { intent: "growth", label: "子どもの成長", desc: "年表", view: "timeline" },
   { intent: "bucket", label: "やりたいこと", desc: "これから", view: "korekara" },

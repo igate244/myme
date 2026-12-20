@@ -260,7 +260,7 @@ const AppContent: React.FC = () => {
   } else if (route.view === "body") {
     // からだは日々の中から開く（戻るで日々へ）
     body = (
-      <HubContext.Provider value={{ backLabel: "日々" }}>
+      <HubContext.Provider value={{ backLabel: "日記" }}>
         <BodySection onBack={() => backTo("hibi")} />
       </HubContext.Provider>
     );

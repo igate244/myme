@@ -290,10 +290,10 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   );
   const inputsView = (
     <section style={{ marginBottom: 18 }}>
-      <span style={cardLabelStyle}>インプットの記録（日々の1行から）</span>
+      <span style={cardLabelStyle}>インプットの記録（日記の画面の1行から）</span>
       {stats.days === 0 ? (
         <p style={{ margin: 0, fontSize: "0.8rem", color: TEXT_MUTED, lineHeight: 1.7 }}>
-          日々の「インプット」に、読んだ・聴いた・観たものを書いていくと、ここに集まる。調子と並べて、落ちた日に手に取ったものも見えてくる。
+          日記の画面の「インプット」に、読んだ・聴いた・観たものを書いていくと、ここに集まる。調子と並べて、落ちた日に手に取ったものも見えてくる。
         </p>
       ) : (
         <div style={{ ...cardStyle, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -361,7 +361,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           );
         })}
         <span style={{ fontSize: "0.68rem", color: TEXT_MUTED }}>
-          {books.length}作品を取り込み済み。★は好きなものの一覧にあるもの。ほかは押すと足せる。読み終えた日は日々にも出る。
+          {books.length}作品を取り込み済み。★は好きなものの一覧にあるもの。ほかは押すと足せる。読み終えた日は日記の画面にも出る。
         </span>
       </div>
     </section>

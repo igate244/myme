@@ -17,7 +17,7 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
   },
   {
     key: "hibi",
-    label: "日々",
+    label: "日記",
     icon: (
       <>
         <rect x="4" y="3.5" width="16" height="17" rx="2.5" />

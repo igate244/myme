@@ -26,6 +26,7 @@ import { finishedByDate } from "../domain/readingLog";
 import type { DailyInputs } from "../domain/dailyInput";
 import type { CollectionItem } from "../domain/selfQA";
 import { todayString } from "./strategy/common";
+import { useToday } from "../hooks/useToday";
 import { useDiary } from "./hibi/useDiary";
 import DiaryEditor from "./hibi/DiaryEditor";
 import DiaryPhoto from "./hibi/DiaryPhoto";
@@ -109,13 +110,25 @@ const EntryBody: React.FC<{ e: DiaryEntry; onPhoto: (url: string) => void; big?:
 const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { user } = useAuth();
   const diary = useDiary();
-  const today = todayString();
-  const [date, setDate] = useState(() => takeHibiDate() ?? today);
+  const [date, setDate] = useState(() => takeHibiDate() ?? todayString());
+  // 日をまたいだら・しばらく裏に置いてから戻ってきたら、今日の日付に戻す（朝に開くと昨日のままだった：2026-12-21）
+  const editingRef = useRef(false);
+  const today = useToday((now, awayMs) => {
+    if (!editingRef.current && awayMs > 10 * 60_000) setDate(now);
+  });
+  const lastToday = useRef(today);
+  useEffect(() => {
+    if (lastToday.current === today) return;
+    const before = lastToday.current;
+    lastToday.current = today;
+    setDate((cur) => (cur === before ? today : cur));
+  }, [today]);
   // 長押しメニューの「話して日記」「日記を書く」から来たら、今日の日記を開く（話して日記はすぐ録音、声は末尾に足す）。
   // 今日の日記がもうあればそれを開く。日記を読み終わるまで待つ（待たずに開くと空の新しい日記になってしまう：2026-12-20 の不具合）
   const [autoVoice, setAutoVoice] = useState(() => takeNewIntent("voice"));
   const [pendingOpen, setPendingOpen] = useState(() => takeNewIntent("diary") || autoVoice);
   const [editing, setEditing] = useState<Editing>(null);
+  editingRef.current = editing !== null;
   const [calendar, setCalendar] = useState(false);
   const [searching, setSearching] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -335,10 +348,10 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       <div style={fixedHeaderStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-            <h1 style={pageTitleStyle}>日々</h1>
+            <h1 style={pageTitleStyle}>日記</h1>
             {diary.entries.length > 0 && (
               <span style={{ fontSize: "0.75rem", color: TEXT_MUTED, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                日記 {diary.entries.length.toLocaleString()}件{first ? `・${first}年から` : ""}
+                {diary.entries.length.toLocaleString()}件{first ? `・${first}年から` : ""}
               </span>
             )}
             <button type="button" onClick={() => onOpen("photos")} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
@@ -359,12 +372,19 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               {date.slice(0, 4) !== today.slice(0, 4) && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED, marginLeft: 6 }}>{date.slice(0, 4)}年</span>}
             </button>
             <button type="button" onClick={() => move(1)} style={nav} aria-label="次の日">›</button>
-          </div>
-          {date !== today && (
-            <button type="button" onClick={() => { setSlide(0); setDate(today); }} style={{ alignSelf: "center", background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, color: ACCENT, fontSize: "0.75rem", padding: "3px 12px", marginTop: -4 }}>
-              今日へ
+            {/* いつも出しておく「今日」ボタン。今日以外を見ているときは目立たせる */}
+            <button
+              type="button"
+              onClick={() => {
+                setSlide(0);
+                setDate(today);
+              }}
+              disabled={date === today}
+              style={{ flexShrink: 0, marginLeft: 4, borderRadius: 999, padding: "5px 12px", fontSize: "0.8rem", fontWeight: 700, border: `1px solid ${date === today ? LINE : ACCENT}`, background: date === today ? "transparent" : ACCENT, color: date === today ? TEXT_MUTED : "#1a160f" }}
+            >
+              今日
             </button>
-          )}
+          </div>
         </div>
       </div>
 

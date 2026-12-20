@@ -66,7 +66,7 @@ const DiaryStatsPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
   return (
     <div style={outerStyle}>
-      <SectionHeader title="分析" onBack={onBack} backLabel="日々" />
+      <SectionHeader title="分析" onBack={onBack} backLabel="日記" />
       <div style={scrollAreaStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 48, display: "flex", flexDirection: "column", gap: 12 }}>
           {diary.error && <p style={errorTextStyle}>{diary.error}</p>}

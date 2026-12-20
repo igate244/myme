@@ -12,7 +12,7 @@ import type { TodoItem, TodoRepeat } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
 import { takeNewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
-import { todayString } from "./strategy/common";
+import { useToday } from "../hooks/useToday";
 import { useTodos } from "./todo/useTodos";
 import {
   outerStyle,
@@ -229,7 +229,7 @@ const Check: React.FC<{ done: boolean; onClick: () => void; label: string }> = (
 
 const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { todos, loaded, error, update } = useTodos();
-  const today = todayString();
+  const today = useToday(); // 開いたまま日をまたいでも「今日」がずれない
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [due, setDue] = useState<DueChoice>("none");

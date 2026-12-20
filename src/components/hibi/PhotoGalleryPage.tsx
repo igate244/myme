@@ -45,7 +45,7 @@ const PhotoGalleryPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
   return (
     <div style={outerStyle}>
-      <SectionHeader title="写真" onBack={onBack} backLabel="日々">
+      <SectionHeader title="写真" onBack={onBack} backLabel="日記">
         {years.length > 1 && (
           <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
             <button type="button" onClick={() => { setYear(null); setShown(MONTHS_STEP); }} style={{ ...chipStyle(year === null), flexShrink: 0 }}>

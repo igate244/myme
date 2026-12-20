@@ -22,7 +22,7 @@ import WriteButton from "./WriteButton";
 import FutureRow from "./korekara/FutureRow";
 import { useFuture } from "./korekara/useFuture";
 import { useTodos } from "./todo/useTodos";
-import { dueNow } from "../domain/todos";
+import { addDays, dueNow } from "../domain/todos";
 import EntryEditor, { type EntryDraft, type EntrySave } from "./kiroku/EntryEditor";
 import MembersSheet from "./kiroku/MembersSheet";
 import { growthTag, lifeTag } from "./kiroku/common";
@@ -119,7 +119,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
 
   // これから：近い順に3つ（見直しの日は2週間以内のときだけ）
   const soon = useMemo(() => {
-    const in14 = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+    const in14 = addDays(future.today, 14); // 日本時間で（toISOString だと朝9時前は前の日になる）
     return future.entries
       .filter((e) => e.date && e.date >= future.today)
       .filter((e) => e.kind !== "review" || e.date! <= in14)
