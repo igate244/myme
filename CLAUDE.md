@@ -25,7 +25,7 @@
 
 ## 構成（2026-12-19 作り直し → 同日「仕組み3・見た目C」）
 - 前提：毎日の日記は別のアプリ（10年日記）で書いている。MYME は節目・家族の出来事・未来・自分の説明書の場所で、毎日書かせる仕組みは入れない
-- 見た目：暖かみのあるダーク（墨・生成り・砂色）。色は `uiStyles.ts` に集めてある。下のタブ（`BottomNav.tsx`）で やること（ホーム・開いたら最初に出る）／年表／これから／じぶん／日々（からだは日々の中から開く）。右下の「＋」（`WriteButton.tsx`）で何を残すか選ぶと、開いた先ですぐ新規入力が出る（`src/navigation.ts` の setNewIntent / takeNewIntent）
+- 見た目：暖かみのあるダーク（墨・生成り・砂色）。色は `uiStyles.ts` に集めてある。下のタブ（`BottomNav.tsx`）で やること（ホーム・開いたら最初に出る）／日々（からだは日々の中から開く）／年表／これから／じぶん（2026-12-20 本人の指定の並び）。右下の「＋」（`WriteButton.tsx`）で何を残すか選ぶと、開いた先ですぐ新規入力が出る（`src/navigation.ts` の setNewIntent / takeNewIntent）
 - **年表**（`#/timeline`、`KirokuSection.tsx`、`src/components/kiroku/`、集計は `src/domain/timeline.ts`）：旧ライフログ＋旧子どもの記録を1本の年表に。上の家族の丸いアイコン（`PersonRow.tsx`）で目線を切り替え（`isRelated`：出来事の `people`（無い古い記録は自分だけ）か、本文に名前が出てくるもの。子どもの記録はその子）。誕生と毎年の日の始まりは自動で出す（保存はしない）。上に「これから」（近い3つ）と「この日の過去」
   - 家族は `familyMembers`（`role`：partner / child / other。無い古いデータは child）。人物名鑑（画面なし）から名前と誕生日を持ってこられる
   - 毎年の日（結婚記念日など）は appSettings の `annualEvents`（バックアップにも入る）

@@ -16,6 +16,16 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
     ),
   },
   {
+    key: "hibi",
+    label: "日々",
+    icon: (
+      <>
+        <rect x="4" y="3.5" width="16" height="17" rx="2.5" />
+        <path d="M8 8.5h8M8 12.5h8M8 16.5h5" />
+      </>
+    ),
+  },
+  {
     key: "timeline",
     label: "年表",
     icon: <path d="M6 3v18M6 6h11M6 12h8M6 18h12" />,
@@ -32,16 +42,6 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
       <>
         <circle cx="12" cy="8" r="4" />
         <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-      </>
-    ),
-  },
-  {
-    key: "hibi",
-    label: "日々",
-    icon: (
-      <>
-        <rect x="4" y="3.5" width="16" height="17" rx="2.5" />
-        <path d="M8 8.5h8M8 12.5h8M8 16.5h5" />
       </>
     ),
   },
