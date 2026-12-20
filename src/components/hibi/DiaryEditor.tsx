@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { DiaryEntry } from "../../domain/models";
 import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
 import { shrinkImage, videoPoster } from "../../utils/image";
+import { LocateError, locateHere } from "../../utils/locate";
 import { joinPhoto, videoRef } from "../../domain/photos";
 import { newId } from "../../utils/id";
 import DiaryPhoto from "./DiaryPhoto";
@@ -36,6 +37,7 @@ interface Draft {
   text: string;
   tags: string[];
   place: string;
+  temp?: number;
   photos: string[];
   at: number;
 }
@@ -47,7 +49,7 @@ const readDraft = (entry: DiaryEntry | null): Draft | null => {
     // 書いたものと同じなら下書きとしては扱わない
     const same = entry && v.text === entry.text && (v.photos ?? []).join() === (entry.photos ?? []).join() && v.date === entry.date;
     if (same || (!entry && !v.text.trim() && (v.photos ?? []).length === 0)) return null;
-    return { date: v.date, text: v.text, tags: Array.isArray(v.tags) ? v.tags : [], place: v.place ?? "", photos: Array.isArray(v.photos) ? v.photos : [], at: v.at ?? 0 };
+    return { date: v.date, text: v.text, tags: Array.isArray(v.tags) ? v.tags : [], place: v.place ?? "", temp: typeof v.temp === "number" ? v.temp : undefined, photos: Array.isArray(v.photos) ? v.photos : [], at: v.at ?? 0 };
   } catch {
     return null;
   }
@@ -76,6 +78,8 @@ const DiaryEditor: React.FC<{
   const [tags, setTags] = useState<string[]>(draft?.tags ?? entry?.tags ?? []);
   const [newTag, setNewTag] = useState("");
   const [place, setPlace] = useState(draft?.place ?? entry?.place ?? "");
+  const [temp, setTemp] = useState<number | undefined>(draft ? draft.temp : entry?.temp);
+  const [locating, setLocating] = useState(false);
   const [photos, setPhotos] = useState<string[]>(draft?.photos ?? entry?.photos ?? []);
   const changedRef = useRef(false);
 
@@ -87,13 +91,13 @@ const DiaryEditor: React.FC<{
     }
     const t = setTimeout(() => {
       try {
-        localStorage.setItem(draftKey(entry), JSON.stringify({ date, text, tags, place, photos, at: Date.now() } satisfies Draft));
+        localStorage.setItem(draftKey(entry), JSON.stringify({ date, text, tags, place, temp, photos, at: Date.now() } satisfies Draft));
       } catch {
         /* 控えられなくても書ける */
       }
     }, 400);
     return () => clearTimeout(t);
-  }, [entry, date, text, tags, place, photos]);
+  }, [entry, date, text, tags, place, temp, photos]);
 
   const discardDraft = (): void => {
     clearDraft(entry);
@@ -101,6 +105,7 @@ const DiaryEditor: React.FC<{
     setText(entry?.text ?? "");
     setTags(entry?.tags ?? []);
     setPlace(entry?.place ?? "");
+    setTemp(entry?.temp);
     setPhotos(entry?.photos ?? []);
     changedRef.current = false;
     setRestored(false);
@@ -179,6 +184,22 @@ const DiaryEditor: React.FC<{
     }
   };
 
+  /** 「📍今の場所」：押したときだけ、今の県・市と気温を入れる */
+  const fillHere = async (): Promise<void> => {
+    setLocating(true);
+    setError(null);
+    try {
+      const here = await locateHere();
+      setPlace(here.place);
+      setTemp(here.temp);
+    } catch (e) {
+      console.error(e);
+      setError(e instanceof LocateError ? e.message : "今の場所がわかりませんでした");
+    } finally {
+      setLocating(false);
+    }
+  };
+
   const save = async (): Promise<void> => {
     setSaving(true);
     setError(null);
@@ -193,7 +214,7 @@ const DiaryEditor: React.FC<{
       updatedAt: now,
     };
     if (place.trim()) next.place = place.trim();
-    if (entry?.temp !== undefined && place.trim() === (entry.place ?? "")) next.temp = entry.temp;
+    if (place.trim() && temp !== undefined) next.temp = temp;
     if (photos.length > 0) next.photos = photos;
     if (entry?.source === "10nikki") next.edited = true;
     try {
@@ -259,6 +280,19 @@ const DiaryEditor: React.FC<{
             ＋ 写真・動画
           </button>
           <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => void addPhotos(e.target.files).then(() => { if (fileRef.current) fileRef.current.value = ""; })} />
+          {!place.trim() && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowMore(true);
+                void fillHere();
+              }}
+              disabled={locating}
+              style={{ ...secondaryButtonStyle, padding: "8px 12px", fontSize: "0.85rem" }}
+            >
+              {locating ? "調べ中…" : "📍 今の場所"}
+            </button>
+          )}
           {!showMore && (
             <button type="button" onClick={() => setShowMore(true)} style={{ ...secondaryButtonStyle, padding: "8px 12px", fontSize: "0.85rem" }}>
               ＃ タグ・場所
@@ -285,7 +319,21 @@ const DiaryEditor: React.FC<{
                 <input value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="新しいタグ" style={{ ...inputStyle, width: 120, padding: "5px 10px", fontSize: "0.8rem" }} />
               </form>
             </div>
-            <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder="場所（例：宮崎県 日向市）" style={{ ...inputStyle, fontSize: "0.9rem" }} />
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input
+                value={place}
+                onChange={(e) => {
+                  setPlace(e.target.value);
+                  setTemp(undefined); // 手で場所を変えたら、前の場所の気温は外す
+                }}
+                placeholder="場所（例：宮崎県 日向市）"
+                style={{ ...inputStyle, fontSize: "0.9rem", flex: 1, minWidth: 0 }}
+              />
+              {temp !== undefined && place.trim() && <span style={{ fontSize: "0.85rem", color: TEXT_SUB, flexShrink: 0 }}>{temp}℃</span>}
+              <button type="button" onClick={() => void fillHere()} disabled={locating} style={{ ...secondaryButtonStyle, padding: "8px 10px", fontSize: "0.82rem", flexShrink: 0 }}>
+                {locating ? "調べ中…" : "📍今の場所"}
+              </button>
+            </div>
           </>
         )}
 
