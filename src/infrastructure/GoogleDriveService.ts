@@ -360,8 +360,10 @@ export class GoogleDriveService {
     });
   }
 
-  private async readFetch(readToken: string, url: string): Promise<Response> {
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${readToken}` } });
+  private async readFetch(readToken: string, url: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set("Authorization", `Bearer ${readToken}`);
+    const res = await fetch(url, { ...init, headers });
     if (res.status === 401 || res.status === 403) throw new DriveReadAuthError();
     if (!res.ok) throw new Error(`Drive API エラー (${res.status})`);
     return res;
@@ -385,6 +387,22 @@ export class GoogleDriveService {
       } while (pageToken);
     }
     return out;
+  }
+
+  /**
+   * 本人のフォルダの写真を、ドライブの中だけで「MYME 日記写真」へ写す（スマホを通さないので速い）。
+   * MYMEが作ったファイルになるので、許可を取り消したあともMYMEから読める。写した id を返す
+   */
+  async copyWithReadAccess(readToken: string, fileId: string, name: string): Promise<string> {
+    const folderId = await this.getPhotoFolderId();
+    const res = await this.readFetch(readToken, `${DRIVE_FILES_URL}/${encodeURIComponent(fileId)}/copy?fields=id`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, parents: [folderId] }),
+    });
+    const id = ((await res.json()) as { id?: string }).id;
+    if (!id) throw new Error("写真を写せませんでした");
+    return id;
   }
 
   async downloadWithReadAccess(readToken: string, fileId: string): Promise<Blob> {

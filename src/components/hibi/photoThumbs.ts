@@ -54,23 +54,34 @@ export const saveThumb = async (store: LifeStore, thumbId: string, blob: Blob): 
 /* ---------------------------------------- 前に置いた写真の小さい版を、つながっている間にクラウドへ */
 
 const SAVED_KEY = "myme.thumbsSaved";
+let savedCache: Set<string> | null = null;
+let writeTimer: ReturnType<typeof setTimeout> | null = null;
 const readSaved = (): Set<string> => {
+  if (savedCache) return savedCache;
   try {
     const v: unknown = JSON.parse(localStorage.getItem(SAVED_KEY) ?? "[]");
-    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    savedCache = new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
   } catch {
-    return new Set();
+    savedCache = new Set();
   }
+  return savedCache;
 };
 const markSaved = (keys: string[]): void => {
-  try {
-    const s = readSaved();
-    for (const k of keys) s.add(k);
-    localStorage.setItem(SAVED_KEY, JSON.stringify([...s]));
-  } catch {
-    /* 控えられなくても困らない */
-  }
+  const s = readSaved();
+  for (const k of keys) s.add(k);
+  // 書き出しはまとめて（何千枚でも重くならないように）
+  if (writeTimer) return;
+  writeTimer = setTimeout(() => {
+    writeTimer = null;
+    try {
+      localStorage.setItem(SAVED_KEY, JSON.stringify([...s]));
+    } catch {
+      /* 控えられなくても困らない */
+    }
+  }, 2000);
 };
+
+export const isThumbSaved = (key: string): boolean => readSaved().has(key);
 
 let backfilling = false;
 

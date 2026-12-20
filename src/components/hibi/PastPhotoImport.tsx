@@ -4,6 +4,8 @@
 // 名前の日付の日記に写真をつける。写真は今の写真と同じく「MYME 日記写真」に、大きい写真と一覧用の小さい写真で置く。
 //   * MYMEは自分で作ったファイルしか触れない許可なので、ドライブの別フォルダは直接読めない → 端末のファイル選びで選んでもらう
 //   * 置いた写真は「10n_元の名前」。同じ名前がもうあれば置かずに使う → 途中でやめても、選び直せば続きから
+//   * 12-20 速くした：ドライブから取り込むときは写真をドライブの中だけで写す（copy）。一覧用の小さい写真はクラウド（photoThumbs）にだけ置き、
+//     日記には大きい写真の id だけ持つ（小さい写真は「大きい id#t」で探す）。10枚ずつ同時に
 //   * 日記が無い日は、写真だけの日記を作る
 import React, { useEffect, useRef, useState } from "react";
 import { driveService, DriveAuthError, DriveReadAuthError } from "../../infrastructure/GoogleDriveService";
@@ -11,7 +13,7 @@ import { joinPhoto, parsePastPhotoName, pastPhotoDriveNames } from "../../domain
 import { shrinkImage } from "../../utils/image";
 import type { DiaryEntry } from "../../domain/models";
 import { useLifeStore } from "../../domain/LifeStoreContext";
-import { saveThumb } from "./photoThumbs";
+import { isThumbSaved, saveThumb } from "./photoThumbs";
 import {
   modalOverlayStyle,
   modalContentStyle,
@@ -31,6 +33,8 @@ interface Item {
   date: string;
   order: number;
   load: () => Promise<Blob>;
+  /** ドライブの中で「MYME 日記写真」へ写す（ドライブから取り込むときだけ） */
+  copy?: (name: string) => Promise<string>;
 }
 
 /** ドライブから全部取り込むときのフォルダ名（本人が作った過去写真の置き場） */
@@ -47,7 +51,7 @@ type Phase =
 
 /** そのまま使っても重くない大きさなら元の写真を大きい写真にする（10年日記の書き出しは1枚100〜300KBほど） */
 const KEEP_ORIGINAL_BYTES = 700_000;
-const WORKERS = 6;
+const WORKERS = 10;
 const SAVE_EVERY = 40;
 
 const PastPhotoImport: React.FC<{
@@ -72,12 +76,12 @@ const PastPhotoImport: React.FC<{
     [],
   );
 
-  const toItems = (list: Array<{ name: string; load: () => Promise<Blob> }>): { items: Item[]; skipped: number } => {
+  const toItems = (list: Array<{ name: string; load: () => Promise<Blob>; copy?: (name: string) => Promise<string> }>): { items: Item[]; skipped: number } => {
     const items: Item[] = [];
     let skipped = 0;
     for (const f of list) {
       const p = parsePastPhotoName(f.name);
-      if (p) items.push({ name: f.name, load: f.load, ...p });
+      if (p) items.push({ name: f.name, load: f.load, copy: f.copy, ...p });
       else skipped += 1;
     }
     items.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
@@ -94,7 +98,13 @@ const PastPhotoImport: React.FC<{
         setPhase({ kind: "error", message: `ドライブに「${PAST_FOLDER}」というフォルダが見つからなかった` });
         return;
       }
-      const { items, skipped } = toItems(files.map((f) => ({ name: f.name, load: () => driveService.downloadWithReadAccess(readRef.current ?? token, f.id) })));
+      const { items, skipped } = toItems(
+        files.map((f) => ({
+          name: f.name,
+          load: () => driveService.downloadWithReadAccess(readRef.current ?? token, f.id),
+          copy: (name: string) => driveService.copyWithReadAccess(readRef.current ?? token, f.id, name),
+        })),
+      );
       setPhase({ kind: "ready", items, skipped });
     } catch (e) {
       console.error(e);
@@ -166,23 +176,34 @@ const PastPhotoImport: React.FC<{
           try {
             const names = pastPhotoDriveNames(it.name);
             let full = existing.get(names.full);
-            let thumb = existing.get(names.thumb);
-            let blob: Blob | null = null;
-            if (!full || !thumb) blob = await it.load();
-            if (!full && blob) {
-              const big = blob.type === "image/jpeg" && blob.size <= KEEP_ORIGINAL_BYTES ? blob : await shrinkImage(blob);
-              full = await driveService.uploadPhoto(big, names.full);
-              existing.set(names.full, full);
+            const oldThumb = existing.get(names.thumb);
+            let ref: string;
+            if (full && oldThumb) {
+              // 前のやり方（大きい写真と小さい写真の2つを置く）で済んでいる分はそのまま
+              ref = joinPhoto(full, oldThumb);
+            } else {
+              let blob: Blob | null = null;
+              if (!full) {
+                if (it.copy) {
+                  // ドライブの中だけで写す（スマホからの送り直しがいらない）
+                  full = await it.copy(names.full);
+                } else {
+                  blob = await it.load();
+                  const big = blob.type === "image/jpeg" && blob.size <= KEEP_ORIGINAL_BYTES ? blob : await shrinkImage(blob);
+                  full = await driveService.uploadPhoto(big, names.full);
+                }
+                existing.set(names.full, full);
+              }
+              // 一覧用の小さい写真はクラウドにだけ置く（ドライブには置かない）
+              const key = `${full}#t`;
+              if (!isThumbSaved(key)) {
+                blob ??= await it.load();
+                await saveThumb(store, key, await shrinkImage(blob, 360, 0.72));
+              }
+              ref = full;
             }
-            if (!thumb && blob) {
-              const small = await shrinkImage(blob, 360, 0.72);
-              thumb = await driveService.uploadPhoto(small, names.thumb);
-              void saveThumb(store, thumb, small);
-              existing.set(names.thumb, thumb);
-            }
-            if (!full || !thumb) throw new Error("写真を置けなかった");
             const day = refs.get(it.date) ?? new Map<number, string>();
-            day.set(it.order, joinPhoto(full, thumb));
+            day.set(it.order, ref);
             refs.set(it.date, day);
             attachedPhotos += 1;
           } catch (e) {
