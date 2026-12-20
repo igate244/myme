@@ -1,7 +1,7 @@
 // src/components/hibi/DiaryPhoto.tsx — ドライブに置いた日記の写真を1枚出す
 // 一覧では小さい写真（端末の控え → クラウド → ドライブの順に探す。photoThumbs.ts）を出し、押したときだけ大きい写真を読む。
 import React, { useEffect, useRef, useState } from "react";
-import { splitPhoto } from "../../domain/photos";
+import { isVideo, splitPhoto, videoViewUrl } from "../../domain/photos";
 import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { thumbUrl } from "./photoThumbs";
@@ -49,9 +49,16 @@ const DiaryPhoto: React.FC<{
     return () => io.disconnect();
   }, [fileId]);
 
+  const video = isVideo(fileId);
+
   const open = (): void => {
     if (onTap) {
       onTap();
+      return;
+    }
+    // 動画はドライブの再生画面で開く（MYMEの中で全部読むと重いので）
+    if (video) {
+      window.open(videoViewUrl(fileId), "_blank", "noopener");
       return;
     }
     if (!onOpen) return;
@@ -70,6 +77,12 @@ const DiaryPhoto: React.FC<{
       {state === "ok" && url ? (
         <button type="button" onClick={open} style={box}>
           <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: opening ? 0.5 : 1 }} />
+          {video && <PlayMark />}
+        </button>
+      ) : video ? (
+        // 小さい絵がまだ無い動画も、押せば再生画面へ
+        <button type="button" onClick={open} style={{ ...box, color: TEXT_MUTED, fontSize: "0.68rem" }}>
+          {state === "loading" || state === "wait" ? "…" : <PlayMark />}
         </button>
       ) : state === "auth" ? (
         <button
@@ -89,5 +102,12 @@ const DiaryPhoto: React.FC<{
     </span>
   );
 };
+
+/** 動画の印（真ん中の▶） */
+const PlayMark: React.FC = () => (
+  <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
+    <span style={{ width: 34, height: 34, borderRadius: 999, background: "rgba(0,0,0,0.55)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.9rem", paddingLeft: 2 }}>▶</span>
+  </span>
+);
 
 export default DiaryPhoto;

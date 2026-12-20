@@ -40,6 +40,7 @@
   - 写真の一覧（`#/photos`、`hibi/PhotoGalleryPage.tsx`）：日記の写真を新しい月から4列で（年で絞れる、12か月ずつ「もっと見る」）。押すと `setHibiDate` でその日を日々に出す（`navigation.ts`）。日々の上の「写真」から。2026-12-20 本人が提案から1だけ採用（家族で絞る・ロック・地図・気分スタンプは見送り）
   - 日記の文章はダブルタップで編集を開く（1回押しでは開かない。2026-12-20 本人の指定）
   - 日記の下書き：書いている途中を localStorage `myme.diaryDraft:{日記id|new}` に控え、開き直すと「下書きから続けてる」＋「下書きを捨てる」。保存・削除で消す（`DiaryEditor.tsx`）
+  - 動画（2026-12-20）：日記の「＋写真・動画」で選ぶ。ドライブの「MYME 日記写真」に resumable で置き（5MB超えのため）、photos に `video:id` で入れる。最初の1コマ（360px）をクラウド photoThumbs `id#t` に。一覧は▶つき、押すとドライブの再生画面（`drive.google.com/file/d/id/view`）。小さい絵の裏での移し替え（backfill）は動画を飛ばす。10年日記に昔の動画はない（本人）
 - アイコン長押しのメニュー（`public/app.webmanifest` の shortcuts）：「日記を書く」`/?new=diary#/hibi`・「やることを足す」`/?new=todo`。`navigation.ts` が起動時に ?new を読んで setNewIntent し、アドレスから消す（2026-12-20）
   - 日記の中身は本人のクラウドだけ。テストの見本は作りもの
 - **これから＝家族の未来年表**（`KorekaraSection.tsx`、`src/components/korekara/`、組み立ては `src/domain/future.ts`）：やりたいこと（`people` 誰と・`target` 〇〇が〇歳までに → `deadline` にもその日を入れる）・未来への手紙（`forPeople`・`openDate` ひらく日）・これから1年の誕生日／毎年の日・自分の説明書の見直し日を日付順に。日付のないやりたいことは「いつか」。下から今までの「やりたいこと一覧」（BucketListSection）「手紙の一覧」（LegacySection）を開ける

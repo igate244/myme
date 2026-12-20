@@ -424,6 +424,24 @@ export class GoogleDriveService {
     return map;
   }
 
+  /** 大きいファイル（動画）を置く。5MBを超えると1回の送りでは置けないので、続きから送れる形（resumable）で送る */
+  async uploadLargeFile(blob: Blob, fileName: string): Promise<string> {
+    const folderId = await this.getPhotoFolderId();
+    const type = blob.type || "video/mp4";
+    const start = await this.authorizedFetch(`${DRIVE_UPLOAD_URL}?uploadType=resumable&fields=id`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(blob.size) },
+      body: JSON.stringify({ name: fileName, mimeType: type, parents: [folderId] }),
+    });
+    const location = start.headers.get("Location");
+    if (!location) throw new Error("動画を送る準備ができませんでした");
+    const res = await fetch(location, { method: "PUT", headers: { "Content-Type": type }, body: blob });
+    if (!res.ok) throw new Error(`動画を置けませんでした (${res.status})`);
+    const id = ((await res.json()) as { id?: string }).id;
+    if (!id) throw new Error("動画を置けませんでした");
+    return id;
+  }
+
   /** 写真を1枚ドライブに置いて、その id を返す */
   async uploadPhoto(blob: Blob, fileName: string): Promise<string> {
     const folderId = await this.getPhotoFolderId();

@@ -6,7 +6,7 @@
 //   探す順番：端末の控え → クラウド → ドライブ（つながっているとき。読めたらクラウドにも置く）
 import type { LifeStore } from "../../domain/LifeStore";
 import type { DiaryEntry } from "../../domain/models";
-import { splitPhoto } from "../../domain/photos";
+import { isVideo, splitPhoto, videoId } from "../../domain/photos";
 import { driveService } from "../../infrastructure/GoogleDriveService";
 import { shrinkImage } from "../../utils/image";
 
@@ -20,6 +20,8 @@ export const blobToDataUrl = (blob: Blob): Promise<string> =>
 
 /** 小さい写真の呼び名（前の、大きい写真だけの形は「大きい写真の id#t」） */
 const thumbKey = (ref: string): { key: string; driveId: string; needsShrink: boolean } => {
+  // 動画はドライブから小さい絵を作れない（全部読むと重い）ので、driveId は空
+  if (isVideo(ref)) return { key: `${videoId(ref)}#t`, driveId: "", needsShrink: false };
   const { full, thumb } = splitPhoto(ref);
   return thumb ? { key: thumb, driveId: thumb, needsShrink: false } : { key: `${full}#t`, driveId: full, needsShrink: true };
 };
@@ -35,6 +37,7 @@ export const thumbUrl = async (store: LifeStore, ref: string): Promise<string> =
   } catch (e) {
     console.error(e);
   }
+  if (!driveId) throw new Error("動画の小さい絵がありません");
   const raw = await driveService.photoBlob(driveId);
   const small = needsShrink ? await shrinkImage(raw, 360, 0.72) : raw;
   void blobToDataUrl(small).then((d) => store.savePhotoThumb(key, d)).then(() => markSaved([key])).catch((e: unknown) => console.error(e));
@@ -94,7 +97,7 @@ export const backfillThumbs = async (store: LifeStore, entries: DiaryEntry[]): P
   backfilling = true;
   try {
     const saved = readSaved();
-    const todo = [...new Set(entries.flatMap((e) => e.photos ?? []))].filter((ref) => !saved.has(thumbKey(ref).key));
+    const todo = [...new Set(entries.flatMap((e) => e.photos ?? []))].filter((ref) => !isVideo(ref) && !saved.has(thumbKey(ref).key));
     let i = 0;
     const work = async (): Promise<void> => {
       while (i < todo.length && driveService.isSignedIn) {

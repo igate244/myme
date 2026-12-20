@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseTenNikki, mergeImport, sameDay, searchDiary, tagCounts, byMonth, attachPhotos, diaryStats, charCount } from "../src/domain/diary.ts";
-import { parsePastPhotoName, pastPhotoDriveNames } from "../src/domain/photos.ts";
+import { parsePastPhotoName, pastPhotoDriveNames, isVideo, videoId, videoRef, videoViewUrl } from "../src/domain/photos.ts";
 import type { DiaryEntry } from "../src/domain/models.ts";
 
 // 10年日記の書き出しと同じ形の、作りものの見本
@@ -104,4 +104,13 @@ test("分析：件数・日数・文字数・年ごと・月ごと・場所", ()
   assert.ok(s.topPlaces.some((p) => p.name === "東京都 港区"));
   assert.ok(!s.topPlaces.some((p) => p.name.startsWith("null")));
   assert.equal(charCount("あ い\nう😀"), 4);
+});
+
+test("動画の入れ方", () => {
+  const r = videoRef("abc");
+  assert.equal(r, "video:abc");
+  assert.equal(isVideo(r), true);
+  assert.equal(isVideo("abc|def"), false);
+  assert.equal(videoId(r), "abc");
+  assert.equal(videoViewUrl(r), "https://drive.google.com/file/d/abc/view");
 });

@@ -4,8 +4,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { DiaryEntry } from "../../domain/models";
 import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
-import { shrinkImage } from "../../utils/image";
-import { joinPhoto } from "../../domain/photos";
+import { shrinkImage, videoPoster } from "../../utils/image";
+import { joinPhoto, videoRef } from "../../domain/photos";
 import { newId } from "../../utils/id";
 import DiaryPhoto from "./DiaryPhoto";
 import { saveThumb } from "./photoThumbs";
@@ -117,6 +117,10 @@ const DiaryEditor: React.FC<{
     if (!files || files.length === 0) return;
     setError(null);
     for (const file of Array.from(files)) {
+      if (file.type.startsWith("video/")) {
+        await addVideo(file);
+        continue;
+      }
       setUploading((n) => n + 1);
       try {
         // 大きい写真（長い辺1600px）と、一覧用の小さい写真（360px、20KBほど）を両方ドライブに置く
@@ -144,6 +148,36 @@ const DiaryEditor: React.FC<{
       } finally {
         setUploading((n) => n - 1);
       }
+    }
+  };
+
+  /** 動画：ドライブに置いて、最初の1コマを一覧用の小さい絵としてクラウドに置く */
+  const addVideo = async (file: File): Promise<void> => {
+    const mb = Math.round(file.size / 1_000_000);
+    if (mb >= 100 && !window.confirm(`${mb}MBの大きい動画だよ。ドライブの容量を使うけど置く？`)) return;
+    setUploading((n) => n + 1);
+    try {
+      const poster = await videoPoster(file).catch((e: unknown) => {
+        console.error(e);
+        return null;
+      });
+      const ext = (file.name.match(/\.[A-Za-z0-9]+$/)?.[0] ?? ".mp4").toLowerCase();
+      const name = `${date}_${Date.now()}${ext}`;
+      let id: string;
+      try {
+        id = await driveService.uploadLargeFile(file, name);
+      } catch (e) {
+        if (!(e instanceof DriveAuthError)) throw e;
+        await driveService.signIn();
+        id = await driveService.uploadLargeFile(file, name);
+      }
+      if (poster) await saveThumb(store, `${id}#t`, poster);
+      setPhotos((p) => [...p, videoRef(id)]);
+    } catch (e) {
+      console.error(e);
+      setError("動画をドライブに置けなかった。電波のいいところで、もう一度試して");
+    } finally {
+      setUploading((n) => n - 1);
     }
   };
 
@@ -214,7 +248,7 @@ const DiaryEditor: React.FC<{
               <DiaryPhoto fileId={id} size={84} />
               <button
                 type="button"
-                aria-label="写真を外す"
+                aria-label="外す"
                 onClick={() => setPhotos((p) => p.filter((x) => x !== id))}
                 style={{ position: "absolute", top: -6, right: -6, width: 24, height: 24, borderRadius: 999, border: "none", background: "#000a", color: "#fff", fontSize: "0.8rem" }}
               >
@@ -222,11 +256,11 @@ const DiaryEditor: React.FC<{
               </button>
             </span>
           ))}
-          {uploading > 0 && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>写真を置いています…</span>}
+          {uploading > 0 && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>ドライブに置いています…</span>}
           <button type="button" onClick={() => fileRef.current?.click()} style={{ ...secondaryButtonStyle, padding: "8px 12px", fontSize: "0.85rem" }}>
-            ＋ 写真
+            ＋ 写真・動画
           </button>
-          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => void addPhotos(e.target.files).then(() => { if (fileRef.current) fileRef.current.value = ""; })} />
+          <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => void addPhotos(e.target.files).then(() => { if (fileRef.current) fileRef.current.value = ""; })} />
           {!showMore && (
             <button type="button" onClick={() => setShowMore(true)} style={{ ...secondaryButtonStyle, padding: "8px 12px", fontSize: "0.85rem" }}>
               ＃ タグ・場所

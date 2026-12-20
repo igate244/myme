@@ -27,3 +27,11 @@ export const pastPhotoDriveNames = (name: string): { full: string; thumb: string
   const base = name.trim().replace(/\.[^.]+$/, "");
   return { full: `10n_${base}.jpg`, thumb: `10n_${base}_小.jpg` };
 };
+
+/* 動画（2026-12-20〜）：日記の photos に「video:ドライブの id」で入れる。一覧の小さい絵（最初の1コマ）はクラウドの「id#t」 */
+export const VIDEO_PREFIX = "video:";
+export const isVideo = (ref: string): boolean => ref.startsWith(VIDEO_PREFIX);
+export const videoId = (ref: string): string => ref.slice(VIDEO_PREFIX.length);
+export const videoRef = (id: string): string => `${VIDEO_PREFIX}${id}`;
+/** ドライブの再生画面 */
+export const videoViewUrl = (ref: string): string => `https://drive.google.com/file/d/${encodeURIComponent(videoId(ref))}/view`;
