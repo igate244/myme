@@ -9,6 +9,8 @@ import { enqueue, resolveRefs } from "./uploadQueue";
 import { newId } from "../../utils/id";
 import DiaryPhoto from "./DiaryPhoto";
 import VoiceButton from "../ai/VoiceButton";
+import VoiceTodoPanel from "../ai/VoiceTodoPanel";
+import type { VoiceTodo } from "../../domain/aiDiary";
 import { useKeyboardViewport } from "../../hooks/useKeyboardViewport";
 import {
   inputStyle,
@@ -116,6 +118,7 @@ const DiaryEditor: React.FC<{
   const [uploading, setUploading] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [voiceTodos, setVoiceTodos] = useState<VoiceTodo[]>([]);
   const [panel, setPanel] = useState<"tag" | "place" | null>(null);
   const keyboardBox = useKeyboardViewport(); // キーボードの上に下の道具が乗るように
   const [menu, setMenu] = useState(false);
@@ -339,6 +342,7 @@ const DiaryEditor: React.FC<{
         </div>
       )}
 
+      {voiceTodos.length > 0 && <VoiceTodoPanel todos={voiceTodos} onDone={() => setVoiceTodos([])} />}
       {/* 下の道具（声・写真・場所・タグ、右に文字数） */}
       <div style={{ display: "flex", alignItems: "center", borderTop: `1px solid ${LINE}`, padding: "2px 6px calc(2px + env(safe-area-inset-bottom))", background: BG_COLOR }}>
         <VoiceButton
@@ -346,6 +350,7 @@ const DiaryEditor: React.FC<{
             setError(null);
             setText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, "")}\n${t}` : t));
           }}
+          onTodos={(ts) => setVoiceTodos((cur) => [...cur, ...ts])}
           onError={setError}
           autoStart={autoVoice}
           render={({ phase, sec, start, stop }) =>

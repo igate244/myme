@@ -1,7 +1,8 @@
 // src/components/ai/VoiceButton.tsx — 「🎙 話して書く」：話した声を Gemini で日記の文章にする（2026-12-20）
 import React, { useEffect, useRef, useState } from "react";
 import { askGemini, blobToBase64, GeminiError } from "../../infrastructure/gemini";
-import { voiceToDiary } from "../../domain/aiDiary";
+import { voiceToDiaryAndTodos, type VoiceTodo } from "../../domain/aiDiary";
+import { todayString } from "../strategy/common";
 import { useGeminiKey } from "./useGeminiKey";
 import { useGeminiWords } from "./useGeminiWords";
 import { useGeminiStyle } from "./useGeminiStyle";
@@ -12,12 +13,14 @@ const MAX_SEC = 10 * 60;
 
 const VoiceButton: React.FC<{
   onText: (text: string) => void;
+  /** 「ToDoに入れて」と話した部分（2026-12-21）。あれば確かめてから入れる */
+  onTodos?: (todos: VoiceTodo[]) => void;
   onError: (msg: string) => void;
   /** 下の道具の並び用（アイコン＋小さい字） */
   render?: (state: { phase: "idle" | "rec" | "busy"; sec: number; start: () => void; stop: () => void }) => React.ReactNode;
   /** キーが読めたら1回だけ自動で録音を始める */
   autoStart?: boolean;
-}> = ({ onText, onError, render, autoStart }) => {
+}> = ({ onText, onTodos, onError, render, autoStart }) => {
   const { key } = useGeminiKey();
   const { all: words } = useGeminiWords();
   const { style: diaryStyle } = useGeminiStyle();
@@ -66,8 +69,12 @@ const VoiceButton: React.FC<{
         const blob = new Blob(chunks.current, { type });
         setPhase("busy");
         void blobToBase64(blob)
-          .then((b64) => voiceToDiary((parts, opts) => askGemini(key, parts, opts), b64, type, words, diaryStyle))
-          .then(onText)
+          .then((b64) => voiceToDiaryAndTodos((parts, opts) => askGemini(key, parts, opts), b64, type, todayString(), words, diaryStyle))
+          .then(({ diary, todos }) => {
+            if (diary) onText(diary);
+            if (todos.length > 0) onTodos?.(todos);
+            if (!diary && todos.length === 0) onError("声を聞き取れなかった");
+          })
           .catch((e: unknown) => {
             console.error(e);
             onError(e instanceof GeminiError ? e.message : "声を文章にできなかった");

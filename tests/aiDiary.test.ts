@@ -76,3 +76,18 @@ test("単語帳：意味つき（花子（はなこ）：妹の名前）", async
   assert.ok(h.includes("・花子（はなこ）：妹の名前") && h.includes("・太郎") && h.includes("意味"));
   assert.ok(!wordsHint(["花子"]).includes("意味"));
 });
+
+test("声：日記とToDoに分ける（JSONでなければ全部日記）", async () => {
+  const { parseVoiceSplit, voiceToDiaryAndTodos } = await import("../src/domain/aiDiary.ts");
+  const r = parseVoiceSplit('{"diary":"今日は公園に行った。","todos":[{"title":"おむつを買う","due":"2026-12-22","repeat":null},{"title":"ピアノ","repeat":{"kind":"week","days":[5,5,9]}},{"title":""}]}');
+  assert.equal(r.diary, "今日は公園に行った。");
+  assert.deepEqual(r.todos, [{ title: "おむつを買う", due: "2026-12-22" }, { title: "ピアノ", repeat: { kind: "week", days: [5] } }]);
+  assert.deepEqual(parseVoiceSplit("ただの文章"), { diary: "ただの文章", todos: [] });
+  let sent = "";
+  const out = await voiceToDiaryAndTodos(async (parts, opts) => {
+    sent = (parts[0] as { text: string }).text + (opts?.system ?? "");
+    return '{"diary":"x","todos":[]}';
+  }, "AAAA", "audio/webm", "2026-12-21");
+  assert.equal(out.diary, "x");
+  assert.ok(sent.includes("2026-12-21（月）") && sent.includes("todos"));
+});

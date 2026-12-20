@@ -9,6 +9,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.36",
+    date: "2026-12-21",
+    title: "声で日記とToDoを振り分け",
+    changes: [
+      "話して日記（長押し・日記の🎙）で「ToDoに入れて」と話した部分は日記に入れず、ToDoの候補として分ける（期限の言い方・くり返しもわかれば入る）",
+      "入れる前に「ToDoにも入れる？」で確かめる。チェックと題名を直して「ToDoに入れる」。勝手には入らない",
+      "Geminiの呼び出しは今までと同じ1回",
+    ],
+  },
+  {
     version: "2.35",
     date: "2026-12-21",
     title: "読書記録・人間図鑑をワンクリックで",

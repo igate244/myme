@@ -143,3 +143,7 @@ npm run dev   # http://localhost:5173/?demo
 - 権限は drive.file のまま。`infrastructure/drivePicker.ts`（Google Picker、appId＝OAuth クライアントのプロジェクト番号、developer key なし）で本人が一度ファイルを選ぶと、そのファイルが MYME から読めるようになる。id を settings/driveLink_reading・driveLink_zukan に保存（`DriveLink`）。
 - どちらのアプリも同じファイルを上書き（id 不変：reading-log_latest.json、ningen-zukan-data.json）なので、覚えた id を読めばいつも最新。`linked/linkedImport.ts` の `importLinked`：modifiedTime が前回と同じなら読まない。
 - `LinkedAutoImport`（App）：開いたとき・戻ったとき（30分あける）、画面を出さずにトークンが取れれば自動で取り込む。設定の `DriveLinkRow` に「最新を取り込む」「選び直す」。Picker が開けないときは端末のファイルから選ぶ（前のまま）。
+
+## 声で日記とToDoの振り分け（2026-12-21、v2.36）
+- `voiceToDiaryAndTodos`（aiDiary.ts）：今までの声で日記の指示に「ToDoに入れて」の部分を todos に分ける指示を足し、JSON（diary, todos[title, due, repeat]）で1回で返させる。今日の日付と曜日を渡して「明日」「金曜」を日付に。`parseVoiceSplit` は JSON でなければ全部日記。
+- `ai/VoiceTodoPanel.tsx`：日記の書く画面で「ToDoにも入れる？」を出し、確かめてから入れる（useTodos の読み込みを待ってから足す：読み込み前に足すと今のToDoが消えるため）。

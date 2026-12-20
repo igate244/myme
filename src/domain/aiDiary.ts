@@ -1,5 +1,5 @@
 // src/domain/aiDiary.ts — 日記と Gemini の受け渡し（2026-12-20）。Gemini を呼ぶ部分は渡された関数に任せる（テストしやすいように）
-import type { DiaryEntry, TodoItem } from "./models";
+import type { DiaryEntry, TodoItem, TodoRepeat } from "./models";
 import { sampleDiary } from "./selfBook";
 
 export type Ask = (
@@ -41,6 +41,69 @@ export const voiceToDiary = async (ask: Ask, audioBase64: string, mime: string, 
       system: VOICE_SYSTEM + wordsHint(words) + styleHint(style),
     })
   ).trim();
+
+/* ------------------------------------------------------------ 声で日記＋ToDo の振り分け（2026-12-21） */
+export interface VoiceTodo {
+  title: string;
+  due?: string;
+  repeat?: TodoRepeat;
+}
+
+const WEEK_JA = "日月火水木金土";
+const VOICE_SPLIT =
+  "\n\nまた、話の中に「ToDoに入れて」「やることに追加」「〇〇やらなきゃ、ToDoに」のように、ToDo（やること）に入れるよう頼む部分があれば、" +
+  "それは日記には入れず todos に分けてください。頼まれていないこと（ただの予定の話・やったことの話）は todos に入れません。" +
+  "title は短く（例：おむつを買う）。期限の言い方（今日・明日・あさって・〇曜・来週・〇日・月末）があれば、下の今日の日付をもとに YYYY-MM-DD にして due に。" +
+  "「毎週〇曜」「毎月〇日」「毎年〇月〇日」のくり返しがあれば repeat に {\"kind\":\"week\",\"days\":[0〜6（日=0）]} / {\"kind\":\"month\",\"day\":1〜31} / {\"kind\":\"year\",\"md\":\"MM-DD\"}。" +
+  "「ToDoに入れて」などの指示の言葉は日記の文から取ります。日記にする部分が無ければ diary は空。" +
+  '\n形式：{"diary":"…","todos":[{"title":"…","due":"YYYY-MM-DD","repeat":null}]}';
+
+const okRepeat = (r: unknown): TodoRepeat | undefined => {
+  if (!r || typeof r !== "object") return undefined;
+  const o = r as Record<string, unknown>;
+  if (o.kind === "week" && Array.isArray(o.days)) {
+    const days = [...new Set(o.days.filter((d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6))].sort();
+    return days.length ? { kind: "week", days } : undefined;
+  }
+  if (o.kind === "month" && Number.isInteger(o.day) && (o.day as number) >= 1 && (o.day as number) <= 31) return { kind: "month", day: o.day as number };
+  if (o.kind === "year" && typeof o.md === "string" && /^\d{2}-\d{2}$/.test(o.md)) return { kind: "year", md: o.md };
+  return undefined;
+};
+
+/** Gemini の答え（JSON）を日記の文と ToDo に分ける。JSON でなければ全部日記 */
+export const parseVoiceSplit = (raw: string): { diary: string; todos: VoiceTodo[] } => {
+  const j = parse<{ diary?: unknown; todos?: unknown }>(raw.trim());
+  if (!j || typeof j !== "object") return { diary: raw.trim(), todos: [] };
+  const todos: VoiceTodo[] = [];
+  for (const x of Array.isArray(j.todos) ? j.todos : []) {
+    const o = x as Record<string, unknown>;
+    const title = typeof o?.title === "string" ? o.title.trim().slice(0, 80) : "";
+    if (!title) continue;
+    const t: VoiceTodo = { title };
+    if (typeof o.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.due)) t.due = o.due;
+    const r = okRepeat(o.repeat);
+    if (r) t.repeat = r;
+    todos.push(t);
+  }
+  return { diary: typeof j.diary === "string" ? j.diary.trim() : "", todos };
+};
+
+/** 声を日記の文にしつつ、「ToDoに入れて」の部分は ToDo に分ける（1回の呼び出しで） */
+export const voiceToDiaryAndTodos = async (
+  ask: Ask,
+  audioBase64: string,
+  mime: string,
+  today: string,
+  words: string[] = [],
+  style: DiaryStyle | null = null,
+): Promise<{ diary: string; todos: VoiceTodo[] }> => {
+  const wd = WEEK_JA[new Date(`${today}T00:00:00`).getDay()];
+  const raw = await ask([{ text: `今日は ${today}（${wd}）です。この音声を日記の文章にしてください。` }, { inline_data: { mime_type: mime, data: audioBase64 } }], {
+    system: VOICE_SYSTEM + wordsHint(words) + styleHint(style) + VOICE_SPLIT,
+    json: true,
+  });
+  return parseVoiceSplit(raw);
+};
 
 /** 日記によく出る「〇〇ちゃん」「〇〇くん」「〇〇さん」（漢字の名前）を多い順に。単語帳の候補 */
 export const nameCandidates = (entries: DiaryEntry[], limit = 20): Array<{ word: string; count: number }> => {
