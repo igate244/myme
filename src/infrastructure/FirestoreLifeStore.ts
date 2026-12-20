@@ -7,6 +7,7 @@
 // 読み込みは端末内 DB と同じく normalizeXxx() を通す。
 // 書き込みは端末の控えにすぐ入るので、電波が無いときは届くのを待たずに先へ進む（つながったら送られる）。
 
+import { normalizeSelfBook, type SelfBook } from "../domain/selfBook";
 import { attachPhotos, byMonth, mergeImport } from "../domain/diary";
 import { normalizeStyle, type DiaryStyle } from "../domain/aiDiary";
 import { newId as uuidv4 } from "../utils/id";
@@ -561,6 +562,14 @@ export class FirestoreLifeStore implements LifeStore {
 
   async saveGeminiWords(words: string[]): Promise<void> {
     await this.putSetting("geminiWords", words);
+  }
+
+  async getSelfBook(): Promise<SelfBook> {
+    return normalizeSelfBook(await this.getSetting("selfBook"));
+  }
+
+  async saveSelfBook(book: SelfBook): Promise<void> {
+    await this.putSetting("selfBook", JSON.parse(JSON.stringify(book)));
   }
 
   async getGeminiStyle(): Promise<DiaryStyle | null> {

@@ -151,14 +151,16 @@ export const BucketEditor: React.FC<{
   onSave: (input: BucketItemInput) => void;
   onDelete?: () => void;
   onClose: () => void;
-}> = ({ item, people, defaultPeople, today, saving, onSave, onDelete, onClose }) => {
+  /** 年表の年の列から足したとき、その年の終わりを期限に入れておく */
+  defaultDeadline?: string;
+}> = ({ item, people, defaultPeople, today, saving, onSave, onDelete, onClose, defaultDeadline }) => {
   const firstChild = useMemo(() => people.find((p) => p.role === "child" && p.birthDate)?.id ?? people.find((p) => p.birthDate)?.id ?? "self", [people]);
   const [title, setTitle] = useState(item?.title ?? "");
   const [who, setWho] = useState<string[]>(item?.people ?? defaultPeople);
-  const [mode, setMode] = useState<WhenMode>(item?.target ? "age" : item?.deadline ? "date" : "none");
+  const [mode, setMode] = useState<WhenMode>(item?.target ? "age" : item?.deadline || defaultDeadline ? "date" : "none");
   const [person, setPerson] = useState(item?.target?.person ?? firstChild);
   const [age, setAge] = useState(item?.target?.age ?? 10);
-  const [date, setDate] = useState(item?.deadline ?? "");
+  const [date, setDate] = useState(item?.deadline ?? defaultDeadline ?? "");
   const [status, setStatus] = useState<BucketStatus>(item?.status ?? "want");
   const [detail, setDetail] = useState(item?.detail ?? "");
 

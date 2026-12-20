@@ -1,19 +1,21 @@
-// src/components/KorekaraSection.tsx — これから＝家族の未来年表（2026-12-19「仕組み3」）
+// src/components/KorekaraSection.tsx — これから＝家族の流れる年表（2026-12-20 作り直し）
 //
-// やりたいこと（誰と・〇〇が〇歳までに）・未来への手紙（ひらく日）・誕生日・自分の説明書の見直し日を、
-// 日付の近い順に1本で並べる。日付のないやりたいことは最後の「いつか」に。
-// 家族の丸いアイコンで、その人に関係するものだけにできる（だれとも決めていないものは全員に出る）。
-// データは今までの表（bucketList / legacies）のまま。足した項目は people・target・forPeople・openDate だけ。
+// 1年＝1列を横に並べ、家族の年齢・学年と、入学・成人式などの節目（誕生日から自動）を出す。
+// やりたいこと・未来への手紙はその年の列に置く。日付のないやりたいことは最後の「いつか」列。
+// 家族の丸いアイコンで、その人だけにできる（だれとも決めていないものは全員に出る）。
+// データは今までの表（bucketList / legacies）のまま。前の縦1本の並び（12-19版）は keep/before-korekara-jibun ブランチ。
 import React, { useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
-import { groupFuture, isFutureFor, type FutureEntry } from "../domain/future";
+import { isFutureFor, type FutureEntry } from "../domain/future";
+import { buildLifeline, type Milestone } from "../domain/lifeline";
 import type { BucketItem, BucketItemInput, LegacyItem, LegacyItemInput } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
 import { setNewIntent, takeNewIntent, type OpenFn } from "../navigation";
 import PersonRow, { ALL } from "./PersonRow";
 import WriteButton from "./WriteButton";
-import FutureRow from "./korekara/FutureRow";
+import Lifeline from "./korekara/Lifeline";
+import { leftText } from "./korekara/FutureRow";
 import { BucketEditor, LetterEditor } from "./korekara/FutureEditors";
 import { useFuture } from "./korekara/useFuture";
 import { useFamily } from "./kiroku/useFamily";
@@ -25,14 +27,14 @@ import {
   pageTitleStyle,
   cardLabelStyle,
   menuButtonStyle,
-  emptyStateStyle,
   errorTextStyle,
   secondaryButtonStyle,
+  TEXT_MAIN,
+  TEXT_SUB,
   TEXT_MUTED,
-  DANGER_COLOR,
 } from "./uiStyles";
 
-type Editing = { kind: "bucket"; item: BucketItem | null } | { kind: "letter"; item: LegacyItem | null } | null;
+type Editing = { kind: "bucket"; item: BucketItem | null; deadline?: string } | { kind: "letter"; item: LegacyItem | null } | null;
 
 const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { user } = useAuth();
@@ -47,8 +49,20 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   );
   useBackClose(editing !== null, () => setEditing(null));
 
-  const shown = useMemo(() => future.entries.filter((e) => who === ALL || isFutureFor(e, who)), [future.entries, who]);
-  const groups = useMemo(() => groupFuture(shown, future.today), [shown, future.today]);
+  const thisYear = Number(future.today.slice(0, 4));
+  const shown = useMemo(
+    () => future.entries.filter((e) => (e.kind === "bucket" || e.kind === "letter") && (who === ALL || isFutureFor(e, who))),
+    [future.entries, who],
+  );
+  const lifePeople = useMemo(() => (who === ALL ? family.people : family.people.filter((p) => p.id === who)), [family.people, who]);
+  const columns = useMemo(() => buildLifeline(lifePeople, shown, thisYear), [lifePeople, shown, thisYear]);
+  /** これから来る節目（近い順に3つ） */
+  const next = useMemo(() => {
+    const list: Array<Milestone & { name: string; color: string }> = [];
+    for (const c of columns)
+      for (const r of c.rows) for (const m of r.milestones) if (m.date >= future.today) list.push({ ...m, name: r.person.name, color: family.people.find((p) => p.id === r.person.id)?.color ?? TEXT_SUB });
+    return list.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  }, [columns, future.today, family.people]);
   const doneCount = future.buckets.filter((b) => b.status === "done").length;
   const sealed = future.letters.filter((l) => !l.openDate).length;
   const defaultPeople = who === ALL ? ["self"] : who === "self" ? ["self"] : ["self", who];
@@ -105,19 +119,38 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </button>
           </div>
 
-          {!future.loaded ? (
+          {!future.loaded || !family.loaded ? (
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
-          ) : shown.length === 0 ? (
-            <p style={emptyStateStyle}>まだ何もない。やりたいことや、未来の日にひらく手紙を置いていこう。</p>
           ) : (
-            groups.map((g) => (
-              <section key={g.key} style={{ marginBottom: 18 }}>
-                <span style={{ ...cardLabelStyle, fontSize: "0.8rem", color: g.key === "overdue" ? DANGER_COLOR : TEXT_MUTED }}>{g.label}</span>
-                {g.entries.map((e, i) => (
-                  <FutureRow key={e.id} entry={e} people={family.people} today={future.today} onOpen={openEntry(e)} last={i === g.entries.length - 1} />
-                ))}
-              </section>
-            ))
+            <>
+              {next.length > 0 && (
+                <section style={{ marginBottom: 16 }}>
+                  <span style={cardLabelStyle}>次の節目</span>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    {next.map((m) => (
+                      <div key={`${m.name}-${m.label}`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.88rem" }}>
+                        <span style={{ width: 8, height: 8, borderRadius: 999, background: m.color, flexShrink: 0 }} />
+                        <span style={{ color: TEXT_MAIN, flex: 1, minWidth: 0 }}>
+                          {m.name} {m.label}
+                        </span>
+                        <span style={{ color: TEXT_SUB, fontSize: "0.78rem", whiteSpace: "nowrap" }}>
+                          {Number(m.date.slice(0, 4))}年{Number(m.date.slice(5, 7))}月・{leftText(m.date, future.today)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+              <Lifeline
+                columns={columns}
+                people={family.people}
+                thisYear={thisYear}
+                today={future.today}
+                onOpen={openEntry}
+                onAdd={(year) => setEditing({ kind: "bucket", item: null, deadline: year === null ? undefined : `${year}-12-31` })}
+              />
+              <p style={{ fontSize: "0.72rem", color: TEXT_MUTED, margin: "2px 0 0" }}>横にスワイプで先の年へ。年齢はその年の誕生日を過ぎたあとの歳。</p>
+            </>
           )}
 
           <div style={{ marginTop: 24 }}>
@@ -150,6 +183,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           item={editing.item}
           people={family.people}
           defaultPeople={defaultPeople}
+          defaultDeadline={editing.deadline}
           today={future.today}
           saving={saving}
           onSave={(input) => saveBucket(input, editing.item)}

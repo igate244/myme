@@ -4,6 +4,7 @@
 // 画面はこのインターフェースだけを見るので、保存先を差し替えても画面は変えなくて済む。
 
 import type { DiaryStyle } from "./aiDiary";
+import type { SelfBook } from "./selfBook";
 import type {
   UserProfile, UserProfileInput,
   LifeLog, LifeLogInput,
@@ -128,6 +129,9 @@ export interface LifeStore {
   /** 声で日記の文体（説明書と見本。2026-12-20） */
   getGeminiStyle(): Promise<DiaryStyle | null>;
   saveGeminiStyle(style: DiaryStyle | null): Promise<void>;
+  /** じぶん＝自分の説明書（テーマ別の一言・AIが見た自分・ズレ） */
+  getSelfBook(): Promise<SelfBook>;
+  saveSelfBook(book: SelfBook): Promise<void>;
   savePhotoThumb(id: string, dataUrl: string): Promise<void>;
   saveTodos(todos: TodoItem[]): Promise<void>;
 
