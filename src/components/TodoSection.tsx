@@ -70,6 +70,16 @@ const pill = (on: boolean, color: string = ACCENT): React.CSSProperties => ({
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 
+/** 期限の欄のボタン（押しやすい大きさ） */
+const bigPill: React.CSSProperties = { padding: "8px 4px", fontSize: "0.82rem", textAlign: "center", borderRadius: 10 };
+
+/** 選んだ日付を「12/24（木）」の形で */
+const dateLabel = (d: string, today: string): string => {
+  const x = new Date(`${d}T00:00:00`);
+  const y = d.slice(0, 4) !== today.slice(0, 4) ? `${d.slice(0, 4)}/` : "";
+  return `${y}${x.getMonth() + 1}/${x.getDate()}（${WEEK[x.getDay()]}）`;
+};
+
 /** 期限（1回だけ）か、くり返しかを選ぶ欄 */
 const WhenPicker: React.FC<{
   value: DueChoice;
@@ -90,22 +100,48 @@ const WhenPicker: React.FC<{
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", gap: 6, alignItems: "center", overflowX: "auto", scrollbarWidth: "none", margin: "0 -2px", padding: "0 2px" }}>
-        <button type="button" onClick={() => onImportant(!important)} style={{ ...pill(important, IMPORTANT), flexShrink: 0 }}>
-          ！重要
-        </button>
-        {!repeat &&
-          DUE_CHOICES.map((c) => (
-            <button key={c.id} type="button" onClick={() => onChange(value === c.id ? "none" : c.id)} style={pill(value === c.id)}>
+      {/* 2段に分けて全部見えるように（横スクロールで日付・くり返すが隠れていた：2026-12-21） */}
+      {!repeat && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
+          {DUE_CHOICES.filter((c) => c.id !== "date").map((c) => (
+            <button key={c.id} type="button" onClick={() => onChange(value === c.id ? "none" : c.id)} style={{ ...pill(value === c.id), ...bigPill }}>
               {c.label}
             </button>
           ))}
-        <button type="button" onClick={() => onRepeat(repeat ? null : defaults.week)} style={pill(Boolean(repeat))}>
+        </div>
+      )}
+      <div style={{ display: "grid", gridTemplateColumns: repeat ? "1fr 1fr" : "1.4fr 1fr 1fr", gap: 6 }}>
+        {!repeat && (
+          // 押すとそのまま日付を選ぶ画面が開く（透明な日付の入力欄をボタンに重ねる）
+          <label style={{ ...pill(value === "date" && Boolean(date)), ...bigPill, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}>
+            📅 {value === "date" && date ? dateLabel(date, today) : "日付を選ぶ"}
+            <input
+              type="date"
+              aria-label="期限の日付"
+              value={value === "date" ? date : ""}
+              min={today}
+              onChange={(e) => {
+                const v = e.target.value;
+                onDate(v);
+                onChange(v ? "date" : "none");
+              }}
+              onClick={(e) => {
+                try {
+                  e.currentTarget.showPicker();
+                } catch {
+                  /* 古いブラウザはそのまま開く */
+                }
+              }}
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, border: "none", padding: 0, margin: 0 }}
+            />
+          </label>
+        )}
+        <button type="button" onClick={() => onRepeat(repeat ? null : defaults.week)} style={{ ...pill(Boolean(repeat)), ...bigPill }}>
           ↻ くり返す
         </button>
-        {!repeat && value === "date" && (
-          <input type="date" value={date} onChange={(e) => onDate(e.target.value)} style={{ ...inputStyle, width: "auto", flexShrink: 0, padding: "3px 8px", fontSize: "0.78rem" }} />
-        )}
+        <button type="button" onClick={() => onImportant(!important)} style={{ ...pill(important, IMPORTANT), ...bigPill }}>
+          ！重要
+        </button>
       </div>
       {repeat && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", border: `1px solid ${LINE}`, borderRadius: 12 }}>
