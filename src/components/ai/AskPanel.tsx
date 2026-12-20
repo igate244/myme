@@ -15,8 +15,9 @@ import { loadCachedRatings } from "../../infrastructure/bodyRemote";
 import { askGemini, GeminiError } from "../../infrastructure/gemini";
 import { useGeminiKey } from "./useGeminiKey";
 import { useGeminiWords } from "./useGeminiWords";
+import RichText from "./RichText";
 import { todayString } from "../strategy/common";
-import { inputStyle, primaryButtonStyle, chipStyle, errorTextStyle, LINE, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED } from "../uiStyles";
+import { inputStyle, primaryButtonStyle, chipStyle, errorTextStyle, LINE, SURFACE, TEXT_SUB, TEXT_MUTED } from "../uiStyles";
 
 const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => void }> = ({ entries, onPickDate }) => {
   const store = useLifeStore();
@@ -102,7 +103,7 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
       {busy && <p style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>日記を読んでいます…</p>}
       {result && (
         <div style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "12px 14px" }}>
-          <p style={{ margin: 0, fontSize: "0.95rem", color: TEXT_MAIN, lineHeight: 1.8, whiteSpace: "pre-wrap" }}>{result.answer}</p>
+          <RichText text={result.answer} size="0.95rem" />
           {result.dates.length > 0 && (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
               {result.dates.map((d) => (

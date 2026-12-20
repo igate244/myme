@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.24",
+    date: "2026-12-20",
+    title: "自分に聞くの直し",
+    changes: [
+      "自分についてAIに聞く：答えがスクロールできなかったのを直した",
+      "AIの答えの「###」「**」をそのまま出さず、見出し・太字・箇条書きとして表示（日記に聞くも）",
+    ],
+  },
+  {
     version: "2.23",
     date: "2026-12-20",
     title: "自分についてAIに聞く",

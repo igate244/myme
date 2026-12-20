@@ -15,6 +15,7 @@ import { useBackClose } from "../../hooks/useBackClose";
 import { useKeyboardViewport } from "../../hooks/useKeyboardViewport";
 import { useGeminiKey } from "../ai/useGeminiKey";
 import { useGeminiWords } from "../ai/useGeminiWords";
+import RichText from "../ai/RichText";
 import { todayString } from "../strategy/common";
 import { BG_COLOR, textareaStyle, primaryButtonStyle, errorTextStyle, LINE, LINE_2, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT } from "../uiStyles";
 
@@ -143,7 +144,8 @@ const SelfAskPage: React.FC<{ onClose: () => void; onPickDate: (date: string) =>
         </button>
         <span style={{ fontSize: "1rem", fontWeight: 700, color: TEXT_MAIN }}>自分についてAIに聞く</span>
       </div>
-      <div style={{ flex: 1, overflowY: "auto", padding: "14px 16px 40px", display: "flex", flexDirection: "column", gap: 12 }}>
+      {/* minHeight: 0 がないと、縦並びの中で中身の高さに伸びてしまいスクロールできなかった（2026-12-20 夜） */}
+      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", padding: "14px 16px calc(40px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 12 }}>
         <span style={{ fontSize: "0.76rem", color: TEXT_MUTED, lineHeight: 1.7 }}>
           じぶんの答え・好きなもの・読書記録・インプット・調子とからだ・年表・これから・ToDo・日記を全部読んで答える。
         </span>
@@ -178,12 +180,12 @@ const SelfAskPage: React.FC<{ onClose: () => void; onPickDate: (date: string) =>
           </div>
         )}
         {history.map((h, i) => (
-          <section key={`${h.at}-${i}`} style={{ background: SURFACE, border: `1px solid ${i === 0 ? ACCENT + "55" : LINE}`, borderRadius: 14, padding: "12px 14px" }}>
+          <section key={`${h.at}-${i}`} style={{ flexShrink: 0, background: SURFACE, border: `1px solid ${i === 0 ? ACCENT + "55" : LINE}`, borderRadius: 14, padding: "12px 14px" }}>
             <span style={{ display: "block", fontSize: "0.78rem", color: TEXT_MUTED, marginBottom: 6 }}>
               {h.q}
               <span style={{ marginLeft: 8 }}>{h.mode === "deep" ? "熟考" : "ふつう"}・{h.at.replaceAll("-", "/")}</span>
             </span>
-            <p style={{ margin: 0, fontSize: "0.92rem", color: TEXT_MAIN, lineHeight: 1.85, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{h.answer}</p>
+            <RichText text={h.answer} />
             {h.dates.length > 0 && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 8 }}>
                 {h.dates.slice(0, 12).map((d) => (
