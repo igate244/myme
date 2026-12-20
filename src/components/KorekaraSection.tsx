@@ -1,6 +1,6 @@
 // src/components/KorekaraSection.tsx — これから＝家族の流れる年表（2026-12-20 作り直し）
 //
-// 1年＝1列を横に並べ、家族の年齢・学年と、入学・成人式などの節目（誕生日から自動）を出す。
+// 1年＝1段を縦に並べ（同日に横スワイプから縦へ、本人の指定）、家族の年齢・学年と、入学・成人式などの節目（誕生日から自動）を出す。
 // やりたいこと・未来への手紙はその年の列に置く。日付のないやりたいことは最後の「いつか」列。
 // 家族の丸いアイコンで、その人だけにできる（だれとも決めていないものは全員に出る）。
 // データは今までの表（bucketList / legacies）のまま。前の縦1本の並び（12-19版）は keep/before-korekara-jibun ブランチ。
@@ -149,7 +149,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 onOpen={openEntry}
                 onAdd={(year) => setEditing({ kind: "bucket", item: null, deadline: year === null ? undefined : `${year}-12-31` })}
               />
-              <p style={{ fontSize: "0.72rem", color: TEXT_MUTED, margin: "2px 0 0" }}>横にスワイプで先の年へ。年齢はその年の誕生日を過ぎたあとの歳。</p>
+              <p style={{ fontSize: "0.72rem", color: TEXT_MUTED, margin: "2px 0 0" }}>年を押すと、その年の中身と「＋」が開く。年齢はその年の誕生日を過ぎたあとの歳。</p>
             </>
           )}
 

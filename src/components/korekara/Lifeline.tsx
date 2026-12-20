@@ -1,14 +1,14 @@
-// src/components/korekara/Lifeline.tsx — 家族の「流れる年表」（2026-12-20）
+// src/components/korekara/Lifeline.tsx — 家族の「流れる年表」（2026-12-20、同日に横→縦へ）
 //
-// 1年＝1列で横に流れる。列ごとに家族の年齢・学年、入学などの節目、その年に置いたやりたいこと・手紙。
-// 年表（過去・写真ぎっしり）と見分けがつくよう、こちらは余白多めで明るめ。先の年ほど背景が淡くなる。
-import React, { useEffect, useRef } from "react";
+// 1年＝1段で縦に流れる。段には家族の年齢（色の点＋歳）、入学などの節目、その年に置いたやりたいこと・手紙を短く。
+// 年を押すとその年の中身（名前・学年・やりたいことのカード・「＋この年にやりたい」）が開く。
+// 年表（過去・写真ぎっしり）と見分けがつくよう、こちらは余白多めで明るめ。先の年ほど淡くなる。
+import React, { useState } from "react";
 import { isOverdue, type FutureEntry } from "../../domain/future";
 import type { LifeColumn } from "../../domain/lifeline";
 import type { FamilyPerson } from "../kiroku/useFamily";
 import { TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, DANGER_COLOR, LINE } from "../uiStyles";
 
-const COL_W = 164;
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
 
 const MILESTONE_ICON = (label: string): string =>
@@ -29,24 +29,24 @@ const Item: React.FC<{ e: FutureEntry; today: string; onOpen?: () => void }> = (
       onClick={onOpen}
       style={{
         display: "flex",
-        gap: 6,
+        gap: 8,
         alignItems: "flex-start",
         width: "100%",
         textAlign: "left",
         background: "rgba(236,230,218,0.07)",
         border: `1px solid ${late ? DANGER_COLOR + "88" : "rgba(226,195,155,0.25)"}`,
         borderRadius: 10,
-        padding: "7px 9px",
+        padding: "8px 10px",
         color: TEXT_MAIN,
-        fontSize: "0.8rem",
+        fontSize: "0.86rem",
         lineHeight: 1.5,
       }}
     >
       <span style={{ color: e.kind === "letter" ? TEXT_SUB : ACCENT, flexShrink: 0 }}>{e.kind === "letter" ? "✉" : "✦"}</span>
       <span style={{ minWidth: 0, ...wrap }}>
         {e.title}
-        {late && <span style={{ display: "block", fontSize: "0.68rem", color: DANGER_COLOR }}>期限すぎ</span>}
-        {!late && e.note && <span style={{ display: "block", fontSize: "0.68rem", color: TEXT_MUTED }}>{e.note}</span>}
+        {late && <span style={{ display: "block", fontSize: "0.7rem", color: DANGER_COLOR }}>期限すぎ</span>}
+        {!late && e.note && <span style={{ display: "block", fontSize: "0.7rem", color: TEXT_MUTED }}>{e.note}</span>}
       </span>
     </button>
   );
@@ -60,106 +60,158 @@ const Lifeline: React.FC<{
   onOpen: (e: FutureEntry) => (() => void) | undefined;
   onAdd: (year: number | null) => void;
 }> = ({ columns, people, thisYear, today, onOpen, onAdd }) => {
-  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const colorOf = (id: string): string => people.find((p) => p.id === id)?.color ?? TEXT_SUB;
-
-  // 縦スクロールの中で横にスワイプしやすいよう、始めは今年の列から
-  useEffect(() => {
-    ref.current?.scrollTo({ left: 0 });
-  }, []);
+  const shownPeople = columns[0]?.rows.map((r) => r.person) ?? [];
 
   return (
-    <div
-      ref={ref}
-      style={{
-        display: "flex",
-        gap: 10,
-        overflowX: "auto",
-        scrollSnapType: "x mandatory",
-        WebkitOverflowScrolling: "touch",
-        padding: "4px 2px 14px",
-        margin: "0 -2px",
-      }}
-    >
-      {columns.map((col, idx) => {
-        const fade = Math.max(0.03, 0.13 - idx * 0.006);
-        const someday = col.year === null;
-        return (
-          <section
-            key={col.key}
-            style={{
-              flex: `0 0 ${COL_W}px`,
-              scrollSnapAlign: "start",
-              borderRadius: 16,
-              padding: "14px 12px 12px",
-              background: someday ? "transparent" : `linear-gradient(180deg, rgba(226,195,155,${fade}) 0%, rgba(226,195,155,0.02) 100%)`,
-              border: someday ? `1px dashed ${LINE}` : `1px solid rgba(226,195,155,${fade + 0.05})`,
-              display: "flex",
-              flexDirection: "column",
-              gap: 10,
-              minHeight: 260,
-            }}
-          >
-            <div>
-              <div style={{ fontSize: someday ? "1.2rem" : "1.55rem", fontWeight: 300, color: TEXT_MAIN, letterSpacing: "0.02em", lineHeight: 1.1 }}>
-                {someday ? "いつか" : col.year}
-              </div>
-              <div style={{ fontSize: "0.7rem", color: idx === 0 ? ACCENT : TEXT_MUTED, marginTop: 2 }}>
-                {someday ? "日付を決めていない" : yearNote(col.year!, thisYear)}
-              </div>
-            </div>
+    <div>
+      {shownPeople.length > 1 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", fontSize: "0.72rem", color: TEXT_MUTED, margin: "0 0 10px 64px" }}>
+          {shownPeople.map((p) => (
+            <span key={p.id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <span style={{ width: 7, height: 7, borderRadius: 999, background: colorOf(p.id) }} />
+              {p.name}
+            </span>
+          ))}
+        </div>
+      )}
 
-            {col.rows.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                {col.rows.map((r) => (
-                  <div key={r.person.id}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.76rem", color: r.age === null ? TEXT_MUTED : TEXT_SUB }}>
-                      <span style={{ width: 7, height: 7, borderRadius: 999, background: colorOf(r.person.id), flexShrink: 0 }} />
-                      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.person.name}</span>
-                      <span style={{ color: TEXT_MAIN, fontVariantNumeric: "tabular-nums" }}>{r.age === null ? "－" : `${r.age}歳`}</span>
-                    </div>
-                    {r.grade && <div style={{ fontSize: "0.66rem", color: TEXT_MUTED, paddingLeft: 13 }}>{r.grade}</div>}
-                    {r.milestones.map((m) => (
-                      <div
-                        key={m.label}
-                        style={{
-                          marginTop: 3,
-                          marginLeft: 13,
-                          fontSize: "0.72rem",
-                          color: TEXT_MAIN,
-                          background: `${colorOf(r.person.id)}2e`,
-                          border: `1px solid ${colorOf(r.person.id)}66`,
-                          borderRadius: 999,
-                          padding: "1px 8px",
-                          display: "inline-block",
-                        }}
-                      >
-                        {MILESTONE_ICON(m.label)} {m.label}
+      <div style={{ position: "relative" }}>
+        {/* 縦の線 */}
+        <div style={{ position: "absolute", left: 56, top: 6, bottom: 6, width: 1, background: "rgba(226,195,155,0.25)" }} />
+        {columns.map((col, idx) => {
+          const someday = col.year === null;
+          const isOpen = open === col.key;
+          const fade = Math.max(0.025, 0.12 - idx * 0.005);
+          const milestones = col.rows.flatMap((r) => r.milestones.map((m) => ({ ...m, person: r.person })));
+          return (
+            <section key={col.key} style={{ display: "flex", gap: 14, alignItems: "stretch", marginBottom: 6 }}>
+              <button
+                type="button"
+                onClick={() => setOpen(isOpen ? null : col.key)}
+                style={{ width: 50, flexShrink: 0, background: "transparent", border: "none", padding: "10px 0 0", textAlign: "right", color: TEXT_MAIN }}
+              >
+                <span style={{ display: "block", fontSize: someday ? "0.95rem" : "1.1rem", fontWeight: 300, lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>
+                  {someday ? "いつか" : col.year}
+                </span>
+                {!someday && <span style={{ display: "block", fontSize: "0.64rem", color: idx === 0 ? ACCENT : TEXT_MUTED, marginTop: 2 }}>{yearNote(col.year!, thisYear)}</span>}
+              </button>
+
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setOpen(isOpen ? null : col.key)}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  position: "relative",
+                  borderRadius: 14,
+                  padding: "10px 12px",
+                  background: someday ? "transparent" : `linear-gradient(90deg, rgba(226,195,155,${fade}) 0%, rgba(226,195,155,0.015) 100%)`,
+                  border: someday ? `1px dashed ${LINE}` : `1px solid rgba(226,195,155,${isOpen ? 0.4 : fade + 0.04})`,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                  cursor: "pointer",
+                }}
+              >
+                {/* 線の上の点 */}
+                <span
+                  style={{
+                    position: "absolute",
+                    left: -11,
+                    top: 15,
+                    width: 7,
+                    height: 7,
+                    borderRadius: 999,
+                    background: milestones.length || col.items.length ? ACCENT : "rgba(226,195,155,0.35)",
+                  }}
+                />
+                {!isOpen ? (
+                  <>
+                    {col.rows.length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 12px", fontSize: "0.8rem", color: TEXT_SUB, fontVariantNumeric: "tabular-nums" }}>
+                        {col.rows.map((r) => (
+                          <span key={r.person.id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                            <span style={{ width: 6, height: 6, borderRadius: 999, background: colorOf(r.person.id) }} />
+                            <span style={{ color: r.age === null ? TEXT_MUTED : TEXT_MAIN }}>{r.age === null ? "－" : r.age}</span>
+                            {r.grade && <span style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>{r.grade}</span>}
+                          </span>
+                        ))}
                       </div>
-                    ))}
+                    )}
+                    {milestones.length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                        {milestones.map((m) => (
+                          <span
+                            key={`${m.person.id}-${m.label}`}
+                            style={{
+                              fontSize: "0.74rem",
+                              color: TEXT_MAIN,
+                              background: `${colorOf(m.person.id)}2e`,
+                              border: `1px solid ${colorOf(m.person.id)}66`,
+                              borderRadius: 999,
+                              padding: "1px 8px",
+                            }}
+                          >
+                            {MILESTONE_ICON(m.label)} {m.person.name} {m.label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {col.items.length > 0 && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                        {col.items.map((e) => (
+                          <span key={e.id} style={{ fontSize: "0.82rem", color: isOverdue(e, today) ? DANGER_COLOR : TEXT_MAIN, ...wrap }}>
+                            <span style={{ color: e.kind === "letter" ? TEXT_SUB : ACCENT }}>{e.kind === "letter" ? "✉ " : "✦ "}</span>
+                            {e.title}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {someday && col.items.length === 0 && <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>日付を決めていないやりたいこと</span>}
+                  </>
+                ) : (
+                  <div onClick={(ev) => ev.stopPropagation()} style={{ display: "flex", flexDirection: "column", gap: 10, cursor: "default" }}>
+                    {col.rows.length > 0 && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                        {col.rows.map((r) => (
+                          <div key={r.person.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.86rem" }}>
+                            <span style={{ width: 8, height: 8, borderRadius: 999, background: colorOf(r.person.id), flexShrink: 0 }} />
+                            <span style={{ flex: 1, minWidth: 0, color: TEXT_SUB, ...wrap }}>{r.person.name}</span>
+                            <span style={{ color: TEXT_MAIN }}>{r.age === null ? "誕生日なし" : `${r.age}歳`}</span>
+                            {r.grade && <span style={{ fontSize: "0.74rem", color: TEXT_MUTED, width: 30, textAlign: "right" }}>{r.grade}</span>}
+                          </div>
+                        ))}
+                        {milestones.map((m) => (
+                          <span key={`${m.person.id}-${m.label}`} style={{ fontSize: "0.84rem", color: TEXT_MAIN }}>
+                            {MILESTONE_ICON(m.label)} {m.person.name}の{m.label}（{Number(m.date.slice(5, 7))}月）
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {col.items.length > 0 && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                        {col.items.map((e) => (
+                          <Item key={e.id} e={e} today={today} onOpen={onOpen(e)} />
+                        ))}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onAdd(col.year)}
+                      style={{ background: "transparent", border: "none", color: ACCENT, fontSize: "0.82rem", padding: "2px 0", textAlign: "left" }}
+                    >
+                      ＋ {someday ? "いつかやりたい" : `${col.year}年にやりたい`}
+                    </button>
                   </div>
-                ))}
+                )}
               </div>
-            )}
-
-            {col.items.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                {col.items.map((e) => (
-                  <Item key={e.id} e={e} today={today} onOpen={onOpen(e)} />
-                ))}
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => onAdd(col.year)}
-              style={{ marginTop: "auto", background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.74rem", padding: "4px 0", textAlign: "left" }}
-            >
-              ＋ {someday ? "いつかやりたい" : "この年にやりたい"}
-            </button>
-          </section>
-        );
-      })}
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 };
