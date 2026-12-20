@@ -15,7 +15,9 @@ const VoiceButton: React.FC<{
   onError: (msg: string) => void;
   /** 下の道具の並び用（アイコン＋小さい字） */
   render?: (state: { phase: "idle" | "rec" | "busy"; sec: number; start: () => void; stop: () => void }) => React.ReactNode;
-}> = ({ onText, onError, render }) => {
+  /** キーが読めたら1回だけ自動で録音を始める */
+  autoStart?: boolean;
+}> = ({ onText, onError, render, autoStart }) => {
   const { key } = useGeminiKey();
   const { all: words } = useGeminiWords();
   const { style: diaryStyle } = useGeminiStyle();
@@ -32,6 +34,15 @@ const VoiceButton: React.FC<{
     },
     [],
   );
+
+  const autoDone = useRef(false);
+  const { loaded: keyLoaded } = useGeminiKey();
+  useEffect(() => {
+    if (!autoStart || autoDone.current || !keyLoaded) return;
+    autoDone.current = true;
+    void start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, keyLoaded, key]);
 
   const stop = (): void => {
     if (timer.current) clearInterval(timer.current);

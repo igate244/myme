@@ -2,7 +2,7 @@
 //
 // 開く前に setNewIntent("truth") などをしておくと、開いた画面が最初の表示で takeNewIntent("truth") を読んで
 // 追加のシートを開く。1回読んだら消える。
-export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary";
+export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary" | "voice";
 
 let pending: NewIntent | null = null;
 
@@ -12,7 +12,7 @@ if (typeof window !== "undefined" && typeof window.location !== "undefined") {
   try {
     const params = new URLSearchParams(window.location.search);
     const fromShortcut = params.get("new");
-    if (fromShortcut === "diary" || fromShortcut === "todo") {
+    if (fromShortcut === "diary" || fromShortcut === "todo" || fromShortcut === "voice") {
       pending = fromShortcut;
       params.delete("new");
       const q = params.toString();

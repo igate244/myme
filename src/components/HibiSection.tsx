@@ -106,7 +106,9 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const diary = useDiary();
   const today = todayString();
   const [date, setDate] = useState(() => takeHibiDate() ?? today);
-  const [editing, setEditing] = useState<Editing>(() => (takeNewIntent("diary") ? { entry: null, date: todayString() } : null));
+  // 長押しメニューの「話して日記」から来たら、今日の日記を開いてすぐ録音を始める
+  const [autoVoice, setAutoVoice] = useState(() => takeNewIntent("voice"));
+  const [editing, setEditing] = useState<Editing>(() => (takeNewIntent("diary") || autoVoice ? { entry: null, date: todayString() } : null));
   const [calendar, setCalendar] = useState(false);
   const [searching, setSearching] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -495,7 +497,11 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             void processQueue(store).then(() => diary.reload());
           }}
           onDelete={editing.entry ? () => diary.remove(editing.entry!) : undefined}
-          onClose={() => setEditing(null)}
+          autoVoice={autoVoice && editing.entry === null}
+          onClose={() => {
+            setEditing(null);
+            setAutoVoice(false);
+          }}
         />
       )}
       {calendar && (

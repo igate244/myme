@@ -50,7 +50,7 @@
     - 単語帳（`ai/WordBook.tsx`。設定には入口の1行だけ、押すと1ページで開いて表＝書き方｜よみ。足す・消す・しぼりこむ）：声で日記と日記に聞くの指示に毎回入れる言葉（「漢字（よみ）」）。家族の一覧の名前は自動で入る。「過去の日記から作る」で日記を6万字ずつ Gemini に読ませ、人名・呼び名・地名・店などを読みつきで集め、日記に2回以上出るものを多い順に最大200個（`buildWordBook`）。保存は `settings/geminiWords`（コードには名前を入れない）
     - 文体（`ai/StyleBook.tsx`、単語帳の下）：声で日記を本人の書き方に寄せる。「過去の日記から作る」で最近の日記40件ほど（60〜400字）を Gemini に読ませて書き方の説明書（箇条書き15行以内、内容は書かない）を作り、見本は実際の日記を5件選ぶ（`buildStyle`）。声で日記の指示に毎回添える。説明書は直せる、見本は外せる。保存は `settings/geminiStyle`
     - やること候補：日記を保存したとき（直近3日の日記で文章が変わったら）Gemini がこれからやることを抜き出し、日々に「日記から「やること」候補」→「足す」でやることへ（端末に控える `myme.todoSuggest`）
-- アイコン長押しのメニュー（`public/app.webmanifest` の shortcuts）：「日記を書く」`/?new=diary#/hibi`・「やることを足す」`/?new=todo`。`navigation.ts` が起動時に ?new を読んで setNewIntent し、アドレスから消す（2026-12-20）
+- アイコン長押しのメニュー（`public/app.webmanifest` の shortcuts）：「話して日記」`/?new=voice#/hibi`（今日の日記を開いてすぐ録音）・「日記を書く」`/?new=diary#/hibi`・「やることを足す」`/?new=todo`。`navigation.ts` が起動時に ?new を読んで setNewIntent し、アドレスから消す（2026-12-20）
   - 日記の中身は本人のクラウドだけ。テストの見本は作りもの
 - **これから＝家族の未来年表**（`KorekaraSection.tsx`、`src/components/korekara/`、組み立ては `src/domain/future.ts`）：やりたいこと（`people` 誰と・`target` 〇〇が〇歳までに → `deadline` にもその日を入れる）・未来への手紙（`forPeople`・`openDate` ひらく日）・これから1年の誕生日／毎年の日・自分の説明書の見直し日を日付順に。日付のないやりたいことは「いつか」。下から今までの「やりたいこと一覧」（BucketListSection）「手紙の一覧」（LegacySection）を開ける
 - **じぶん＝自分の説明書**（`JibunSection.tsx`）：今日の真理・大事にしていること（自己分析の 燃料／矜持／本音／強み／弱み）・好きなもの苦手なもの・効く言葉（ピン留めの真理と名言）を1ページで読む。半年ごと（`REVIEW_MONTHS`）に「読み返した」を押す（設定 `selfReviewedAt`）。下から今までの 好きなもの・真理図鑑・名言・自己分析 を開ける（`HubContext` は戻るボタンに親の名前を出すだけ）

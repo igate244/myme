@@ -70,7 +70,9 @@ const DiaryEditor: React.FC<{
   onSave: (entry: DiaryEntry, previousDate?: string) => Promise<void>;
   onDelete?: () => Promise<void>;
   onClose: () => void;
-}> = ({ entry, date: initialDate, allTags, onSave, onDelete, onClose }) => {
+  /** 開いたらすぐ録音を始める（長押しメニューの「話して日記」） */
+  autoVoice?: boolean;
+}> = ({ entry, date: initialDate, allTags, onSave, onDelete, onClose, autoVoice }) => {
   const [draft] = useState(() => readDraft(entry));
   const [restored, setRestored] = useState(draft !== null);
   const [date, setDate] = useState(draft?.date ?? entry?.date ?? initialDate);
@@ -343,6 +345,7 @@ const DiaryEditor: React.FC<{
             setText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, "")}\n${t}` : t));
           }}
           onError={setError}
+          autoStart={autoVoice}
           render={({ phase, sec, start, stop }) =>
             phase === "rec"
               ? tool("voice", "■", `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} 止める`, stop, { color: DANGER_COLOR })
