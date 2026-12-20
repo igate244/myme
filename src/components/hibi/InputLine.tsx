@@ -5,7 +5,7 @@ import { matchCollection, splitInput } from "../../domain/dailyInput";
 import type { CollectionItem } from "../../domain/selfQA";
 import { cardLabelStyle, LINE, TEXT_MAIN, TEXT_MUTED, ACCENT } from "../uiStyles";
 
-const InputLine: React.FC<{ value?: string; collection: CollectionItem[]; onSave: (text: string | null) => void }> = ({ value, collection, onSave }) => {
+const InputLine: React.FC<{ value?: string; collection: CollectionItem[]; finished?: string; onSave: (text: string | null) => void }> = ({ value, collection, finished, onSave }) => {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(value ?? "");
   useEffect(() => setText(value ?? ""), [value]);
@@ -20,7 +20,15 @@ const InputLine: React.FC<{ value?: string; collection: CollectionItem[]; onSave
   };
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, border: `1px solid ${LINE}`, borderRadius: 14, padding: "6px 12px", marginTop: -10, marginBottom: 18, minHeight: 40 }}>
+    <div style={{ border: `1px solid ${LINE}`, borderRadius: 14, padding: "6px 12px", marginTop: -10, marginBottom: 18 }}>
+    {finished && (
+      <div style={{ fontSize: "0.8rem", color: TEXT_MAIN, padding: "4px 0", borderBottom: `1px solid ${LINE}`, overflowWrap: "anywhere" }}>
+        <span style={{ ...cardLabelStyle, marginBottom: 0, color: ACCENT, marginRight: 10 }}>読了</span>
+        {finished}
+        <span style={{ fontSize: "0.68rem", color: TEXT_MUTED, marginLeft: 6 }}>読書記録から</span>
+      </div>
+    )}
+    <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 32 }}>
       <span style={{ ...cardLabelStyle, marginBottom: 0, color: ACCENT, flexShrink: 0 }}>インプット</span>
       {editing ? (
         <form
@@ -57,6 +65,7 @@ const InputLine: React.FC<{ value?: string; collection: CollectionItem[]; onSave
             : "読んだ・聴いた・観たもの、心に残った言葉（あれば）"}
         </button>
       )}
+    </div>
     </div>
   );
 };

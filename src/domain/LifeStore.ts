@@ -9,6 +9,7 @@ import type { SelfQA } from "./selfQA";
 import type { DailyInputs } from "./dailyInput";
 import type { DiaryIndex } from "./diaryIndex";
 import type { MonthPlan } from "./monthPlan";
+import type { ReadBook } from "./readingLog";
 import type {
   UserProfile, UserProfileInput,
   LifeLog, LifeLogInput,
@@ -148,6 +149,9 @@ export interface LifeStore {
   /** 日記の日付を別の月に変えたとき、前の月の要約を消す */
   removeDiaryIndex(id: string, date: string): Promise<void>;
   /** 月初の作戦会議（最後に出したもの） */
+  /** 読書記録アプリから取り込んだ本・漫画（取り込み直すと入れかわる） */
+  getReadingLog(): Promise<{ books: ReadBook[]; importedAt?: string }>;
+  saveReadingLog(books: ReadBook[], importedAt: string): Promise<void>;
   getMonthPlan(): Promise<MonthPlan | null>;
   saveMonthPlan(plan: MonthPlan): Promise<void>;
   savePhotoThumb(id: string, dataUrl: string): Promise<void>;

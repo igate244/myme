@@ -35,7 +35,8 @@ import {
 import type { FavoriteItem } from "../domain/models";
 import { askGemini, GeminiError } from "../infrastructure/gemini";
 import { fetchRatings, loadCachedRatings, type RatingMap } from "../infrastructure/bodyRemote";
-import { inputStats, matchCollection, statsHint, type DailyInputs, type InputCount } from "../domain/dailyInput";
+import { inputStats, matchCollection, mergeReading, statsHint, type DailyInputs, type InputCount } from "../domain/dailyInput";
+import { finishedByDate, readingHint, topRated, type ReadBook } from "../domain/readingLog";
 import { useBackClose } from "../hooks/useBackClose";
 import { setNewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
@@ -78,6 +79,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [oldFavs, setOldFavs] = useState<FavoriteItem[]>([]);
   const [inputs, setInputs] = useState<DailyInputs>({});
   const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
+  const [books, setBooks] = useState<ReadBook[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [box, setBox] = useState<BoxId | null>(null);
   const [asking, setAsking] = useState<Asking>(null);
@@ -103,13 +105,15 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       .catch((e: unknown) => console.error(e))
       .finally(() => !cancelled && setLoaded(true));
     fetchRatings(user.uid).then((r) => !cancelled && setRatings(r), () => undefined);
+    store.getReadingLog().then((r) => !cancelled && setBooks(r.books), () => undefined);
     return () => {
       cancelled = true;
     };
   }, [user, store]);
 
-  const stats = inputStats(inputs, ratings);
-  const statsText = statsHint(stats);
+  // 日々の「インプット」と、読書記録で読み終えたものを合わせて数える
+  const stats = inputStats(mergeReading(inputs, finishedByDate(books)), ratings);
+  const statsText = [statsHint(stats), readingHint(books)].filter(Boolean).join("\n");
 
   const save = (next: SelfQA): void => {
     setQa(next);
@@ -322,6 +326,45 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     </section>
   );
 
+  /** 読書記録アプリから取り込んだ本・漫画（評価の高い順）。押すと好きなものの一覧に足せる */
+  const readingView = books.length > 0 && (
+    <section style={{ marginBottom: 18 }}>
+      <span style={cardLabelStyle}>読書記録から（評価の高い順）</span>
+      <div style={{ ...cardStyle, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
+        {(["book", "comic"] as const).map((kind) => {
+          const list = topRated(books, kind, 12);
+          if (list.length === 0) return null;
+          return (
+            <div key={kind}>
+              <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>{kind === "book" ? "本" : "漫画"}</span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {list.map((b) => {
+                  const liked = matchCollection(b.title, qa.collection).length > 0;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      disabled={liked}
+                      onClick={() => setCollecting({ cat: "books", item: null, initialTitle: b.title })}
+                      style={{ fontSize: "0.8rem", color: TEXT_MAIN, background: "transparent", border: `1px solid ${liked ? ACCENT + "88" : LINE_2}`, borderRadius: 999, padding: "3px 10px", ...wrap }}
+                    >
+                      {liked && <span style={{ color: ACCENT }}>★</span>}
+                      {b.title}
+                      {b.score !== undefined && <span style={{ color: TEXT_MUTED, fontSize: "0.7rem", marginLeft: 4 }}>{b.score}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+        <span style={{ fontSize: "0.68rem", color: TEXT_MUTED }}>
+          {books.length}作品を取り込み済み。★は好きなものの一覧にあるもの。ほかは押すと足せる。読み終えた日は日々にも出る。
+        </span>
+      </div>
+    </section>
+  );
+
   const valuesView = (
     <section style={{ marginBottom: 18 }}>
       <span style={cardLabelStyle}>大事にしている価値観（大事な順に{VALUE_MAX}個まで）</span>
@@ -446,7 +489,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     <div style={outerStyle}>
       {header}
       <div style={scrollAreaStyle}>
-        <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 90, minWidth: 0 }}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 150, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
           {busy && <p style={{ fontSize: "0.85rem", color: ACCENT, margin: "0 0 12px" }}>{busy}</p>}
           {!loaded ? (
@@ -457,6 +500,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             <>
               {box === "likes" && collectionView}
               {box === "likes" && inputsView}
+              {box === "likes" && readingView}
               {box === "thinking" && valuesView}
               {questionCards(box)}
             </>
@@ -494,6 +538,8 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       )}
       {collecting && (
         <CollectionSheet
+          // 開いたまま別の種類の「＋足す」を押したとき、中身ごと切りかわるように（前は最初の種類のままで反応しないように見えた：2026-12-20 夜）
+          key={`${collecting.cat}-${collecting.item?.id ?? "new"}-${collecting.initialTitle ?? ""}`}
           cat={collecting.cat}
           item={collecting.item}
           initialTitle={collecting.initialTitle}

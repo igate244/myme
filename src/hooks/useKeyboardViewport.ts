@@ -15,12 +15,25 @@ export const useKeyboardViewport = (): CSSProperties => {
       const covered = window.innerHeight - vv.height > 80;
       setBox(covered ? { top: vv.offsetTop, height: vv.height } : null);
     };
+    // キーボードを閉じたとき、Chrome が resize を早く出しすぎて高さが小さいまま残ることがあった（シートが上半分だけになり、
+    // 下の画面が押せるのに押しても変わらないように見えた：2026-12-20 夜）。少し遅れてもう一度測る
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const later = (): void => {
+      update();
+      clearTimeout(timer);
+      timer = setTimeout(update, 350);
+    };
     update();
-    vv.addEventListener("resize", update);
+    vv.addEventListener("resize", later);
     vv.addEventListener("scroll", update);
+    window.addEventListener("resize", later);
+    document.addEventListener("focusout", later);
     return () => {
-      vv.removeEventListener("resize", update);
+      clearTimeout(timer);
+      vv.removeEventListener("resize", later);
       vv.removeEventListener("scroll", update);
+      window.removeEventListener("resize", later);
+      document.removeEventListener("focusout", later);
     };
   }, []);
   return box ? { top: box.top, height: box.height, bottom: "auto" } : {};

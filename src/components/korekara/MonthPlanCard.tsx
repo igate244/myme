@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { dayNote } from "../../domain/dailyInput";
+import { finishedByDate } from "../../domain/readingLog";
 import type { LifeColumn } from "../../domain/lifeline";
 import { monthLabel, pastSameMonth, planMonth, targetMonth, type MonthPlan, type PlanProposal } from "../../domain/monthPlan";
 import type { TodoItem } from "../../domain/models";
@@ -40,13 +41,27 @@ const MonthPlanCard: React.FC<{ today: string; columns: LifeColumn[]; onAdded: (
     setBusy(true);
     setError(null);
     try {
-      const [entries, idx, inputs, todos] = await Promise.all([store.getDiary(), store.getDiaryIndex().catch(() => ({})), store.getDailyInputs().catch(() => ({})), store.getTodos()]);
+      const [entries, idx, inputs, todos, rl] = await Promise.all([
+        store.getDiary(),
+        store.getDiaryIndex().catch(() => ({})),
+        store.getDailyInputs().catch(() => ({})),
+        store.getTodos(),
+        store.getReadingLog().catch(() => ({ books: [] })),
+      ]);
       const ratings = loadCachedRatings();
+      const reading = finishedByDate(rl.books);
       const notes: Record<string, string> = {};
-      for (const d of new Set([...Object.keys(inputs), ...Object.keys(ratings)])) {
-        const n = dayNote(d, inputs, ratings);
+      for (const d of new Set([...Object.keys(inputs), ...Object.keys(ratings), ...Object.keys(reading)])) {
+        const n = dayNote(d, inputs, ratings, reading);
         if (n) notes[d] = n;
       }
+      // 日記のない日に読み終えた本も、過去の同じ月の記録に入れる
+      const diaryDates = new Set(entries.map((e) => e.date));
+      const mm = month.slice(5, 7);
+      const readLines = Object.entries(reading)
+        .filter(([d]) => d.slice(5, 7) === mm && d.slice(0, 4) < month.slice(0, 4) && !diaryDates.has(d))
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([d, r]) => `[${d}] 読み終えた：${r}`);
       // これから：その年の節目、その月から3か月以内のやりたいこと・手紙、日付のないやりたいことも少し
       const year = Number(month.slice(0, 4));
       const until = `${addMonths(month, 3)}-31`;
@@ -61,7 +76,7 @@ const MonthPlanCard: React.FC<{ today: string; columns: LifeColumn[]; onAdded: (
       const next = await planMonth((parts, opts) => askGemini(key, parts, opts), {
         month,
         today,
-        past: pastSameMonth(month, entries, idx, notes),
+        past: [...pastSameMonth(month, entries, idx, notes), ...readLines],
         future: future.slice(0, 40),
         todos,
       });

@@ -7,6 +7,7 @@ import type { DiaryEntry } from "../../domain/models";
 import { askDiary, wordsHint, type AskResult } from "../../domain/aiDiary";
 import { dayNote, withDayNotes } from "../../domain/dailyInput";
 import { askWithIndex, indexCoverage } from "../../domain/diaryIndex";
+import { finishedByDate } from "../../domain/readingLog";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { loadCachedRatings } from "../../infrastructure/bodyRemote";
 import { askGemini, GeminiError } from "../../infrastructure/gemini";
@@ -32,14 +33,19 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
     try {
       const ask = (parts: Parameters<typeof askGemini>[1], opts?: Parameters<typeof askGemini>[2]): Promise<string> => askGemini(key, parts, opts);
       // その日のインプット・調子も一緒に読ませる。日記の要約（索引）が6割以上あれば、要約で日を選んでから本文を読む2段階で聞く（2026-12-20 夜）
-      const [idx, inputs] = await Promise.all([store.getDiaryIndex().catch(() => ({})), store.getDailyInputs().catch(() => ({}))]);
+      const [idx, inputs, rl] = await Promise.all([
+        store.getDiaryIndex().catch(() => ({})),
+        store.getDailyInputs().catch(() => ({})),
+        store.getReadingLog().catch(() => ({ books: [] })),
+      ]);
       const ratings = loadCachedRatings();
-      const plus = withDayNotes(entries, inputs, ratings);
+      const reading = finishedByDate(rl.books);
+      const plus = withDayNotes(entries, inputs, ratings, reading);
       const today = todayString();
       if (indexCoverage(entries, idx) >= 0.6) {
         const notes: Record<string, string> = {};
-        for (const d of new Set([...Object.keys(inputs), ...Object.keys(ratings)])) {
-          const n = dayNote(d, inputs, ratings);
+        for (const d of new Set([...Object.keys(inputs), ...Object.keys(ratings), ...Object.keys(reading)])) {
+          const n = dayNote(d, inputs, ratings, reading);
           if (n) notes[d] = n;
         }
         setResult(await askWithIndex(ask, q.trim(), plus, idx, today, { words: wordsHint(words), dayNotes: notes }));

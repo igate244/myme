@@ -22,6 +22,7 @@ import { askGemini } from "../infrastructure/gemini";
 import { useGeminiKey } from "./ai/useGeminiKey";
 import InputLine from "./hibi/InputLine";
 import { indexEntries } from "../domain/diaryIndex";
+import { finishedByDate } from "../domain/readingLog";
 import type { DailyInputs } from "../domain/dailyInput";
 import type { CollectionItem } from "../domain/selfQA";
 import { todayString } from "./strategy/common";
@@ -188,8 +189,10 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   // その日のインプット（本・曲・映画・言葉）。好きなもの一覧と照らして ★ を付ける
   const [inputs, setInputs] = useState<DailyInputs>({});
   const [collection, setCollection] = useState<CollectionItem[]>([]);
+  const [reading, setReading] = useState<Record<string, string>>({});
   useEffect(() => {
     store.getDailyInputs().then(setInputs, (e: unknown) => console.error(e));
+    store.getReadingLog().then((r) => setReading(finishedByDate(r.books)), (e: unknown) => console.error(e));
     store.getSelfQA().then((q) => setCollection(q.collection), (e: unknown) => console.error(e));
   }, [store]);
   const saveInput = (d: string, text: string | null): void => {
@@ -444,7 +447,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </div>
           )}
 
-          {date <= today && <InputLine value={inputs[date]} collection={collection} onSave={(text) => saveInput(date, text)} />}
+          {date <= today && <InputLine value={inputs[date]} collection={collection} finished={reading[date]} onSave={(text) => saveInput(date, text)} />}
 
           {suggest && suggest.date === date && (
             <div style={{ border: `1px solid ${ACCENT}55`, borderRadius: 14, padding: "10px 12px", marginBottom: 18 }}>

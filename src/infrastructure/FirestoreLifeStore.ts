@@ -7,6 +7,7 @@
 // 読み込みは端末内 DB と同じく normalizeXxx() を通す。
 // 書き込みは端末の控えにすぐ入るので、電波が無いときは届くのを待たずに先へ進む（つながったら送られる）。
 
+import { normalizeReadBook, type ReadBook } from "../domain/readingLog";
 import { normalizeMonthPlan, type MonthPlan } from "../domain/monthPlan";
 import { normalizeInputs, type DailyInputs } from "../domain/dailyInput";
 import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
@@ -613,6 +614,30 @@ export class FirestoreLifeStore implements LifeStore {
     } catch {
       /* その月の要約がまだなければ何もしない */
     }
+  }
+
+  async getReadingLog(): Promise<{ books: ReadBook[]; importedAt?: string }> {
+    const { db, mod, uid } = await this.ctx();
+    const [snap, meta] = await Promise.all([mod.getDocs(mod.collection(db, "users", uid, "readingLog")), this.getSetting("readingLogMeta")]);
+    const books = snap.docs.map((d: any) => normalizeReadBook(d.data())).filter((b: ReadBook | null): b is ReadBook => b !== null);
+    const at = (meta as { importedAt?: unknown } | null)?.importedAt;
+    return { books, importedAt: typeof at === "string" ? at : undefined };
+  }
+
+  async saveReadingLog(books: ReadBook[], importedAt: string): Promise<void> {
+    const { db, mod, uid } = await this.ctx();
+    const col = mod.collection(db, "users", uid, "readingLog");
+    const old = await mod.getDocs(col);
+    const keep = new Set(books.map((b) => b.id));
+    const ops: Array<(b: any) => void> = [];
+    for (const d of old.docs) if (!keep.has(d.id)) ops.push((b) => b.delete(d.ref));
+    for (const book of books) ops.push((b) => b.set(mod.doc(db, "users", uid, "readingLog", book.id), JSON.parse(JSON.stringify(book))));
+    for (let i = 0; i < ops.length; i += 400) {
+      const batch = mod.writeBatch(db);
+      for (const op of ops.slice(i, i + 400)) op(batch);
+      await batch.commit();
+    }
+    await this.putSetting("readingLogMeta", { importedAt, count: books.length });
   }
 
   async getMonthPlan(): Promise<MonthPlan | null> {

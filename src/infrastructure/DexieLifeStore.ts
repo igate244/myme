@@ -4,6 +4,7 @@
 // 読み込み時は必ず normalizeXxx() を通して、古い形式で保存されたデータも
 // 現在の形に揃えてから画面へ渡す。保存するのは現在の形の項目だけ。
 
+import { normalizeReadBook, type ReadBook } from "../domain/readingLog";
 import { normalizeMonthPlan, type MonthPlan } from "../domain/monthPlan";
 import { normalizeInputs, type DailyInputs } from "../domain/dailyInput";
 import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
@@ -510,6 +511,15 @@ export class DexieLifeStore implements LifeStore {
     const cur = { ...(((await db.appSettings.get("diaryIndex"))?.value ?? {}) as Record<string, unknown>) };
     delete cur[id];
     await db.appSettings.put({ id: "diaryIndex", value: cur });
+  }
+
+  async getReadingLog(): Promise<{ books: ReadBook[]; importedAt?: string }> {
+    const v = (await db.appSettings.get("readingLog"))?.value as { books?: unknown[]; importedAt?: string } | undefined;
+    return { books: (v?.books ?? []).map(normalizeReadBook).filter((b): b is ReadBook => b !== null), importedAt: v?.importedAt };
+  }
+
+  async saveReadingLog(books: ReadBook[], importedAt: string): Promise<void> {
+    await db.appSettings.put({ id: "readingLog", value: { books, importedAt } });
   }
 
   async getMonthPlan(): Promise<MonthPlan | null> {

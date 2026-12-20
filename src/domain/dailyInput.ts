@@ -98,18 +98,29 @@ export const statsHint = (s: InputStats): string => {
     .join("\n");
 };
 
-/** その日のメモ（「インプット：…／調子：…」。なければ空） */
-export const dayNote = (d: string, inputs: DailyInputs, ratings: Ratings): string => {
+/** 読書記録で読み終えたもの（日付 → 「『題名』、…」）。読書記録アプリから取り込んだ分 */
+export type ReadingByDate = Record<string, string>;
+
+/** インプットの集計に、読書記録で読み終えたものも混ぜる */
+export const mergeReading = (inputs: DailyInputs, reading: ReadingByDate): DailyInputs => {
+  const out: DailyInputs = { ...inputs };
+  for (const [d, r] of Object.entries(reading)) out[d] = out[d] ? `${out[d]}、${r}` : r;
+  return out;
+};
+
+/** その日のメモ（「インプット：…／読み終えた：…／調子：…」。なければ空） */
+export const dayNote = (d: string, inputs: DailyInputs, ratings: Ratings, reading: ReadingByDate = {}): string => {
   const parts: string[] = [];
   if (inputs[d]) parts.push(`インプット：${inputs[d]}`);
+  if (reading[d]) parts.push(`読み終えた：${reading[d]}`);
   if (ratings[d]) parts.push(`調子：${RATING_WORD[ratings[d]] ?? ""}`);
   return parts.join("／");
 };
 
 /** 日記に聞くとき用：その日のインプットと調子を日記の本文に足す（日記がない日も1件にする） */
-export const withDayNotes = (entries: DiaryEntry[], inputs: DailyInputs, ratings: Ratings): DiaryEntry[] => {
+export const withDayNotes = (entries: DiaryEntry[], inputs: DailyInputs, ratings: Ratings, reading: ReadingByDate = {}): DiaryEntry[] => {
   const note = (d: string): string => {
-    const n = dayNote(d, inputs, ratings);
+    const n = dayNote(d, inputs, ratings, reading);
     return n ? `（${n}）` : "";
   };
   const seen = new Set<string>();
@@ -119,8 +130,9 @@ export const withDayNotes = (entries: DiaryEntry[], inputs: DailyInputs, ratings
     const n = note(e.date);
     return n ? { ...e, text: `${e.text}\n${n}` } : e;
   });
-  for (const d of Object.keys(inputs)) {
+  for (const d of new Set([...Object.keys(inputs), ...Object.keys(reading)])) {
     if (seen.has(d)) continue;
+    seen.add(d);
     out.push({ id: `input-${d}`, date: d, text: note(d), tags: [], source: "myme", createdAt: 0, updatedAt: 0 } as DiaryEntry);
   }
   return out;
