@@ -17,6 +17,8 @@ import { GOOGLE_CLIENT_ID } from "../config";
 
 const CLIENT_ID: string | undefined = GOOGLE_CLIENT_ID;
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
+/** 過去写真の取り込みのときだけ一時的に使う（終わったら取り消す） */
+const READ_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const FOLDER_NAME = "MYME_Backup";
 /** 日記の写真の置き場所（2026-12-20〜）。MYMEが作ったフォルダだけ触れる許可なので、MYMEが自分で作る */
 export const PHOTO_FOLDER_NAME = "MYME 日記写真";
@@ -321,6 +323,74 @@ export class GoogleDriveService {
     return id;
   }
 
+  /* ---------------------------------------- 過去写真の取り込みだけの、一時的な読み取り許可 */
+  //
+  // ふだんは MYME が作ったファイルしか触れない（drive.file）。過去写真を本人のフォルダから取り込むときだけ
+  // 「ドライブを読む」許可（drive.readonly）を別に取り、終わったらすぐ取り消す（取り消すと連携ごと切れるので、つなぎ直してもらう）。
+  // この許可のトークンはメモリにだけ持ち、保存しない。
+
+  /** 読み取りの許可を取る（同意画面が出る。押した操作の中で呼ぶこと） */
+  async requestReadAccess(): Promise<string> {
+    const oauth2 = await waitForGis();
+    return new Promise<string>((resolve, reject) => {
+      const client = oauth2.initTokenClient({
+        client_id: CLIENT_ID as string,
+        scope: READ_SCOPE,
+        callback: (response) => {
+          if (response.error || !response.access_token) reject(new Error(response.error ?? "読み取りの許可が取れませんでした"));
+          else resolve(response.access_token);
+        },
+        error_callback: (error) => reject(new Error(error.message ?? "読み取りの許可がキャンセルされました")),
+      });
+      client.requestAccessToken({ prompt: "" });
+    });
+  }
+
+  /** 読み取りの許可を取り消す。連携ごと切れるので、ふだんの連携もいったん外れる */
+  revokeReadAccess(readToken: string): Promise<void> {
+    return new Promise((resolve) => {
+      const done = (): void => {
+        this.folderId = null;
+        this.photoFolderId = null;
+        this.setToken(null);
+        resolve();
+      };
+      if (window.google) window.google.accounts.oauth2.revoke(readToken, done);
+      else done();
+    });
+  }
+
+  private async readFetch(readToken: string, url: string): Promise<Response> {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${readToken}` } });
+    if (res.status === 401 || res.status === 403) throw new DriveReadAuthError();
+    if (!res.ok) throw new Error(`Drive API エラー (${res.status})`);
+    return res;
+  }
+
+  /** 名前のフォルダの中のファイル（id・名前）を全部 */
+  async listFolderFiles(readToken: string, folderName: string): Promise<Array<{ id: string; name: string }> | null> {
+    const fq = `mimeType='application/vnd.google-apps.folder' and name='${folderName.replace(/'/g, "\\'")}' and trashed=false`;
+    const found = (await (await this.readFetch(readToken, `${DRIVE_FILES_URL}?q=${encodeURIComponent(fq)}&fields=${encodeURIComponent("files(id)")}&spaces=drive`)).json()) as { files?: Array<{ id?: string }> };
+    const folders = (found.files ?? []).map((f) => f.id).filter((id): id is string => typeof id === "string");
+    if (folders.length === 0) return null;
+    const out: Array<{ id: string; name: string }> = [];
+    for (const folder of folders) {
+      const q = `'${folder}' in parents and trashed=false`;
+      let pageToken = "";
+      do {
+        const url = `${DRIVE_FILES_URL}?q=${encodeURIComponent(q)}&fields=${encodeURIComponent("nextPageToken,files(id,name)")}&pageSize=1000&spaces=drive${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
+        const res = (await (await this.readFetch(readToken, url)).json()) as { nextPageToken?: string; files?: Array<{ id?: string; name?: string }> };
+        for (const f of res.files ?? []) if (f.id && f.name) out.push({ id: f.id, name: f.name });
+        pageToken = res.nextPageToken ?? "";
+      } while (pageToken);
+    }
+    return out;
+  }
+
+  async downloadWithReadAccess(readToken: string, fileId: string): Promise<Blob> {
+    return (await this.readFetch(readToken, `${DRIVE_FILES_URL}/${encodeURIComponent(fileId)}?alt=media`)).blob();
+  }
+
   /** 写真のフォルダにある、名前が prefix で始まるファイル（名前→id）。過去写真の続きからに使う */
   async listPhotoFiles(prefix: string): Promise<Map<string, string>> {
     const folderId = await this.getPhotoFolderId();
@@ -454,6 +524,14 @@ export class DriveAuthError extends Error {
   constructor() {
     super("Google との連携が切れています。もう一度連携してください。");
     this.name = "DriveAuthError";
+  }
+}
+
+/** 一時的な読み取りの許可が切れた（1時間で切れる） */
+export class DriveReadAuthError extends Error {
+  constructor() {
+    super("ドライブを読む許可が切れました");
+    this.name = "DriveReadAuthError";
   }
 }
 

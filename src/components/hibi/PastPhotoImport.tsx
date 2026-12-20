@@ -6,7 +6,7 @@
 //   * 置いた写真は「10n_元の名前」。同じ名前がもうあれば置かずに使う → 途中でやめても、選び直せば続きから
 //   * 日記が無い日は、写真だけの日記を作る
 import React, { useEffect, useRef, useState } from "react";
-import { driveService, DriveAuthError } from "../../infrastructure/GoogleDriveService";
+import { driveService, DriveAuthError, DriveReadAuthError } from "../../infrastructure/GoogleDriveService";
 import { joinPhoto, parsePastPhotoName, pastPhotoDriveNames } from "../../domain/photos";
 import { shrinkImage } from "../../utils/image";
 import type { DiaryEntry } from "../../domain/models";
@@ -25,16 +25,21 @@ import {
 } from "../uiStyles";
 
 interface Item {
-  file: File;
+  name: string;
   date: string;
   order: number;
+  load: () => Promise<Blob>;
 }
+
+/** ドライブから全部取り込むときのフォルダ名（本人が作った過去写真の置き場） */
+const PAST_FOLDER = "過去写真";
 
 type Phase =
   | { kind: "pick" }
   | { kind: "ready"; items: Item[]; skipped: number }
   | { kind: "running"; items: Item[]; done: number; failed: number }
-  | { kind: "auth"; items: Item[]; done: number; failed: number }
+  | { kind: "auth"; items: Item[]; done: number; failed: number; read: boolean }
+  | { kind: "listing" }
   | { kind: "done"; photos: number; days: number; failed: number; stopped: boolean }
   | { kind: "error"; message: string };
 
@@ -52,6 +57,56 @@ const PastPhotoImport: React.FC<{
   const [phase, setPhase] = useState<Phase>({ kind: "pick" });
   const fileRef = useRef<HTMLInputElement>(null);
   const stopRef = useRef(false);
+  /** 一時的な読み取りの許可（ドライブから全部取り込むときだけ） */
+  const readRef = useRef<string | null>(null);
+  const [relinked, setRelinked] = useState<boolean | null>(null);
+
+  // 閉じたとき、読み取りの許可が残っていれば取り消す
+  useEffect(
+    () => () => {
+      if (readRef.current) void driveService.revokeReadAccess(readRef.current);
+    },
+    [],
+  );
+
+  const toItems = (list: Array<{ name: string; load: () => Promise<Blob> }>): { items: Item[]; skipped: number } => {
+    const items: Item[] = [];
+    let skipped = 0;
+    for (const f of list) {
+      const p = parsePastPhotoName(f.name);
+      if (p) items.push({ name: f.name, load: f.load, ...p });
+      else skipped += 1;
+    }
+    items.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+    return { items, skipped };
+  };
+
+  const fromDrive = async (): Promise<void> => {
+    try {
+      const token = await driveService.requestReadAccess();
+      readRef.current = token;
+      setPhase({ kind: "listing" });
+      const files = await driveService.listFolderFiles(token, PAST_FOLDER);
+      if (!files) {
+        setPhase({ kind: "error", message: `ドライブに「${PAST_FOLDER}」というフォルダが見つからなかった` });
+        return;
+      }
+      const { items, skipped } = toItems(files.map((f) => ({ name: f.name, load: () => driveService.downloadWithReadAccess(readRef.current ?? token, f.id) })));
+      setPhase({ kind: "ready", items, skipped });
+    } catch (e) {
+      console.error(e);
+      setPhase({ kind: "error", message: "ドライブを読む許可が取れなかった。下の「写真を選ぶ」でも取り込めるよ" });
+    }
+  };
+
+  /** 終わったら読み取りの許可を取り消す（連携ごと外れるので、つなぎ直してもらう） */
+  const dropReadAccess = async (): Promise<void> => {
+    const token = readRef.current;
+    if (!token) return;
+    readRef.current = null;
+    await driveService.revokeReadAccess(token);
+    setRelinked(false);
+  };
   const running = phase.kind === "running";
 
   // 取り込み中は画面が消えないようにする（使えない端末では何もしない）
@@ -67,15 +122,7 @@ const PastPhotoImport: React.FC<{
 
   const pick = (list: FileList | null): void => {
     if (!list || list.length === 0) return;
-    const items: Item[] = [];
-    let skipped = 0;
-    for (const file of Array.from(list)) {
-      const p = parsePastPhotoName(file.name);
-      if (p) items.push({ file, ...p });
-      else skipped += 1;
-    }
-    items.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
-    setPhase({ kind: "ready", items, skipped });
+    setPhase({ kind: "ready", ...toItems(Array.from(list).map((file) => ({ name: file.name, load: async () => file }))) });
   };
 
   const run = async (items: Item[]): Promise<void> => {
@@ -107,31 +154,36 @@ const PastPhotoImport: React.FC<{
 
       let next = 0;
       let authLost = false;
+      let readLost = false;
       const work = async (): Promise<void> => {
         while (!stopRef.current && !authLost) {
           const it = items[next];
           next += 1;
           if (!it) return;
           try {
-            const names = pastPhotoDriveNames(it.file.name);
+            const names = pastPhotoDriveNames(it.name);
             let full = existing.get(names.full);
             let thumb = existing.get(names.thumb);
-            if (!full) {
-              const big = it.file.type === "image/jpeg" && it.file.size <= KEEP_ORIGINAL_BYTES ? it.file : await shrinkImage(it.file);
+            let blob: Blob | null = null;
+            if (!full || !thumb) blob = await it.load();
+            if (!full && blob) {
+              const big = blob.type === "image/jpeg" && blob.size <= KEEP_ORIGINAL_BYTES ? blob : await shrinkImage(blob);
               full = await driveService.uploadPhoto(big, names.full);
               existing.set(names.full, full);
             }
-            if (!thumb) {
-              thumb = await driveService.uploadPhoto(await shrinkImage(it.file, 360, 0.72), names.thumb);
+            if (!thumb && blob) {
+              thumb = await driveService.uploadPhoto(await shrinkImage(blob, 360, 0.72), names.thumb);
               existing.set(names.thumb, thumb);
             }
+            if (!full || !thumb) throw new Error("写真を置けなかった");
             const day = refs.get(it.date) ?? new Map<number, string>();
             day.set(it.order, joinPhoto(full, thumb));
             refs.set(it.date, day);
             attachedPhotos += 1;
           } catch (e) {
-            if (e instanceof DriveAuthError) {
+            if (e instanceof DriveAuthError || e instanceof DriveReadAuthError) {
               authLost = true;
+              readLost ||= e instanceof DriveReadAuthError;
               return;
             }
             console.error(e);
@@ -157,18 +209,20 @@ const PastPhotoImport: React.FC<{
       await flush();
       onFinished();
       if (authLost) {
-        setPhase({ kind: "auth", items: items.filter((it) => (left.get(it.date) ?? 0) > 0), done, failed });
+        setPhase({ kind: "auth", items: items.filter((it) => (left.get(it.date) ?? 0) > 0), done, failed, read: readLost });
         return;
       }
       setPhase({ kind: "done", photos: attachedPhotos, days: attachedDays, failed, stopped: stopRef.current });
+      await dropReadAccess();
     } catch (e) {
       console.error(e);
       onFinished();
       if (e instanceof DriveAuthError) {
-        setPhase({ kind: "auth", items, done, failed });
+        setPhase({ kind: "auth", items, done, failed, read: false });
         return;
       }
-      setPhase({ kind: "error", message: "途中でうまくいかなかった。電波のあるところで、同じ写真をもう一度選べば続きからできるよ" });
+      setPhase({ kind: "error", message: "途中でうまくいかなかった。電波のあるところで、もう一度取り込めば続きからできるよ" });
+      await dropReadAccess();
     }
   };
 
@@ -183,13 +237,19 @@ const PastPhotoImport: React.FC<{
         {phase.kind === "pick" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <p style={text}>
-              10年日記の「写真」で書き出した写真をまとめて選んでね。名前の日付（2025_12_6-1 なら 2025年12月6日の1枚目）の日記につけるよ。
+              10年日記の「写真」で書き出した写真を、名前の日付（2025_12_6-1 なら 2025年12月6日の1枚目）の日記につけるよ。
+            </p>
+            <button type="button" onClick={() => void fromDrive()} style={primaryButtonStyle}>
+              ドライブの「{PAST_FOLDER}」から全部取り込む
+            </button>
+            <p style={{ ...text, fontSize: "0.8rem", color: TEXT_MUTED }}>
+              このときだけドライブを読む許可を出す（Googleの「確認されていないアプリ」の画面が出たら「詳細」→「移動」）。終わったら許可はすぐ取り消して、ふだんの連携をつなぎ直してもらうよ。
             </p>
             <p style={{ ...text, fontSize: "0.8rem", color: TEXT_MUTED }}>
               ドライブに置いた写真は、選ぶ画面でドライブのフォルダを開いて、1枚長押し →「⋮」→「すべて選択」でまとめて選べる。何回かに分けて選んでも大丈夫。
             </p>
-            <button type="button" onClick={() => fileRef.current?.click()} style={primaryButtonStyle}>
-              写真を選ぶ
+            <button type="button" onClick={() => fileRef.current?.click()} style={secondaryButtonStyle}>
+              自分で写真を選ぶ
             </button>
             <input
               ref={fileRef}
@@ -253,11 +313,18 @@ const PastPhotoImport: React.FC<{
 
         {phase.kind === "auth" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <p style={text}>Googleドライブとの連携が切れた。つなぎ直せば続きからやるよ（{phase.done.toLocaleString()}枚まで済み）。</p>
+            <p style={text}>
+              {phase.read ? "ドライブを読む許可の時間が切れた" : "Googleドライブとの連携が切れた"}。つなぎ直せば続きからやるよ（{phase.done.toLocaleString()}枚まで済み）。
+            </p>
             <button
               type="button"
               onClick={() => {
-                driveService.signIn().then(
+                const again = phase.read
+                  ? driveService.requestReadAccess().then((t) => {
+                      readRef.current = t;
+                    })
+                  : driveService.signIn();
+                again.then(
                   () => void run(phase.items),
                   () => undefined,
                 );
@@ -269,6 +336,8 @@ const PastPhotoImport: React.FC<{
           </div>
         )}
 
+        {phase.kind === "listing" && <p style={text}>ドライブの「{PAST_FOLDER}」を見ています…</p>}
+
         {phase.kind === "done" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <p style={{ ...text, color: TEXT_MAIN }}>
@@ -277,7 +346,16 @@ const PastPhotoImport: React.FC<{
             {phase.failed > 0 && (
               <p style={{ ...text, color: DANGER_COLOR }}>{phase.failed}枚はうまくいかなかった。同じ写真をもう一度選べば、その分だけやり直すよ。</p>
             )}
-            {phase.stopped && <p style={{ ...text, fontSize: "0.8rem", color: TEXT_MUTED }}>同じ写真をもう一度選べば続きから。</p>}
+            {phase.stopped && <p style={{ ...text, fontSize: "0.8rem", color: TEXT_MUTED }}>もう一度取り込めば続きから。</p>}
+            {relinked === false && (
+              <>
+                <p style={{ ...text, fontSize: "0.8rem", color: TEXT_MUTED }}>ドライブを読む許可は取り消したよ。写真を見るために、ふだんの連携をつなぎ直してね。</p>
+                <button type="button" onClick={() => driveService.signIn().then(() => setRelinked(true), () => undefined)} style={primaryButtonStyle}>
+                  ドライブをつなぎ直す
+                </button>
+              </>
+            )}
+            {relinked === true && <p style={{ ...text, fontSize: "0.8rem", color: TEXT_MUTED }}>つなぎ直したよ。</p>}
             <button type="button" onClick={onClose} style={primaryButtonStyle}>
               閉じる
             </button>
