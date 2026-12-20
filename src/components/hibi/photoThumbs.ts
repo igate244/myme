@@ -9,6 +9,7 @@ import type { DiaryEntry } from "../../domain/models";
 import { isVideo, splitPhoto, videoId } from "../../domain/photos";
 import { driveService } from "../../infrastructure/GoogleDriveService";
 import { shrinkImage } from "../../utils/image";
+import { isPending, pendingPoster, resolveRef } from "./uploadQueue";
 
 export const blobToDataUrl = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -27,7 +28,16 @@ const thumbKey = (ref: string): { key: string; driveId: string; needsShrink: boo
 };
 
 /** 一覧用の小さい写真のアドレス。ドライブにつながっていなくて、どこにも無ければ例外（DriveAuthError） */
-export const thumbUrl = async (store: LifeStore, ref: string): Promise<string> => {
+export const thumbUrl = async (store: LifeStore, rawRef: string): Promise<string> => {
+  // まだ上がっていない写真・動画は、端末に置いた小さい絵を出す（上がり済みなら本物で）
+  const ref = resolveRef(rawRef);
+  if (isPending(ref)) {
+    const kept = await driveService.cachedThumb(`${ref}#t`);
+    if (kept) return kept;
+    const poster = await pendingPoster(ref);
+    if (!poster) throw new Error("まだ上がっていない写真です");
+    return driveService.keepThumb(`${ref}#t`, poster);
+  }
   const { key, driveId, needsShrink } = thumbKey(ref);
   const kept = await driveService.cachedThumb(key);
   if (kept) return kept;
@@ -97,7 +107,7 @@ export const backfillThumbs = async (store: LifeStore, entries: DiaryEntry[]): P
   backfilling = true;
   try {
     const saved = readSaved();
-    const todo = [...new Set(entries.flatMap((e) => e.photos ?? []))].filter((ref) => !isVideo(ref) && !saved.has(thumbKey(ref).key));
+    const todo = [...new Set(entries.flatMap((e) => e.photos ?? []))].filter((ref) => !isVideo(ref) && !isPending(ref) && !saved.has(thumbKey(ref).key));
     let i = 0;
     const work = async (): Promise<void> => {
       while (i < todo.length && driveService.isSignedIn) {

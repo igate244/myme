@@ -24,6 +24,7 @@ import CalendarSheet from "./hibi/CalendarSheet";
 import SearchSheet from "./hibi/SearchSheet";
 import PastPhotoImport from "./hibi/PastPhotoImport";
 import { backfillThumbs } from "./hibi/photoThumbs";
+import { processQueue, queueCounts, subscribeQueue } from "./hibi/uploadQueue";
 import { driveService } from "../infrastructure/GoogleDriveService";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import {
@@ -56,9 +57,11 @@ type Editing = { entry: DiaryEntry | null; date: string } | null;
 
 /** ダブルタップのときだけ呼ぶ（1回押しはスクロールやスワイプの途中でも起きるので開かない）。2026-12-20 本人の指定 */
 const lastTap = { id: "", at: 0 };
-const onDoubleTap = (id: string, run: () => void) => (): void => {
+/** 日記の枠のどこをダブルタップしても開く。写真などのボタンを押したときは数えない */
+const onDoubleTap = (id: string, run: () => void) => (ev: React.MouseEvent): void => {
+  if ((ev.target as HTMLElement).closest("button")) return;
   const now = Date.now();
-  if (lastTap.id === id && now - lastTap.at < 400) {
+  if (lastTap.id === id && now - lastTap.at < 450) {
     lastTap.id = "";
     run();
     return;
@@ -67,15 +70,15 @@ const onDoubleTap = (id: string, run: () => void) => (): void => {
   lastTap.at = now;
 };
 
-const EntryBody: React.FC<{ e: DiaryEntry; onOpen: () => void; onPhoto: (url: string) => void; big?: boolean }> = ({ e, onOpen, onPhoto, big }) => (
+const EntryBody: React.FC<{ e: DiaryEntry; onPhoto: (url: string) => void; big?: boolean }> = ({ e, onPhoto, big }) => (
   <div>
-    <button type="button" onClick={onDoubleTap(e.id, onOpen)} style={{ touchAction: "manipulation", display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: 0, color: TEXT_MAIN }}>
+    <div style={{ color: TEXT_MAIN }}>
       {e.text ? (
         <span style={{ display: "block", fontSize: big ? "1rem" : "0.93rem", lineHeight: 1.85, ...wrap }}>{e.text}</span>
       ) : (
         <span style={{ color: TEXT_MUTED, fontSize: "0.85rem" }}>（文章なし）</span>
       )}
-    </button>
+    </div>
     {e.photos && e.photos.length > 0 && (
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
         {e.photos.map((p) => (
@@ -124,6 +127,50 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     run();
     return driveService.subscribe(run);
   }, [store, diary.loaded, diary.entries]);
+
+  // 写真・動画のアップ待ち（uploadQueue）。ドライブにつながっていれば、写真はすぐ・動画は Wi-Fi のときに裏で上げる
+  const [waiting, setWaiting] = useState({ photos: 0, videos: 0 });
+  const [pushing, setPushing] = useState(false);
+  const reloadRef = useRef(diary.reload);
+  reloadRef.current = diary.reload;
+  useEffect(() => {
+    let alive = true;
+    let last = -1;
+    const refresh = (): void => {
+      void queueCounts().then((c) => {
+        if (!alive) return;
+        setWaiting(c);
+        const n = c.photos + c.videos;
+        if (last !== -1 && n < last) void reloadRef.current(); // 上がった分を日記に出す
+        last = n;
+      });
+    };
+    const kick = (): void => void processQueue(store);
+    refresh();
+    kick();
+    const offQ = subscribeQueue(refresh);
+    const offD = driveService.subscribe(kick);
+    const conn = (navigator as Navigator & { connection?: EventTarget }).connection;
+    window.addEventListener("online", kick);
+    conn?.addEventListener?.("change", kick);
+    return () => {
+      alive = false;
+      offQ();
+      offD();
+      window.removeEventListener("online", kick);
+      conn?.removeEventListener?.("change", kick);
+    };
+  }, [store]);
+
+  /** 「今すぐ上げる」：押した流れでドライブにつないでから、動画も含めて全部上げる */
+  const pushNow = (): void => {
+    setPushing(true);
+    (driveService.isSignedIn ? Promise.resolve() : driveService.signIn())
+      .then(() => processQueue(store, { force: true }))
+      .then(() => diary.reload())
+      .catch((e: unknown) => console.error(e))
+      .finally(() => setPushing(false));
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -234,12 +281,24 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         >
           {diary.error && <p style={errorTextStyle}>{diary.error}</p>}
 
+          {waiting.photos + waiting.videos > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, border: `1px solid ${LINE}`, borderRadius: 12, padding: "8px 10px", marginBottom: 12, fontSize: "0.8rem", color: TEXT_SUB }}>
+              <span style={{ flex: 1 }}>
+                アップ待ち：{[waiting.photos ? `写真${waiting.photos}` : "", waiting.videos ? `動画${waiting.videos}` : ""].filter(Boolean).join("・")}
+                {waiting.videos > 0 && <span style={{ color: TEXT_MUTED }}>（動画はWi-Fiのときに上げる）</span>}
+              </span>
+              <button type="button" onClick={pushNow} disabled={pushing} style={{ ...secondaryButtonStyle, padding: "5px 10px", fontSize: "0.78rem", flexShrink: 0 }}>
+                {pushing ? "上げ中…" : "今すぐ上げる"}
+              </button>
+            </div>
+          )}
+
           {!diary.loaded ? (
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
           ) : todays.length > 0 ? (
             todays.map((e) => (
-              <section key={e.id} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 16, padding: "16px 16px 14px", marginBottom: 12 }}>
-                <EntryBody e={e} big onOpen={() => setEditing({ entry: e, date: e.date })} onPhoto={setPhoto} />
+              <section key={e.id} onClick={onDoubleTap(e.id, () => setEditing({ entry: e, date: e.date }))} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 16, padding: "16px 16px 14px", marginBottom: 12 }}>
+                <EntryBody e={e} big onPhoto={setPhoto} />
               </section>
             ))
           ) : (
@@ -300,13 +359,13 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               {past.map((e) => {
                 const ago = Number(date.slice(0, 4)) - Number(e.date.slice(0, 4));
                 return (
-                  <div key={e.id} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 14px 14px", marginBottom: 12 }}>
+                  <div key={e.id} onClick={onDoubleTap(e.id, () => setEditing({ entry: e, date: e.date }))} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 14px 14px", marginBottom: 12 }}>
                     <div style={{ display: "flex", gap: 8, alignItems: "baseline", paddingBottom: 8, marginBottom: 10, borderBottom: `1px solid ${LINE}` }}>
                       <span style={{ fontWeight: 800, fontSize: "1.05rem", color: TEXT_MAIN }}>{e.date.slice(0, 4)}年</span>
                       <span style={{ fontSize: "0.75rem", color: wd(e.date) === "日" ? DANGER_COLOR : TEXT_MUTED }}>{wd(e.date)}曜日</span>
                       <span style={{ fontSize: "0.72rem", color: ACCENT }}>{ago > 0 ? `${ago}年前` : `${-ago}年後`}</span>
                     </div>
-                    <EntryBody e={e} onOpen={() => setEditing({ entry: e, date: e.date })} onPhoto={setPhoto} />
+                    <EntryBody e={e} onPhoto={setPhoto} />
                   </div>
                 );
               })}
@@ -370,6 +429,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             await diary.save(e, prev);
             setSlide(0);
             setDate(e.date);
+            void processQueue(store).then(() => diary.reload());
           }}
           onDelete={editing.entry ? () => diary.remove(editing.entry!) : undefined}
           onClose={() => setEditing(null)}

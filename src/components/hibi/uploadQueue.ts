@@ -1,0 +1,167 @@
+// src/components/hibi/uploadQueue.ts — 日記の写真・動画を「あとでまとめて」ドライブに上げる（2026-12-20）
+//
+// その場で上げると、電波やドライブの連携切れで失敗しやすい（特に大きい動画）。そこで：
+//   * 選んだら端末（IndexedDB の別のデータベース MymeUploads）に置き、日記には「pending:控えのid」で入れて、すぐ保存できる
+//   * 写真はドライブにつながっていればすぐ、動画は Wi-Fi のときに裏で上げる。日々の「今すぐ上げる」でも上げられる
+//   * 上がったら日記の「pending:…」を本物（写真「大|小」／動画「video:id」）に差し替え、小さい絵はクラウド（photoThumbs）へ
+//   * 差し替え先は localStorage myme.uploadDone にも控える（編集中の画面が古い pending のまま保存しても直せるように）
+// 本体のデータベース（MymeDatabase）には触らない。
+import Dexie, { type Table } from "dexie";
+import type { LifeStore } from "../../domain/LifeStore";
+import type { DiaryEntry } from "../../domain/models";
+import { joinPhoto, videoRef } from "../../domain/photos";
+import { driveService } from "../../infrastructure/GoogleDriveService";
+import { saveThumb } from "./photoThumbs";
+
+export const PENDING_PREFIX = "pending:";
+export const isPending = (ref: string): boolean => ref.startsWith(PENDING_PREFIX);
+const pendingId = (ref: string): string => ref.slice(PENDING_PREFIX.length);
+
+interface UploadItem {
+  id: string;
+  kind: "photo" | "video";
+  /** 写真は小さくした大きい写真、動画はそのまま */
+  blob: Blob;
+  /** 一覧用の小さい絵（写真は360px、動画は最初の1コマ。作れなければ無し） */
+  poster: Blob | null;
+  name: string;
+  createdAt: number;
+}
+
+const qdb = new Dexie("MymeUploads") as Dexie & { items: Table<UploadItem, string> };
+qdb.version(1).stores({ items: "id, createdAt" });
+
+/* ---------------------------------------------------------- 上がった先の控え */
+const DONE_KEY = "myme.uploadDone";
+const readDone = (): Record<string, string> => {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(DONE_KEY) ?? "{}");
+    return v && typeof v === "object" ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+};
+const markDone = (pid: string, ref: string): void => {
+  try {
+    localStorage.setItem(DONE_KEY, JSON.stringify({ ...readDone(), [pid]: ref }));
+  } catch {
+    /* 控えられなくても、日記の差し替えは済んでいる */
+  }
+};
+/** 上がり済みの pending を本物に読みかえる（まだなら そのまま） */
+export const resolveRef = (ref: string): string => (isPending(ref) ? readDone()[pendingId(ref)] ?? ref : ref);
+export const resolveRefs = (refs: string[]): string[] => refs.map(resolveRef);
+
+/* ---------------------------------------------------------- 待ちの数を知らせる */
+const listeners = new Set<() => void>();
+export const subscribeQueue = (fn: () => void): (() => void) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+const emit = (): void => listeners.forEach((fn) => fn());
+
+export const queueCounts = async (): Promise<{ photos: number; videos: number }> => {
+  const all = await qdb.items.toArray();
+  return { photos: all.filter((i) => i.kind === "photo").length, videos: all.filter((i) => i.kind === "video").length };
+};
+
+/** 端末に置いた小さい絵（まだ上がっていない写真・動画の一覧表示に使う） */
+export const pendingPoster = async (ref: string): Promise<Blob | null> => (await qdb.items.get(pendingId(ref)))?.poster ?? null;
+
+export const pendingKind = async (ref: string): Promise<UploadItem["kind"] | null> => (await qdb.items.get(pendingId(ref)))?.kind ?? null;
+
+/** 写真・動画を待ちに入れて、日記に入れる「pending:id」を返す */
+export const enqueue = async (kind: UploadItem["kind"], blob: Blob, poster: Blob | null, name: string): Promise<string> => {
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  await qdb.items.put({ id, kind, blob, poster, name, createdAt: Date.now() });
+  emit();
+  return `${PENDING_PREFIX}${id}`;
+};
+
+/** Wi-Fi か（わからない端末では、携帯の電波と言われない限り Wi-Fi 扱い） */
+export const onWifi = (): boolean => {
+  const c = (navigator as Navigator & { connection?: { type?: string } }).connection;
+  if (!c || !c.type || c.type === "unknown") return true;
+  return c.type === "wifi" || c.type === "ethernet";
+};
+
+/** どの日記にも、書きかけの下書きにも入っていない待ち（日記から外した写真など）は上げずに消す。選んですぐのものは残す */
+const referenced = (pid: string, entries: DiaryEntry[]): boolean => {
+  const ref = `${PENDING_PREFIX}${pid}`;
+  if (entries.some((e) => e.photos?.includes(ref))) return true;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith("myme.diaryDraft:") && (localStorage.getItem(k) ?? "").includes(ref)) return true;
+    }
+  } catch {
+    /* 読めなければ残しておく */
+    return true;
+  }
+  return false;
+};
+
+let running = false;
+
+/**
+ * 待ちを上げる。写真はつながっていれば、動画は Wi-Fi か force のときだけ。
+ * 上げたら日記の pending を差し替える。ドライブにつながっていなければ何もしない（つなぐのは押した操作の中で）。
+ */
+export const processQueue = async (store: LifeStore, opts: { force?: boolean } = {}): Promise<void> => {
+  if (running || !driveService.isSignedIn) return;
+  running = true;
+  try {
+    const items = await qdb.items.orderBy("createdAt").toArray();
+    if (items.length === 0) return;
+    let entries = await store.getDiary();
+    // 前に上がったのに、日記に pending が残っているもの（編集画面が古いまま保存した等）を直す
+    const done = readDone();
+    for (const e of entries) {
+      if (!e.photos?.some((r) => isPending(r) && done[pendingId(r)])) continue;
+      await store.saveDiaryEntry({ ...e, photos: resolveRefs(e.photos) });
+    }
+    if (Object.keys(done).length > 0) entries = await store.getDiary();
+
+    for (const it of items) {
+      if (!driveService.isSignedIn) break;
+      if (!referenced(it.id, entries)) {
+        if (Date.now() - it.createdAt > 6 * 60 * 60_000) {
+          await qdb.items.delete(it.id);
+          emit();
+        }
+        continue; // まだ保存前の日記の分は、保存されてから
+      }
+      if (it.kind === "video" && !opts.force && !onWifi()) continue;
+      try {
+        let ref: string;
+        if (it.kind === "video") {
+          const id = await driveService.uploadLargeFile(it.blob, it.name);
+          if (it.poster) await saveThumb(store, `${id}#t`, it.poster);
+          ref = videoRef(id);
+        } else {
+          const full = await driveService.uploadPhoto(it.blob, it.name);
+          if (it.poster) {
+            const thumb = await driveService.uploadPhoto(it.poster, it.name.replace(/\.jpg$/, "_小.jpg"));
+            await saveThumb(store, thumb, it.poster);
+            ref = joinPhoto(full, thumb);
+          } else ref = full;
+        }
+        markDone(it.id, ref);
+        const pref = `${PENDING_PREFIX}${it.id}`;
+        for (const e of entries.filter((x) => x.photos?.includes(pref))) {
+          const next = { ...e, photos: (e.photos ?? []).map((r) => (r === pref ? ref : r)), updatedAt: Date.now() };
+          await store.saveDiaryEntry(next);
+          entries = entries.map((x) => (x.id === next.id ? next : x));
+        }
+        await qdb.items.delete(it.id);
+        emit();
+      } catch (e) {
+        console.error(e);
+        // 失敗したものは待ちに残して、次の機会にやり直す
+      }
+    }
+  } finally {
+    running = false;
+    emit();
+  }
+};

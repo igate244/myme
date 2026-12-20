@@ -2,6 +2,7 @@
 // 一覧では小さい写真（端末の控え → クラウド → ドライブの順に探す。photoThumbs.ts）を出し、押したときだけ大きい写真を読む。
 import React, { useEffect, useRef, useState } from "react";
 import { isVideo, splitPhoto, videoViewUrl } from "../../domain/photos";
+import { isPending, pendingKind, resolveRef } from "./uploadQueue";
 import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { thumbUrl } from "./photoThumbs";
@@ -15,12 +16,17 @@ const DiaryPhoto: React.FC<{
   /** 押したとき大きい写真を開く代わりにこれを呼ぶ */
   onTap?: () => void;
 }> = ({ fileId, size = 96, onOpen, onTap }) => {
-  const { full } = splitPhoto(fileId);
+  const { full } = splitPhoto(resolveRef(fileId));
+  const [pendingVideo, setPendingVideo] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [state, setState] = useState<"wait" | "loading" | "auth" | "error" | "ok">("wait");
   const [opening, setOpening] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   const store = useLifeStore();
+
+  useEffect(() => {
+    if (isPending(fileId)) void pendingKind(fileId).then((k) => setPendingVideo(k === "video"));
+  }, [fileId]);
 
   const load = (): void => {
     setState("loading");
@@ -49,16 +55,18 @@ const DiaryPhoto: React.FC<{
     return () => io.disconnect();
   }, [fileId]);
 
-  const video = isVideo(fileId);
+  const video = isVideo(resolveRef(fileId)) || pendingVideo;
+  const waiting = isPending(resolveRef(fileId));
 
   const open = (): void => {
     if (onTap) {
       onTap();
       return;
     }
+    if (waiting) return; // まだドライブに上がっていない
     // 動画はドライブの再生画面で開く（MYMEの中で全部読むと重いので）
     if (video) {
-      window.open(videoViewUrl(fileId), "_blank", "noopener");
+      window.open(videoViewUrl(resolveRef(fileId)), "_blank", "noopener");
       return;
     }
     if (!onOpen) return;
@@ -78,6 +86,7 @@ const DiaryPhoto: React.FC<{
         <button type="button" onClick={open} style={box}>
           <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: opening ? 0.5 : 1 }} />
           {video && <PlayMark />}
+          {waiting && <WaitMark />}
         </button>
       ) : video ? (
         // 小さい絵がまだ無い動画も、押せば再生画面へ
@@ -102,6 +111,11 @@ const DiaryPhoto: React.FC<{
     </span>
   );
 };
+
+/** まだドライブに上がっていない印 */
+const WaitMark: React.FC = () => (
+  <span style={{ position: "absolute", left: 4, right: 4, bottom: 4, fontSize: "0.58rem", color: "#fff", background: "rgba(0,0,0,0.55)", borderRadius: 4, padding: "1px 0", textAlign: "center", pointerEvents: "none" }}>アップ待ち</span>
+);
 
 /** 動画の印（真ん中の▶） */
 const PlayMark: React.FC = () => (

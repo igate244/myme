@@ -3,14 +3,11 @@
 // 10年日記の書き味に近づける：開いたらすぐ本文が打てる、日付・タグ・場所・写真は下に小さく。
 import React, { useEffect, useRef, useState } from "react";
 import type { DiaryEntry } from "../../domain/models";
-import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
 import { shrinkImage, videoPoster } from "../../utils/image";
 import { LocateError, locateHere } from "../../utils/locate";
-import { joinPhoto, videoRef } from "../../domain/photos";
+import { enqueue, resolveRefs } from "./uploadQueue";
 import { newId } from "../../utils/id";
 import DiaryPhoto from "./DiaryPhoto";
-import { saveThumb } from "./photoThumbs";
-import { useLifeStore } from "../../domain/LifeStoreContext";
 import {
   inputStyle,
   primaryButtonStyle,
@@ -70,7 +67,6 @@ const DiaryEditor: React.FC<{
   onDelete?: () => Promise<void>;
   onClose: () => void;
 }> = ({ entry, date: initialDate, allTags, onSave, onDelete, onClose }) => {
-  const store = useLifeStore();
   const [draft] = useState(() => readDraft(entry));
   const [restored, setRestored] = useState(draft !== null);
   const [date, setDate] = useState(draft?.date ?? entry?.date ?? initialDate);
@@ -118,69 +114,35 @@ const DiaryEditor: React.FC<{
 
   const tagChoices = [...new Set([...allTags, ...tags])];
 
+  // 写真・動画は選んだらすぐ端末の待ちに入れる（uploadQueue）。日記はすぐ保存でき、ドライブへは裏で上げる
+  //（写真はつながっていればすぐ、動画は Wi-Fi のとき）。2026-12-20、動画がその場で上がらなかったため
   const addPhotos = async (files: FileList | null): Promise<void> => {
     if (!files || files.length === 0) return;
     setError(null);
     for (const file of Array.from(files)) {
-      if (file.type.startsWith("video/")) {
-        await addVideo(file);
-        continue;
-      }
       setUploading((n) => n + 1);
       try {
-        // 大きい写真（長い辺1600px）と、一覧用の小さい写真（360px、20KBほど）を両方ドライブに置く
-        const [big, small] = await Promise.all([shrinkImage(file), shrinkImage(file, 360, 0.72)]);
         const stamp = `${date}_${Date.now()}`;
-        const upload = async (): Promise<string> => {
-          const full = await driveService.uploadPhoto(big, `${stamp}.jpg`);
-          const thumb = await driveService.uploadPhoto(small, `${stamp}_小.jpg`);
-          void saveThumb(store, thumb, small);
-          return joinPhoto(full, thumb);
-        };
-        let id: string;
-        try {
-          id = await upload();
-        } catch (e) {
-          // ドライブにつながっていなければ、Google の確認を出してから1回だけやり直す
-          if (!(e instanceof DriveAuthError)) throw e;
-          await driveService.signIn();
-          id = await upload();
+        let ref: string;
+        if (file.type.startsWith("video/")) {
+          const poster = await videoPoster(file).catch((e: unknown) => {
+            console.error(e);
+            return null;
+          });
+          const ext = (file.name.match(/\.[A-Za-z0-9]+$/)?.[0] ?? ".mp4").toLowerCase();
+          ref = await enqueue("video", file, poster, `${stamp}${ext}`);
+        } else {
+          // 大きい写真（長い辺1600px）と、一覧用の小さい写真（360px、20KBほど）
+          const [big, small] = await Promise.all([shrinkImage(file), shrinkImage(file, 360, 0.72)]);
+          ref = await enqueue("photo", big, small, `${stamp}.jpg`);
         }
-        setPhotos((p) => [...p, id]);
+        setPhotos((p) => [...p, ref]);
       } catch (e) {
         console.error(e);
-        setError("写真をドライブに置けなかった。ドライブにつないでから、もう一度試して");
+        setError("この写真・動画は読めなかった");
       } finally {
         setUploading((n) => n - 1);
       }
-    }
-  };
-
-  /** 動画：ドライブに置いて、最初の1コマを一覧用の小さい絵としてクラウドに置く */
-  const addVideo = async (file: File): Promise<void> => {
-    setUploading((n) => n + 1);
-    try {
-      const poster = await videoPoster(file).catch((e: unknown) => {
-        console.error(e);
-        return null;
-      });
-      const ext = (file.name.match(/\.[A-Za-z0-9]+$/)?.[0] ?? ".mp4").toLowerCase();
-      const name = `${date}_${Date.now()}${ext}`;
-      let id: string;
-      try {
-        id = await driveService.uploadLargeFile(file, name);
-      } catch (e) {
-        if (!(e instanceof DriveAuthError)) throw e;
-        await driveService.signIn();
-        id = await driveService.uploadLargeFile(file, name);
-      }
-      if (poster) await saveThumb(store, `${id}#t`, poster);
-      setPhotos((p) => [...p, videoRef(id)]);
-    } catch (e) {
-      console.error(e);
-      setError("動画をドライブに置けなかった。電波のいいところで、もう一度試して");
-    } finally {
-      setUploading((n) => n - 1);
     }
   };
 
@@ -215,7 +177,7 @@ const DiaryEditor: React.FC<{
     };
     if (place.trim()) next.place = place.trim();
     if (place.trim() && temp !== undefined) next.temp = temp;
-    if (photos.length > 0) next.photos = photos;
+    if (photos.length > 0) next.photos = resolveRefs(photos); // 編集中に上がり終わった分は本物に
     if (entry?.source === "10nikki") next.edited = true;
     try {
       await onSave(next, entry && entry.date !== date ? entry.date : undefined);
@@ -275,7 +237,7 @@ const DiaryEditor: React.FC<{
               </button>
             </span>
           ))}
-          {uploading > 0 && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>ドライブに置いています…</span>}
+          {uploading > 0 && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>読み込み中…</span>}
           <button type="button" onClick={() => fileRef.current?.click()} style={{ ...secondaryButtonStyle, padding: "8px 12px", fontSize: "0.85rem" }}>
             ＋ 写真・動画
           </button>
