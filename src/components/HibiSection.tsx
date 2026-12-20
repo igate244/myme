@@ -106,9 +106,11 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const diary = useDiary();
   const today = todayString();
   const [date, setDate] = useState(() => takeHibiDate() ?? today);
-  // 長押しメニューの「話して日記」から来たら、今日の日記を開いてすぐ録音を始める
+  // 長押しメニューの「話して日記」「日記を書く」から来たら、今日の日記を開く（話して日記はすぐ録音、声は末尾に足す）。
+  // 今日の日記がもうあればそれを開く。日記を読み終わるまで待つ（待たずに開くと空の新しい日記になってしまう：2026-12-20 の不具合）
   const [autoVoice, setAutoVoice] = useState(() => takeNewIntent("voice"));
-  const [editing, setEditing] = useState<Editing>(() => (takeNewIntent("diary") || autoVoice ? { entry: null, date: todayString() } : null));
+  const [pendingOpen, setPendingOpen] = useState(() => takeNewIntent("diary") || autoVoice);
+  const [editing, setEditing] = useState<Editing>(null);
   const [calendar, setCalendar] = useState(false);
   const [searching, setSearching] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -120,6 +122,14 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
   useBackClose(editing !== null, () => setEditing(null));
+  useEffect(() => {
+    if (!pendingOpen || !diary.loaded) return;
+    setPendingOpen(false);
+    const d = todayString();
+    const mine = diary.entries.filter((e) => e.date === d).sort((a, b) => a.createdAt - b.createdAt);
+    setDate(d);
+    setEditing({ entry: mine[0] ?? null, date: d });
+  }, [pendingOpen, diary.loaded, diary.entries]);
   useBackClose(calendar, () => setCalendar(false));
   useBackClose(searching, () => setSearching(false));
   useBackClose(photo !== null, () => setPhoto(null));
@@ -497,7 +507,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             void processQueue(store).then(() => diary.reload());
           }}
           onDelete={editing.entry ? () => diary.remove(editing.entry!) : undefined}
-          autoVoice={autoVoice && editing.entry === null}
+          autoVoice={autoVoice}
           onClose={() => {
             setEditing(null);
             setAutoVoice(false);
