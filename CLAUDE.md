@@ -124,3 +124,7 @@ npm run dev   # http://localhost:5173/?demo
 
 ## タブの名前（2026-12-21、v2.29〜2.30、本人の指定）
 - 下のタブは ToDo・日記・年表・VISION・CORE（v2.31 で英語の大文字に）。「日々」→日記、「これから」→VISION、「じぶん」→CORE。中身とコードの名前（HibiSection・KorekaraSection・JibunSection、#/hibi・#/korekara・#/jibun）はそのまま。
+
+## 単語帳の意味（2026-12-21、v2.32）
+- 単語帳（`ai/WordBook.tsx`）は「書き方（よみ）：意味」の文字で保存（`parseWord`/`formatWord`、読み・意味はなくてもいい。前の形もそのまま読める）。`wordsHint` は意味があるとき1行ずつ「・言葉（よみ）：意味」で渡し、意味は日記に書き足さないよう指示。
+- 「意味をAIで埋める」：`guessWordMeanings`（軽いモデル、40語ずつ、日記での出てくるところ3か所＋家族の続柄から15字以内）。空の欄だけ埋める。家族の自動の名前は意味つきで単語帳に保存される。

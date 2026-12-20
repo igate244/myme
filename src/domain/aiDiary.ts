@@ -22,14 +22,17 @@ export const VOICE_SYSTEM =
   "話した内容は足さず、減らしすぎません。書き方は、下に本人の書き方の説明があればそれに合わせ、無ければ話した口調（話し言葉・方言）のままにします。" +
   "要約や見出し、前置きは書かず、日記の本文だけを出してください。";
 
-/** 単語帳を指示に足す（「花子（はなこ）」のように読みを添えてもいい） */
+/** 単語帳を指示に足す（「花子（はなこ）」のように読みを、「：」の後ろに意味を添えてもいい） */
 export const wordsHint = (words: string[]): string => {
   const list = [...new Set(words.map((w) => w.trim()).filter(Boolean))];
-  return list.length === 0
-    ? ""
-    : `\n次の言葉は日記によく出る名前や言葉です（括弧の中は読み。読みがないものは名前として自然な読みを考える）。` +
-      "ひらがなで聞こえても、ちゃん・くん・さんが付いていても、音が合えば必ずこの書き方（漢字）にしてください。" +
-      `\n${list.join("、")}`;
+  if (list.length === 0) return "";
+  const withMeaning = list.some((w) => parseWord(w).meaning);
+  return (
+    `\n次の言葉は日記によく出る名前や言葉です（括弧の中は読み。読みがないものは名前として自然な読みを考える` +
+    (withMeaning ? "。「：」の後ろはその言葉の意味（誰・何か）で、聞き分けや文脈の手がかりにする。意味の文は日記に書き足さない" : "") +
+    "）。ひらがなで聞こえても、ちゃん・くん・さんが付いていても、音が合えば必ずこの書き方（漢字）にしてください。" +
+    (withMeaning ? `\n${list.map((w) => `・${w}`).join("\n")}` : `\n${list.join("、")}`)
+  );
 };
 
 export const voiceToDiary = async (ask: Ask, audioBase64: string, mime: string, words: string[] = [], style: DiaryStyle | null = null): Promise<string> =>
@@ -176,11 +179,24 @@ export const todoCandidates = async (ask: Ask, entry: DiaryEntry, today: string,
 export interface WordEntry {
   word: string;
   reading?: string;
+  /** 意味・ひと言の説明（「妻の名前」など。2026-12-21〜） */
+  meaning?: string;
 }
 
-/** 「花子（はなこ）」の形にする／読む */
-export const formatWord = (w: WordEntry): string => (w.reading && w.reading !== w.word ? `${w.word}（${w.reading}）` : w.word);
-export const wordOf = (s: string): string => s.replace(/（.*?）$/, "").trim();
+/** 「花子（はなこ）：妹の名前」の形にする／読む（読み・意味はなくてもいい） */
+export const formatWord = (w: WordEntry): string => {
+  const base = w.reading && w.reading !== w.word ? `${w.word}（${w.reading}）` : w.word;
+  const m = w.meaning?.replace(/[\r\n]+/g, " ").trim();
+  return m ? `${base}：${m}` : base;
+};
+export const parseWord = (s: string): { word: string; reading: string; meaning: string } => {
+  const i = s.indexOf("：");
+  const head = (i >= 0 ? s.slice(0, i) : s).trim();
+  const meaning = i >= 0 ? s.slice(i + 1).trim() : "";
+  const reading = head.match(/（(.*?)）$/)?.[1] ?? "";
+  return { word: head.replace(/（.*?）$/, "").trim(), reading, meaning };
+};
+export const wordOf = (s: string): string => parseWord(s).word;
 
 /** 日記を分けて Gemini に読ませ、聞き間違えやすい名前（人・呼び名・地名・店・施設）を読みつきで集める。日記に2回以上出るものだけ、多い順に */
 export const buildWordBook = async (
@@ -285,4 +301,59 @@ export const normalizeStyle = (v: unknown): DiaryStyle | null => {
   if (!v || typeof v !== "object") return null;
   const o = v as { guide?: unknown; samples?: unknown };
   return { guide: typeof o.guide === "string" ? o.guide : "", samples: Array.isArray(o.samples) ? o.samples.filter((x): x is string => typeof x === "string") : [] };
+};
+
+/* ------------------------------------------------------------ 単語帳の意味を推測する（2026-12-21） */
+/** 日記でその言葉が出てくるところを少し抜く（前後 40 字、3 か所まで、新しい日記から） */
+export const wordSnippets = (word: string, entries: DiaryEntry[], max = 3): string[] => {
+  const out: string[] = [];
+  for (const e of [...entries].sort((a, b) => b.date.localeCompare(a.date))) {
+    const t = e.text.replace(/\s+/g, " ");
+    const i = t.indexOf(word);
+    if (i < 0) continue;
+    out.push(t.slice(Math.max(0, i - 40), i + word.length + 40));
+    if (out.length >= max) break;
+  }
+  return out;
+};
+
+/**
+ * 意味が空の言葉だけ、日記での使われ方（と家族の続柄）から短い意味を推測する。
+ * 返すのは 言葉 → 意味。わからないものは入れない。軽いモデルで 40 語ずつ。
+ */
+export const guessWordMeanings = async (
+  ask: Ask,
+  words: string[],
+  entries: DiaryEntry[],
+  familyNote = "",
+  onProgress?: (done: number, total: number) => void,
+): Promise<Record<string, string>> => {
+  const targets = [...new Set(words.map((w) => parseWord(w).word).filter(Boolean))];
+  const out: Record<string, string> = {};
+  const size = 40;
+  for (let i = 0; i < targets.length; i += size) {
+    onProgress?.(i, targets.length);
+    const chunk = targets.slice(i, i + size);
+    const body = chunk.map((w) => `■ ${w}\n${wordSnippets(w, entries).map((s) => `・…${s}…`).join("\n") || "・（日記に出てこない）"}`).join("\n");
+    const res = parse<{ items?: unknown }>(
+      await ask([{ text: `${familyNote ? `家族：${familyNote}\n\n` : ""}${body}` }], {
+        system:
+          "これは一人の人の日記に出てくる言葉と、日記の中での使われ方です。それぞれの言葉が何なのか（誰か・どんな場所か・何か）を、日記から推測して短く書いてください。" +
+          "例：「妻」「長女のあだ名」「職場の先輩」「近所のスーパー」「子どもの習い事の先生」。15字以内。書いた本人から見た関係で。" +
+          "日記から推測できないものは入れません。" +
+          '形式：{"items":[{"word":"…","meaning":"…"}]}',
+        json: true,
+        model: "lite",
+      }),
+    );
+    for (const it of Array.isArray(res?.items) ? res.items : []) {
+      const o = it as { word?: unknown; meaning?: unknown };
+      if (typeof o.word !== "string" || typeof o.meaning !== "string") continue;
+      const w = o.word.trim();
+      const m = o.meaning.replace(/[\r\n：]+/g, " ").trim().slice(0, 30);
+      if (chunk.includes(w) && m) out[w] = m;
+    }
+  }
+  onProgress?.(targets.length, targets.length);
+  return out;
 };

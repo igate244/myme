@@ -64,3 +64,15 @@ test("文体：見本は日にちを散らして、説明書と見本を指示�
   assert.ok(styleHint(s).includes("見本"));
   assert.equal(styleHint(null), "");
 });
+
+test("単語帳：意味つき（花子（はなこ）：妹の名前）", async () => {
+  const { parseWord, formatWord, wordOf, wordsHint } = await import("../src/domain/aiDiary.ts");
+  assert.deepEqual(parseWord("花子（はなこ）：妹の名前"), { word: "花子", reading: "はなこ", meaning: "妹の名前" });
+  assert.deepEqual(parseWord("花ちゃん"), { word: "花ちゃん", reading: "", meaning: "" });
+  assert.equal(wordOf("花子：妹"), "花子");
+  assert.equal(formatWord({ word: "花子", reading: "はなこ", meaning: "妹の\n名前" }), "花子（はなこ）：妹の 名前");
+  assert.equal(formatWord({ word: "花子" }), "花子");
+  const h = wordsHint(["花子（はなこ）：妹の名前", "太郎"]);
+  assert.ok(h.includes("・花子（はなこ）：妹の名前") && h.includes("・太郎") && h.includes("意味"));
+  assert.ok(!wordsHint(["花子"]).includes("意味"));
+});

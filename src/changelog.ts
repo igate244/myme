@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.32",
+    date: "2026-12-21",
+    title: "単語帳に意味",
+    changes: [
+      "単語帳に「意味」の欄（例：妻の名前・近所のスーパー）。声で日記のとき、聞き分けの手がかりとしてGeminiに渡す",
+      "「意味をAIで埋める」：空の欄だけ、日記での使われ方から推測して入れる（入っている意味は変えない。違うところは押して直せる）",
+    ],
+  },
+  {
     version: "2.31",
     date: "2026-12-21",
     title: "VISION・CORE",
