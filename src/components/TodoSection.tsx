@@ -1,6 +1,6 @@
 // src/components/TodoSection.tsx — やること（近いうちにやること）。2026-12-20 追加。開いたら最初に出る画面（ホーム）
 //
-// 人生でやりたいこと（これから）とは分けた、短い用事のリスト。お手本は Things・リマインダー・Todoist：
+// 人生でやりたいこと（これから）とは分けた、短い用事のリスト。お手本は Things・リマインダー・Todoist（12-20 夜、本人の希望で Todoist くらいの詰まり具合に）：
 //   * 上の1行に書いて「足す」。期限は「今日・明日・今週末・今月中・日付」から1つ選ぶだけ（選ばなければ「いつでも」）
 //   * 左の丸を押すと済み。済んだものは下の「済んだこと」に2週間だけ見え、丸をもう一度押すと戻る
 //   * 行を押すと直せる・消せる
@@ -54,9 +54,9 @@ const DUE_CHOICES: Array<{ id: DueChoice; label: string }> = [
 ];
 
 const pill = (on: boolean): React.CSSProperties => ({
-  padding: "6px 12px",
+  padding: "4px 10px",
   borderRadius: 999,
-  fontSize: "0.8rem",
+  fontSize: "0.74rem",
   border: `1px solid ${on ? ACCENT : LINE_2}`,
   background: on ? `${ACCENT}22` : "transparent",
   color: on ? ACCENT : TEXT_MUTED,
@@ -84,7 +84,7 @@ const WhenPicker: React.FC<{
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: 6, alignItems: "center", overflowX: "auto", scrollbarWidth: "none", margin: "0 -2px", padding: "0 2px" }}>
         {!repeat &&
           DUE_CHOICES.map((c) => (
             <button key={c.id} type="button" onClick={() => onChange(value === c.id ? "none" : c.id)} style={pill(value === c.id)}>
@@ -95,7 +95,7 @@ const WhenPicker: React.FC<{
           ↻ くり返す
         </button>
         {!repeat && value === "date" && (
-          <input type="date" value={date} onChange={(e) => onDate(e.target.value)} style={{ ...inputStyle, width: "auto", padding: "6px 10px", fontSize: "0.85rem" }} />
+          <input type="date" value={date} onChange={(e) => onDate(e.target.value)} style={{ ...inputStyle, width: "auto", flexShrink: 0, padding: "3px 8px", fontSize: "0.78rem" }} />
         )}
       </div>
       {repeat && (
@@ -158,12 +158,12 @@ const Check: React.FC<{ done: boolean; onClick: () => void; label: string }> = (
     type="button"
     onClick={onClick}
     aria-label={label}
-    style={{ width: 44, height: 44, margin: "-10px -8px -10px -12px", flexShrink: 0, background: "transparent", border: "none", display: "flex", alignItems: "center", justifyContent: "center" }}
+    style={{ width: 40, height: 40, margin: "-10px -8px -10px -10px", flexShrink: 0, background: "transparent", border: "none", display: "flex", alignItems: "center", justifyContent: "center" }}
   >
     <span
       style={{
-        width: 22,
-        height: 22,
+        width: 19,
+        height: 19,
         borderRadius: 999,
         border: `2px solid ${done ? ACCENT : LINE_2}`,
         background: done ? ACCENT : "transparent",
@@ -174,7 +174,7 @@ const Check: React.FC<{ done: boolean; onClick: () => void; label: string }> = (
       }}
     >
       {done && (
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1a160f" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#1a160f" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M5 12l5 5 9-10" />
         </svg>
       )}
@@ -230,19 +230,19 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     const d = isDone(t);
     const overdue = !d && t.due !== undefined && t.due < today;
     return (
-      <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "13px 14px", borderBottom: last ? "none" : `1px solid ${LINE}`, opacity: d ? 0.5 : 1, transition: "opacity 0.3s" }}>
+      <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderBottom: last ? "none" : `1px solid ${LINE}`, opacity: d ? 0.5 : 1, transition: "opacity 0.3s" }}>
         <Check done={d} onClick={() => toggle(t)} label={d ? `${t.title}をまだにする` : `${t.title}を済みにする`} />
         <button
           type="button"
           onClick={() => setEditing(t)}
-          style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, textAlign: "left", color: TEXT_MAIN, fontSize: "0.98rem", lineHeight: 1.5, textDecoration: d ? "line-through" : "none", overflowWrap: "anywhere" }}
+          style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, textAlign: "left", color: TEXT_MAIN, fontSize: "0.9rem", lineHeight: 1.45, textDecoration: d ? "line-through" : "none", overflowWrap: "anywhere" }}
         >
           {t.title}
         </button>
         {(t.due || t.repeat) && (
-          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1, flexShrink: 0 }}>
-            {t.due && <span style={{ fontSize: "0.75rem", color: overdue ? DANGER_COLOR : TEXT_MUTED }}>{dueLabel(t.due, today)}</span>}
-            {t.repeat && <span style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>↻ {repeatLabel(t.repeat)}</span>}
+          <span style={{ display: "flex", alignItems: "baseline", gap: 6, flexShrink: 0, fontSize: "0.7rem", whiteSpace: "nowrap" }}>
+            {t.repeat && <span style={{ color: TEXT_MUTED }}>↻{repeatLabel(t.repeat).replace(" ", "")}</span>}
+            {t.due && <span style={{ color: overdue ? DANGER_COLOR : t.due === today ? ACCENT : TEXT_SUB }}>{dueLabel(t.due, today)}</span>}
           </span>
         )}
       </div>
@@ -252,11 +252,11 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   return (
     <div style={outerStyle}>
       <div style={fixedHeaderStyle}>
-        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-            <h1 style={pageTitleStyle}>やること</h1>
-            {openCount > 0 && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>残り {openCount}</span>}
-            <button type="button" onClick={() => onOpen("settings")} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "6px 12px", fontSize: "0.8rem" }}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <h1 style={{ ...pageTitleStyle, fontSize: "1.3rem" }}>やること</h1>
+            {openCount > 0 && <span style={{ fontSize: "0.76rem", color: TEXT_MUTED }}>残り {openCount}</span>}
+            <button type="button" onClick={() => onOpen("settings")} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "3px 10px", fontSize: "0.74rem" }}>
               設定
             </button>
           </div>
@@ -265,10 +265,10 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               e.preventDefault();
               add();
             }}
-            style={{ display: "flex", flexDirection: "column", gap: 10 }}
+            style={{ display: "flex", flexDirection: "column", gap: 6 }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, background: SURFACE_2, border: `1px solid ${composing ? LINE_2 : LINE}`, borderRadius: 14, padding: "4px 6px 4px 14px" }}>
-              <span style={{ color: ACCENT, fontSize: "1.2rem", lineHeight: 1 }}>＋</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, background: SURFACE_2, border: `1px solid ${composing ? LINE_2 : LINE}`, borderRadius: 12, padding: "2px 4px 2px 12px" }}>
+              <span style={{ color: ACCENT, fontSize: "1.05rem", lineHeight: 1 }}>＋</span>
               <input
                 ref={inputRef}
                 value={text}
@@ -277,10 +277,10 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 placeholder="やることを足す"
                 enterKeyHint="done"
                 autoFocus={composing}
-                style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: TEXT_MAIN, fontSize: "1rem", padding: "10px 0" }}
+                style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: TEXT_MAIN, fontSize: "0.95rem", padding: "7px 0" }}
               />
               {text.trim() && (
-                <button type="submit" style={{ ...primaryButtonStyle, width: "auto", padding: "8px 14px", fontSize: "0.85rem", borderRadius: 10 }}>
+                <button type="submit" style={{ ...primaryButtonStyle, width: "auto", padding: "5px 12px", fontSize: "0.8rem", borderRadius: 9 }}>
                   足す
                 </button>
               )}
@@ -290,7 +290,7 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         </div>
       </div>
 
-      <div style={scrollAreaStyle}>
+      <div style={{ ...scrollAreaStyle, padding: "10px 12px" }}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 40, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
           {!loaded ? (
@@ -302,21 +302,22 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </div>
           ) : (
             groups.map((g) => (
-              <section key={g.key} style={{ marginBottom: 20 }}>
-                <span style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, letterSpacing: "0.06em", color: g.key === "overdue" ? DANGER_COLOR : g.key === "today" ? ACCENT : TEXT_MUTED, margin: "0 4px 8px" }}>
+              <section key={g.key} style={{ marginBottom: 12 }}>
+                <span style={{ display: "flex", gap: 6, fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.06em", color: g.key === "overdue" ? DANGER_COLOR : g.key === "today" ? ACCENT : TEXT_MUTED, margin: "0 4px 4px" }}>
                   {g.label}
+                  <span style={{ fontWeight: 400, color: TEXT_MUTED }}>{g.items.length}</span>
                 </span>
-                <div style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, overflow: "hidden" }}>{g.items.map((t, i) => row(t, i === g.items.length - 1))}</div>
+                <div style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, overflow: "hidden" }}>{g.items.map((t, i) => row(t, i === g.items.length - 1))}</div>
               </section>
             ))
           )}
 
           {done.length > 0 && (
-            <section style={{ marginTop: 8 }}>
-              <button type="button" onClick={() => setShowDone((v) => !v)} style={{ background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.8rem", padding: "8px 4px" }}>
+            <section style={{ marginTop: 2 }}>
+              <button type="button" onClick={() => setShowDone((v) => !v)} style={{ background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.74rem", padding: "4px 4px 6px" }}>
                 {showDone ? "▾" : "▸"} 済んだこと {done.length}
               </button>
-              {showDone && <div style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, overflow: "hidden" }}>{done.map((t, i) => row(t, i === done.length - 1))}</div>}
+              {showDone && <div style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, overflow: "hidden" }}>{done.map((t, i) => row(t, i === done.length - 1))}</div>}
             </section>
           )}
         </div>
