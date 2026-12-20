@@ -109,7 +109,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       </div>
 
       <div style={scrollAreaStyle}>
-        <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 90, minWidth: 0 }}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 150, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
           <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
             <button type="button" onClick={() => setEditing({ kind: "bucket", item: null })} style={{ ...secondaryButtonStyle, flex: 1 }}>

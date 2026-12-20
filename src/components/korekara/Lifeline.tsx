@@ -52,6 +52,9 @@ const Item: React.FC<{ e: FutureEntry; today: string; onOpen?: () => void }> = (
   );
 };
 
+/** 名前の頭文字（「自分」は「自」） */
+const initial = (name: string): string => Array.from(name.trim())[0] ?? "・";
+
 const Lifeline: React.FC<{
   columns: LifeColumn[];
   people: FamilyPerson[];
@@ -63,6 +66,21 @@ const Lifeline: React.FC<{
   const [open, setOpen] = useState<string | null>(null);
   const colorOf = (id: string): string => people.find((p) => p.id === id)?.color ?? TEXT_SUB;
   const shownPeople = columns[0]?.rows.map((r) => r.person) ?? [];
+
+  /** 年齢の1行（閉じても開いても同じ）：色の点＋頭文字＋歳＋学年 */
+  const agesLine = (col: LifeColumn): React.ReactNode =>
+    col.rows.length > 0 && (
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 12px", fontSize: "0.8rem", color: TEXT_SUB, fontVariantNumeric: "tabular-nums" }}>
+        {col.rows.map((r) => (
+          <span key={r.person.id} style={{ display: "inline-flex", alignItems: "baseline", gap: 3 }}>
+            <span style={{ width: 6, height: 6, borderRadius: 999, background: colorOf(r.person.id), alignSelf: "center" }} />
+            <span style={{ color: colorOf(r.person.id), fontSize: "0.72rem", fontWeight: 700 }}>{initial(r.person.name)}</span>
+            <span style={{ color: r.age === null ? TEXT_MUTED : TEXT_MAIN }}>{r.age === null ? "－" : r.age}</span>
+            {r.grade && <span style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>{r.grade}</span>}
+          </span>
+        ))}
+      </div>
+    );
 
   return (
     <div>
@@ -90,7 +108,7 @@ const Lifeline: React.FC<{
               <button
                 type="button"
                 onClick={() => setOpen(isOpen ? null : col.key)}
-                style={{ width: 50, flexShrink: 0, background: "transparent", border: "none", padding: "10px 0 0", textAlign: "right", color: TEXT_MAIN }}
+                style={{ width: 50, flexShrink: 0, alignSelf: "flex-start", background: "transparent", border: "none", padding: "9px 0 0", textAlign: "right", color: TEXT_MAIN, lineHeight: 1 }}
               >
                 <span style={{ display: "block", fontSize: someday ? "0.95rem" : "1.1rem", fontWeight: 300, lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>
                   {someday ? "いつか" : col.year}
@@ -121,7 +139,7 @@ const Lifeline: React.FC<{
                   style={{
                     position: "absolute",
                     left: -11,
-                    top: 15,
+                    top: 16,
                     width: 7,
                     height: 7,
                     borderRadius: 999,
@@ -130,17 +148,7 @@ const Lifeline: React.FC<{
                 />
                 {!isOpen ? (
                   <>
-                    {col.rows.length > 0 && (
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 12px", fontSize: "0.8rem", color: TEXT_SUB, fontVariantNumeric: "tabular-nums" }}>
-                        {col.rows.map((r) => (
-                          <span key={r.person.id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                            <span style={{ width: 6, height: 6, borderRadius: 999, background: colorOf(r.person.id) }} />
-                            <span style={{ color: r.age === null ? TEXT_MUTED : TEXT_MAIN }}>{r.age === null ? "－" : r.age}</span>
-                            {r.grade && <span style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>{r.grade}</span>}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    {agesLine(col)}
                     {milestones.length > 0 && (
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                         {milestones.map((m) => (
@@ -174,19 +182,24 @@ const Lifeline: React.FC<{
                   </>
                 ) : (
                   <div onClick={(ev) => ev.stopPropagation()} style={{ display: "flex", flexDirection: "column", gap: 10, cursor: "default" }}>
-                    {col.rows.length > 0 && (
-                      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                        {col.rows.map((r) => (
-                          <div key={r.person.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.86rem" }}>
-                            <span style={{ width: 8, height: 8, borderRadius: 999, background: colorOf(r.person.id), flexShrink: 0 }} />
-                            <span style={{ flex: 1, minWidth: 0, color: TEXT_SUB, ...wrap }}>{r.person.name}</span>
-                            <span style={{ color: TEXT_MAIN }}>{r.age === null ? "誕生日なし" : `${r.age}歳`}</span>
-                            {r.grade && <span style={{ fontSize: "0.74rem", color: TEXT_MUTED, width: 30, textAlign: "right" }}>{r.grade}</span>}
-                          </div>
-                        ))}
+                    {agesLine(col)}
+                    {milestones.length > 0 && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                         {milestones.map((m) => (
-                          <span key={`${m.person.id}-${m.label}`} style={{ fontSize: "0.84rem", color: TEXT_MAIN }}>
-                            {MILESTONE_ICON(m.label)} {m.person.name}の{m.label}（{Number(m.date.slice(5, 7))}月）
+                          <span
+                            key={`${m.person.id}-${m.label}`}
+                            style={{
+                              fontSize: "0.92rem",
+                              fontWeight: 700,
+                              color: TEXT_MAIN,
+                              background: `${colorOf(m.person.id)}24`,
+                              borderLeft: `3px solid ${colorOf(m.person.id)}`,
+                              borderRadius: 8,
+                              padding: "6px 10px",
+                            }}
+                          >
+                            {MILESTONE_ICON(m.label)} {m.person.name}の{m.label}
+                            <span style={{ fontWeight: 400, fontSize: "0.74rem", color: TEXT_MUTED, marginLeft: 6 }}>{Number(m.date.slice(5, 7))}月</span>
                           </span>
                         ))}
                       </div>
