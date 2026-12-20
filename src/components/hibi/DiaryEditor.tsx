@@ -16,6 +16,9 @@ import {
   chipStyle,
   BG_COLOR,
   LINE,
+  LINE_2,
+  SURFACE,
+  ACCENT,
   TEXT_SUB,
   TEXT_MAIN,
   TEXT_MUTED,
@@ -110,7 +113,8 @@ const DiaryEditor: React.FC<{
   const [uploading, setUploading] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showMore, setShowMore] = useState(Boolean(entry?.place) || (entry?.tags.length ?? 0) > 0);
+  const [panel, setPanel] = useState<"tag" | "place" | null>(null);
+  const [menu, setMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const tagChoices = [...new Set([...allTags, ...tags])];
@@ -191,27 +195,65 @@ const DiaryEditor: React.FC<{
     }
   };
 
+  /** 下の道具の並びの1つ（アイコン＋小さい字） */
+  const tool = (key: string, icon: React.ReactNode, label: string, onClick: () => void, opts: { active?: boolean; disabled?: boolean; color?: string } = {}): React.ReactNode => (
+    <button
+      key={key}
+      type="button"
+      onClick={onClick}
+      disabled={opts.disabled}
+      style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", padding: "6px 0 4px", display: "flex", flexDirection: "column", alignItems: "center", gap: 2, color: opts.color ?? (opts.active ? ACCENT : TEXT_SUB), opacity: opts.disabled ? 0.5 : 1 }}
+    >
+      <span style={{ fontSize: "1.15rem", lineHeight: 1 }}>{icon}</span>
+      <span style={{ fontSize: "0.62rem", whiteSpace: "nowrap" }}>{label}</span>
+    </button>
+  );
+
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: BG_COLOR, display: "flex", flexDirection: "column" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "calc(10px + env(safe-area-inset-top)) 12px 10px", borderBottom: `1px solid ${LINE}` }}>
-        <button type="button" onClick={onClose} style={{ ...secondaryButtonStyle, border: "none", padding: "8px 6px" }}>
-          やめる
+      {/* 上：閉じる・日付・保存（消すは … の中） */}
+      <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "calc(8px + env(safe-area-inset-top)) 8px 8px", borderBottom: `1px solid ${LINE}` }}>
+        <button type="button" onClick={onClose} aria-label="やめる" style={{ background: "transparent", border: "none", color: TEXT_SUB, fontSize: "1.25rem", padding: "6px 10px" }}>
+          ✕
         </button>
-        <label style={{ flex: 1, textAlign: "center", fontWeight: 700, color: TEXT_MAIN, position: "relative" }}>
-          {dayLabel(date)} ▾
+        <label style={{ flex: 1, textAlign: "center", fontWeight: 700, color: TEXT_MAIN, position: "relative", fontSize: "0.95rem" }}>
+          {dayLabel(date)} <span style={{ color: TEXT_MUTED, fontSize: "0.75rem" }}>▾</span>
           <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ position: "absolute", inset: 0, opacity: 0 }} aria-label="日付" />
         </label>
-        <button type="button" onClick={() => void save()} disabled={saving || uploading > 0 || (!text.trim() && photos.length === 0)} style={{ ...primaryButtonStyle, width: "auto", padding: "8px 16px" }}>
+        {onDelete && (
+          <button type="button" onClick={() => setMenu((v) => !v)} aria-label="ほか" style={{ background: "transparent", border: "none", color: TEXT_SUB, fontSize: "1.2rem", padding: "6px 8px" }}>
+            ⋯
+          </button>
+        )}
+        <button type="button" onClick={() => void save()} disabled={saving || uploading > 0 || (!text.trim() && photos.length === 0)} style={{ ...primaryButtonStyle, width: "auto", padding: "7px 16px", fontSize: "0.9rem" }}>
           {saving ? "保存中" : "保存"}
         </button>
       </div>
+      {menu && onDelete && (
+        <div style={{ position: "absolute", top: "calc(56px + env(safe-area-inset-top))", right: 12, zIndex: 2, background: SURFACE, border: `1px solid ${LINE_2}`, borderRadius: 12, padding: 4, boxShadow: "0 8px 24px #0008" }}>
+          <button
+            type="button"
+            onClick={() => {
+              setMenu(false);
+              if (window.confirm("この日記を消していい？元には戻せないよ")) void onDelete().then(() => {
+                clearDraft(entry);
+                onClose();
+              });
+            }}
+            style={{ background: "transparent", border: "none", color: DANGER_COLOR, padding: "10px 16px", fontSize: "0.9rem" }}
+          >
+            この日記を消す
+          </button>
+        </div>
+      )}
 
-      <div style={{ flex: 1, overflowY: "auto", padding: "14px 16px 24px", display: "flex", flexDirection: "column", gap: 14, maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+      {/* 本文 */}
+      <div style={{ flex: 1, overflowY: "auto", padding: "14px 18px 16px", display: "flex", flexDirection: "column", gap: 12, maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
         {restored && (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: TEXT_SUB, border: `1px solid ${LINE}`, borderRadius: 10, padding: "8px 10px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.78rem", color: TEXT_SUB, background: SURFACE, borderRadius: 10, padding: "8px 10px" }}>
             <span style={{ flex: 1 }}>書きかけの下書きから続けてるよ</span>
-            <button type="button" onClick={discardDraft} style={{ ...secondaryButtonStyle, padding: "4px 10px", fontSize: "0.78rem" }}>
-              下書きを捨てる
+            <button type="button" onClick={discardDraft} style={{ background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.76rem", textDecoration: "underline" }}>
+              捨てる
             </button>
           </div>
         )}
@@ -220,109 +262,101 @@ const DiaryEditor: React.FC<{
           onChange={(e) => setText(e.target.value)}
           placeholder="今日はどんな日だった？"
           autoFocus={!entry}
-          style={{ width: "100%", minHeight: "38dvh", background: "transparent", border: "none", outline: "none", resize: "none", color: TEXT_MAIN, fontSize: "1.05rem", lineHeight: 1.85, padding: 0 }}
+          style={{ width: "100%", flex: 1, minHeight: "34dvh", background: "transparent", border: "none", outline: "none", resize: "none", color: TEXT_MAIN, fontSize: "1.05rem", lineHeight: 1.85, padding: 0 }}
         />
-        <div style={{ textAlign: "right", fontSize: "0.72rem", color: TEXT_MUTED }}>{text.length}文字</div>
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          {photos.map((id) => (
-            <span key={id} style={{ position: "relative" }}>
-              <DiaryPhoto fileId={id} size={84} />
-              <button
-                type="button"
-                aria-label="外す"
-                onClick={() => setPhotos((p) => p.filter((x) => x !== id))}
-                style={{ position: "absolute", top: -6, right: -6, width: 24, height: 24, borderRadius: 999, border: "none", background: "#000a", color: "#fff", fontSize: "0.8rem" }}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-          {uploading > 0 && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>読み込み中…</span>}
-          <VoiceButton
-            onText={(t) => {
-              setError(null);
-              setText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, "")}\n${t}` : t));
-            }}
-            onError={setError}
-          />
-          <button type="button" onClick={() => fileRef.current?.click()} style={{ ...secondaryButtonStyle, padding: "8px 12px", fontSize: "0.85rem" }}>
-            ＋ 写真・動画
-          </button>
-          <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => void addPhotos(e.target.files).then(() => { if (fileRef.current) fileRef.current.value = ""; })} />
-          {!place.trim() && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowMore(true);
-                void fillHere();
-              }}
-              disabled={locating}
-              style={{ ...secondaryButtonStyle, padding: "8px 12px", fontSize: "0.85rem" }}
-            >
-              {locating ? "調べ中…" : "📍 今の場所"}
-            </button>
-          )}
-          {!showMore && (
-            <button type="button" onClick={() => setShowMore(true)} style={{ ...secondaryButtonStyle, padding: "8px 12px", fontSize: "0.85rem" }}>
-              ＃ タグ・場所
-            </button>
-          )}
-        </div>
-
-        {showMore && (
-          <>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-              {tagChoices.map((t) => (
-                <button key={t} type="button" onClick={() => setTags((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t]))} style={chipStyle(tags.includes(t))}>
-                  #{t}
+        {photos.length > 0 && (
+          <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingTop: 6 }}>
+            {photos.map((id) => (
+              <span key={id} style={{ position: "relative", flexShrink: 0 }}>
+                <DiaryPhoto fileId={id} size={72} />
+                <button
+                  type="button"
+                  aria-label="外す"
+                  onClick={() => setPhotos((p) => p.filter((x) => x !== id))}
+                  style={{ position: "absolute", top: 3, right: 3, width: 20, height: 20, borderRadius: 999, border: "none", background: "#000a", color: "#fff", fontSize: "0.7rem", lineHeight: "20px", padding: 0 }}
+                >
+                  ×
                 </button>
-              ))}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const t = newTag.trim().replace(/^#/, "");
-                  if (t && !tags.includes(t)) setTags((p) => [...p, t]);
-                  setNewTag("");
-                }}
-              >
-                <input value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="新しいタグ" style={{ ...inputStyle, width: 120, padding: "5px 10px", fontSize: "0.8rem" }} />
-              </form>
-            </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input
-                value={place}
-                onChange={(e) => {
-                  setPlace(e.target.value);
-                  setTemp(undefined); // 手で場所を変えたら、前の場所の気温は外す
-                }}
-                placeholder="場所（例：宮崎県 日向市）"
-                style={{ ...inputStyle, fontSize: "0.9rem", flex: 1, minWidth: 0 }}
-              />
-              {temp !== undefined && place.trim() && <span style={{ fontSize: "0.85rem", color: TEXT_SUB, flexShrink: 0 }}>{temp}℃</span>}
-              <button type="button" onClick={() => void fillHere()} disabled={locating} style={{ ...secondaryButtonStyle, padding: "8px 10px", fontSize: "0.82rem", flexShrink: 0 }}>
-                {locating ? "調べ中…" : "📍今の場所"}
-              </button>
-            </div>
-          </>
+              </span>
+            ))}
+          </div>
         )}
 
-        {error && <p style={errorTextStyle}>{error}</p>}
-        {entry?.source === "10nikki" && <p style={{ margin: 0, fontSize: "0.74rem", color: TEXT_MUTED }}>10年日記から取り込んだ日記。直すと、あとで取り込み直しても上書きされないよ。</p>}
-        {onDelete && (
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm("この日記を消していい？元には戻せないよ")) void onDelete().then(() => {
-                clearDraft(entry);
-                onClose();
-              });
-            }}
-            style={{ ...secondaryButtonStyle, color: DANGER_COLOR, borderColor: `${DANGER_COLOR}55`, alignSelf: "flex-start", marginTop: 12 }}
-          >
-            この日記を消す
+        {/* つけたタグ・場所（押すと直す） */}
+        {(tags.length > 0 || place.trim()) && panel === null && (
+          <button type="button" onClick={() => setPanel(tags.length > 0 ? "tag" : "place")} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", background: "transparent", border: "none", padding: 0, textAlign: "left", fontSize: "0.78rem", color: TEXT_MUTED }}>
+            {tags.map((t) => (
+              <span key={t} style={{ border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "1px 8px" }}>#{t}</span>
+            ))}
+            {place.trim() && <span>📍 {place}{temp !== undefined ? `  ${temp}℃` : ""}</span>}
           </button>
         )}
+
+        {error && <p style={{ ...errorTextStyle, margin: 0 }}>{error}</p>}
+        {entry?.source === "10nikki" && <p style={{ margin: 0, fontSize: "0.72rem", color: TEXT_MUTED }}>10年日記から取り込んだ日記。直すと、あとで取り込み直しても上書きされないよ。</p>}
+      </div>
+
+      {/* タグ・場所を直すところ（下の道具の上に開く） */}
+      {panel === "tag" && (
+        <div style={{ borderTop: `1px solid ${LINE}`, padding: "10px 14px", display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", maxHeight: "30dvh", overflowY: "auto" }}>
+          {tagChoices.map((t) => (
+            <button key={t} type="button" onClick={() => setTags((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t]))} style={chipStyle(tags.includes(t))}>
+              #{t}
+            </button>
+          ))}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const t = newTag.trim().replace(/^#/, "");
+              if (t && !tags.includes(t)) setTags((p) => [...p, t]);
+              setNewTag("");
+            }}
+          >
+            <input value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="新しいタグ" style={{ ...inputStyle, width: 120, padding: "5px 10px", fontSize: "0.8rem" }} />
+          </form>
+        </div>
+      )}
+      {panel === "place" && (
+        <div style={{ borderTop: `1px solid ${LINE}`, padding: "10px 14px", display: "flex", gap: 8, alignItems: "center" }}>
+          <input
+            value={place}
+            onChange={(e) => {
+              setPlace(e.target.value);
+              setTemp(undefined); // 手で場所を変えたら、前の場所の気温は外す
+            }}
+            placeholder="場所（例：宮崎県 日向市）"
+            style={{ ...inputStyle, fontSize: "0.9rem", flex: 1, minWidth: 0 }}
+          />
+          {temp !== undefined && place.trim() && <span style={{ fontSize: "0.85rem", color: TEXT_SUB, flexShrink: 0 }}>{temp}℃</span>}
+          <button type="button" onClick={() => void fillHere()} disabled={locating} style={{ ...secondaryButtonStyle, padding: "8px 10px", fontSize: "0.82rem", flexShrink: 0 }}>
+            {locating ? "調べ中…" : "📍 今の場所"}
+          </button>
+        </div>
+      )}
+
+      {/* 下の道具（声・写真・場所・タグ、右に文字数） */}
+      <div style={{ display: "flex", alignItems: "center", borderTop: `1px solid ${LINE}`, padding: "2px 6px calc(2px + env(safe-area-inset-bottom))", background: BG_COLOR }}>
+        <VoiceButton
+          onText={(t) => {
+            setError(null);
+            setText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, "")}\n${t}` : t));
+          }}
+          onError={setError}
+          render={({ phase, sec, start, stop }) =>
+            phase === "rec"
+              ? tool("voice", "■", `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} 止める`, stop, { color: DANGER_COLOR })
+              : tool("voice", "🎙", phase === "busy" ? "文章に中…" : "話す", start, { disabled: phase === "busy" })
+          }
+        />
+        {tool("photo", "🖼", uploading > 0 ? "読み込み中" : "写真・動画", () => fileRef.current?.click(), { disabled: uploading > 0 })}
+        {tool("place", "📍", locating ? "調べ中…" : place.trim() ? "場所" : "今の場所", () => {
+          if (!place.trim() && panel !== "place") void fillHere();
+          setPanel((p) => (p === "place" ? null : "place"));
+        }, { active: panel === "place" || Boolean(place.trim()) })}
+        {tool("tag", "#", "タグ", () => setPanel((p) => (p === "tag" ? null : "tag")), { active: panel === "tag" || tags.length > 0 })}
+        <span style={{ flexShrink: 0, minWidth: 52, textAlign: "right", paddingRight: 8, fontSize: "0.7rem", color: TEXT_MUTED }}>{text.length}字</span>
+        <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => void addPhotos(e.target.files).then(() => { if (fileRef.current) fileRef.current.value = ""; })} />
       </div>
     </div>
   );

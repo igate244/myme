@@ -23,7 +23,9 @@ export const wordsHint = (words: string[]): string => {
   const list = [...new Set(words.map((w) => w.trim()).filter(Boolean))];
   return list.length === 0
     ? ""
-    : `\n次の言葉は日記によく出る名前や言葉です。音が近いときは必ずこの書き方にしてください（括弧の中は読み）：${list.join("、")}`;
+    : `\n次の言葉は日記によく出る名前や言葉です（括弧の中は読み。読みがないものは名前として自然な読みを考える）。` +
+      "ひらがなで聞こえても、ちゃん・くん・さんが付いていても、音が合えば必ずこの書き方（漢字）にしてください。" +
+      `\n${list.join("、")}`;
 };
 
 export const voiceToDiary = async (ask: Ask, audioBase64: string, mime: string, words: string[] = [], style: DiaryStyle | null = null): Promise<string> =>

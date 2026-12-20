@@ -10,7 +10,12 @@ import { secondaryButtonStyle, ACCENT, DANGER_COLOR } from "../uiStyles";
 /** 1回の録音の長さの上限（Gemini に一度に送れる大きさに収める） */
 const MAX_SEC = 10 * 60;
 
-const VoiceButton: React.FC<{ onText: (text: string) => void; onError: (msg: string) => void }> = ({ onText, onError }) => {
+const VoiceButton: React.FC<{
+  onText: (text: string) => void;
+  onError: (msg: string) => void;
+  /** 下の道具の並び用（アイコン＋小さい字） */
+  render?: (state: { phase: "idle" | "rec" | "busy"; sec: number; start: () => void; stop: () => void }) => React.ReactNode;
+}> = ({ onText, onError, render }) => {
   const { key } = useGeminiKey();
   const { all: words } = useGeminiWords();
   const { style: diaryStyle } = useGeminiStyle();
@@ -74,6 +79,7 @@ const VoiceButton: React.FC<{ onText: (text: string) => void; onError: (msg: str
     }
   };
 
+  if (render) return <>{render({ phase, sec, start: () => void start(), stop })}</>;
   const style: React.CSSProperties = { ...secondaryButtonStyle, padding: "8px 12px", fontSize: "0.85rem" };
   if (phase === "rec") {
     return (
