@@ -9,6 +9,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.26",
+    date: "2026-12-20",
+    title: "戻るでキーボードを閉じたときの直し",
+    changes: [
+      "入力中に戻るでキーボードを閉じると、画面が縮んだまま下の画面が透けていたのを直した（自分に聞く・日記を書く・単語帳・じぶんの質問シートなど全部）",
+    ],
+  },
+  {
     version: "2.25",
     date: "2026-12-20",
     title: "自分に聞くをチャット風に",
