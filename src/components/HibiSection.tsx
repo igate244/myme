@@ -54,9 +54,22 @@ const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-
 
 type Editing = { entry: DiaryEntry | null; date: string } | null;
 
+/** ダブルタップのときだけ呼ぶ（1回押しはスクロールやスワイプの途中でも起きるので開かない）。2026-12-20 本人の指定 */
+const lastTap = { id: "", at: 0 };
+const onDoubleTap = (id: string, run: () => void) => (): void => {
+  const now = Date.now();
+  if (lastTap.id === id && now - lastTap.at < 400) {
+    lastTap.id = "";
+    run();
+    return;
+  }
+  lastTap.id = id;
+  lastTap.at = now;
+};
+
 const EntryBody: React.FC<{ e: DiaryEntry; onOpen: () => void; onPhoto: (url: string) => void; big?: boolean }> = ({ e, onOpen, onPhoto, big }) => (
   <div>
-    <button type="button" onClick={onOpen} style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: 0, color: TEXT_MAIN }}>
+    <button type="button" onClick={onDoubleTap(e.id, onOpen)} style={{ touchAction: "manipulation", display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: 0, color: TEXT_MAIN }}>
       {e.text ? (
         <span style={{ display: "block", fontSize: big ? "1rem" : "0.93rem", lineHeight: 1.85, ...wrap }}>{e.text}</span>
       ) : (
