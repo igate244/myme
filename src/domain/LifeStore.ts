@@ -6,6 +6,9 @@
 import type { DiaryStyle } from "./aiDiary";
 import type { SelfBook } from "./selfBook";
 import type { SelfQA } from "./selfQA";
+import type { DailyInputs } from "./dailyInput";
+import type { DiaryIndex } from "./diaryIndex";
+import type { MonthPlan } from "./monthPlan";
 import type {
   UserProfile, UserProfileInput,
   LifeLog, LifeLogInput,
@@ -136,6 +139,15 @@ export interface LifeStore {
   /** じぶん＝質問に答える説明書（12-20 夜〜）。selfBook はそのまま残す */
   getSelfQA(): Promise<SelfQA>;
   saveSelfQA(qa: SelfQA): Promise<void>;
+  /** その日のインプット（本・曲・映画・言葉）の1行 */
+  getDailyInputs(): Promise<DailyInputs>;
+  saveDailyInput(date: string, text: string | null): Promise<void>;
+  /** 日記の要約（索引）。id → 要約 */
+  getDiaryIndex(): Promise<DiaryIndex>;
+  saveDiaryIndex(items: DiaryIndex): Promise<void>;
+  /** 月初の作戦会議（最後に出したもの） */
+  getMonthPlan(): Promise<MonthPlan | null>;
+  saveMonthPlan(plan: MonthPlan): Promise<void>;
   savePhotoThumb(id: string, dataUrl: string): Promise<void>;
   saveTodos(todos: TodoItem[]): Promise<void>;
 

@@ -4,7 +4,11 @@
 // 2,900件全部を毎回送ると重くて高いので。
 import React, { useState } from "react";
 import type { DiaryEntry } from "../../domain/models";
-import { askDiary, type AskResult } from "../../domain/aiDiary";
+import { askDiary, wordsHint, type AskResult } from "../../domain/aiDiary";
+import { dayNote, withDayNotes } from "../../domain/dailyInput";
+import { askWithIndex, indexCoverage } from "../../domain/diaryIndex";
+import { useLifeStore } from "../../domain/LifeStoreContext";
+import { loadCachedRatings } from "../../infrastructure/bodyRemote";
 import { askGemini, GeminiError } from "../../infrastructure/gemini";
 import { useGeminiKey } from "./useGeminiKey";
 import { useGeminiWords } from "./useGeminiWords";
@@ -12,6 +16,7 @@ import { todayString } from "../strategy/common";
 import { inputStyle, primaryButtonStyle, chipStyle, errorTextStyle, LINE, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED } from "../uiStyles";
 
 const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => void }> = ({ entries, onPickDate }) => {
+  const store = useLifeStore();
   const { key, loaded } = useGeminiKey();
   const { all: words } = useGeminiWords();
   const [q, setQ] = useState("");
@@ -25,7 +30,22 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
     setError(null);
     setResult(null);
     try {
-      setResult(await askDiary((parts, opts) => askGemini(key, parts, opts), q.trim(), entries, todayString(), words));
+      const ask = (parts: Parameters<typeof askGemini>[1], opts?: Parameters<typeof askGemini>[2]): Promise<string> => askGemini(key, parts, opts);
+      // その日のインプット・調子も一緒に読ませる。日記の要約（索引）が6割以上あれば、要約で日を選んでから本文を読む2段階で聞く（2026-12-20 夜）
+      const [idx, inputs] = await Promise.all([store.getDiaryIndex().catch(() => ({})), store.getDailyInputs().catch(() => ({}))]);
+      const ratings = loadCachedRatings();
+      const plus = withDayNotes(entries, inputs, ratings);
+      const today = todayString();
+      if (indexCoverage(entries, idx) >= 0.6) {
+        const notes: Record<string, string> = {};
+        for (const d of new Set([...Object.keys(inputs), ...Object.keys(ratings)])) {
+          const n = dayNote(d, inputs, ratings);
+          if (n) notes[d] = n;
+        }
+        setResult(await askWithIndex(ask, q.trim(), plus, idx, today, { words: wordsHint(words), dayNotes: notes }));
+      } else {
+        setResult(await askDiary(ask, q.trim(), plus, today, words));
+      }
     } catch (e) {
       console.error(e);
       setError(e instanceof GeminiError ? e.message : "うまく聞けなかった");

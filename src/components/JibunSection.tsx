@@ -24,6 +24,7 @@ import {
   emptySelfQA,
   favoritesToCollection,
   lowerValue,
+  prescribe,
   raiseValue,
   summarize,
   toggleValue,
@@ -33,6 +34,8 @@ import {
 } from "../domain/selfQA";
 import type { FavoriteItem } from "../domain/models";
 import { askGemini, GeminiError } from "../infrastructure/gemini";
+import { fetchRatings, loadCachedRatings, type RatingMap } from "../infrastructure/bodyRemote";
+import { inputStats, matchCollection, statsHint, type DailyInputs, type InputCount } from "../domain/dailyInput";
 import { useBackClose } from "../hooks/useBackClose";
 import { setNewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
@@ -65,7 +68,7 @@ const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-
 const linkBtn: React.CSSProperties = { background: "transparent", border: "none", color: ACCENT, padding: 0, fontSize: "0.8rem" };
 
 type Asking = { id: string; chain: boolean } | null;
-type Collecting = { cat: string; item: CollectionItem | null } | null;
+type Collecting = { cat: string; item: CollectionItem | null; initialTitle?: string } | null;
 
 const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { user } = useAuth();
@@ -73,6 +76,8 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { key, loaded: keyLoaded } = useGeminiKey();
   const [qa, setQa] = useState<SelfQA>(emptySelfQA);
   const [oldFavs, setOldFavs] = useState<FavoriteItem[]>([]);
+  const [inputs, setInputs] = useState<DailyInputs>({});
+  const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
   const [loaded, setLoaded] = useState(false);
   const [box, setBox] = useState<BoxId | null>(null);
   const [asking, setAsking] = useState<Asking>(null);
@@ -88,18 +93,23 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    void Promise.all([store.getSelfQA(), store.getFavorites(user.uid)])
-      .then(([q, f]) => {
+    void Promise.all([store.getSelfQA(), store.getFavorites(user.uid), store.getDailyInputs().catch(() => ({}))])
+      .then(([q, f, ins]) => {
         if (cancelled) return;
         setQa(q);
         setOldFavs(f);
+        setInputs(ins);
       })
       .catch((e: unknown) => console.error(e))
       .finally(() => !cancelled && setLoaded(true));
+    fetchRatings(user.uid).then((r) => !cancelled && setRatings(r), () => undefined);
     return () => {
       cancelled = true;
     };
   }, [user, store]);
+
+  const stats = inputStats(inputs, ratings);
+  const statsText = statsHint(stats);
 
   const save = (next: SelfQA): void => {
     setQa(next);
@@ -125,8 +135,9 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       setBusy(null);
     }
   };
-  const runDraft = (): Promise<void> => runAi("日記を読んで下書きしています…（1分くらい）", async () => draftAnswers(ask, await store.getDiary(), qa, today));
-  const runSummary = (): Promise<void> => runAi("まとめています…", () => summarize(ask, qa, today));
+  const runDraft = (): Promise<void> => runAi("日記を読んで下書きしています…（1分くらい）", async () => draftAnswers(ask, await store.getDiary(), qa, today, 80000, statsText));
+  const runSummary = (): Promise<void> => runAi("まとめています…", () => summarize(ask, qa, today, statsText));
+  const runPrescribe = (): Promise<void> => runAi("考えています…", () => prescribe(ask, qa, statsText, today));
 
   const answeredAll = QUESTIONS.filter((q) => qa.answers[q.id]?.mine).length;
   const draftsAll = QUESTIONS.filter((q) => !qa.answers[q.id]?.mine && qa.answers[q.id]?.ai).length;
@@ -247,6 +258,67 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           );
         })}
       </div>
+    </section>
+  );
+
+  /** インプットの記録（日々の1行と調子から。好きなもの一覧にあるものは★、ないものは押すと一覧に足せる） */
+  const inputChips = (list: InputCount[]): React.ReactNode => (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      {list.map((x) => {
+        const liked = matchCollection(x.title, qa.collection).length > 0;
+        return (
+          <button
+            key={x.title}
+            type="button"
+            disabled={liked}
+            onClick={() => setCollecting({ cat: "other", item: null, initialTitle: x.title })}
+            style={{ fontSize: "0.8rem", color: TEXT_MAIN, background: "transparent", border: `1px solid ${liked ? ACCENT + "88" : LINE_2}`, borderRadius: 999, padding: "3px 10px", ...wrap }}
+          >
+            {liked && <span style={{ color: ACCENT }}>★</span>}
+            {x.title}
+            <span style={{ color: TEXT_MUTED, fontSize: "0.7rem", marginLeft: 4 }}>{x.count}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+  const inputsView = (
+    <section style={{ marginBottom: 18 }}>
+      <span style={cardLabelStyle}>インプットの記録（日々の1行から）</span>
+      {stats.days === 0 ? (
+        <p style={{ margin: 0, fontSize: "0.8rem", color: TEXT_MUTED, lineHeight: 1.7 }}>
+          日々の「インプット」に、読んだ・聴いた・観たものを書いていくと、ここに集まる。調子と並べて、落ちた日に手に取ったものも見えてくる。
+        </p>
+      ) : (
+        <div style={{ ...cardStyle, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
+          {stats.low.length > 0 && (
+            <div>
+              <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>調子がいまいちの日に手に取ったもの</span>
+              {inputChips(stats.low)}
+            </div>
+          )}
+          <div>
+            <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>よく出てくるもの（{stats.days}日分）</span>
+            {inputChips(stats.all)}
+          </div>
+          <span style={{ fontSize: "0.68rem", color: TEXT_MUTED }}>★は好きなものの一覧にあるもの。ほかは押すと一覧に足せる。</span>
+          {!noKey && (
+            <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: 8 }}>
+              {qa.prescription && (
+                <>
+                  <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>
+                    調子が落ちたときに効きそうなもの{qa.prescriptionDate ? `（${qa.prescriptionDate.replaceAll("-", "/")}）` : ""}
+                  </span>
+                  <span style={{ display: "block", fontSize: "0.88rem", color: TEXT_MAIN, lineHeight: 1.8, whiteSpace: "pre-wrap", ...wrap }}>{qa.prescription}</span>
+                </>
+              )}
+              <button type="button" disabled={!!busy} onClick={() => void runPrescribe()} style={{ ...linkBtn, marginTop: 6 }}>
+                {qa.prescription ? "もう一度考えてもらう" : "調子が落ちたときに効きそうなものを聞く（1円未満）"} ›
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 
@@ -384,6 +456,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           ) : (
             <>
               {box === "likes" && collectionView}
+              {box === "likes" && inputsView}
               {box === "thinking" && valuesView}
               {questionCards(box)}
             </>
@@ -423,7 +496,11 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         <CollectionSheet
           cat={collecting.cat}
           item={collecting.item}
-          onAdd={(title, note) => save({ ...qa, collection: [...qa.collection, { id: newId(), cat: collecting.cat, title, note, createdAt: Date.now() }] })}
+          initialTitle={collecting.initialTitle}
+          onAdd={(title, note, cat) => {
+            save({ ...qa, collection: [...qa.collection, { id: newId(), cat, title, note, createdAt: Date.now() }] });
+            if (collecting.initialTitle !== undefined) setCollecting(null);
+          }}
           onSave={(it) => {
             save({ ...qa, collection: qa.collection.map((x) => (x.id === it.id ? it : x)) });
             setCollecting(null);

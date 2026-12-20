@@ -7,6 +7,9 @@
 // 読み込みは端末内 DB と同じく normalizeXxx() を通す。
 // 書き込みは端末の控えにすぐ入るので、電波が無いときは届くのを待たずに先へ進む（つながったら送られる）。
 
+import { normalizeMonthPlan, type MonthPlan } from "../domain/monthPlan";
+import { normalizeInputs, type DailyInputs } from "../domain/dailyInput";
+import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
 import { normalizeSelfQA, type SelfQA } from "../domain/selfQA";
 import { normalizeSelfBook, type SelfBook } from "../domain/selfBook";
 import { attachPhotos, byMonth, mergeImport } from "../domain/diary";
@@ -563,6 +566,52 @@ export class FirestoreLifeStore implements LifeStore {
 
   async saveGeminiWords(words: string[]): Promise<void> {
     await this.putSetting("geminiWords", words);
+  }
+
+  async getDailyInputs(): Promise<DailyInputs> {
+    return normalizeInputs(await this.getSetting("dailyInputs"));
+  }
+
+  async saveDailyInput(date: string, text: string | null): Promise<void> {
+    const cur = normalizeInputs(await this.getSetting("dailyInputs"));
+    if (text && text.trim()) cur[date] = text.trim();
+    else delete cur[date];
+    await this.putSetting("dailyInputs", cur);
+  }
+
+  async getDiaryIndex(): Promise<DiaryIndex> {
+    const { db, mod, uid } = await this.ctx();
+    const snap = await mod.getDocs(mod.collection(db, "users", uid, "diaryIndex"));
+    const out: DiaryIndex = {};
+    for (const d of snap.docs) {
+      const items = (d.data() as { items?: Record<string, unknown> }).items ?? {};
+      for (const [id, raw] of Object.entries(items)) {
+        const it = normalizeIndexItem(raw);
+        if (it) out[id] = it;
+      }
+    }
+    return out;
+  }
+
+  async saveDiaryIndex(items: DiaryIndex): Promise<void> {
+    const { db, mod, uid } = await this.ctx();
+    const byMonth = new Map<string, DiaryIndex>();
+    for (const [id, it] of Object.entries(items)) {
+      const m = it.d.slice(0, 7);
+      byMonth.set(m, { ...(byMonth.get(m) ?? {}), [id]: JSON.parse(JSON.stringify(it)) });
+    }
+    for (const [m, part] of byMonth) {
+      // merge: true で、その月のほかの日の要約は残す
+      await settle(mod.setDoc(mod.doc(db, "users", uid, "diaryIndex", m), { items: part }, { merge: true }));
+    }
+  }
+
+  async getMonthPlan(): Promise<MonthPlan | null> {
+    return normalizeMonthPlan(await this.getSetting("monthPlan"));
+  }
+
+  async saveMonthPlan(plan: MonthPlan): Promise<void> {
+    await this.putSetting("monthPlan", JSON.parse(JSON.stringify(plan)));
   }
 
   async getSelfQA(): Promise<SelfQA> {

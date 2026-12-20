@@ -4,6 +4,9 @@
 // 読み込み時は必ず normalizeXxx() を通して、古い形式で保存されたデータも
 // 現在の形に揃えてから画面へ渡す。保存するのは現在の形の項目だけ。
 
+import { normalizeMonthPlan, type MonthPlan } from "../domain/monthPlan";
+import { normalizeInputs, type DailyInputs } from "../domain/dailyInput";
+import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
 import { normalizeSelfQA, type SelfQA } from "../domain/selfQA";
 import { normalizeSelfBook, type SelfBook } from "../domain/selfBook";
 import { attachPhotos, mergeImport } from "../domain/diary";
@@ -475,6 +478,40 @@ export class DexieLifeStore implements LifeStore {
 
   async saveGeminiWords(words: string[]): Promise<void> {
     await db.appSettings.put({ id: "geminiWords", value: words });
+  }
+
+  async getDailyInputs(): Promise<DailyInputs> {
+    return normalizeInputs((await db.appSettings.get("dailyInputs"))?.value);
+  }
+
+  async saveDailyInput(date: string, text: string | null): Promise<void> {
+    const cur = normalizeInputs((await db.appSettings.get("dailyInputs"))?.value);
+    if (text && text.trim()) cur[date] = text.trim();
+    else delete cur[date];
+    await db.appSettings.put({ id: "dailyInputs", value: cur });
+  }
+
+  async getDiaryIndex(): Promise<DiaryIndex> {
+    const raw = ((await db.appSettings.get("diaryIndex"))?.value ?? {}) as Record<string, unknown>;
+    const out: DiaryIndex = {};
+    for (const [id, v] of Object.entries(raw)) {
+      const it = normalizeIndexItem(v);
+      if (it) out[id] = it;
+    }
+    return out;
+  }
+
+  async saveDiaryIndex(items: DiaryIndex): Promise<void> {
+    const cur = ((await db.appSettings.get("diaryIndex"))?.value ?? {}) as Record<string, unknown>;
+    await db.appSettings.put({ id: "diaryIndex", value: { ...cur, ...items } });
+  }
+
+  async getMonthPlan(): Promise<MonthPlan | null> {
+    return normalizeMonthPlan((await db.appSettings.get("monthPlan"))?.value);
+  }
+
+  async saveMonthPlan(plan: MonthPlan): Promise<void> {
+    await db.appSettings.put({ id: "monthPlan", value: plan });
   }
 
   async getSelfQA(): Promise<SelfQA> {

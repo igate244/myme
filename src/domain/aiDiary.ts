@@ -1,7 +1,10 @@
 // src/domain/aiDiary.ts — 日記と Gemini の受け渡し（2026-12-20）。Gemini を呼ぶ部分は渡された関数に任せる（テストしやすいように）
 import type { DiaryEntry, TodoItem } from "./models";
 
-export type Ask = (parts: Array<{ text: string } | { inline_data: { mime_type: string; data: string } }>, opts?: { system?: string; json?: boolean }) => Promise<string>;
+export type Ask = (
+  parts: Array<{ text: string } | { inline_data: { mime_type: string; data: string } }>,
+  opts?: { system?: string; json?: boolean; model?: "lite"; liteOnly?: boolean },
+) => Promise<string>;
 
 const parse = <T>(text: string): T | null => {
   try {

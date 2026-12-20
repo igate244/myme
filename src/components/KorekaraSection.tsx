@@ -15,6 +15,7 @@ import { setNewIntent, takeNewIntent, type OpenFn } from "../navigation";
 import PersonRow, { ALL } from "./PersonRow";
 import WriteButton from "./WriteButton";
 import Lifeline from "./korekara/Lifeline";
+import MonthPlanCard from "./korekara/MonthPlanCard";
 import { leftText } from "./korekara/FutureRow";
 import { BucketEditor, LetterEditor } from "./korekara/FutureEditors";
 import { useFuture } from "./korekara/useFuture";
@@ -123,6 +124,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
           ) : (
             <>
+              <MonthPlanCard today={future.today} columns={buildLifeline(family.people, future.entries.filter((e) => e.kind === "bucket" || e.kind === "letter"), thisYear)} onAdded={() => void future.reload()} />
               {next.length > 0 && (
                 <section style={{ marginBottom: 16 }}>
                   <span style={cardLabelStyle}>次の節目</span>

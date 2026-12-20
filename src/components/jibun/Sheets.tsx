@@ -73,13 +73,16 @@ export const QuestionSheet: React.FC<{
 export const CollectionSheet: React.FC<{
   cat: string;
   item: CollectionItem | null;
-  onAdd: (title: string, note?: string) => void;
+  /** インプットの記録から足すとき：名前を入れておき、種類も選べるようにする */
+  initialTitle?: string;
+  onAdd: (title: string, note: string | undefined, cat: string) => void;
   onSave: (item: CollectionItem) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
-}> = ({ cat, item, onAdd, onSave, onDelete, onClose }) => {
+}> = ({ cat: initialCat, item, initialTitle, onAdd, onSave, onDelete, onClose }) => {
+  const [cat, setCat] = useState(initialCat);
   const c = COLLECTION_CATS.find((x) => x.id === cat) ?? COLLECTION_CATS[COLLECTION_CATS.length - 1];
-  const [title, setTitle] = useState(item?.title ?? "");
+  const [title, setTitle] = useState(item?.title ?? initialTitle ?? "");
   const [note, setNote] = useState(item?.note ?? "");
   const [added, setAdded] = useState<string[]>([]);
   const ref = useRef<HTMLInputElement>(null);
@@ -89,6 +92,20 @@ export const CollectionSheet: React.FC<{
         {c.icon} {c.label}
         {item ? "" : "に足す"}
       </span>
+      {initialTitle !== undefined && !item && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {COLLECTION_CATS.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              onClick={() => setCat(x.id)}
+              style={{ fontSize: "0.76rem", padding: "3px 10px", borderRadius: 999, border: `1px solid ${cat === x.id ? ACCENT : LINE}`, background: cat === x.id ? `${ACCENT}22` : "transparent", color: cat === x.id ? ACCENT : TEXT_MUTED }}
+            >
+              {x.icon} {x.label}
+            </button>
+          ))}
+        </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -97,7 +114,7 @@ export const CollectionSheet: React.FC<{
             onSave({ ...item, title: title.trim(), note: note.trim() || undefined });
             return;
           }
-          onAdd(title.trim(), note.trim() || undefined);
+          onAdd(title.trim(), note.trim() || undefined, cat);
           setAdded((a) => [...a, title.trim()]);
           setTitle("");
           setNote("");

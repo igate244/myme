@@ -20,6 +20,10 @@ import { newId } from "../utils/id";
 import { todoCandidates, type TodoCandidate } from "../domain/aiDiary";
 import { askGemini } from "../infrastructure/gemini";
 import { useGeminiKey } from "./ai/useGeminiKey";
+import InputLine from "./hibi/InputLine";
+import { indexEntries } from "../domain/diaryIndex";
+import type { DailyInputs } from "../domain/dailyInput";
+import type { CollectionItem } from "../domain/selfQA";
 import { todayString } from "./strategy/common";
 import { useDiary } from "./hibi/useDiary";
 import DiaryEditor from "./hibi/DiaryEditor";
@@ -180,6 +184,34 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
 
   // 日記から「やること」候補（Gemini）。保存した日記に、これからやることが書いてあれば出す。端末に控えて、足すか閉じるまで残す
   const { key: geminiKey } = useGeminiKey();
+
+  // その日のインプット（本・曲・映画・言葉）。好きなもの一覧と照らして ★ を付ける
+  const [inputs, setInputs] = useState<DailyInputs>({});
+  const [collection, setCollection] = useState<CollectionItem[]>([]);
+  useEffect(() => {
+    store.getDailyInputs().then(setInputs, (e: unknown) => console.error(e));
+    store.getSelfQA().then((q) => setCollection(q.collection), (e: unknown) => console.error(e));
+  }, [store]);
+  const saveInput = (d: string, text: string | null): void => {
+    const before = inputs;
+    const next = { ...inputs };
+    if (text) next[d] = text;
+    else delete next[d];
+    setInputs(next);
+    store.saveDailyInput(d, text).catch((e: unknown) => {
+      console.error(e);
+      setInputs(before);
+      window.alert("インプットを保存できなかった");
+    });
+  };
+
+  /** 日記の要約（索引）：保存した1件だけ、本文が変わったときに軽いモデルで作る（0.1円くらい） */
+  const indexOne = (e: DiaryEntry, beforeText: string | undefined): void => {
+    if (!geminiKey || e.text.trim().length < 8 || e.text === beforeText) return;
+    void indexEntries((parts, opts) => askGemini(geminiKey, parts, opts), [e])
+      .then((idx) => (Object.keys(idx).length ? store.saveDiaryIndex(idx) : undefined))
+      .catch((err: unknown) => console.error("日記の要約を作れなかった", err));
+  };
   const SUGGEST_KEY = "myme.todoSuggest";
   const [suggest, setSuggest] = useState<{ date: string; items: TodoCandidate[] } | null>(() => {
     try {
@@ -404,6 +436,8 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </div>
           )}
 
+          {date <= today && <InputLine value={inputs[date]} collection={collection} onSave={(text) => saveInput(date, text)} />}
+
           {suggest && suggest.date === date && (
             <div style={{ border: `1px solid ${ACCENT}55`, borderRadius: 14, padding: "10px 12px", marginBottom: 18 }}>
               <div style={{ display: "flex", alignItems: "center", marginBottom: 6 }}>
@@ -502,6 +536,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             const before = editing.entry?.text;
             await diary.save(e, prev);
             findTodos(e, before);
+            indexOne(e, before);
             setSlide(0);
             setDate(e.date);
             void processQueue(store).then(() => diary.reload());

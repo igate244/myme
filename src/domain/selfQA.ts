@@ -101,6 +101,9 @@ export interface SelfQA {
   summaryDate?: string;
   /** AIが日記から下書きした日 */
   draftDate?: string;
+  /** 調子が落ちたときに効きそうなもの（AI、インプットの記録から） */
+  prescription?: string;
+  prescriptionDate?: string;
 }
 
 export const emptySelfQA = (): SelfQA => ({ answers: {}, values: [], collection: [] });
@@ -127,6 +130,8 @@ export const normalizeSelfQA = (raw: unknown): SelfQA => {
     summaryMine: r.summaryMine === true,
     summaryDate: s(r.summaryDate),
     draftDate: s(r.draftDate),
+    prescription: s(r.prescription),
+    prescriptionDate: s(r.prescriptionDate),
   };
 };
 
@@ -192,7 +197,7 @@ const parse = <T>(text: string): T | null => {
 };
 
 /** 空いている質問を、AIが日記から下書きする（日記を送る。1回20円くらい） */
-export const draftAnswers = async (ask: Ask, entries: DiaryEntry[], qa: SelfQA, today: string, maxChars = 80000): Promise<SelfQA> => {
+export const draftAnswers = async (ask: Ask, entries: DiaryEntry[], qa: SelfQA, today: string, maxChars = 80000, extra = ""): Promise<SelfQA> => {
   const open = QUESTIONS.filter((q) => !qa.answers[q.id]?.mine);
   if (open.length === 0) throw new Error("空いている質問がない");
   const picked = sampleDiary(entries, maxChars);
@@ -200,6 +205,7 @@ export const draftAnswers = async (ask: Ask, entries: DiaryEntry[], qa: SelfQA, 
   const prompt =
     `下は一人の人の日記（${picked.length}件の抜き出し）。この人になったつもりで、質問に一言ずつ答えて。\n${CARE}\n\n質問：\n` +
     open.map((q) => `- ${q.id}: ${q.text}`).join("\n") +
+    (extra ? `\n\n参考（本人の記録）：\n${extra}` : "") +
     `\n\nJSONだけで返す：{"answers":{"質問id":"答え"}}\n\n日記：\n` +
     picked.map((e) => `[${e.date}] ${e.text.replace(/\s+/g, " ").trim()}`).join("\n");
   const res = parse<{ answers?: Record<string, unknown> }>(await ask([{ text: prompt }], { json: true }));
@@ -213,7 +219,7 @@ export const draftAnswers = async (ask: Ask, entries: DiaryEntry[], qa: SelfQA, 
 };
 
 /** 答え・価値観・コレクションから「ひと言でいうと」をまとめる（日記は送らない。1円未満） */
-export const summarize = async (ask: Ask, qa: SelfQA, today: string): Promise<SelfQA> => {
+export const summarize = async (ask: Ask, qa: SelfQA, today: string, extra = ""): Promise<SelfQA> => {
   const lines: string[] = [];
   for (const q of QUESTIONS) {
     const a = qa.answers[q.id];
@@ -226,6 +232,7 @@ export const summarize = async (ask: Ask, qa: SelfQA, today: string): Promise<Se
     if (items.length) lines.push(`- 好きな${c.label}：${items.slice(0, 10).join("、")}`);
   }
   if (lines.length < 3) throw new Error("答えがもう少し増えたらまとめられる");
+  if (extra) lines.push(extra);
   const prompt =
     `一人の人が自分について答えたメモ。パッと「どんな人？」「何が好き？」と聞かれたときに見る、自己紹介の「ひと言でいうと」を作って。\n` +
     `1行目は一言（20字くらい）。そのあと「好きなもの」「考え方」「強み」を1文ずつ。本人の言葉を活かし、ほめすぎない。${CARE}\n\n` +
@@ -235,4 +242,26 @@ export const summarize = async (ask: Ask, qa: SelfQA, today: string): Promise<Se
   const summary = s(res?.summary);
   if (!summary) throw new Error("うまくまとめられなかった");
   return { ...qa, summary, summaryMine: false, summaryDate: today };
+};
+
+/**
+ * 調子が落ちたときの自分専用の処方箋（インプットの記録・好きなもの一覧・価値観から。日記は送らない。1円未満）
+ * 本人のアイデア：「疲れているときに無意識に手に取る作品」「価値観が動いたきっかけ」から、今の自分に効くものを出す
+ */
+export const prescribe = async (ask: Ask, qa: SelfQA, stats: string, today: string): Promise<SelfQA> => {
+  if (!stats) throw new Error("日々の「インプット」がもう少したまったら出せる");
+  const likes = COLLECTION_CATS.map((c) => {
+    const items = qa.collection.filter((x) => x.cat === c.id).map((x) => x.title);
+    return items.length ? `- 好きな${c.label}：${items.slice(0, 15).join("、")}` : "";
+  }).filter(Boolean);
+  const prompt =
+    "一人の人の記録。調子が落ちたときに、この人に効きそうなもの（作品・曲・言葉・過ごし方）を3〜5個、理由を1文ずつ添えて出して。" +
+    "記録にあるもの（とくに調子が落ちた日に手に取っていたもの・好きなもの）を中心に、似たものを1つ足してもいい。" +
+    `医療的な助言はしない。体調や心の病気を推測しない。話し言葉で短く。\n\n${stats}\n${likes.join("\n")}` +
+    (qa.values.length ? `\n- 大事にしている価値観：${qa.values.join("・")}` : "") +
+    '\n\nJSONだけで返す：{"text":"・〇〇：理由\\n・〇〇：理由"}';
+  const res = parse<{ text?: unknown }>(await ask([{ text: prompt }], { json: true }));
+  const text = s(res?.text);
+  if (!text) throw new Error("うまく出せなかった");
+  return { ...qa, prescription: text, prescriptionDate: today };
 };
