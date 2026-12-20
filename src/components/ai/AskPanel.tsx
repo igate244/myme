@@ -113,7 +113,7 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
               ))}
             </div>
           )}
-          {result.searched > 0 && <p style={{ margin: "8px 0 0", fontSize: "0.7rem", color: TEXT_MUTED }}>{result.searched}件の日記と、じぶん・読書記録から答えたよ</p>}
+          {result.searched > 0 && <p style={{ margin: "8px 0 0", fontSize: "0.7rem", color: TEXT_MUTED }}>{result.searched}件の日記と、コア・読書記録から答えたよ</p>}
         </div>
       )}
     </div>

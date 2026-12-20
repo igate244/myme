@@ -121,3 +121,6 @@ npm run dev   # http://localhost:5173/?demo
 - 日付の横にいつも「今日」ボタン。
 - マニフェストに `launch_handler: navigate-existing`（長押しメニューから開いたとき、開いているアプリにも ?new= を届ける）。
 - 日付は toISOString で作らない（日本時間の朝9時前は前の日になる）。
+
+## タブの名前（2026-12-21、v2.29〜2.30、本人の指定）
+- 下のタブは ToDo・日記・年表・ビジョン・コア。「日々」→日記、「これから」→ビジョン、「じぶん」→コア。中身とコードの名前（HibiSection・KorekaraSection・JibunSection、#/hibi・#/korekara・#/jibun）はそのまま。

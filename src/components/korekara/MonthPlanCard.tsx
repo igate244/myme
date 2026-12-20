@@ -124,7 +124,7 @@ const MonthPlanCard: React.FC<{ today: string; columns: LifeColumn[]; onAdded: (
       </div>
       {!current && (
         <span style={{ display: "block", fontSize: "0.8rem", color: TEXT_SUB, lineHeight: 1.7, marginTop: 4 }}>
-          過去の{Number(month.slice(5, 7))}月の日記・これからの節目・ToDoをまとめて見て、この月の見通しと、今のうちにやることを出す。
+          過去の{Number(month.slice(5, 7))}月の日記・ビジョンの節目・ToDoをまとめて見て、この月の見通しと、今のうちにやることを出す。
         </span>
       )}
       {error && <p style={errorTextStyle}>{error}</p>}

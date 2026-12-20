@@ -49,7 +49,7 @@ const SUB_SCREENS: Record<"jibun" | "korekara", Record<string, Screen>> = {
   korekara: { bucketList: BucketListSection, legacy: LegacySection },
 };
 
-const BACK_LABEL: Record<"jibun" | "korekara", string> = { jibun: "じぶん", korekara: "これから" };
+const BACK_LABEL: Record<"jibun" | "korekara", string> = { jibun: "コア", korekara: "ビジョン" };
 
 const centeredScreenStyle: React.CSSProperties = {
   height: "100dvh",

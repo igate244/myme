@@ -148,7 +148,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       <div style={fixedHeaderStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-            <h1 style={pageTitleStyle}>これから</h1>
+            <h1 style={pageTitleStyle}>ビジョン</h1>
             <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>家族の未来年表</span>
           </div>
           <PersonRow people={family.people} value={who} onChange={setWho} />

@@ -52,10 +52,10 @@ export const buildSelfContext = (d: SelfData, opts: { deep?: boolean } = {}): st
   );
 
   // じぶん（質問カードの答え・価値観・好きなもの）
-  if (d.qa.summary) sec("ひと言でいうと（じぶん）", [d.qa.summary]);
+  if (d.qa.summary) sec("ひと言でいうと（コア）", [d.qa.summary]);
   for (const b of BOXES) {
     sec(
-      `じぶん：${b.label}`,
+      `コア：${b.label}`,
       QUESTIONS.filter((q) => q.box === b.id).map((q) => {
         const a = d.qa.answers[q.id];
         if (a?.mine) return `- ${q.text} → ${a.mine}`;
@@ -151,7 +151,7 @@ export const buildSelfContext = (d: SelfData, opts: { deep?: boolean } = {}): st
       .map((l) => `- ${l.date} ${clip(l.title, 60)}${deep && l.detail ? `：${clip(l.detail, 100)}` : ""}`),
   );
   sec(
-    "これから（人生でやりたいこと）",
+    "ビジョン（人生でやりたいこと）",
     d.buckets.map((b) => `- ${b.title}${b.deadline ? `（${b.deadline}まで）` : ""}【${b.status === "done" ? "できた" : b.status === "doing" ? "やっている" : "まだ"}】`),
   );
   sec(
