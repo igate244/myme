@@ -1,5 +1,5 @@
 // src/components/korekara/MonthPlanCard.tsx — 月初の作戦会議（これからの一番上、2026-12-20 夜）
-// 押したときだけ Gemini に聞く（5円くらい）。出た提案は「＋やること」「＋やりたいこと」で1タップで入れられる。
+// 押したときだけ Gemini に聞く（5円くらい）。出た提案は「＋ToDo」「＋やりたいこと」で1タップで入れられる。
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { useLifeStore } from "../../domain/LifeStoreContext";
@@ -109,7 +109,7 @@ const MonthPlanCard: React.FC<{ today: string; columns: LifeColumn[]; onAdded: (
       </div>
       {!current && (
         <span style={{ display: "block", fontSize: "0.8rem", color: TEXT_SUB, lineHeight: 1.7, marginTop: 4 }}>
-          過去の{Number(month.slice(5, 7))}月の日記・これからの節目・やることをまとめて見て、この月の見通しと、今のうちにやることを出す。
+          過去の{Number(month.slice(5, 7))}月の日記・これからの節目・ToDoをまとめて見て、この月の見通しと、今のうちにやることを出す。
         </span>
       )}
       {error && <p style={errorTextStyle}>{error}</p>}
@@ -141,7 +141,7 @@ const MonthPlanCard: React.FC<{ today: string; columns: LifeColumn[]; onAdded: (
                     onClick={() => void add(p, i)}
                     style={{ flexShrink: 0, fontSize: "0.76rem", padding: "4px 10px", borderRadius: 999, border: `1px solid ${p.added ? LINE : ACCENT}`, background: "transparent", color: p.added ? TEXT_MUTED : ACCENT }}
                   >
-                    {p.added ? "入れた" : p.kind === "todo" ? "＋やること" : "＋やりたいこと"}
+                    {p.added ? "入れた" : p.kind === "todo" ? "＋ToDo" : "＋やりたいこと"}
                   </button>
                 </div>
               ))}

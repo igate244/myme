@@ -815,6 +815,8 @@ export interface TodoItem {
   repeat?: TodoRepeat;
   /** くり返しで済みにしたとき足した次の回の id（済みを取り消したら次の回を消すため） */
   nextId?: string;
+  /** 重要（2026-12-20 夜。2段階：重要／ふつう。重要は同じ見出しの中で上に、色を強く） */
+  important?: boolean;
   createdAt: number;
 }
 
@@ -848,6 +850,7 @@ export const normalizeTodos = (raw: unknown): TodoItem[] =>
       if (repeat) item.repeat = repeat;
       const nextId = str(r.nextId);
       if (nextId) item.nextId = nextId;
+      if (r.important === true) item.important = true;
       return item;
     })
     .filter((t): t is TodoItem => t !== null);

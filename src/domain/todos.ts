@@ -62,7 +62,7 @@ export const groupTodos = (todos: TodoItem[], today: string): Array<{ key: TodoG
     label: GROUP_LABEL[key],
     items: open
       .filter((t) => groupOf(t, today) === key)
-      .sort((a, b) => (a.due ?? "").localeCompare(b.due ?? "") || a.createdAt - b.createdAt),
+      .sort((a, b) => Number(Boolean(b.important)) - Number(Boolean(a.important)) || (a.due ?? "").localeCompare(b.due ?? "") || a.createdAt - b.createdAt),
   })).filter((g) => g.items.length > 0);
 };
 
@@ -128,6 +128,7 @@ export const completeTodo = (todos: TodoItem[], id: string, today: string, makeI
   if (!t || t.doneAt) return todos;
   if (!t.repeat) return todos.map((x) => (x.id === id ? { ...x, doneAt: today } : x));
   const next: TodoItem = { id: makeId(), title: t.title, due: nextDue(t.repeat, t.due, today), repeat: t.repeat, createdAt: Date.now() };
+  if (t.important) next.important = true;
   return [...todos.map((x) => (x.id === id ? { ...x, doneAt: today, nextId: next.id } : x)), next];
 };
 

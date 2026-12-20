@@ -1,10 +1,11 @@
-// src/components/TodoSection.tsx — やること（近いうちにやること）。2026-12-20 追加。開いたら最初に出る画面（ホーム）
+// src/components/TodoSection.tsx — ToDo（近いうちにやること。12-20 夜に本人の希望で「やること」から改名）。2026-12-20 追加。開いたら最初に出る画面（ホーム）
 //
 // 人生でやりたいこと（これから）とは分けた、短い用事のリスト。お手本は Things・リマインダー・Todoist（12-20 夜、本人の希望で Todoist くらいの詰まり具合に）：
 //   * 上の1行に書いて「足す」。期限は「今日・明日・今週末・今月中・日付」から1つ選ぶだけ（選ばなければ「いつでも」）
 //   * 左の丸を押すと済み。済んだものは下の「済んだこと」に2週間だけ見え、丸をもう一度押すと戻る
 //   * 行を押すと直せる・消せる
 //   * くり返し（毎週の曜日・毎月の日にち・毎年の日付）も選べる。済みにすると次の回が自動で足される（12-20 追加）
+//   * 重要（2段階：！重要／ふつう）。重要は同じ見出しの中で上に、色を強く（12-20 夜追加）
 import React, { useMemo, useRef, useState } from "react";
 import { addDays, completeTodo, dueLabel, endOfMonth, firstOnOrAfter, groupTodos, recentDone, repeatLabel, uncompleteTodo, weekend } from "../domain/todos";
 import type { TodoItem, TodoRepeat } from "../domain/models";
@@ -53,13 +54,16 @@ const DUE_CHOICES: Array<{ id: DueChoice; label: string }> = [
   { id: "date", label: "日付" },
 ];
 
-const pill = (on: boolean): React.CSSProperties => ({
+/** 重要の色（2026-12-20 夜） */
+const IMPORTANT = "#e8875f";
+
+const pill = (on: boolean, color: string = ACCENT): React.CSSProperties => ({
   padding: "4px 10px",
   borderRadius: 999,
   fontSize: "0.74rem",
-  border: `1px solid ${on ? ACCENT : LINE_2}`,
-  background: on ? `${ACCENT}22` : "transparent",
-  color: on ? ACCENT : TEXT_MUTED,
+  border: `1px solid ${on ? color : LINE_2}`,
+  background: on ? `${color}22` : "transparent",
+  color: on ? color : TEXT_MUTED,
   fontWeight: on ? 700 : 500,
   whiteSpace: "nowrap",
 });
@@ -75,7 +79,9 @@ const WhenPicker: React.FC<{
   repeat: TodoRepeat | null;
   onRepeat: (r: TodoRepeat | null) => void;
   today: string;
-}> = ({ value, onChange, date, onDate, repeat, onRepeat, today }) => {
+  important: boolean;
+  onImportant: (v: boolean) => void;
+}> = ({ value, onChange, date, onDate, repeat, onRepeat, today, important, onImportant }) => {
   const t = new Date(`${today}T00:00:00`);
   const defaults: Record<TodoRepeat["kind"], TodoRepeat> = {
     week: { kind: "week", days: [t.getDay()] },
@@ -85,6 +91,9 @@ const WhenPicker: React.FC<{
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ display: "flex", gap: 6, alignItems: "center", overflowX: "auto", scrollbarWidth: "none", margin: "0 -2px", padding: "0 2px" }}>
+        <button type="button" onClick={() => onImportant(!important)} style={{ ...pill(important, IMPORTANT), flexShrink: 0 }}>
+          ！重要
+        </button>
         {!repeat &&
           DUE_CHOICES.map((c) => (
             <button key={c.id} type="button" onClick={() => onChange(value === c.id ? "none" : c.id)} style={pill(value === c.id)}>
@@ -190,6 +199,7 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [due, setDue] = useState<DueChoice>("none");
   const [date, setDate] = useState("");
   const [repeat, setRepeat] = useState<TodoRepeat | null>(null);
+  const [important, setImportant] = useState(false);
   const [composing, setComposing] = useState(() => takeNewIntent("todo"));
   const [justDone, setJustDone] = useState<string[]>([]);
   const [showDone, setShowDone] = useState(false);
@@ -207,8 +217,10 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     const d = repeat ? firstOnOrAfter(repeat, today) : choiceDate(due, today, date);
     if (d) item.due = d;
     if (repeat) item.repeat = repeat;
+    if (important) item.important = true;
     update((prev) => [...prev, item]);
     setText("");
+    setImportant(false);
     // 続けて足せるよう、期限と入力欄はそのまま
     inputRef.current?.focus();
   };
@@ -229,14 +241,29 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const row = (t: TodoItem, last: boolean): React.ReactNode => {
     const d = isDone(t);
     const overdue = !d && t.due !== undefined && t.due < today;
+    const imp = Boolean(t.important) && !d;
     return (
-      <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderBottom: last ? "none" : `1px solid ${LINE}`, opacity: d ? 0.5 : 1, transition: "opacity 0.3s" }}>
+      <div
+        key={t.id}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          padding: "8px 12px",
+          borderBottom: last ? "none" : `1px solid ${LINE}`,
+          opacity: d ? 0.5 : 1,
+          transition: "opacity 0.3s",
+          background: imp ? `${IMPORTANT}1a` : "transparent",
+          boxShadow: imp ? `inset 3px 0 0 ${IMPORTANT}` : "none",
+        }}
+      >
         <Check done={d} onClick={() => toggle(t)} label={d ? `${t.title}をまだにする` : `${t.title}を済みにする`} />
         <button
           type="button"
           onClick={() => setEditing(t)}
-          style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, textAlign: "left", color: TEXT_MAIN, fontSize: "0.9rem", lineHeight: 1.45, textDecoration: d ? "line-through" : "none", overflowWrap: "anywhere" }}
+          style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, textAlign: "left", color: imp ? "#f3d2c2" : TEXT_MAIN, fontWeight: imp ? 700 : 400, fontSize: "0.9rem", lineHeight: 1.45, textDecoration: d ? "line-through" : "none", overflowWrap: "anywhere" }}
         >
+          {imp && <span style={{ color: IMPORTANT, marginRight: 4 }}>！</span>}
           {t.title}
         </button>
         {(t.due || t.repeat) && (
@@ -254,7 +281,7 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       <div style={fixedHeaderStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <h1 style={{ ...pageTitleStyle, fontSize: "1.3rem" }}>やること</h1>
+            <h1 style={{ ...pageTitleStyle, fontSize: "1.3rem" }}>ToDo</h1>
             {openCount > 0 && <span style={{ fontSize: "0.76rem", color: TEXT_MUTED }}>残り {openCount}</span>}
             <button type="button" onClick={() => onOpen("settings")} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "3px 10px", fontSize: "0.74rem" }}>
               設定
@@ -274,7 +301,7 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onFocus={() => setComposing(true)}
-                placeholder="やることを足す"
+                placeholder="ToDoを足す"
                 enterKeyHint="done"
                 autoFocus={composing}
                 style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: TEXT_MAIN, fontSize: "0.95rem", padding: "7px 0" }}
@@ -285,7 +312,9 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 </button>
               )}
             </div>
-            {composing && <WhenPicker value={due} onChange={setDue} date={date} onDate={setDate} repeat={repeat} onRepeat={setRepeat} today={today} />}
+            {composing && (
+              <WhenPicker value={due} onChange={setDue} date={date} onDate={setDate} repeat={repeat} onRepeat={setRepeat} today={today} important={important} onImportant={setImportant} />
+            )}
           </form>
         </div>
       </div>
@@ -298,7 +327,7 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           ) : groups.length === 0 ? (
             <div style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 48, lineHeight: 1.9 }}>
               <div style={{ fontSize: "1.6rem", color: TEXT_SUB, marginBottom: 6 }}>○</div>
-              {todos.length === 0 ? "近いうちにやることを、上の1行に書いておこう。" : "やることは全部すんだ。"}
+              {todos.length === 0 ? "近いうちにやることを、上の1行に書いておこう。" : "ToDoは全部すんだ。"}
             </div>
           ) : (
             groups.map((g) => (
@@ -347,10 +376,11 @@ const TodoEditor: React.FC<{ item: TodoItem; today: string; onSave: (t: TodoItem
   const [due, setDue] = useState<DueChoice>(choiceOf(item.due, today));
   const [date, setDate] = useState(item.due ?? "");
   const [repeat, setRepeat] = useState<TodoRepeat | null>(item.repeat ?? null);
+  const [important, setImportant] = useState(Boolean(item.important));
   return (
     <div style={modalOverlayStyle} onClick={onClose}>
       <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
-        <h3 style={sectionTitleStyle}>やることを直す</h3>
+        <h3 style={sectionTitleStyle}>ToDoを直す</h3>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <input value={title} onChange={(e) => setTitle(e.target.value)} style={inputStyle} />
           <WhenPicker
@@ -364,6 +394,8 @@ const TodoEditor: React.FC<{ item: TodoItem; today: string; onSave: (t: TodoItem
             repeat={repeat}
             onRepeat={setRepeat}
             today={today}
+            important={important}
+            onImportant={setImportant}
           />
           <button
             type="button"
@@ -376,6 +408,8 @@ const TodoEditor: React.FC<{ item: TodoItem; today: string; onSave: (t: TodoItem
               else delete next.due;
               if (repeat) next.repeat = repeat;
               else delete next.repeat;
+              if (important) next.important = true;
+              else delete next.important;
               onSave(next);
             }}
             style={primaryButtonStyle}

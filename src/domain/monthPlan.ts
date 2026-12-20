@@ -87,14 +87,14 @@ export const planMonth = async (ask: Ask, ctx: PlanContext): Promise<MonthPlan> 
     "見るところ：\n" +
     "・過去の同じ月に毎年のように起きていること（行事・忙しさ・調子が落ちやすい・同じ悩み）\n" +
     "・これからの節目ややりたいことで、この月に動かないと間に合わないもの\n" +
-    "・やることとの重なり\n" +
+    "・ToDoとの重なり\n" +
     "守ること：過去の記録にあることだけを根拠に。体調や病気を推測しない。家族の名前は記録の呼び方のまま。話し言葉で短く。\n" +
     "outlook：見通しを2〜3文。points：気づいたこと3〜5個（1文ずつ、根拠の年があれば「2023・2024年も」のように）。" +
     `proposals：この月にやるといいこと3〜6個。kind は近いうちの用事なら "todo"、人生でやりたいことなら "bucket"。due は分かれば YYYY-MM-DD（${ctx.month} の中か近く）。why は1文。\n` +
     'JSONだけで返す：{"outlook":"","points":[""],"proposals":[{"kind":"todo","title":"","due":"","why":""}]}\n\n' +
     `■ 過去の${Number(ctx.month.slice(5, 7))}月の日記（${ctx.past.length}件）\n${ctx.past.join("\n") || "（なし）"}\n\n` +
     `■ これから\n${ctx.future.join("\n") || "（なし）"}\n\n` +
-    `■ やること\n${todos.join("\n") || "（なし）"}`;
+    `■ ToDo\n${todos.join("\n") || "（なし）"}`;
   const res = parse<{ outlook?: unknown; points?: unknown; proposals?: unknown }>(await ask([{ text: prompt }], { json: true }));
   if (!res || typeof res.outlook !== "string") throw new Error("うまく考えられなかった。もう一度押してみて");
   const str = (v: unknown, max = 200): string | undefined => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);

@@ -7,7 +7,7 @@ export type NavKey = "home" | "timeline" | "jibun" | "korekara" | "hibi";
 const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
   {
     key: "home",
-    label: "やること",
+    label: "ToDo",
     icon: (
       <>
         <circle cx="12" cy="12" r="8.5" />

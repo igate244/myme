@@ -69,3 +69,19 @@ test("くり返し：済みにすると次の回が足され、取り消すと�
   assert.deepEqual(r[0].repeat, { kind: "month", day: 25 });
   assert.equal(r[1].repeat, undefined);
 });
+
+test("重要：同じ見出しの中で上に、くり返しの次の回にも引き継ぐ", async () => {
+  const { groupTodos, completeTodo } = await import("../src/domain/todos.ts");
+  const { normalizeTodos } = await import("../src/domain/models.ts");
+  const list = normalizeTodos([
+    { id: "a", title: "ふつう", due: "2026-12-20", createdAt: 1 },
+    { id: "b", title: "重要", due: "2026-12-20", createdAt: 2, important: true },
+    { id: "c", title: "x", createdAt: 3, important: "yes" },
+  ]);
+  assert.equal(list[2].important, undefined);
+  const today = groupTodos(list, "2026-12-20").find((g) => g.key === "today")!;
+  assert.deepEqual(today.items.map((t) => t.id), ["b", "a"]);
+  const rep = normalizeTodos([{ id: "r", title: "r", due: "2026-12-20", createdAt: 1, important: true, repeat: { kind: "week", days: [0] } }]);
+  const after = completeTodo(rep, "r", "2026-12-20", () => "n");
+  assert.equal(after.find((t) => t.id === "n")?.important, true);
+});

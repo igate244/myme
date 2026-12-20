@@ -9,6 +9,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.18",
+    date: "2026-12-20",
+    title: "やること→ToDo、重要を2段階で",
+    changes: [
+      "「やること」の名前を「ToDo」に（下のタブ・アイコン長押し・作戦会議のボタンなども）",
+      "重要を付けられるように（！重要／ふつう）。重要は同じ見出しの中で一番上に、色つきで目立つ",
+      "くり返しのToDoは、次の回にも重要を引き継ぐ",
+    ],
+  },
+  {
     version: "2.17",
     date: "2026-12-20",
     title: "インプット・日記の要約・月初の作戦会議",

@@ -246,7 +246,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
             >
               <span style={{ width: 8, height: 8, borderRadius: 999, background: ACCENT, flexShrink: 0 }} />
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ fontSize: "0.78rem", color: ACCENT, fontWeight: 700, marginRight: 8 }}>今日やること {dueNow(todos, future.today).length}</span>
+                <span style={{ fontSize: "0.78rem", color: ACCENT, fontWeight: 700, marginRight: 8 }}>今日のToDo {dueNow(todos, future.today).length}</span>
                 <span style={{ fontSize: "0.9rem", ...wrap }}>{dueNow(todos, future.today).slice(0, 3).map((t) => t.title).join("・")}</span>
               </span>
               <span style={{ color: TEXT_MUTED }}>›</span>

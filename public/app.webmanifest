@@ -54,8 +54,8 @@
       ]
     },
     {
-      "name": "やることを足す",
-      "short_name": "やること",
+      "name": "ToDoを足す",
+      "short_name": "ToDo",
       "url": "/?new=todo",
       "icons": [
         {

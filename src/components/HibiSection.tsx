@@ -441,7 +441,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           {suggest && suggest.date === date && (
             <div style={{ border: `1px solid ${ACCENT}55`, borderRadius: 14, padding: "10px 12px", marginBottom: 18 }}>
               <div style={{ display: "flex", alignItems: "center", marginBottom: 6 }}>
-                <span style={{ ...cardLabelStyle, marginBottom: 0, color: ACCENT }}>日記から「やること」候補</span>
+                <span style={{ ...cardLabelStyle, marginBottom: 0, color: ACCENT }}>日記から「ToDo」候補</span>
                 <button type="button" onClick={() => keepSuggest(null)} style={{ marginLeft: "auto", background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.78rem" }}>
                   閉じる
                 </button>
