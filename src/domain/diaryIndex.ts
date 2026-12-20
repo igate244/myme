@@ -136,7 +136,7 @@ export const askWithIndex = async (
   entries: DiaryEntry[],
   idx: DiaryIndex,
   today: string,
-  opts: { words?: string; dayNotes?: Record<string, string> } = {},
+  opts: { words?: string; dayNotes?: Record<string, string>; context?: string } = {},
 ): Promise<IndexedAnswer> => {
   const items = Object.values(idx).sort((a, b) => a.d.localeCompare(b.d));
   const lines = items.map((i) => indexLine(i, opts.dayNotes?.[i.d]));
@@ -163,13 +163,17 @@ export const askWithIndex = async (
   }
   const want = new Set(dates.slice(0, 30));
   const picked = entries.filter((e) => want.has(e.date)).sort((a, b) => a.date.localeCompare(b.date));
-  if (picked.length === 0) return { answer: "それらしい日記が見つからなかった。言い方を変えて聞いてみて。", dates: [], searched: 0 };
+  if (picked.length === 0 && !opts.context) return { answer: "それらしい日記が見つからなかった。言い方を変えて聞いてみて。", dates: [], searched: 0 };
   const res = await ask(
-    [{ text: `日記（${picked.length}件）：\n${picked.map((e) => `[${e.date}] ${e.text.replace(/\s+/g, " ").trim()}`).join("\n")}\n\n質問：${question}` }],
+    [
+      {
+        text: `${opts.context ? `参考（本人の記録：じぶん・好きなもの・読書記録など）：\n${opts.context}\n\n` : ""}日記（${picked.length}件）：\n${picked.map((e) => `[${e.date}] ${e.text.replace(/\s+/g, " ").trim()}`).join("\n")}\n\n質問：${question}`,
+      },
+    ],
     {
       system:
         `あなたは日記を書いた本人のために、本人の日記を読んで質問に答えます。今日は${today}。` +
-        "日記の本文に書いてあることだけを根拠に、短く、話し言葉で答えてください。わからなければ「日記には見つからなかった」と答えます。" +
+        "日記の本文と参考の記録に書いてあることだけを根拠に、短く、話し言葉で答えてください（要約だけで答えない）。好きなものや読んだ本など、日記になくても参考の記録にあればそこから答えます。どちらにもなければ「記録には見つからなかった」と答えます。" +
         '根拠にした日記の日付を dates に入れます。形式：{"answer":"…","dates":["YYYY-MM-DD"]}',
       json: true,
     },

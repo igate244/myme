@@ -8,13 +8,16 @@ const MODEL = "gemini-flash-latest";
 // 軽いモデル（日記の要約づくり・要約から日を選ぶ。安い）。呼び名がない環境に備えて順に試し、使えたものを覚える（2026-12-20 夜）
 const LITE_MODELS = ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
 let liteModel: string | null = null;
+// 上位モデル（自分に聞くの熟考モード。考える時間をとって深く答える）。同じく順に試す
+const PRO_MODELS = ["gemini-pro-latest", "gemini-3.1-pro-preview", "gemini-2.5-pro"];
+let proModel: string | null = null;
 const endpoint = (model: string): string => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 export type GeminiOpts = {
   system?: string;
   json?: boolean;
   /** "lite" で軽いモデル。liteOnly なら軽いモデルが使えないとき普通のモデルに切りかえずにエラー（まとめて作るときの費用が膨らまないように） */
-  model?: "lite";
+  model?: "lite" | "pro";
   liteOnly?: boolean;
 };
 
@@ -44,6 +47,17 @@ export const askGemini = async (key: string, parts: GeminiPart[], opts: GeminiOp
       }
     }
     if (opts.liteOnly) throw new GeminiError("安い軽いモデルが使えなかった。費用が増えるので止めたよ");
+  }
+  if (opts.model === "pro") {
+    for (const m of proModel ? [proModel] : PRO_MODELS) {
+      try {
+        const text = await callModel(m, key, parts, opts);
+        proModel = m;
+        return text;
+      } catch (e) {
+        if (!(e instanceof ModelMissing)) throw e;
+      }
+    }
   }
   return callModel(MODEL, key, parts, opts);
 };

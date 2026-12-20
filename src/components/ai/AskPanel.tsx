@@ -8,6 +8,8 @@ import { askDiary, wordsHint, type AskResult } from "../../domain/aiDiary";
 import { dayNote, withDayNotes } from "../../domain/dailyInput";
 import { askWithIndex, indexCoverage } from "../../domain/diaryIndex";
 import { finishedByDate } from "../../domain/readingLog";
+import { buildSelfContext } from "../../domain/selfAsk";
+import { emptySelfQA } from "../../domain/selfQA";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { loadCachedRatings } from "../../infrastructure/bodyRemote";
 import { askGemini, GeminiError } from "../../infrastructure/gemini";
@@ -33,13 +35,31 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
     try {
       const ask = (parts: Parameters<typeof askGemini>[1], opts?: Parameters<typeof askGemini>[2]): Promise<string> => askGemini(key, parts, opts);
       // その日のインプット・調子も一緒に読ませる。日記の要約（索引）が6割以上あれば、要約で日を選んでから本文を読む2段階で聞く（2026-12-20 夜）
-      const [idx, inputs, rl] = await Promise.all([
+      const [idx, inputs, rl, qa] = await Promise.all([
         store.getDiaryIndex().catch(() => ({})),
         store.getDailyInputs().catch(() => ({})),
         store.getReadingLog().catch(() => ({ books: [] })),
+        store.getSelfQA().catch(() => emptySelfQA()),
       ]);
       const ratings = loadCachedRatings();
       const reading = finishedByDate(rl.books);
+      // 日記にないこと（好きな本など）は、じぶん・好きなもの・読書記録から答えられるように、軽い資料も渡す
+      const context = buildSelfContext({
+        today: todayString(),
+        profile: null,
+        qa,
+        books: rl.books,
+        readingByDate: reading,
+        inputs,
+        ratings,
+        body: [],
+        todos: [],
+        buckets: [],
+        letters: [],
+        lifeLogs: [],
+        strategies: [],
+        family: [],
+      }).slice(0, 15000);
       const plus = withDayNotes(entries, inputs, ratings, reading);
       const today = todayString();
       if (indexCoverage(entries, idx) >= 0.6) {
@@ -48,9 +68,9 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
           const n = dayNote(d, inputs, ratings, reading);
           if (n) notes[d] = n;
         }
-        setResult(await askWithIndex(ask, q.trim(), plus, idx, today, { words: wordsHint(words), dayNotes: notes }));
+        setResult(await askWithIndex(ask, q.trim(), plus, idx, today, { words: wordsHint(words), dayNotes: notes, context }));
       } else {
-        setResult(await askDiary(ask, q.trim(), plus, today, words));
+        setResult(await askDiary(ask, q.trim(), plus, today, words, context));
       }
     } catch (e) {
       console.error(e);
@@ -92,7 +112,7 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
               ))}
             </div>
           )}
-          {result.searched > 0 && <p style={{ margin: "8px 0 0", fontSize: "0.7rem", color: TEXT_MUTED }}>{result.searched}件の日記から答えたよ</p>}
+          {result.searched > 0 && <p style={{ margin: "8px 0 0", fontSize: "0.7rem", color: TEXT_MUTED }}>{result.searched}件の日記と、じぶん・読書記録から答えたよ</p>}
         </div>
       )}
     </div>

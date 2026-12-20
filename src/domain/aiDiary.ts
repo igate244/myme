@@ -1,9 +1,10 @@
 // src/domain/aiDiary.ts — 日記と Gemini の受け渡し（2026-12-20）。Gemini を呼ぶ部分は渡された関数に任せる（テストしやすいように）
 import type { DiaryEntry, TodoItem } from "./models";
+import { sampleDiary } from "./selfBook";
 
 export type Ask = (
   parts: Array<{ text: string } | { inline_data: { mime_type: string; data: string } }>,
-  opts?: { system?: string; json?: boolean; model?: "lite"; liteOnly?: boolean },
+  opts?: { system?: string; json?: boolean; model?: "lite" | "pro"; liteOnly?: boolean },
 ) => Promise<string>;
 
 const parse = <T>(text: string): T | null => {
@@ -89,7 +90,7 @@ export interface AskResult {
   searched: number;
 }
 
-export const askDiary = async (ask: Ask, question: string, entries: DiaryEntry[], today: string, words: string[] = []): Promise<AskResult> => {
+export const askDiary = async (ask: Ask, question: string, entries: DiaryEntry[], today: string, words: string[] = [], context = ""): Promise<AskResult> => {
   // 1. 探す言葉を出してもらう（日記の本文は送らない）
   const kw = parse<{ keywords?: unknown; from?: unknown; to?: unknown }>(
     await ask(
@@ -107,17 +108,25 @@ export const askDiary = async (ask: Ask, question: string, entries: DiaryEntry[]
   const keywords = Array.isArray(kw?.keywords) ? kw.keywords.filter((k): k is string => typeof k === "string") : question.split(/\s+/);
   const from = typeof kw?.from === "string" ? kw.from : undefined;
   const to = typeof kw?.to === "string" ? kw.to : undefined;
-  const picked = pickEntries(entries, keywords, { from, to });
-  if (picked.length === 0) return { answer: "それらしい日記が見つからなかった。言い方を変えて聞いてみて。", dates: [], searched: 0 };
+  let picked = pickEntries(entries, keywords, { from, to });
+  // 言葉で少ししか見つからなかったら、満遍なく抜いた日記で足す（28件で諦めていた：2026-12-20 夜）
+  const used = picked.reduce((n, e) => n + e.text.length, 0);
+  if (used < 30000) {
+    const have = new Set(picked.map((e) => e.id));
+    picked = [...picked, ...sampleDiary(entries.filter((e) => !have.has(e.id) && (!from || e.date >= from) && (!to || e.date <= to)), 40000 - used)].sort((a, b) =>
+      a.date.localeCompare(b.date),
+    );
+  }
+  if (picked.length === 0 && !context) return { answer: "それらしい日記が見つからなかった。言い方を変えて聞いてみて。", dates: [], searched: 0 };
 
   // 2. 絞った日記だけを渡して答えてもらう
   const res = parse<{ answer?: unknown; dates?: unknown }>(
     await ask(
-      [{ text: `日記（${picked.length}件）：\n${picked.map(line).join("\n")}\n\n質問：${question}` }],
+      [{ text: `${context ? `参考（本人の記録：じぶん・好きなもの・読書記録など）：\n${context}\n\n` : ""}日記（${picked.length}件）：\n${picked.map(line).join("\n")}\n\n質問：${question}` }],
       {
         system:
           `あなたは日記を書いた本人のために、本人の日記を読んで質問に答えます。今日は${today}。` +
-          "日記に書いてあることだけを根拠に、短く、話し言葉で答えてください。わからなければ「日記には見つからなかった」と答えます。" +
+          "日記と参考の記録に書いてあることだけを根拠に、短く、話し言葉で答えてください。好きなものや読んだ本など、日記になくても参考の記録にあればそこから答えます。どちらにもなければ「記録には見つからなかった」と答えます。" +
           '根拠にした日記の日付を dates に入れます。形式：{"answer":"…","dates":["YYYY-MM-DD"]}',
         json: true,
       },
