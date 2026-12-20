@@ -11,7 +11,8 @@ import { useAuth } from "../auth/AuthContext";
 import { parseTenNikki, sameDay, tagCounts } from "../domain/diary";
 import type { BodyDay } from "../domain/body";
 import type { DiaryEntry } from "../domain/models";
-import { fetchBodyDays, loadCachedBodyDays } from "../infrastructure/bodyRemote";
+import { cacheRating, fetchBodyDays, fetchRatings, loadCachedBodyDays, loadCachedRatings, saveRating, type RatingMap } from "../infrastructure/bodyRemote";
+import { RATING_LABELS } from "../domain/body";
 import { useBackClose } from "../hooks/useBackClose";
 import { takeHibiDate, takeNewIntent, type OpenFn } from "../navigation";
 import { addDays } from "../domain/todos";
@@ -90,6 +91,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [searching, setSearching] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
+  const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
   const [importing, setImporting] = useState<string | null>(null);
   const [photoImport, setPhotoImport] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -113,7 +115,19 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   useEffect(() => {
     if (!user) return;
     fetchBodyDays(user.uid).then(setBody, (e: unknown) => console.error(e));
+    fetchRatings(user.uid).then(setRatings, (e: unknown) => console.error(e));
   }, [user]);
+
+  /** その日の調子（3段階）。からだと同じ記録（bodyRatings）。押した段階をもう一度押すと消える */
+  const changeRating = (value: number | null): void => {
+    if (!user) return;
+    const before = ratings;
+    setRatings(cacheRating(ratings, date, value));
+    saveRating(user.uid, date, value).catch((e: unknown) => {
+      console.error(e);
+      setRatings(cacheRating(before, date, before[date] ?? null));
+    });
+  };
 
   const todays = useMemo(() => diary.entries.filter((e) => e.date === date).sort((a, b) => a.createdAt - b.createdAt), [diary.entries, date]);
   const past = useMemo(() => sameDay(diary.entries, date).filter((e) => e.date !== date), [diary.entries, date]);
@@ -223,6 +237,26 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             >
               ✎ {date === today ? "今日の日記を書く" : "この日の日記を書く"}
             </button>
+          )}
+
+          {date <= today && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+              <span style={{ fontSize: "0.78rem", color: TEXT_MUTED, fontWeight: 700, flexShrink: 0, width: 44 }}>調子</span>
+              {[1, 2, 3].map((n) => {
+                const on = ratings[date] === n;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => changeRating(on ? null : n)}
+                    style={{ flex: 1, padding: "9px 0", borderRadius: 10, border: `1px solid ${on ? ACCENT : LINE}`, background: on ? ACCENT : "transparent", color: on ? "#14130f" : TEXT_SUB, fontSize: "0.88rem", fontWeight: 600 }}
+                  >
+                    {RATING_LABELS[n]}
+                  </button>
+                );
+              })}
+            </div>
           )}
 
           {bd && (bd.sleepMin !== null || bd.steps !== null) && (
