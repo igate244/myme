@@ -1,23 +1,44 @@
-// src/components/JibunSection.tsx — じぶん＝自分の説明書（2026-12-20 作り直し）
+// src/components/JibunSection.tsx — じぶん＝質問に答えていく自分の説明書（2026-12-20 夜に作り直し）
 //
-// ねらい（本人の言葉）：パッと聞かれたとき「自分は何が好きか・音楽なら・考え方なら」を言葉にできるように。
-// テーマごとに「一言で言うと」をひと目で読める形にした。3つの見方：
-//   * 説明書：テーマ別の一言（自分の言葉。まだ無いテーマはAIの下書きを薄く出す）
-//   * AIが見た自分：AIが日記から読んだ一言・性格・考え方（押したときだけ読む。ひと月に1回くらいが目安）
-//   * ズレ：自分の一言とAIの一言を並べて、AIがひとこと
-// 今までの自己分析・好きなもの・真理図鑑・名言はそのまま残して、テーマの中に「前に書いたこと」として出す。
-// 前の形（12-19版）は keep/before-korekara-jibun ブランチ。
-import React, { useEffect, useMemo, useState } from "react";
+// 本人の声：「今の構成はよく分からない。好きとかに飛ぶけど正規の飛び方が分からない。親切じゃない」
+//           「好きなアーティストとかを集めて、一覧で見れるところも欲しい」
+// 作り：入口は1画面。一番上に「ひと言でいうと」、その下に4つの箱（好きなもの・考え方・強みと弱み・取扱説明書）と答えた数。
+// 箱を押すとその箱の中（この画面の中で切りかえ、左上の「‹ じぶん」か戻るで入口へ）。
+//   * 好きなもの：コレクション（音楽・本漫画など種類ごとに名前を足すだけ、全部が一覧で見える）＋質問カード
+//   * 考え方：価値観カード（大事な順に5つ）＋質問カード
+//   * 強みと弱み・取扱説明書：質問カード
+// 質問は1枚ずつ答える（保存して次へ）。空欄はAIが日記から下書き（押したときだけ）。中身は domain/selfQA.ts、保存は設定 selfQA。
+// 前の形（自己分析・好きなもの・真理図鑑・名言、12-20 昼の selfBook）は消さずに残し、下の「前の記録」からだけ開く。
+// 戻し先：keep/before-jibun-qa（昼の版）、keep/before-korekara-jibun（12-19 の版）
+import React, { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
-import { compareSelf, emptySelfBook, readSelf, themeText, DEFAULT_THEMES, type SelfBook, type SelfTheme } from "../domain/selfBook";
-import type { FavoriteGenre, FavoriteItem, StrategyItem, UserProfile } from "../domain/models";
+import {
+  BOXES,
+  COLLECTION_CATS,
+  QUESTIONS,
+  VALUE_MAX,
+  VALUE_WORDS,
+  boxProgress,
+  draftAnswers,
+  emptySelfQA,
+  favoritesToCollection,
+  raiseValue,
+  summarize,
+  toggleValue,
+  type BoxId,
+  type CollectionItem,
+  type SelfQA,
+} from "../domain/selfQA";
+import type { FavoriteItem } from "../domain/models";
 import { askGemini, GeminiError } from "../infrastructure/gemini";
-import { setHibiDate, setNewIntent, type OpenFn } from "../navigation";
+import { useBackClose } from "../hooks/useBackClose";
+import { setNewIntent, type OpenFn } from "../navigation";
+import { newId } from "../utils/id";
 import WriteButton from "./WriteButton";
-import ThemeEditor, { type Related } from "./jibun/ThemeEditor";
+import { CollectionSheet, OldRecordsSheet, QuestionSheet, SummarySheet } from "./jibun/Sheets";
 import { useGeminiKey } from "./ai/useGeminiKey";
-import { isTruth, isUnfound, pickOfTheDay, truthLead, truthText, todayString } from "./strategy/common";
+import { todayString } from "./strategy/common";
 import {
   outerStyle,
   scrollAreaStyle,
@@ -28,71 +49,49 @@ import {
   cardLabelStyle,
   primaryButtonStyle,
   secondaryButtonStyle,
-  menuButtonStyle,
+  backButtonStyle,
   errorTextStyle,
   TEXT_MAIN,
   TEXT_SUB,
   TEXT_MUTED,
   ACCENT,
   LINE,
+  LINE_2,
   SURFACE,
-  SECTION_COLORS,
 } from "./uiStyles";
 
-type View = "book" | "ai" | "gap";
-const VIEWS: Array<{ id: View; label: string }> = [
-  { id: "book", label: "説明書" },
-  { id: "ai", label: "AIが見た自分" },
-  { id: "gap", label: "ズレ" },
-];
-
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
+const linkBtn: React.CSSProperties = { background: "transparent", border: "none", color: ACCENT, padding: 0, fontSize: "0.8rem" };
 
-/** 好きなもののジャンル → テーマ */
-const GENRE_THEME: Record<string, string> = { artist: "music", manga: "books", anime: "screen", movie: "screen", comedian: "screen" };
-/** 自己分析の項目 → テーマ */
-const PROFILE_THEME: Array<{ key: keyof UserProfile; label: string; theme: string }> = [
-  { key: "fuel", label: "燃料（喜び）", theme: "values" },
-  { key: "rules", label: "矜持（怒り）", theme: "values" },
-  { key: "envy", label: "渇望（嫉妬）", theme: "values" },
-  { key: "deep", label: "本音", theme: "values" },
-  { key: "strengths", label: "強み", theme: "thinking" },
-  { key: "weaknesses", label: "弱み", theme: "thinking" },
-  { key: "mindDecision", label: "判断ロジック", theme: "thinking" },
-  { key: "mindLearning", label: "学習スタイル", theme: "thinking" },
-  { key: "socialStyle", label: "対人・交流", theme: "people" },
-];
-
-const daysSince = (date: string, today: string): number =>
-  Math.round((new Date(`${today}T00:00:00`).getTime() - new Date(`${date}T00:00:00`).getTime()) / 86400000);
+type Asking = { id: string; chain: boolean } | null;
+type Collecting = { cat: string; item: CollectionItem | null } | null;
 
 const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { user } = useAuth();
   const store = useLifeStore();
   const { key, loaded: keyLoaded } = useGeminiKey();
-  const [view, setView] = useState<View>("book");
-  const [book, setBook] = useState<SelfBook>(emptySelfBook);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
-  const [genres, setGenres] = useState<FavoriteGenre[]>([]);
-  const [strategies, setStrategies] = useState<StrategyItem[]>([]);
+  const [qa, setQa] = useState<SelfQA>(emptySelfQA);
+  const [oldFavs, setOldFavs] = useState<FavoriteItem[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [editing, setEditing] = useState<SelfTheme | "summary" | null>(null);
+  const [box, setBox] = useState<BoxId | null>(null);
+  const [asking, setAsking] = useState<Asking>(null);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const [collecting, setCollecting] = useState<Collecting>(null);
+  const [editSummary, setEditSummary] = useState(false);
+  const [oldRecords, setOldRecords] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const today = todayString();
+  useBackClose(box !== null, () => setBox(null));
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    void Promise.all([store.getSelfBook(), store.getUserProfile(user.uid), store.getFavorites(user.uid), store.getFavoriteGenres(), store.getStrategies(user.uid)])
-      .then(([b, p, f, g, s]) => {
+    void Promise.all([store.getSelfQA(), store.getFavorites(user.uid)])
+      .then(([q, f]) => {
         if (cancelled) return;
-        setBook(b);
-        setProfile(p);
-        setFavorites(f);
-        setGenres(g);
-        setStrategies(s);
+        setQa(q);
+        setOldFavs(f);
       })
       .catch((e: unknown) => console.error(e))
       .finally(() => !cancelled && setLoaded(true));
@@ -101,317 +100,278 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     };
   }, [user, store]);
 
-  const save = async (next: SelfBook): Promise<void> => {
-    setBook(next);
-    try {
-      await store.saveSelfBook(next);
-      setError(null);
-    } catch (e) {
-      console.error(e);
-      setError("保存に失敗しました");
-    }
-  };
-
-  /** テーマの下に出す「前に書いたこと」 */
-  const relatedOf = (themeId: string | null): Related[] => {
-    if (themeId === null) return [];
-    const out: Related[] = [];
-    const genreLabel = (id: string): string => genres.find((g) => g.id === id)?.label ?? "";
-    const favs = favorites
-      .filter((f) => (themeId === "dislike" ? f.feeling === "dislike" : f.feeling === "like" && (GENRE_THEME[f.genreId] ?? (themeId === "hobby" && !GENRE_THEME[f.genreId] ? "hobby" : "")) === themeId))
-      .sort((a, b) => b.level - a.level)
-      .slice(0, 12);
-    if (favs.length > 0 || ["music", "books", "screen", "dislike"].includes(themeId))
-      out.push({
-        label: themeId === "dislike" ? "好きなもの（苦手）に書いたもの" : "好きなものに書いたもの",
-        items: favs.map((f) => (themeId === "hobby" && genreLabel(f.genreId) ? `${f.title}（${genreLabel(f.genreId)}）` : f.title)),
-        open: { text: "好きなものをひらく", onClick: () => onOpen("jibun", "favorites") },
-      });
-    const prof = PROFILE_THEME.filter((p) => p.theme === themeId && typeof profile?.[p.key] === "string" && String(profile[p.key]).trim());
-    if (prof.length > 0 || ["values", "thinking", "people"].includes(themeId))
-      out.push({
-        label: "自己分析に書いたこと",
-        items: prof.map((p) => `${p.label}：${String(profile![p.key])}`),
-        open: { text: "自己分析をひらく", onClick: () => onOpen("jibun", "profile") },
-      });
-    if (themeId === "thinking") {
-      const truths = strategies.filter((i) => isTruth(i) && !isUnfound(i) && i.pinned).slice(0, 5);
-      out.push({ label: "真理図鑑でピン留めしたもの", items: truths.map((t) => truthText(t)), open: { text: "真理図鑑をひらく", onClick: () => onOpen("jibun", "strategy") } });
-    }
-    return out;
+  const save = (next: SelfQA): void => {
+    setQa(next);
+    store.saveSelfQA(next).then(
+      () => setError(null),
+      (e: unknown) => {
+        console.error(e);
+        setError("保存に失敗しました");
+      },
+    );
   };
 
   const ask = (parts: Parameters<typeof askGemini>[1], opts?: Parameters<typeof askGemini>[2]): Promise<string> => askGemini(key, parts, opts);
-
-  const runRead = async (): Promise<void> => {
-    setBusy("日記を読んでいます…（1分くらい）");
+  const runAi = async (label: string, fn: () => Promise<SelfQA>): Promise<void> => {
+    setBusy(label);
     setError(null);
     try {
-      const entries = await store.getDiary();
-      await save(await readSelf(ask, entries, book, today));
-      setView("ai");
+      save(await fn());
     } catch (e) {
       console.error(e);
-      setError(e instanceof GeminiError ? e.message : e instanceof Error ? e.message : "うまく読めなかった");
+      setError(e instanceof GeminiError ? e.message : e instanceof Error ? e.message : "うまくいかなかった");
     } finally {
       setBusy(null);
     }
   };
+  const runDraft = (): Promise<void> => runAi("日記を読んで下書きしています…（1分くらい）", async () => draftAnswers(ask, await store.getDiary(), qa, today));
+  const runSummary = (): Promise<void> => runAi("まとめています…", () => summarize(ask, qa, today));
 
-  const runGap = async (): Promise<void> => {
-    setBusy("比べています…");
-    setError(null);
-    try {
-      await save(await compareSelf(ask, book, today));
-    } catch (e) {
-      console.error(e);
-      setError(e instanceof GeminiError ? e.message : e instanceof Error ? e.message : "うまく比べられなかった");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const truths = useMemo(() => strategies.filter((i) => isTruth(i) && !isUnfound(i)), [strategies]);
-  const todays = useMemo(() => pickOfTheDay([...truths].sort((a, b) => a.id.localeCompare(b.id)), today), [truths, today]);
-  const summary = book.mineSummary ? { text: book.mineSummary, draft: false } : { text: book.aiSummary, draft: Boolean(book.aiSummary) };
-  const pairs = book.themes.filter((t) => t.mine && t.ai);
-  const readAgo = book.aiDate ? daysSince(book.aiDate, today) : null;
-  const isDefault = (id: string): boolean => DEFAULT_THEMES.some((t) => t.id === id);
-
-  const openDate = (date: string): void => {
-    setHibiDate(date);
-    onOpen("hibi");
-  };
-
+  const answeredAll = QUESTIONS.filter((q) => qa.answers[q.id]?.mine).length;
+  const draftsAll = QUESTIONS.filter((q) => !qa.answers[q.id]?.mine && qa.answers[q.id]?.ai).length;
+  const canSummarize = answeredAll + draftsAll + (qa.values.length ? 1 : 0) + (qa.collection.length ? 1 : 0) >= 3;
   const noKey = keyLoaded && !key;
-  const keyNote = <p style={{ fontSize: "0.85rem", color: TEXT_SUB, lineHeight: 1.7 }}>AIに読んでもらうには、設定の「Gemini（AI）」でAPIキーを貼ってね。</p>;
+
+  /** 次に答える質問（この箱の、まだ自分で答えていない・とばしていないもの） */
+  const nextOpen = (b: BoxId, after?: string): string | undefined => {
+    const qs = QUESTIONS.filter((q) => q.box === b);
+    const start = after ? qs.findIndex((q) => q.id === after) + 1 : 0;
+    return [...qs.slice(start), ...qs.slice(0, start)].find((q) => q.id !== after && !qa.answers[q.id]?.mine && !skipped.includes(q.id))?.id;
+  };
+
+  const header = (
+    <div style={fixedHeaderStyle}>
+      <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 6 }}>
+        {box ? (
+          <>
+            <button type="button" onClick={() => setBox(null)} style={{ ...backButtonStyle, alignSelf: "flex-start" }}>
+              ‹ じぶん
+            </button>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+              <h1 style={pageTitleStyle}>
+                {BOXES.find((b) => b.id === box)?.icon} {BOXES.find((b) => b.id === box)?.label}
+              </h1>
+            </div>
+          </>
+        ) : (
+          <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+            <h1 style={pageTitleStyle}>じぶん</h1>
+            <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>質問に答えていく自分の説明書</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const questionCards = (b: BoxId): React.ReactNode => {
+    const qs = QUESTIONS.filter((q) => q.box === b);
+    const first = nextOpen(b);
+    return (
+      <section style={{ marginTop: 4 }}>
+        <div style={{ display: "flex", alignItems: "center", marginBottom: 6 }}>
+          <span style={{ ...cardLabelStyle, marginBottom: 0 }}>質問</span>
+          {first && (
+            <button type="button" onClick={() => setAsking({ id: first, chain: true })} style={{ ...linkBtn, marginLeft: "auto" }}>
+              まだのところを順に答える ›
+            </button>
+          )}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {qs.map((q) => {
+            const a = qa.answers[q.id];
+            const text = a?.mine ?? a?.ai;
+            return (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => setAsking({ id: q.id, chain: false })}
+                style={{ width: "100%", textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "9px 12px", color: TEXT_MAIN }}
+              >
+                <span style={{ display: "block", fontSize: "0.74rem", color: TEXT_MUTED }}>{q.text}</span>
+                {text ? (
+                  <span style={{ display: "block", fontSize: "0.92rem", lineHeight: 1.6, color: a?.mine ? TEXT_MAIN : TEXT_SUB, ...wrap }}>
+                    {text}
+                    {!a?.mine && <span style={{ marginLeft: 6, fontSize: "0.64rem", color: ACCENT, whiteSpace: "nowrap" }}>AIの下書き</span>}
+                  </span>
+                ) : (
+                  <span style={{ display: "block", fontSize: "0.82rem", color: LINE_2 }}>タップして答える</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  };
+
+  const collectionView = (
+    <section style={{ marginBottom: 18 }}>
+      <span style={cardLabelStyle}>好きなものの一覧</span>
+      {qa.collection.length === 0 && oldFavs.some((f) => f.feeling === "like") && (
+        <section style={{ ...cardStyle, padding: "10px 12px" }}>
+          <span style={{ fontSize: "0.84rem", color: TEXT_SUB }}>前の「好きなもの」に書いた {oldFavs.filter((f) => f.feeling === "like").length}件を、この一覧に入れられる。</span>
+          <button type="button" onClick={() => save({ ...qa, collection: favoritesToCollection(oldFavs, qa.collection, newId, Date.now()) })} style={{ ...secondaryButtonStyle, marginTop: 8 }}>
+            前の好きなものを入れる
+          </button>
+        </section>
+      )}
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {COLLECTION_CATS.map((c) => {
+          const items = qa.collection.filter((x) => x.cat === c.id).sort((a, b) => a.createdAt - b.createdAt);
+          return (
+            <div key={c.id} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "9px 12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: "1rem" }}>{c.icon}</span>
+                <span style={{ fontSize: "0.88rem", color: TEXT_MAIN, fontWeight: 700 }}>{c.label}</span>
+                <span style={{ fontSize: "0.74rem", color: TEXT_MUTED }}>{items.length || ""}</span>
+                <button type="button" onClick={() => setCollecting({ cat: c.id, item: null })} style={{ ...linkBtn, marginLeft: "auto", fontSize: "0.85rem", padding: "2px 4px" }}>
+                  ＋ 足す
+                </button>
+              </div>
+              {items.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                  {items.map((it) => (
+                    <button
+                      key={it.id}
+                      type="button"
+                      onClick={() => setCollecting({ cat: c.id, item: it })}
+                      style={{ fontSize: "0.82rem", color: TEXT_MAIN, background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "3px 10px", ...wrap }}
+                    >
+                      {it.title}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+
+  const valuesView = (
+    <section style={{ marginBottom: 18 }}>
+      <span style={cardLabelStyle}>大事にしている価値観（大事な順に{VALUE_MAX}つ）</span>
+      {qa.values.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
+          {qa.values.map((v, i) => (
+            <div key={v} style={{ display: "flex", alignItems: "center", gap: 10, background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 10, padding: "7px 12px" }}>
+              <span style={{ color: ACCENT, fontWeight: 700, width: 16 }}>{i + 1}</span>
+              <span style={{ flex: 1, color: TEXT_MAIN, fontSize: "0.95rem" }}>{v}</span>
+              {i > 0 && (
+                <button type="button" onClick={() => save({ ...qa, values: raiseValue(qa.values, v) })} aria-label={`${v}を上へ`} style={{ ...linkBtn, color: TEXT_SUB, fontSize: "0.9rem", padding: "0 6px" }}>
+                  ↑
+                </button>
+              )}
+              <button type="button" onClick={() => save({ ...qa, values: toggleValue(qa.values, v) })} aria-label={`${v}を外す`} style={{ ...linkBtn, color: TEXT_MUTED, fontSize: "0.9rem", padding: "0 4px" }}>
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {VALUE_WORDS.filter((w) => !qa.values.includes(w)).map((w) => (
+          <button
+            key={w}
+            type="button"
+            disabled={qa.values.length >= VALUE_MAX}
+            onClick={() => save({ ...qa, values: toggleValue(qa.values, w) })}
+            style={{ fontSize: "0.8rem", color: qa.values.length >= VALUE_MAX ? LINE_2 : TEXT_SUB, background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "4px 11px" }}
+          >
+            {w}
+          </button>
+        ))}
+      </div>
+      <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginTop: 6 }}>押した順に並ぶ。↑で順番を上げる、×で外す。</span>
+    </section>
+  );
+
+  const entry = (
+    <>
+      <section style={{ ...cardStyle, borderColor: `${ACCENT}55` }}>
+        <span style={{ display: "block", fontSize: "0.74rem", color: TEXT_MUTED, marginBottom: 6 }}>ひと言でいうと</span>
+        {qa.summary ? (
+          <span style={{ display: "block", fontSize: "0.95rem", lineHeight: 1.8, color: TEXT_MAIN, whiteSpace: "pre-wrap", ...wrap }}>{qa.summary}</span>
+        ) : (
+          <span style={{ display: "block", fontSize: "0.88rem", color: TEXT_SUB, lineHeight: 1.7 }}>
+            下の箱の質問に答えていくと、ここにAIが自己紹介をまとめる。パッと聞かれたらここを見る。
+          </span>
+        )}
+        <div style={{ display: "flex", gap: 16, marginTop: 10, flexWrap: "wrap" }}>
+          {!noKey && canSummarize && (
+            <button type="button" disabled={!!busy} onClick={() => void runSummary()} style={linkBtn}>
+              {qa.summary ? "答えからまとめ直す" : "答えからまとめる"} ›
+            </button>
+          )}
+          <button type="button" onClick={() => setEditSummary(true)} style={{ ...linkBtn, color: TEXT_SUB }}>
+            自分で書く・直す ›
+          </button>
+        </div>
+        {qa.summaryDate && <span style={{ display: "block", fontSize: "0.68rem", color: TEXT_MUTED, marginTop: 6 }}>{qa.summaryMine ? "自分で書いた" : `${qa.summaryDate.replaceAll("-", "/")} にAIがまとめた`}</span>}
+      </section>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        {BOXES.map((b) => {
+          const p = boxProgress(qa, b.id);
+          const extra = b.id === "likes" ? `一覧 ${qa.collection.length}件` : b.id === "thinking" ? `価値観 ${qa.values.length}/${VALUE_MAX}` : null;
+          return (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => setBox(b.id)}
+              style={{ textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 12px 10px", color: TEXT_MAIN, display: "flex", flexDirection: "column", gap: 4, minHeight: 118 }}
+            >
+              <span style={{ fontSize: "1.3rem" }}>{b.icon}</span>
+              <span style={{ fontSize: "0.95rem", fontWeight: 700 }}>{b.label}</span>
+              <span style={{ fontSize: "0.7rem", color: TEXT_MUTED, lineHeight: 1.5 }}>{b.lead}</span>
+              <span style={{ marginTop: "auto", fontSize: "0.72rem", color: p.answered === p.total ? ACCENT : TEXT_SUB }}>
+                答えた {p.answered}/{p.total}
+                {extra ? `・${extra}` : ""}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {!noKey && draftsAll + answeredAll < QUESTIONS.length && (
+        <section style={{ ...cardStyle, marginTop: 14, padding: "12px 14px" }}>
+          <span style={{ fontSize: "0.84rem", color: TEXT_SUB, lineHeight: 1.7 }}>
+            空いている質問は、AIが日記から「たぶんこう？」と下書きできる。下書きを見て直すだけで埋まっていく。
+          </span>
+          <button type="button" disabled={!!busy} onClick={() => void runDraft()} style={{ ...primaryButtonStyle, marginTop: 10 }}>
+            日記から下書きしてもらう（20円くらい）
+          </button>
+        </section>
+      )}
+      {noKey && <p style={{ fontSize: "0.8rem", color: TEXT_MUTED, lineHeight: 1.7, marginTop: 14 }}>AIの下書き・まとめを使うには、設定の「Gemini（AI）」でAPIキーを貼ってね。</p>}
+
+      <button type="button" onClick={() => setOldRecords(true)} style={{ ...linkBtn, color: TEXT_MUTED, marginTop: 22, fontSize: "0.76rem" }}>
+        前の記録（消さずに残してある） ›
+      </button>
+    </>
+  );
+
+  const askingQ = asking ? QUESTIONS.find((q) => q.id === asking.id) : undefined;
+  const askingNext = askingQ && asking?.chain ? nextOpen(askingQ.box, askingQ.id) : undefined;
+  const boxQs = askingQ ? QUESTIONS.filter((q) => q.box === askingQ.box) : [];
 
   return (
     <div style={outerStyle}>
-      <div style={fixedHeaderStyle}>
-        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-            <h1 style={pageTitleStyle}>じぶん</h1>
-            <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>自分の説明書</span>
-          </div>
-          <div style={{ display: "flex", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 999, padding: 3 }}>
-            {VIEWS.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => setView(v.id)}
-                style={{
-                  flex: 1,
-                  border: "none",
-                  borderRadius: 999,
-                  padding: "7px 0",
-                  fontSize: "0.82rem",
-                  fontWeight: view === v.id ? 700 : 400,
-                  background: view === v.id ? ACCENT : "transparent",
-                  color: view === v.id ? "#1d1b16" : TEXT_SUB,
-                }}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
+      {header}
       <div style={scrollAreaStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 90, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
           {busy && <p style={{ fontSize: "0.85rem", color: ACCENT, margin: "0 0 12px" }}>{busy}</p>}
           {!loaded ? (
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
-          ) : view === "book" ? (
-            <>
-              <button type="button" onClick={() => setEditing("summary")} style={{ ...cardStyle, width: "100%", textAlign: "left", color: TEXT_MAIN, borderColor: ACCENT + "55" }}>
-                <span style={{ display: "block", fontSize: "0.74rem", color: TEXT_MUTED, marginBottom: 6 }}>一言で言うと、自分は</span>
-                {summary.text ? (
-                  <span style={{ display: "block", fontSize: "1.08rem", fontWeight: 700, lineHeight: 1.6, color: summary.draft ? TEXT_SUB : TEXT_MAIN, ...wrap }}>{summary.text}</span>
-                ) : (
-                  <span style={{ display: "block", fontSize: "0.9rem", color: TEXT_MUTED }}>タップして書く。AIに日記から下書きしてもらうこともできる。</span>
-                )}
-                {summary.draft && <span style={{ display: "inline-block", marginTop: 6, fontSize: "0.68rem", color: ACCENT }}>AIの下書き・タップで自分の言葉に</span>}
-              </button>
-
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {book.themes.map((t) => {
-                  const tt = themeText(t);
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setEditing(t)}
-                      style={{ display: "flex", gap: 12, alignItems: "flex-start", width: "100%", textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 14px", color: TEXT_MAIN }}
-                    >
-                      <span style={{ fontSize: "1.3rem", lineHeight: 1.2, width: 28, textAlign: "center", flexShrink: 0 }}>{t.icon}</span>
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED }}>{t.label}</span>
-                        {tt.text ? (
-                          <span style={{ display: "block", fontSize: "0.95rem", lineHeight: 1.6, color: tt.draft ? TEXT_SUB : TEXT_MAIN, ...wrap }}>
-                            {tt.text}
-                            {tt.draft && <span style={{ marginLeft: 6, fontSize: "0.66rem", color: ACCENT, whiteSpace: "nowrap" }}>AIの下書き</span>}
-                          </span>
-                        ) : (
-                          <span style={{ display: "block", fontSize: "0.85rem", color: TEXT_MUTED }}>まだ。タップして一言</span>
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditing({ id: `t${Date.now().toString(36)}`, label: "", icon: "・" });
-                  }}
-                  style={{ ...secondaryButtonStyle, marginTop: 4 }}
-                >
-                  ＋ テーマを足す
-                </button>
-              </div>
-
-              {!book.aiDate && !noKey && (
-                <section style={{ ...cardStyle, marginTop: 16 }}>
-                  <span style={{ fontSize: "0.88rem", color: TEXT_SUB, lineHeight: 1.7 }}>空いているテーマは、AIに日記から下書きしてもらえる。下書きを見て、自分の言葉に直していく形。</span>
-                  <button type="button" onClick={() => void runRead()} disabled={!!busy} style={{ ...primaryButtonStyle, marginTop: 10 }}>
-                    日記から下書きしてもらう（20円くらい）
-                  </button>
-                </section>
-              )}
-
-              <div style={{ marginTop: 22 }}>
-                <span style={cardLabelStyle}>前に書いたもの（そのまま残してある）</span>
-                {[
-                  { text: "好きなもの", tab: "favorites" },
-                  { text: "自己分析", tab: "profile" },
-                  { text: `真理図鑑（${truths.length}）`, tab: "strategy" },
-                  { text: "名言", tab: "quotes" },
-                ].map((m) => (
-                  <button key={m.tab} type="button" onClick={() => onOpen("jibun", m.tab)} style={menuButtonStyle}>
-                    <span>{m.text}</span>
-                    <span style={{ color: TEXT_MUTED }}>›</span>
-                  </button>
-                ))}
-              </div>
-
-              {todays && (
-                <section style={{ ...cardStyle, marginTop: 16, borderLeft: `3px solid ${SECTION_COLORS.strategy}` }}>
-                  <span style={{ ...cardLabelStyle, color: SECTION_COLORS.strategy }}>今日の真理</span>
-                  {truthLead(todays) && <span style={{ display: "block", fontSize: "0.8rem", color: TEXT_MUTED }}>{truthLead(todays)}</span>}
-                  <span style={{ display: "block", fontSize: "0.98rem", fontWeight: 700, lineHeight: 1.7, ...wrap }}>{truthText(todays)}</span>
-                </section>
-              )}
-            </>
-          ) : view === "ai" ? (
-            noKey ? (
-              keyNote
-            ) : (
-              <>
-                <section style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 8 }}>
-                  <span style={{ fontSize: "0.85rem", color: TEXT_SUB, lineHeight: 1.7 }}>
-                    {book.aiDate
-                      ? `${book.aiDate.replaceAll("-", "/")} に、日記${book.aiRange?.count ?? ""}件（${book.aiRange?.from.slice(0, 4)}〜${book.aiRange?.to.slice(0, 4)}年）から読んだ。${readAgo !== null && readAgo >= 30 ? "ひと月たったので、読み直しどき。" : ""}`
-                      : "まだ読んでいない。日記から、自分がどう見えるかをAIがまとめる。"}
-                  </span>
-                  <span style={{ fontSize: "0.72rem", color: TEXT_MUTED }}>新しい日記を厚めに、昔の日記からも満遍なく抜き出して読む。1回20円くらい。体調や家族・友だちのことは書かないようにしてある。</span>
-                  <button type="button" onClick={() => void runRead()} disabled={!!busy} style={book.aiDate && (readAgo ?? 0) < 30 ? secondaryButtonStyle : primaryButtonStyle}>
-                    {book.aiDate ? "日記から読み直す" : "日記から読んでもらう"}
-                  </button>
-                </section>
-
-                {book.aiSummary && (
-                  <section style={{ ...cardStyle, borderColor: ACCENT + "55" }}>
-                    <span style={{ display: "block", fontSize: "0.74rem", color: TEXT_MUTED, marginBottom: 6 }}>一言で言うと</span>
-                    <span style={{ display: "block", fontSize: "1.05rem", fontWeight: 700, lineHeight: 1.7, ...wrap }}>{book.aiSummary}</span>
-                  </section>
-                )}
-
-                {book.traits.length > 0 && (
-                  <>
-                    <span style={cardLabelStyle}>性格・考え方</span>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-                      {book.traits.map((t) => (
-                        <section key={t.title} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 14px" }}>
-                          <span style={{ display: "block", fontSize: "0.95rem", fontWeight: 700, color: TEXT_MAIN }}>{t.title}</span>
-                          <span style={{ display: "block", fontSize: "0.88rem", color: TEXT_SUB, lineHeight: 1.7, marginTop: 2, ...wrap }}>{t.text}</span>
-                          {t.dates.length > 0 && (
-                            <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
-                              {t.dates.map((d) => (
-                                <button key={d} type="button" onClick={() => openDate(d)} style={{ background: "transparent", border: "none", padding: 0, color: ACCENT, fontSize: "0.74rem" }}>
-                                  {d.replaceAll("-", "/")} の日記 ›
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </section>
-                      ))}
-                    </div>
-                  </>
-                )}
-
-                {book.themes.some((t) => t.ai) && (
-                  <>
-                    <span style={cardLabelStyle}>テーマ別</span>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      {book.themes
-                        .filter((t) => t.ai)
-                        .map((t) => (
-                          <div key={t.id} style={{ display: "flex", gap: 10, fontSize: "0.88rem", lineHeight: 1.6, padding: "6px 0", borderBottom: `1px solid ${LINE}` }}>
-                            <span style={{ width: 24, textAlign: "center", flexShrink: 0 }}>{t.icon}</span>
-                            <span style={{ flex: 1, minWidth: 0, ...wrap }}>
-                              <span style={{ display: "block", fontSize: "0.7rem", color: TEXT_MUTED }}>{t.label}</span>
-                              {t.ai}
-                              {t.aiExamples && t.aiExamples.length > 0 && <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED }}>{t.aiExamples.join("・")}</span>}
-                            </span>
-                          </div>
-                        ))}
-                    </div>
-                  </>
-                )}
-              </>
-            )
-          ) : noKey ? (
-            keyNote
+          ) : box === null ? (
+            entry
           ) : (
             <>
-              <section style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 8 }}>
-                <span style={{ fontSize: "0.85rem", color: TEXT_SUB, lineHeight: 1.7 }}>
-                  {pairs.length === 0
-                    ? "自分の一言とAIの一言がそろったテーマで、ズレを見てもらえる。まず説明書で自分の一言を書いて、AIにも日記から読んでもらおう。"
-                    : `自分とAIの両方があるテーマ：${pairs.length}個。日記は送らずに、一言どうしを比べるだけ（1円もかからない）。`}
-                </span>
-                {pairs.length > 0 && (
-                  <button type="button" onClick={() => void runGap()} disabled={!!busy} style={primaryButtonStyle}>
-                    {book.gapDate ? "もう一度見てもらう" : "ズレを見てもらう"}
-                  </button>
-                )}
-              </section>
-
-              {book.gapComment && (
-                <section style={{ ...cardStyle, borderColor: ACCENT + "55" }}>
-                  <span style={{ display: "block", fontSize: "0.74rem", color: TEXT_MUTED, marginBottom: 6 }}>AIのひとこと{book.gapDate ? `（${book.gapDate.replaceAll("-", "/")}）` : ""}</span>
-                  <span style={{ display: "block", fontSize: "0.95rem", lineHeight: 1.8, ...wrap }}>{book.gapComment}</span>
-                </section>
-              )}
-
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {pairs.map((t) => (
-                  <section key={t.id} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 14px" }}>
-                    <span style={{ display: "block", fontSize: "0.74rem", color: TEXT_MUTED, marginBottom: 6 }}>
-                      {t.icon} {t.label}
-                    </span>
-                    <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 10px", fontSize: "0.88rem", lineHeight: 1.6 }}>
-                      <span style={{ color: TEXT_MUTED, fontSize: "0.72rem", paddingTop: 2 }}>自分</span>
-                      <span style={{ color: TEXT_MAIN, ...wrap }}>{t.mine}</span>
-                      <span style={{ color: TEXT_MUTED, fontSize: "0.72rem", paddingTop: 2 }}>AI</span>
-                      <span style={{ color: TEXT_SUB, ...wrap }}>{t.ai}</span>
-                    </div>
-                    {t.gap && <p style={{ margin: "8px 0 0", fontSize: "0.85rem", color: ACCENT, lineHeight: 1.7, ...wrap }}>→ {t.gap}</p>}
-                  </section>
-                ))}
-              </div>
+              {box === "likes" && collectionView}
+              {box === "thinking" && valuesView}
+              {questionCards(box)}
             </>
           )}
         </div>
@@ -424,34 +384,60 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         }}
       />
 
-      {editing && (
-        <ThemeEditor
-          theme={editing === "summary" ? null : editing}
-          summary={editing === "summary" ? { mine: book.mineSummary, ai: book.aiSummary } : undefined}
-          related={relatedOf(editing === "summary" ? null : editing.id)}
-          isCustom={editing !== "summary" && !isDefault(editing.id)}
-          onClose={() => setEditing(null)}
-          onDelete={
-            editing !== "summary" && !isDefault(editing.id) && book.themes.some((t) => t.id === editing.id)
-              ? () => {
-                  void save({ ...book, themes: book.themes.filter((t) => t.id !== editing.id) });
-                  setEditing(null);
-                }
-              : undefined
-          }
-          onSave={(v) => {
-            if (editing === "summary") void save({ ...book, mineSummary: v.mine });
-            else if (!book.themes.some((t) => t.id === editing.id)) {
-              if (v.label) void save({ ...book, themes: [...book.themes, { ...editing, label: v.label, icon: v.icon ?? "・", mine: v.mine }] });
-            } else
-              void save({
-                ...book,
-                themes: book.themes.map((t) =>
-                  t.id === editing.id ? { ...t, mine: v.mine, label: v.label ?? t.label, icon: v.icon ?? t.icon, gap: v.mine === t.mine ? t.gap : undefined } : t,
-                ),
-              });
-            setEditing(null);
+      {askingQ && (
+        <QuestionSheet
+          question={askingQ}
+          answer={qa.answers[askingQ.id]}
+          position={`${BOXES.find((b) => b.id === askingQ.box)?.label}　${boxQs.findIndex((q) => q.id === askingQ.id) + 1}/${boxQs.length}`}
+          hasNext={Boolean(askingNext)}
+          onSave={(mine, goNext) => {
+            const prev = qa.answers[askingQ.id] ?? {};
+            const answers = { ...qa.answers };
+            if (mine || prev.ai) answers[askingQ.id] = { ...prev, mine };
+            else delete answers[askingQ.id];
+            save({ ...qa, answers });
+            setAsking(goNext && askingNext ? { id: askingNext, chain: true } : null);
           }}
+          onSkip={() => {
+            setSkipped((s) => [...s, askingQ.id]);
+            setAsking(askingNext ? { id: askingNext, chain: true } : null);
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {collecting && (
+        <CollectionSheet
+          cat={collecting.cat}
+          item={collecting.item}
+          onAdd={(title, note) => save({ ...qa, collection: [...qa.collection, { id: newId(), cat: collecting.cat, title, note, createdAt: Date.now() }] })}
+          onSave={(it) => {
+            save({ ...qa, collection: qa.collection.map((x) => (x.id === it.id ? it : x)) });
+            setCollecting(null);
+          }}
+          onDelete={(id) => {
+            save({ ...qa, collection: qa.collection.filter((x) => x.id !== id) });
+            setCollecting(null);
+          }}
+          onClose={() => setCollecting(null)}
+        />
+      )}
+      {editSummary && (
+        <SummarySheet
+          value={qa.summary}
+          onSave={(v) => {
+            save({ ...qa, summary: v, summaryMine: Boolean(v), summaryDate: v ? today : undefined });
+            setEditSummary(false);
+          }}
+          onClose={() => setEditSummary(false)}
+        />
+      )}
+      {oldRecords && (
+        <OldRecordsSheet
+          onPick={(tab) => {
+            setOldRecords(false);
+            onOpen("jibun", tab);
+          }}
+          onClose={() => setOldRecords(false)}
         />
       )}
     </div>

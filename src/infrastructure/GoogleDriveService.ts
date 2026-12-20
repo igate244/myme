@@ -22,6 +22,8 @@ const READ_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const FOLDER_NAME = "MYME_Backup";
 /** 日記の写真の置き場所（2026-12-20〜）。MYMEが作ったフォルダだけ触れる許可なので、MYMEが自分で作る */
 export const PHOTO_FOLDER_NAME = "MYME 日記写真";
+/** 一度つないだ印（自動でつなぎ直すかどうか） */
+const LINKED_KEY = "myme.driveLinked";
 const PHOTO_CACHE = "myme-photo-thumbs";
 const TOKEN_STORAGE_KEY = "myme.driveToken";
 const DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files";
@@ -71,7 +73,8 @@ interface StoredToken {
 
 const readStoredToken = (): StoredToken | null => {
   try {
-    const raw = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    // アプリを閉じても1時間以内なら使えるよう localStorage に（前は sessionStorage で、閉じるたびに切れていた：2026-12-20）
+    const raw = localStorage.getItem(TOKEN_STORAGE_KEY) ?? sessionStorage.getItem(TOKEN_STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return null;
@@ -86,8 +89,9 @@ const readStoredToken = (): StoredToken | null => {
 
 const writeStoredToken = (token: StoredToken | null): void => {
   try {
-    if (token) sessionStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(token));
-    else sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(token));
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {
     // 保存できなくても動作自体は続けられるので無視する
   }
@@ -131,7 +135,33 @@ export class GoogleDriveService {
   private setToken(token: StoredToken | null): void {
     this.token = token;
     writeStoredToken(token);
+    if (token) {
+      try {
+        localStorage.setItem(LINKED_KEY, "1");
+      } catch {
+        /* 控えられなくても動く */
+      }
+    }
     this.emit();
+  }
+
+  /** 一度でもドライブにつないだことがあるか（自分で解除したら false） */
+  get wasLinked(): boolean {
+    try {
+      return localStorage.getItem(LINKED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  /** トークンが切れるまでの残り（ミリ秒）。つながっていなければ 0 */
+  get expiresInMs(): number {
+    return this.token ? Math.max(0, this.token.expiresAt - Date.now()) : 0;
+  }
+
+  /** 画面を出さずに取り直す（取れなければ false）。自動でつなぎ直すときに使う */
+  trySilent(): Promise<boolean> {
+    return this.signInSilently();
   }
 
   /** GIS のスクリプト読み込みを待ってトークンクライアントを用意する（何度呼んでも 1 回だけ実行される） */
@@ -239,6 +269,11 @@ export class GoogleDriveService {
     this.folderId = null;
     this.photoFolderId = null;
     this.setToken(null);
+    try {
+      localStorage.removeItem(LINKED_KEY);
+    } catch {
+      /* 控えられなくても動く */
+    }
   }
 
   /* --------------------------------------------------------------- API 呼び出し */

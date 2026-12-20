@@ -5,6 +5,7 @@
 
 import type { DiaryStyle } from "./aiDiary";
 import type { SelfBook } from "./selfBook";
+import type { SelfQA } from "./selfQA";
 import type {
   UserProfile, UserProfileInput,
   LifeLog, LifeLogInput,
@@ -132,6 +133,9 @@ export interface LifeStore {
   /** じぶん＝自分の説明書（テーマ別の一言・AIが見た自分・ズレ） */
   getSelfBook(): Promise<SelfBook>;
   saveSelfBook(book: SelfBook): Promise<void>;
+  /** じぶん＝質問に答える説明書（12-20 夜〜）。selfBook はそのまま残す */
+  getSelfQA(): Promise<SelfQA>;
+  saveSelfQA(qa: SelfQA): Promise<void>;
   savePhotoThumb(id: string, dataUrl: string): Promise<void>;
   saveTodos(todos: TodoItem[]): Promise<void>;
 

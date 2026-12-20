@@ -28,6 +28,7 @@ import BodySection from "./components/BodySection";
 import FavoritesSection from "./components/FavoritesSection";
 import AuthScreen from "./components/AuthScreen";
 import { AutoBackupManager } from "./components/AutoBackupManager";
+import { DriveAutoReconnect } from "./components/DriveAutoReconnect";
 import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, DANGER_COLOR, NAV_HEIGHT } from "./components/uiStyles";
 
 // 記録の保存先（この端末 / クラウド）は端末ごとに覚えている。切り替えたらアプリを開き直す
@@ -275,6 +276,7 @@ const AppContent: React.FC = () => {
     <>
       {/* 画面には出ないが裏で定期バックアップを動かす */}
       <AutoBackupManager />
+      <DriveAutoReconnect />
       {body}
       {nav && (
         <>

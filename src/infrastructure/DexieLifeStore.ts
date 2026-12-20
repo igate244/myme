@@ -4,6 +4,7 @@
 // 読み込み時は必ず normalizeXxx() を通して、古い形式で保存されたデータも
 // 現在の形に揃えてから画面へ渡す。保存するのは現在の形の項目だけ。
 
+import { normalizeSelfQA, type SelfQA } from "../domain/selfQA";
 import { normalizeSelfBook, type SelfBook } from "../domain/selfBook";
 import { attachPhotos, mergeImport } from "../domain/diary";
 import { normalizeStyle, type DiaryStyle } from "../domain/aiDiary";
@@ -474,6 +475,14 @@ export class DexieLifeStore implements LifeStore {
 
   async saveGeminiWords(words: string[]): Promise<void> {
     await db.appSettings.put({ id: "geminiWords", value: words });
+  }
+
+  async getSelfQA(): Promise<SelfQA> {
+    return normalizeSelfQA((await db.appSettings.get("selfQA"))?.value);
+  }
+
+  async saveSelfQA(qa: SelfQA): Promise<void> {
+    await db.appSettings.put({ id: "selfQA", value: qa });
   }
 
   async getSelfBook(): Promise<SelfBook> {
