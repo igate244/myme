@@ -17,7 +17,7 @@ import { normalizeStyle, type DiaryStyle } from "../domain/aiDiary";
 import { newId as uuidv4 } from "../utils/id";
 import { db } from "./db";
 import { parseBackup } from "../domain/backup";
-import type { LifeStore } from "../domain/LifeStore";
+import type { DriveLink, LifeStore } from "../domain/LifeStore";
 import type {
   UserProfile, UserProfileInput,
   LifeLog, LifeLogInput,
@@ -536,6 +536,15 @@ export class DexieLifeStore implements LifeStore {
 
   async deleteSelfAskRecord(id: string): Promise<void> {
     await db.appSettings.put({ id: "selfAsk", value: (await this.getSelfAskLog()).filter((x) => x.id !== id) });
+  }
+
+  async getDriveLink(kind: "reading" | "zukan"): Promise<DriveLink | null> {
+    const v = (await db.appSettings.get(`driveLink_${kind}`))?.value as Record<string, unknown> | null | undefined;
+    return v && typeof v.id === "string" && typeof v.name === "string" ? (v as unknown as DriveLink) : null;
+  }
+
+  async saveDriveLink(kind: "reading" | "zukan", link: DriveLink | null): Promise<void> {
+    await db.appSettings.put({ id: `driveLink_${kind}`, value: link });
   }
 
   async getPeople(): Promise<PeopleBook> {

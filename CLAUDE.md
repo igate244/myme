@@ -138,3 +138,8 @@ npm run dev   # http://localhost:5173/?demo
 - 日記の名前：`findPeople`（名前・呼び名・2文字以上の下の名前・1文字の下の名前は「〜ちゃん/くん/さん」だけ・自分で足した別の呼び方 aliases）。同じ呼び方の人が何人かいれば `people/PersonHost.tsx` の「どっちの〇〇？」→ `picks["日記id|呼び方"]` に覚える。
 - `people/PersonHost.tsx`（App に1つ）：人のページ・一覧・どっち。`openPerson()` で開く。人のページから日記へは `setHibiDate`（日記の画面が開いていれば `onHibiJump` でその日へ）。
 - 単語帳（useGeminiWords.all）に `peopleWords`、自分に聞く・日記に聞くの資料に `peopleContext`。検索に区分のしぼり込み、日記の画面にその日が誕生日の人。
+
+## 読書記録・人間図鑑のワンクリック取り込み（2026-12-21、v2.35）
+- 権限は drive.file のまま。`infrastructure/drivePicker.ts`（Google Picker、appId＝OAuth クライアントのプロジェクト番号、developer key なし）で本人が一度ファイルを選ぶと、そのファイルが MYME から読めるようになる。id を settings/driveLink_reading・driveLink_zukan に保存（`DriveLink`）。
+- どちらのアプリも同じファイルを上書き（id 不変：reading-log_latest.json、ningen-zukan-data.json）なので、覚えた id を読めばいつも最新。`linked/linkedImport.ts` の `importLinked`：modifiedTime が前回と同じなら読まない。
+- `LinkedAutoImport`（App）：開いたとき・戻ったとき（30分あける）、画面を出さずにトークンが取れれば自動で取り込む。設定の `DriveLinkRow` に「最新を取り込む」「選び直す」。Picker が開けないときは端末のファイルから選ぶ（前のまま）。

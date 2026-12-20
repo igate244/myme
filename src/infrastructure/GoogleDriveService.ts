@@ -305,6 +305,30 @@ export class GoogleDriveService {
     return response;
   }
 
+  /** 今のトークン（無ければ画面を出さずに取り直し、だめなら連携の画面を出す）。ファイル選び（Picker）に使う */
+  async accessToken(interactive = true): Promise<string> {
+    if (!this.isSignedIn) {
+      const ok = await this.signInSilently();
+      if (!ok) {
+        if (!interactive) throw new DriveAuthError();
+        await this.signIn();
+      }
+    }
+    if (!this.token) throw new DriveAuthError();
+    return this.token.accessToken;
+  }
+
+  /** ファイル選び（Picker）で選んだほかのアプリのファイルの、名前と更新日時（2026-12-21） */
+  async fileMeta(fileId: string): Promise<{ id: string; name: string; modifiedTime: string; trashed?: boolean }> {
+    const res = await this.authorizedFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,modifiedTime,trashed`);
+    return (await res.json()) as { id: string; name: string; modifiedTime: string; trashed?: boolean };
+  }
+
+  async downloadText(fileId: string): Promise<string> {
+    const res = await this.authorizedFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`);
+    return res.text();
+  }
+
   private async getFolderId(): Promise<string> {
     if (this.folderId) return this.folderId;
 

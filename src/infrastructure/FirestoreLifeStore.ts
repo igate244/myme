@@ -20,7 +20,7 @@ import { normalizeStyle, type DiaryStyle } from "../domain/aiDiary";
 import { newId as uuidv4 } from "../utils/id";
 import { loadAuth, loadFirestore } from "./firebaseClient";
 import { parseBackup, type ParsedBackup } from "../domain/backup";
-import type { LifeStore } from "../domain/LifeStore";
+import type { DriveLink, LifeStore } from "../domain/LifeStore";
 import type {
   UserProfile, UserProfileInput,
   LifeLog, LifeLogInput,
@@ -656,6 +656,15 @@ export class FirestoreLifeStore implements LifeStore {
   async deleteSelfAskRecord(id: string): Promise<void> {
     const { db, mod, uid } = await this.ctx();
     await settle(mod.deleteDoc(mod.doc(db, "users", uid, "selfAsk", id)));
+  }
+
+  async getDriveLink(kind: "reading" | "zukan"): Promise<DriveLink | null> {
+    const v = await this.getSetting(`driveLink_${kind}`) as Record<string, unknown> | null | undefined;
+    return v && typeof v.id === "string" && typeof v.name === "string" ? (v as unknown as DriveLink) : null;
+  }
+
+  async saveDriveLink(kind: "reading" | "zukan", link: DriveLink | null): Promise<void> {
+    await this.putSetting(`driveLink_${kind}`, link ? JSON.parse(JSON.stringify(link)) : null);
   }
 
   async getPeople(): Promise<PeopleBook> {

@@ -12,6 +12,15 @@ import type { MonthPlan } from "./monthPlan";
 import type { ReadBook } from "./readingLog";
 import type { SelfAskRecord } from "./selfAsk";
 import type { PeopleBook } from "./people";
+
+export interface DriveLink {
+  id: string;
+  name: string;
+  /** 最後に取り込んだときのファイルの更新日時（ISO） */
+  importedModified?: string;
+  /** 最後に取り込んだ日時（ISO） */
+  importedAt?: string;
+}
 import type {
   UserProfile, UserProfileInput,
   LifeLog, LifeLogInput,
@@ -160,6 +169,9 @@ export interface LifeStore {
   deleteSelfAskRecord(id: string): Promise<void>;
   /** 人と関係性（人間図鑑から取り込み、以後は MYME で持つ） */
   getPeople(): Promise<PeopleBook>;
+  /** ドライブで選んだ、ほかのアプリのファイル（読書記録・人間図鑑）。一度選ぶと「最新を取り込む」と自動取り込みに使う */
+  getDriveLink(kind: "reading" | "zukan"): Promise<DriveLink | null>;
+  saveDriveLink(kind: "reading" | "zukan", link: DriveLink | null): Promise<void>;
   savePeople(book: PeopleBook): Promise<void>;
   getMonthPlan(): Promise<MonthPlan | null>;
   saveMonthPlan(plan: MonthPlan): Promise<void>;

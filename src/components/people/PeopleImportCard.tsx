@@ -5,7 +5,8 @@
 import React, { useRef, useState } from "react";
 import { mergePeople, parseZukanBackup, PeopleImportError } from "../../domain/people";
 import { todayString } from "../strategy/common";
-import { cardStyle, primaryButtonStyle, secondaryButtonStyle, errorTextStyle, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT } from "../uiStyles";
+import DriveLinkRow from "../linked/DriveLinkRow";
+import { cardStyle, secondaryButtonStyle, errorTextStyle, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT } from "../uiStyles";
 import { openPerson, usePeople } from "./usePeople";
 
 const PeopleImportCard: React.FC = () => {
@@ -39,7 +40,7 @@ const PeopleImportCard: React.FC = () => {
     <div style={{ ...cardStyle, margin: "16px 0 0", padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
       <span style={{ fontSize: "0.95rem", fontWeight: 700, color: TEXT_MAIN }}>人間図鑑から取り込む</span>
       <span style={{ fontSize: "0.78rem", color: TEXT_SUB, lineHeight: 1.7 }}>
-        ドライブの「人間図鑑」フォルダの ningen-zukan-data.json（か、図鑑の「書き出し」のファイル）を選ぶ。日記の名前を押すとその人のページが開き、声で日記・日記に聞く・自分についてAIに聞くでも誰の話かが伝わる。
+        ドライブの「人間図鑑」フォルダの ningen-zukan-data.json を最初に1回だけ選べば、あとは更新があれば自動で取り込む（同じ名前の人はまとめ、MYMEで直したところは残す）。日記の名前を押すとその人のページが開き、声で日記・日記に聞く・自分についてAIに聞くでも誰の話かが伝わる。
       </span>
       {book.people.length > 0 && (
         <span style={{ fontSize: "0.78rem", color: ACCENT }}>
@@ -48,8 +49,9 @@ const PeopleImportCard: React.FC = () => {
       )}
       {msg && <span style={{ fontSize: "0.82rem", color: ACCENT }}>{msg}</span>}
       {error && <p style={errorTextStyle}>{error}</p>}
-      <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} style={primaryButtonStyle}>
-        {busy ? "取り込み中…" : book.people.length > 0 ? "もう一度取り込む（同じ名前はまとめる）" : "ファイルを選んで取り込む"}
+      <DriveLinkRow kind="zukan" />
+      <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} style={{ ...secondaryButtonStyle, fontSize: "0.8rem" }}>
+        {busy ? "取り込み中…" : "端末のファイルから選ぶ"}
       </button>
       {book.people.length > 0 && (
         <button type="button" onClick={() => openPerson({ kind: "list" })} style={secondaryButtonStyle}>

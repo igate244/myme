@@ -36,6 +36,12 @@ export const usePeople = (): { book: PeopleBook; loaded: boolean; save: (next: P
   return { book: cached ?? { people: [], relations: [] }, loaded: cached !== null, save };
 };
 
+/** ほかの所（自動取り込みなど）で保存したあと、開いている画面にも知らせる */
+export const setPeopleCache = (book: PeopleBook): void => {
+  cached = book;
+  listeners.forEach((fn) => fn());
+};
+
 /* ---- どの画面からでも人のページ・人の一覧を開く（App の PersonHost が受け取る） ---- */
 export type PersonOpen = { kind: "person"; id: string } | { kind: "choose"; ids: string[]; name: string; entryId: string } | { kind: "list" };
 const openers = new Set<(o: PersonOpen) => void>();
