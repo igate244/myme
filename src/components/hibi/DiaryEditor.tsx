@@ -153,8 +153,6 @@ const DiaryEditor: React.FC<{
 
   /** 動画：ドライブに置いて、最初の1コマを一覧用の小さい絵としてクラウドに置く */
   const addVideo = async (file: File): Promise<void> => {
-    const mb = Math.round(file.size / 1_000_000);
-    if (mb >= 100 && !window.confirm(`${mb}MBの大きい動画だよ。ドライブの容量を使うけど置く？`)) return;
     setUploading((n) => n + 1);
     try {
       const poster = await videoPoster(file).catch((e: unknown) => {
