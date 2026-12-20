@@ -9,6 +9,7 @@ import { enqueue, resolveRefs } from "./uploadQueue";
 import { newId } from "../../utils/id";
 import DiaryPhoto from "./DiaryPhoto";
 import VoiceButton from "../ai/VoiceButton";
+import { useKeyboardViewport } from "../../hooks/useKeyboardViewport";
 import {
   inputStyle,
   primaryButtonStyle,
@@ -116,6 +117,7 @@ const DiaryEditor: React.FC<{
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<"tag" | "place" | null>(null);
+  const keyboardBox = useKeyboardViewport(); // キーボードの上に下の道具が乗るように
   const [menu, setMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -212,7 +214,7 @@ const DiaryEditor: React.FC<{
   );
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: BG_COLOR, display: "flex", flexDirection: "column" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: BG_COLOR, display: "flex", flexDirection: "column", ...keyboardBox }}>
       {/* 上：閉じる・日付・保存（消すは … の中） */}
       <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "calc(8px + env(safe-area-inset-top)) 8px 8px", borderBottom: `1px solid ${LINE}` }}>
         <button type="button" onClick={onClose} aria-label="やめる" style={{ background: "transparent", border: "none", color: TEXT_SUB, fontSize: "1.25rem", padding: "6px 10px" }}>
