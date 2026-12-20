@@ -330,3 +330,44 @@ export const askSelf = async (ask: Ask, inp: SelfAskInput, mode: "normal" | "dee
   );
   return { ...parseAnswer(res, known), mode, diaryCount: hasIndex ? Object.keys(inp.idx).length : detail.length };
 };
+
+/** 「自分についてAIに聞く」の質問と答え（全部残す。Firestore の users/{uid}/selfAsk に1問1件） */
+export interface SelfAskRecord extends SelfAnswer {
+  id: string;
+  q: string;
+  /** 聞いた日（YYYY-MM-DD） */
+  at: string;
+  /** 聞いた時刻（並べ替え用） */
+  createdAt: string;
+  /** Gemini が返したトークン数から計算した実際の費用 */
+  usage?: { input: number; output: number; yen: number };
+  /** 押す前に出していた目安（円） */
+  estimate?: number;
+}
+
+const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+
+export const normalizeSelfAskRecord = (raw: unknown): SelfAskRecord | null => {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.q !== "string" || typeof r.answer !== "string" || !r.q.trim()) return null;
+  const at = typeof r.at === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.at) ? r.at : "";
+  const id = typeof r.id === "string" && r.id ? r.id : `${at}-${r.q.slice(0, 12)}`;
+  const u = r.usage as Record<string, unknown> | undefined;
+  const usage = u && num(u.input) !== undefined && num(u.output) !== undefined && num(u.yen) !== undefined ? { input: num(u.input)!, output: num(u.output)!, yen: num(u.yen)! } : undefined;
+  return {
+    id,
+    q: r.q,
+    at,
+    createdAt: typeof r.createdAt === "string" ? r.createdAt : `${at}T00:00:00`,
+    answer: r.answer,
+    dates: Array.isArray(r.dates) ? r.dates.filter((d): d is string => typeof d === "string") : [],
+    mode: r.mode === "deep" ? "deep" : "normal",
+    diaryCount: num(r.diaryCount) ?? 0,
+    ...(usage ? { usage } : {}),
+    ...(num(r.estimate) !== undefined ? { estimate: num(r.estimate) } : {}),
+  };
+};
+
+/** 古い順に並べる（チャットは下が新しい） */
+export const sortSelfAsk = (list: SelfAskRecord[]): SelfAskRecord[] => [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt));

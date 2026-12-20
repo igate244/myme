@@ -9,6 +9,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.25",
+    date: "2026-12-20",
+    title: "自分に聞くをチャット風に",
+    changes: [
+      "自分についてAIに聞く：質問は右、AIの答えは✦アイコン付きの左の吹き出しに。入力欄は下",
+      "答えの下に、Geminiが返した実際のトークン数から計算した「今回 約〇円」と、押す前の目安を出す",
+      "過去の質問を全部残す（Firestoreに保存）。日付と質問で畳んで並べ、押すと答えが開く。消すこともできる",
+    ],
+  },
+  {
     version: "2.24",
     date: "2026-12-20",
     title: "自分に聞くの直し",

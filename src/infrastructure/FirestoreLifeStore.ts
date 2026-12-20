@@ -8,6 +8,7 @@
 // 書き込みは端末の控えにすぐ入るので、電波が無いときは届くのを待たずに先へ進む（つながったら送られる）。
 
 import { normalizeReadBook, type ReadBook } from "../domain/readingLog";
+import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../domain/selfAsk";
 import { normalizeMonthPlan, type MonthPlan } from "../domain/monthPlan";
 import { normalizeInputs, type DailyInputs } from "../domain/dailyInput";
 import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
@@ -638,6 +639,22 @@ export class FirestoreLifeStore implements LifeStore {
       await batch.commit();
     }
     await this.putSetting("readingLogMeta", { importedAt, count: books.length });
+  }
+
+  async getSelfAskLog(): Promise<SelfAskRecord[]> {
+    const { db, mod, uid } = await this.ctx();
+    const snap = await mod.getDocs(mod.collection(db, "users", uid, "selfAsk"));
+    return sortSelfAsk(snap.docs.map((d: any) => normalizeSelfAskRecord({ ...d.data(), id: d.id })).filter((r: SelfAskRecord | null): r is SelfAskRecord => r !== null));
+  }
+
+  async saveSelfAskRecord(r: SelfAskRecord): Promise<void> {
+    const { db, mod, uid } = await this.ctx();
+    await settle(mod.setDoc(mod.doc(db, "users", uid, "selfAsk", r.id), JSON.parse(JSON.stringify(r))));
+  }
+
+  async deleteSelfAskRecord(id: string): Promise<void> {
+    const { db, mod, uid } = await this.ctx();
+    await settle(mod.deleteDoc(mod.doc(db, "users", uid, "selfAsk", id)));
   }
 
   async getMonthPlan(): Promise<MonthPlan | null> {

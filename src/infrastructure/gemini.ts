@@ -23,6 +23,43 @@ export type GeminiOpts = {
 
 export class GeminiError extends Error {}
 
+/* ------------------------------------------------- 実際に使った量と費用（2026-12-20 夜） */
+// Gemini が返すトークン数（usageMetadata）から費用を出す。料金は公式の料金ページ（有料枠、20万トークン以下）より、1ドル155円で計算
+export interface Usage {
+  input: number;
+  output: number;
+  yen: number;
+}
+const PRICE: Array<{ match: RegExp; input: number; output: number }> = [
+  { match: /2\.5-flash-lite/, input: 0.1, output: 0.4 },
+  { match: /flash-lite/, input: 0.25, output: 1.5 },
+  { match: /2\.5-pro/, input: 1.25, output: 10 },
+  { match: /pro/, input: 2, output: 12 },
+  { match: /2\.5-flash/, input: 0.3, output: 2.5 },
+  { match: /flash/, input: 1.5, output: 9 },
+];
+const YEN = 155;
+const collectors: Usage[] = [];
+const addUsage = (model: string, input: number, output: number): void => {
+  const p = PRICE.find((x) => x.match.test(model)) ?? PRICE[PRICE.length - 1];
+  const yen = ((input * p.input + output * p.output) / 1_000_000) * YEN;
+  for (const c of collectors) {
+    c.input += input;
+    c.output += output;
+    c.yen += yen;
+  }
+};
+/** fn の間に呼んだ Gemini の、実際のトークン数と費用を数える */
+export const trackUsage = async <T,>(fn: () => Promise<T>): Promise<{ result: T; usage: Usage }> => {
+  const usage: Usage = { input: 0, output: 0, yen: 0 };
+  collectors.push(usage);
+  try {
+    return { result: await fn(), usage };
+  } finally {
+    collectors.splice(collectors.indexOf(usage), 1);
+  }
+};
+
 export type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
 
 export const blobToBase64 = (blob: Blob): Promise<string> =>
@@ -83,8 +120,15 @@ const callModel = async (model: string, key: string, parts: GeminiPart[], opts: 
     if (res.status === 429) throw new GeminiError("Geminiの使える量を超えた。少し待つか、AI Studioで支払いの設定を確かめてね");
     throw new GeminiError(`Geminiがうまく答えなかった（${res.status}）`);
   }
-  const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-  const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+  const data = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+    modelVersion?: string;
+    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+  };
+  const u = data.usageMetadata;
+  // 「latest」の名前だと中身が分からないので、返ってきた実際のモデル名で値段を引く
+  if (u) addUsage(data.modelVersion || model, u.promptTokenCount ?? 0, (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0));
+  const text = (data.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("").trim();
   if (!text) throw new GeminiError("Geminiの答えが空だった。もう一度試してね");
   return text;
 };

@@ -5,6 +5,7 @@
 // 現在の形に揃えてから画面へ渡す。保存するのは現在の形の項目だけ。
 
 import { normalizeReadBook, type ReadBook } from "../domain/readingLog";
+import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../domain/selfAsk";
 import { normalizeMonthPlan, type MonthPlan } from "../domain/monthPlan";
 import { normalizeInputs, type DailyInputs } from "../domain/dailyInput";
 import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
@@ -520,6 +521,20 @@ export class DexieLifeStore implements LifeStore {
 
   async saveReadingLog(books: ReadBook[], importedAt: string): Promise<void> {
     await db.appSettings.put({ id: "readingLog", value: { books, importedAt } });
+  }
+
+  async getSelfAskLog(): Promise<SelfAskRecord[]> {
+    const v = (await db.appSettings.get("selfAsk"))?.value;
+    return sortSelfAsk((Array.isArray(v) ? v : []).map(normalizeSelfAskRecord).filter((r): r is SelfAskRecord => r !== null));
+  }
+
+  async saveSelfAskRecord(r: SelfAskRecord): Promise<void> {
+    const list = (await this.getSelfAskLog()).filter((x) => x.id !== r.id);
+    await db.appSettings.put({ id: "selfAsk", value: [...list, r] });
+  }
+
+  async deleteSelfAskRecord(id: string): Promise<void> {
+    await db.appSettings.put({ id: "selfAsk", value: (await this.getSelfAskLog()).filter((x) => x.id !== id) });
   }
 
   async getMonthPlan(): Promise<MonthPlan | null> {

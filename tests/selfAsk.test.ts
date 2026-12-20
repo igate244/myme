@@ -71,3 +71,17 @@ test("ふつう：資料と日記を渡して答える。熟考：上位モデ�
   const est = estimateSelfAsk(30000, es, {}, "deep");
   assert.ok(est.yen > estimateSelfAsk(30000, es, {}, "normal").yen);
 });
+
+test("normalizeSelfAskRecord: 過去の質問を読み直せる", async () => {
+  const { normalizeSelfAskRecord, sortSelfAsk } = await import("../src/domain/selfAsk");
+  const r = normalizeSelfAskRecord({ id: "q1", q: "好きな本は？", at: "2026-12-20", createdAt: "2026-12-20T10:00:00Z", answer: "本です", dates: ["2026-12-01", 3], mode: "deep", diaryCount: 4, usage: { input: 1000, output: 200, yen: 0.4 }, estimate: 20 });
+  assert.ok(r);
+  assert.deepEqual(r.dates, ["2026-12-01"]);
+  assert.equal(r.mode, "deep");
+  assert.equal(r.usage?.yen, 0.4);
+  assert.equal(r.estimate, 20);
+  assert.equal(normalizeSelfAskRecord({ q: "", answer: "x" }), null);
+  const old = normalizeSelfAskRecord({ q: "古い", at: "2026-12-19", answer: "a" });
+  assert.ok(old && !old.usage && old.createdAt.startsWith("2026-12-19"));
+  assert.deepEqual(sortSelfAsk([r, old]).map((x) => x.q), ["古い", "好きな本は？"]);
+});

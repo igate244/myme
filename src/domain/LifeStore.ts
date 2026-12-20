@@ -10,6 +10,7 @@ import type { DailyInputs } from "./dailyInput";
 import type { DiaryIndex } from "./diaryIndex";
 import type { MonthPlan } from "./monthPlan";
 import type { ReadBook } from "./readingLog";
+import type { SelfAskRecord } from "./selfAsk";
 import type {
   UserProfile, UserProfileInput,
   LifeLog, LifeLogInput,
@@ -152,6 +153,10 @@ export interface LifeStore {
   /** 読書記録アプリから取り込んだ本・漫画（取り込み直すと入れかわる） */
   getReadingLog(): Promise<{ books: ReadBook[]; importedAt?: string }>;
   saveReadingLog(books: ReadBook[], importedAt: string): Promise<void>;
+  /** 「自分についてAIに聞く」の質問と答え（全部。古い順） */
+  getSelfAskLog(): Promise<SelfAskRecord[]>;
+  saveSelfAskRecord(r: SelfAskRecord): Promise<void>;
+  deleteSelfAskRecord(id: string): Promise<void>;
   getMonthPlan(): Promise<MonthPlan | null>;
   saveMonthPlan(plan: MonthPlan): Promise<void>;
   savePhotoThumb(id: string, dataUrl: string): Promise<void>;
