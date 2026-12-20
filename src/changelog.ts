@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.31",
+    date: "2026-12-21",
+    title: "VISION・CORE",
+    changes: ["タブの「ビジョン」「コア」を英語の VISION・CORE に（ToDo・日記・年表・VISION・CORE）"],
+  },
+  {
     version: "2.30",
     date: "2026-12-21",
     title: "タブの名前を変更",

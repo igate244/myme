@@ -32,12 +32,12 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
   },
   {
     key: "korekara",
-    label: "ビジョン",
+    label: "VISION",
     icon: <path d="M5 21V4h11l-2 4 2 4H5" />,
   },
   {
     key: "jibun",
-    label: "コア",
+    label: "CORE",
     icon: (
       <>
         <circle cx="12" cy="8" r="4" />

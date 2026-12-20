@@ -255,7 +255,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
           {!query && !turningOnly && soon.length > 0 && (
             <section style={{ marginBottom: 18 }}>
               <div style={{ display: "flex", alignItems: "baseline", marginBottom: 8 }}>
-                <span style={{ ...cardLabelStyle, marginBottom: 0, flex: 1 }}>ビジョン</span>
+                <span style={{ ...cardLabelStyle, marginBottom: 0, flex: 1 }}>VISION</span>
                 <button type="button" onClick={() => onOpen("korekara")} style={{ background: "transparent", border: "none", color: ACCENT, fontSize: "0.8rem", padding: "4px 0" }}>
                   未来の年表 ›
                 </button>

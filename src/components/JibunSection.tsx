@@ -3,7 +3,7 @@
 // 本人の声：「今の構成はよく分からない。好きとかに飛ぶけど正規の飛び方が分からない。親切じゃない」
 //           「好きなアーティストとかを集めて、一覧で見れるところも欲しい」
 // 作り：入口は1画面。一番上に「ひと言でいうと」、その下に4つの箱（好きなもの・考え方・強みと弱み・取扱説明書）と答えた数。
-// 箱を押すとその箱の中（この画面の中で切りかえ、左上の「‹ コア」か戻るで入口へ）。
+// 箱を押すとその箱の中（この画面の中で切りかえ、左上の「‹ CORE」か戻るで入口へ）。
 //   * 好きなもの：コレクション（音楽・本漫画など種類ごとに名前を足すだけ、全部が一覧で見える）＋質問カード
 //   * 考え方：価値観カード（大事な順に5つ）＋質問カード
 //   * 強みと弱み・取扱説明書：質問カード
@@ -163,7 +163,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         {box ? (
           <>
             <button type="button" onClick={() => setBox(null)} style={{ ...backButtonStyle, alignSelf: "flex-start" }}>
-              ‹ コア
+              ‹ CORE
             </button>
             <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
               <h1 style={pageTitleStyle}>
@@ -173,7 +173,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           </>
         ) : (
           <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-            <h1 style={pageTitleStyle}>コア</h1>
+            <h1 style={pageTitleStyle}>CORE</h1>
             <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>質問に答えていく自分の説明書</span>
           </div>
         )}

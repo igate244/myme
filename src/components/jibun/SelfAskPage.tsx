@@ -1,5 +1,5 @@
 // src/components/jibun/SelfAskPage.tsx — 自分についてAIに聞く（じぶんタブから開く1ページ、2026-12-20 夜）
-// MYME の全部の記録（じぶん・読書記録・インプット・調子とからだ・年表・ビジョン・ToDo・日記）をもとに答える。
+// MYME の全部の記録（じぶん・読書記録・インプット・調子とからだ・年表・VISION・ToDo・日記）をもとに答える。
 // ふつう／熟考を選べて、押す前に費用の目安を出す。答えの下に実際の費用。
 // 質問と答えは全部 Firestore（users/{uid}/selfAsk）に残し、日付と質問で畳んで並べる（v2.25）。
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -343,7 +343,7 @@ const SelfAskPage: React.FC<{
               lineHeight: 1.75,
             }}
           >
-            コアの答え・好きなもの・読書記録・インプット・調子とからだ・年表・ビジョン・ToDo・日記を全部読んで答えるよ。何でも聞いてね。
+            COREの答え・好きなもの・読書記録・インプット・調子とからだ・年表・VISION・ToDo・日記を全部読んで答えるよ。何でも聞いてね。
           </div>
         </div>
         {history.length === 0 && !pendingQ && (

@@ -167,7 +167,7 @@ export const askWithIndex = async (
   const res = await ask(
     [
       {
-        text: `${opts.context ? `参考（本人の記録：コア（自分の説明書）・好きなもの・読書記録など）：\n${opts.context}\n\n` : ""}日記（${picked.length}件）：\n${picked.map((e) => `[${e.date}] ${e.text.replace(/\s+/g, " ").trim()}`).join("\n")}\n\n質問：${question}`,
+        text: `${opts.context ? `参考（本人の記録：CORE（自分の説明書）・好きなもの・読書記録など）：\n${opts.context}\n\n` : ""}日記（${picked.length}件）：\n${picked.map((e) => `[${e.date}] ${e.text.replace(/\s+/g, " ").trim()}`).join("\n")}\n\n質問：${question}`,
       },
     ],
     {

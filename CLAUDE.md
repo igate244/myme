@@ -123,4 +123,4 @@ npm run dev   # http://localhost:5173/?demo
 - 日付は toISOString で作らない（日本時間の朝9時前は前の日になる）。
 
 ## タブの名前（2026-12-21、v2.29〜2.30、本人の指定）
-- 下のタブは ToDo・日記・年表・ビジョン・コア。「日々」→日記、「これから」→ビジョン、「じぶん」→コア。中身とコードの名前（HibiSection・KorekaraSection・JibunSection、#/hibi・#/korekara・#/jibun）はそのまま。
+- 下のタブは ToDo・日記・年表・VISION・CORE（v2.31 で英語の大文字に）。「日々」→日記、「これから」→VISION、「じぶん」→CORE。中身とコードの名前（HibiSection・KorekaraSection・JibunSection、#/hibi・#/korekara・#/jibun）はそのまま。

@@ -93,7 +93,7 @@ export const planMonth = async (ask: Ask, ctx: PlanContext): Promise<MonthPlan> 
     `proposals：この月にやるといいこと3〜6個。kind は近いうちの用事なら "todo"、人生でやりたいことなら "bucket"。due は分かれば YYYY-MM-DD（${ctx.month} の中か近く）。why は1文。\n` +
     'JSONだけで返す：{"outlook":"","points":[""],"proposals":[{"kind":"todo","title":"","due":"","why":""}]}\n\n' +
     `■ 過去の${Number(ctx.month.slice(5, 7))}月の日記（${ctx.past.length}件）\n${ctx.past.join("\n") || "（なし）"}\n\n` +
-    `■ ビジョン（これからの節目・やりたいこと）\n${ctx.future.join("\n") || "（なし）"}\n\n` +
+    `■ VISION（これからの節目・やりたいこと）\n${ctx.future.join("\n") || "（なし）"}\n\n` +
     `■ ToDo\n${todos.join("\n") || "（なし）"}`;
   const res = parse<{ outlook?: unknown; points?: unknown; proposals?: unknown }>(await ask([{ text: prompt }], { json: true }));
   if (!res || typeof res.outlook !== "string") throw new Error("うまく考えられなかった。もう一度押してみて");
