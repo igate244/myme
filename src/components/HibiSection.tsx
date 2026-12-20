@@ -519,6 +519,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       <button
         type="button"
         aria-label="日記を書く"
+        className="hide-on-kb"
         onClick={() => setEditing({ entry: todays[0] && date === today ? todays[0] : null, date })}
         style={{
           position: "fixed",

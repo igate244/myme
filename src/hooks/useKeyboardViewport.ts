@@ -13,7 +13,11 @@ export const useKeyboardViewport = (): CSSProperties => {
     if (!vv) return;
     const update = (): void => {
       // キーボードが出ていない（見えている高さが画面とほぼ同じ）ときは、ふつうの inset: 0 のまま
-      const covered = window.innerHeight - vv.height > 80;
+      // 入力欄にいないときはキーボードは出ていない（測り間違いで縮んだまま残らないように）
+      const el = document.activeElement as HTMLElement | null;
+      const typing = !!el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.isContentEditable);
+      // index.html の interactive-widget=resizes-content が効く Android では innerHeight ごと縮むので、ここは iPhone などの保険
+      const covered = typing && window.innerHeight - vv.height > 80;
       const next = covered ? { top: Math.round(vv.offsetTop), height: Math.round(vv.height) } : null;
       boxRef.current = next !== null;
       // 同じ値なら描き直さない（測り直しを続けても重くしない）

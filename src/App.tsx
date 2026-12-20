@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { isProgrammaticBack } from "./hooks/useBackClose";
+import { useKeyboardClass } from "./hooks/useKeyboardClass";
 import { LifeStoreProvider, useLifeStore } from "./domain/LifeStoreContext";
 import { createAppStore } from "./infrastructure/storageMode";
 import { downloadJson } from "./utils/download";
@@ -118,6 +119,7 @@ const homePath = (): string => window.location.pathname + window.location.search
 const AppContent: React.FC = () => {
   const { user, loading } = useAuth();
   const [route, setRoute] = useState<Route>(routeFromHash);
+  useKeyboardClass();
   const routeRef = useRef(route);
   routeRef.current = route;
 

@@ -113,3 +113,8 @@ body {
   from { opacity: 0; transform: translateX(-28px); }
   to { opacity: 1; transform: none; }
 }
+
+/* キーボードが出ている間は、下のタブと＋ボタンを隠す（useKeyboardClass） */
+html.kb-open .hide-on-kb {
+  display: none !important;
+}

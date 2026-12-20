@@ -110,3 +110,8 @@ npm run dev   # http://localhost:5173/?demo
 
 ## 改訂履歴（2026-12-20〜）
 - `src/changelog.ts` に新しい順で書く（設定の「改訂履歴」と、設定の一番下の版番号に出る）。変更を公開したら1行足し、まとまった変更ごとに 2.x を1つ上げて package.json の version も合わせる。
+
+## キーボードと全画面の入力画面（2026-12-20 夜、v2.27）
+- `index.html` の viewport に `interactive-widget=resizes-content`。Android Chrome ではキーボードで画面（innerHeight）ごと縮むので、`position: fixed; inset: 0` の入力画面は何もしなくても追従し、閉じると戻る（以前は visualViewport で高さを付けていて、戻るでキーボードを閉じると縮んだまま残った）。
+- `useKeyboardViewport` は iPhone などの保険。入力欄にフォーカスがあるときだけ効き、300ms ごとに測り直す。
+- `useKeyboardClass`（App で呼ぶ）がキーボードの間 `<html class="kb-open">` を付け、`.hide-on-kb`（下のタブ・＋ボタン）を隠す。

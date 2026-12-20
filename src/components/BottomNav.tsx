@@ -49,6 +49,7 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
 
 const BottomNav: React.FC<{ active: NavKey; onSelect: (key: NavKey) => void }> = ({ active, onSelect }) => (
   <nav
+    className="hide-on-kb"
     style={{
       position: "fixed",
       left: 0,

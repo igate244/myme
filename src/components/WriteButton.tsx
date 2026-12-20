@@ -27,6 +27,7 @@ const WriteButton: React.FC<{ onPick: (c: WriteChoice) => void }> = ({ onPick })
       <button
         type="button"
         aria-label="書く"
+        className="hide-on-kb"
         onClick={() => setOpen(true)}
         style={{
           position: "fixed",
