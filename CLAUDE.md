@@ -128,3 +128,7 @@ npm run dev   # http://localhost:5173/?demo
 ## 単語帳の意味（2026-12-21、v2.32）
 - 単語帳（`ai/WordBook.tsx`）は「書き方（よみ）：意味」の文字で保存（`parseWord`/`formatWord`、読み・意味はなくてもいい。前の形もそのまま読める）。`wordsHint` は意味があるとき1行ずつ「・言葉（よみ）：意味」で渡し、意味は日記に書き足さないよう指示。
 - 「意味をAIで埋める」：`guessWordMeanings`（軽いモデル、40語ずつ、日記での出てくるところ3か所＋家族の続柄から15字以内）。空の欄だけ埋める。家族の自動の名前は意味つきで単語帳に保存される。
+
+## COREの見直し（2026-12-21、v2.33、本人の指定）
+- `jibun/ReviewPage.tsx`：今の答え（mine、無ければAI下書き）を全部入れて開く → 直したところだけ自分の答えに（`applyReview`、触らなかったAI下書きは下書きのまま）→ 日付つきで `SelfQA.history` に残す（`takeSnapshot`、同じ日は入れかえ）。理由（`reason`）は必須。いつでも見直せる（COREの入口のカード）。
+- ToDo：本人の誕生日（プロフィール）の前の日に毎年くり返す「COREの見直し」（`coreReviewTodo`、`link: "coreReview"`）を TodoSection が一度だけ足す（`SelfQA.reviewTodoAdded`。消したら足し直さない）。「開く ›」→ `setNewIntent("coreReview")` → CORE で見直しが開き、理由は「定期更新」入り。

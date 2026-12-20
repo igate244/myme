@@ -6,13 +6,17 @@
 //   * 行を押すと直せる・消せる
 //   * くり返し（毎週の曜日・毎月の日にち・毎年の日付）も選べる。済みにすると次の回が自動で足される（12-20 追加）
 //   * 重要（2段階：！重要／ふつう）。重要は同じ見出しの中で上に、色を強く（12-20 夜追加）
-import React, { useMemo, useRef, useState } from "react";
-import { addDays, completeTodo, dueLabel, endOfMonth, firstOnOrAfter, groupTodos, recentDone, repeatLabel, uncompleteTodo, weekend } from "../domain/todos";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
+import { useLifeStore } from "../domain/LifeStoreContext";
+import { dayBeforeBirthday } from "../domain/selfQA";
+import { addDays, completeTodo, coreReviewTodo, dueLabel, endOfMonth, firstOnOrAfter, groupTodos, recentDone, repeatLabel, uncompleteTodo, weekend } from "../domain/todos";
 import type { TodoItem, TodoRepeat } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
-import { takeNewIntent, type OpenFn } from "../navigation";
+import { setNewIntent, takeNewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
 import { useToday } from "../hooks/useToday";
+import { todayString } from "./strategy/common";
 import { useTodos } from "./todo/useTodos";
 import {
   outerStyle,
@@ -229,6 +233,28 @@ const Check: React.FC<{ done: boolean; onClick: () => void; label: string }> = (
 
 const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { todos, loaded, error, update } = useTodos();
+  const { user } = useAuth();
+  const store = useLifeStore();
+  // COREの年1見直し：本人の誕生日の前の日に毎年くり返すToDoを、一度だけ自動で足す（消したら足し直さない）
+  useEffect(() => {
+    if (!loaded || !user) return;
+    let alive = true;
+    void (async () => {
+      const qa = await store.getSelfQA();
+      if (qa.reviewTodoAdded || !alive) return;
+      const profile = await store.getUserProfile(user.uid).catch(() => null);
+      const md = profile?.birthDate ? dayBeforeBirthday(profile.birthDate) : null;
+      if (!md || !alive) return;
+      update((prev) => {
+        const item = coreReviewTodo(md, todayString(), prev, newId);
+        return item ? [...prev, item] : prev;
+      });
+      await store.saveSelfQA({ ...qa, reviewTodoAdded: true });
+    })().catch((e: unknown) => console.error(e));
+    return () => {
+      alive = false;
+    };
+  }, [loaded, user, store, update]);
   const today = useToday(); // 開いたまま日をまたいでも「今日」がずれない
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
@@ -307,6 +333,18 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             {t.repeat && <span style={{ color: TEXT_MUTED }}>↻{repeatLabel(t.repeat).replace(" ", "")}</span>}
             {t.due && <span style={{ color: overdue ? DANGER_COLOR : t.due === today ? ACCENT : TEXT_SUB }}>{dueLabel(t.due, today)}</span>}
           </span>
+        )}
+        {t.link === "coreReview" && !d && (
+          <button
+            type="button"
+            onClick={() => {
+              setNewIntent("coreReview");
+              onOpen("jibun");
+            }}
+            style={{ flexShrink: 0, background: "transparent", border: `1px solid ${ACCENT}66`, borderRadius: 999, color: ACCENT, fontSize: "0.72rem", padding: "3px 9px" }}
+          >
+            開く ›
+          </button>
         )}
       </div>
     );

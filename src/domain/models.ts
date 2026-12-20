@@ -817,6 +817,8 @@ export interface TodoItem {
   nextId?: string;
   /** 重要（2026-12-20 夜。2段階：重要／ふつう。重要は同じ見出しの中で上に、色を強く） */
   important?: boolean;
+  /** 押すと開ける画面（今は COREの年1見直しだけ：2026-12-21） */
+  link?: "coreReview";
   createdAt: number;
 }
 
@@ -851,6 +853,7 @@ export const normalizeTodos = (raw: unknown): TodoItem[] =>
       const nextId = str(r.nextId);
       if (nextId) item.nextId = nextId;
       if (r.important === true) item.important = true;
+      if (r.link === "coreReview") item.link = "coreReview";
       return item;
     })
     .filter((t): t is TodoItem => t !== null);

@@ -104,7 +104,52 @@ export interface SelfQA {
   /** 調子が落ちたときに効きそうなもの（AI、インプットの記録から） */
   prescription?: string;
   prescriptionDate?: string;
+  /** 見直しで残した、その時点の答え（古い順。同じ日は1つ。誕生日の前の日のほか、いつでも残せる：2026-12-21） */
+  history?: SelfQASnapshot[];
+  /** 見直しのToDoを一度足したか（消したあと勝手に足し直さないため） */
+  reviewTodoAdded?: boolean;
 }
+
+/** その年の答え（見直しのときに残す） */
+export interface SelfQASnapshot {
+  /** 残した日（YYYY-MM-DD） */
+  date: string;
+  /** 質問 id → 答え（自分の答え。まだAIの下書きだけのものは ai: true） */
+  answers: Record<string, { text: string; ai?: true }>;
+  values: string[];
+  summary?: string;
+  /** なぜ見直したか（「定期更新」や、きっかけの出来事） */
+  reason?: string;
+}
+
+/** 今の答えを、その日の答えとして残す（同じ日に残し直したら入れかえる） */
+export const takeSnapshot = (qa: SelfQA, date: string, reason?: string): SelfQA => {
+  const answers: SelfQASnapshot["answers"] = {};
+  for (const [id, a] of Object.entries(qa.answers)) {
+    if (a.mine) answers[id] = { text: a.mine };
+    else if (a.ai) answers[id] = { text: a.ai, ai: true };
+  }
+  const why = reason?.trim();
+  const snap: SelfQASnapshot = { date, answers, values: [...qa.values], ...(qa.summary ? { summary: qa.summary } : {}), ...(why ? { reason: why } : {}) };
+  const rest = (qa.history ?? []).filter((h) => h.date !== date);
+  return { ...qa, history: [...rest, snap].sort((a, b) => a.date.localeCompare(b.date)) };
+};
+
+/** 前に残した、その質問の答え（新しい順。before の日より前だけ） */
+export const pastAnswers = (qa: SelfQA, id: string, before?: string): Array<{ date: string; text: string; ai?: true }> =>
+  (qa.history ?? [])
+    .filter((h) => !before || h.date < before)
+    .map((h) => ({ date: h.date, ...h.answers[id] }))
+    .filter((x): x is { date: string; text: string; ai?: true } => typeof x.text === "string" && x.text.length > 0)
+    .reverse();
+
+/** 誕生日の前の日（毎年の月日 MM-DD）。3/1 生まれは 2/28 */
+export const dayBeforeBirthday = (birthDate: string): string | null => {
+  const m = birthDate.match(/^\d{4}-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const d = new Date(2001, Number(m[1]) - 1, Number(m[2]) - 1); // うるう年でない年で数える
+  return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 export const emptySelfQA = (): SelfQA => ({ answers: {}, values: [], collection: [] });
 
@@ -132,6 +177,20 @@ export const normalizeSelfQA = (raw: unknown): SelfQA => {
     draftDate: s(r.draftDate),
     prescription: s(r.prescription),
     prescriptionDate: s(r.prescriptionDate),
+    history: (Array.isArray(r.history) ? (r.history as Array<Record<string, unknown>>) : [])
+      .map((h) => {
+        const date = s(h?.date) ?? "";
+        const answers: SelfQASnapshot["answers"] = {};
+        for (const [k, v] of Object.entries((h?.answers && typeof h.answers === "object" ? h.answers : {}) as Record<string, Record<string, unknown>>)) {
+          const text = s(v?.text);
+          if (text) answers[k] = v?.ai === true ? { text, ai: true } : { text };
+        }
+        const summary = s(h?.summary);
+        const reason = s(h?.reason);
+        return { date, answers, values: (Array.isArray(h?.values) ? h.values : []).map(s).filter((x): x is string => !!x), ...(summary ? { summary } : {}), ...(reason ? { reason } : {}) };
+      })
+      .filter((h) => /^\d{4}-\d{2}-\d{2}$/.test(h.date)),
+    reviewTodoAdded: r.reviewTodoAdded === true,
   };
 };
 
@@ -264,4 +323,27 @@ export const prescribe = async (ask: Ask, qa: SelfQA, stats: string, today: stri
   const text = s(res?.text);
   if (!text) throw new Error("うまく出せなかった");
   return { ...qa, prescription: text, prescriptionDate: today };
+};
+
+/**
+ * 見直しで直した答えを入れて、その年の答えとして残す（2026-12-21）。
+ * texts は 質問 id → 見直し画面の文。AIの下書きのまま触らなかったものは下書きのまま、直したものは自分の答えにする。
+ */
+export const applyReview = (qa: SelfQA, texts: Record<string, string>, date: string, reason: string): SelfQA => {
+  const answers = { ...qa.answers };
+  for (const [id, raw] of Object.entries(texts)) {
+    const text = raw.trim();
+    const prev = answers[id] ?? {};
+    if (!text) {
+      if (prev.mine) {
+        const { mine: _m, ...rest } = prev;
+        if (rest.ai) answers[id] = rest;
+        else delete answers[id];
+      }
+      continue;
+    }
+    if (!prev.mine && prev.ai && text === prev.ai.trim()) continue; // 下書きのまま
+    answers[id] = { ...prev, mine: text };
+  }
+  return takeSnapshot({ ...qa, answers }, date, reason);
 };

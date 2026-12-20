@@ -129,6 +129,7 @@ export const completeTodo = (todos: TodoItem[], id: string, today: string, makeI
   if (!t.repeat) return todos.map((x) => (x.id === id ? { ...x, doneAt: today } : x));
   const next: TodoItem = { id: makeId(), title: t.title, due: nextDue(t.repeat, t.due, today), repeat: t.repeat, createdAt: Date.now() };
   if (t.important) next.important = true;
+  if (t.link) next.link = t.link;
   return [...todos.map((x) => (x.id === id ? { ...x, doneAt: today, nextId: next.id } : x)), next];
 };
 
@@ -144,4 +145,15 @@ export const uncompleteTodo = (todos: TodoItem[], id: string): TodoItem[] => {
       const { doneAt: _d, nextId: _n, ...rest } = x;
       return rest;
     });
+};
+
+/**
+ * COREの年1見直しのToDo（本人の誕生日の前の日に毎年。2026-12-21 本人の指定）。
+ * まだ足していなくて、誕生日がわかっていれば足すものを返す。足すべきでなければ null
+ */
+export const coreReviewTodo = (md: string | null, today: string, todos: TodoItem[], makeId: () => string): TodoItem | null => {
+  if (!md) return null;
+  if (todos.some((t) => t.link === "coreReview" && !t.doneAt)) return null;
+  const repeat: TodoRepeat = { kind: "year", md };
+  return { id: makeId(), title: "COREの見直し（今年の答えを残す）", due: firstOnOrAfter(repeat, today), repeat, link: "coreReview", createdAt: Date.now() };
 };

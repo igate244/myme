@@ -38,10 +38,11 @@ import { fetchRatings, loadCachedRatings, type RatingMap } from "../infrastructu
 import { inputStats, matchCollection, mergeReading, statsHint, type DailyInputs, type InputCount } from "../domain/dailyInput";
 import { finishedByDate, readingHint, topRated, type ReadBook } from "../domain/readingLog";
 import { useBackClose } from "../hooks/useBackClose";
-import { setHibiDate, setNewIntent, type OpenFn } from "../navigation";
+import { setHibiDate, setNewIntent, takeNewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
 import WriteButton from "./WriteButton";
 import { CollectionSheet, OldRecordsSheet, QuestionSheet, SummarySheet } from "./jibun/Sheets";
+import ReviewPage from "./jibun/ReviewPage";
 import SelfAskPage from "./jibun/SelfAskPage";
 import { useGeminiKey } from "./ai/useGeminiKey";
 import { todayString } from "./strategy/common";
@@ -89,6 +90,8 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [editSummary, setEditSummary] = useState(false);
   const [oldRecords, setOldRecords] = useState(false);
   const [asking2, setAsking2] = useState(false);
+  // ToDoの「COREの見直し」から来たら、読み込み後に見直しの画面を開く
+  const [reviewing, setReviewing] = useState<"todo" | "manual" | null>(() => (takeNewIntent("coreReview") ? "todo" : null));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const today = todayString();
@@ -455,6 +458,23 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         <span style={{ color: TEXT_MUTED }}>›</span>
       </button>
 
+      {/* 見直し：今の答えを下地に直して、日付つきで残す（誕生日の前の日にToDoでお知らせ。いつでも押せる） */}
+      <button
+        type="button"
+        onClick={() => setReviewing("manual")}
+        style={{ ...cardStyle, width: "100%", textAlign: "left", display: "flex", alignItems: "center", gap: 12, color: TEXT_MAIN }}
+      >
+        <span style={{ fontSize: "1.3rem" }}>🔁</span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: "0.95rem", fontWeight: 700 }}>見直して残す</span>
+          <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, lineHeight: 1.6 }}>
+            今の答えを下地に、変わったところだけ直して残す。
+            {qa.history && qa.history.length > 0 ? `前回 ${qa.history[qa.history.length - 1].date.replaceAll("-", "/")}・${qa.history.length}回分` : "まだ残していない"}
+          </span>
+        </span>
+        <span style={{ color: TEXT_MUTED }}>›</span>
+      </button>
+
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         {BOXES.map((b) => {
           const p = boxProgress(qa, b.id);
@@ -530,6 +550,18 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         }}
       />
 
+      {reviewing && loaded && (
+        <ReviewPage
+          qa={qa}
+          today={today}
+          fromTodo={reviewing === "todo"}
+          onSave={(next) => {
+            save(next);
+            setReviewing(null);
+          }}
+          onClose={() => setReviewing(null)}
+        />
+      )}
       {askingQ && (
         <QuestionSheet
           question={askingQ}
