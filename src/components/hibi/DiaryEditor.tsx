@@ -1,7 +1,7 @@
 // src/components/hibi/DiaryEditor.tsx — 日記を書く・直すシート（全画面）
 //
 // 10年日記の書き味に近づける：開いたらすぐ本文が打てる、日付・タグ・場所・写真は下に小さく。
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { DiaryEntry } from "../../domain/models";
 import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
 import { shrinkImage } from "../../utils/image";
@@ -17,6 +17,7 @@ import {
   chipStyle,
   BG_COLOR,
   LINE,
+  TEXT_SUB,
   TEXT_MAIN,
   TEXT_MUTED,
   DANGER_COLOR,
@@ -29,6 +30,36 @@ const dayLabel = (date: string): string => {
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）`;
 };
 
+/* --------------------------------------------- 下書き（2026-12-20）：書いている途中で閉じても続きから */
+interface Draft {
+  date: string;
+  text: string;
+  tags: string[];
+  place: string;
+  photos: string[];
+  at: number;
+}
+const draftKey = (entry: DiaryEntry | null): string => `myme.diaryDraft:${entry?.id ?? "new"}`;
+const readDraft = (entry: DiaryEntry | null): Draft | null => {
+  try {
+    const v = JSON.parse(localStorage.getItem(draftKey(entry)) ?? "null") as Draft | null;
+    if (!v || typeof v.text !== "string") return null;
+    // 書いたものと同じなら下書きとしては扱わない
+    const same = entry && v.text === entry.text && (v.photos ?? []).join() === (entry.photos ?? []).join() && v.date === entry.date;
+    if (same || (!entry && !v.text.trim() && (v.photos ?? []).length === 0)) return null;
+    return { date: v.date, text: v.text, tags: Array.isArray(v.tags) ? v.tags : [], place: v.place ?? "", photos: Array.isArray(v.photos) ? v.photos : [], at: v.at ?? 0 };
+  } catch {
+    return null;
+  }
+};
+const clearDraft = (entry: DiaryEntry | null): void => {
+  try {
+    localStorage.removeItem(draftKey(entry));
+  } catch {
+    /* 消せなくても困らない */
+  }
+};
+
 const DiaryEditor: React.FC<{
   entry: DiaryEntry | null;
   date: string;
@@ -38,12 +69,42 @@ const DiaryEditor: React.FC<{
   onClose: () => void;
 }> = ({ entry, date: initialDate, allTags, onSave, onDelete, onClose }) => {
   const store = useLifeStore();
-  const [date, setDate] = useState(entry?.date ?? initialDate);
-  const [text, setText] = useState(entry?.text ?? "");
-  const [tags, setTags] = useState<string[]>(entry?.tags ?? []);
+  const [draft] = useState(() => readDraft(entry));
+  const [restored, setRestored] = useState(draft !== null);
+  const [date, setDate] = useState(draft?.date ?? entry?.date ?? initialDate);
+  const [text, setText] = useState(draft?.text ?? entry?.text ?? "");
+  const [tags, setTags] = useState<string[]>(draft?.tags ?? entry?.tags ?? []);
   const [newTag, setNewTag] = useState("");
-  const [place, setPlace] = useState(entry?.place ?? "");
-  const [photos, setPhotos] = useState<string[]>(entry?.photos ?? []);
+  const [place, setPlace] = useState(draft?.place ?? entry?.place ?? "");
+  const [photos, setPhotos] = useState<string[]>(draft?.photos ?? entry?.photos ?? []);
+  const changedRef = useRef(false);
+
+  // 書いている途中を端末に控える（少し待ってから。保存・削除で消す）
+  useEffect(() => {
+    if (!changedRef.current) {
+      changedRef.current = true;
+      return;
+    }
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(draftKey(entry), JSON.stringify({ date, text, tags, place, photos, at: Date.now() } satisfies Draft));
+      } catch {
+        /* 控えられなくても書ける */
+      }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [entry, date, text, tags, place, photos]);
+
+  const discardDraft = (): void => {
+    clearDraft(entry);
+    setDate(entry?.date ?? initialDate);
+    setText(entry?.text ?? "");
+    setTags(entry?.tags ?? []);
+    setPlace(entry?.place ?? "");
+    setPhotos(entry?.photos ?? []);
+    changedRef.current = false;
+    setRestored(false);
+  };
   const [uploading, setUploading] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +166,7 @@ const DiaryEditor: React.FC<{
     if (entry?.source === "10nikki") next.edited = true;
     try {
       await onSave(next, entry && entry.date !== date ? entry.date : undefined);
+      clearDraft(entry);
       onClose();
     } catch (e) {
       console.error(e);
@@ -129,6 +191,14 @@ const DiaryEditor: React.FC<{
       </div>
 
       <div style={{ flex: 1, overflowY: "auto", padding: "14px 16px 24px", display: "flex", flexDirection: "column", gap: 14, maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+        {restored && (
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: TEXT_SUB, border: `1px solid ${LINE}`, borderRadius: 10, padding: "8px 10px" }}>
+            <span style={{ flex: 1 }}>書きかけの下書きから続けてるよ</span>
+            <button type="button" onClick={discardDraft} style={{ ...secondaryButtonStyle, padding: "4px 10px", fontSize: "0.78rem" }}>
+              下書きを捨てる
+            </button>
+          </div>
+        )}
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -193,7 +263,10 @@ const DiaryEditor: React.FC<{
           <button
             type="button"
             onClick={() => {
-              if (window.confirm("この日記を消していい？元には戻せないよ")) void onDelete().then(onClose);
+              if (window.confirm("この日記を消していい？元には戻せないよ")) void onDelete().then(() => {
+                clearDraft(entry);
+                onClose();
+              });
             }}
             style={{ ...secondaryButtonStyle, color: DANGER_COLOR, borderColor: `${DANGER_COLOR}55`, alignSelf: "flex-start", marginTop: 12 }}
           >

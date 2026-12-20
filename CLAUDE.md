@@ -38,6 +38,8 @@
   - 分析（`#/stats`、`hibi/DiaryStatsPage.tsx`、計算は `diaryStats`）：日記・文字（空白と改行は数えない）・写真・タグ、書いた日・平均・いちばん長い日・場所数、年ごと、月ごとの書いた日数（年を選ぶ）、よく使うタグ、よく書いた場所。日々の上の「分析」から。「探す」は 2026-12-20 に「検索」へ改名（本人の指定）
   - 日記の下に「からだ（押すとくわしく）＋調子」を1行で（調子はいまいち・ふつう・いい、からだと同じ bodyRatings。もう一度押すと消える。からだの画面にも残してある）。2026-12-20 本人の指定
   - 写真の一覧（`#/photos`、`hibi/PhotoGalleryPage.tsx`）：日記の写真を新しい月から4列で（年で絞れる、12か月ずつ「もっと見る」）。押すと `setHibiDate` でその日を日々に出す（`navigation.ts`）。日々の上の「写真」から。2026-12-20 本人が提案から1だけ採用（家族で絞る・ロック・地図・気分スタンプは見送り）
+  - 日記の下書き：書いている途中を localStorage `myme.diaryDraft:{日記id|new}` に控え、開き直すと「下書きから続けてる」＋「下書きを捨てる」。保存・削除で消す（`DiaryEditor.tsx`）
+- アイコン長押しのメニュー（`public/app.webmanifest` の shortcuts）：「日記を書く」`/?new=diary#/hibi`・「やることを足す」`/?new=todo`。`navigation.ts` が起動時に ?new を読んで setNewIntent し、アドレスから消す（2026-12-20）
   - 日記の中身は本人のクラウドだけ。テストの見本は作りもの
 - **これから＝家族の未来年表**（`KorekaraSection.tsx`、`src/components/korekara/`、組み立ては `src/domain/future.ts`）：やりたいこと（`people` 誰と・`target` 〇〇が〇歳までに → `deadline` にもその日を入れる）・未来への手紙（`forPeople`・`openDate` ひらく日）・これから1年の誕生日／毎年の日・自分の説明書の見直し日を日付順に。日付のないやりたいことは「いつか」。下から今までの「やりたいこと一覧」（BucketListSection）「手紙の一覧」（LegacySection）を開ける
 - **じぶん＝自分の説明書**（`JibunSection.tsx`）：今日の真理・大事にしていること（自己分析の 燃料／矜持／本音／強み／弱み）・好きなもの苦手なもの・効く言葉（ピン留めの真理と名言）を1ページで読む。半年ごと（`REVIEW_MONTHS`）に「読み返した」を押す（設定 `selfReviewedAt`）。下から今までの 好きなもの・真理図鑑・名言・自己分析 を開ける（`HubContext` は戻るボタンに親の名前を出すだけ）

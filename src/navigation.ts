@@ -6,6 +6,23 @@ export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bu
 
 let pending: NewIntent | null = null;
 
+// ホームのアイコンを長押ししたときのメニュー（app.webmanifest の shortcuts）から開いたとき：?new=diary / ?new=todo
+// 読んだらアドレスから消す（再読み込みで何度も開かないように）
+if (typeof window !== "undefined" && typeof window.location !== "undefined") {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromShortcut = params.get("new");
+    if (fromShortcut === "diary" || fromShortcut === "todo") {
+      pending = fromShortcut;
+      params.delete("new");
+      const q = params.toString();
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${q ? `?${q}` : ""}${window.location.hash}`);
+    }
+  } catch {
+    /* 読めなくてもふつうに開く */
+  }
+}
+
 export const setNewIntent = (intent: NewIntent): void => {
   pending = intent;
 };
