@@ -239,47 +239,46 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </button>
           )}
 
-          {date <= today && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-              <span style={{ fontSize: "0.78rem", color: TEXT_MUTED, fontWeight: 700, flexShrink: 0, width: 44 }}>調子</span>
-              {[1, 2, 3].map((n) => {
-                const on = ratings[date] === n;
-                return (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => changeRating(on ? null : n)}
-                    style={{ flex: 1, padding: "9px 0", borderRadius: 10, border: `1px solid ${on ? ACCENT : LINE}`, background: on ? ACCENT : "transparent", color: on ? "#14130f" : TEXT_SUB, fontSize: "0.88rem", fontWeight: 600 }}
-                  >
-                    {RATING_LABELS[n]}
-                  </button>
-                );
-              })}
+          {/* からだ（押すとくわしく）と、その日の調子（3段階）を1行に */}
+          {(date <= today || (bd && (bd.sleepMin !== null || bd.steps !== null))) && (
+            <div style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${LINE}`, borderRadius: 14, padding: "6px 6px 6px 12px", marginBottom: 18 }}>
+              <button
+                type="button"
+                onClick={() => onOpen("body")}
+                style={{ flex: 1, minWidth: 0, textAlign: "left", display: "flex", gap: 10, alignItems: "center", background: "transparent", border: "none", padding: "6px 0", color: TEXT_MAIN, overflow: "hidden", whiteSpace: "nowrap" }}
+              >
+                <span style={{ ...cardLabelStyle, marginBottom: 0, color: SECTION_COLORS.body, flexShrink: 0 }}>からだ</span>
+                {bd?.sleepMin != null && (
+                  <span style={{ fontSize: "0.85rem", flexShrink: 0 }}>
+                    <span style={{ color: TEXT_MUTED, fontSize: "0.72rem" }}>睡眠 </span>
+                    {hm(bd.sleepMin)}
+                  </span>
+                )}
+                {bd?.steps != null && (
+                  <span style={{ fontSize: "0.85rem", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    <span style={{ color: TEXT_MUTED, fontSize: "0.72rem" }}>歩数 </span>
+                    {bd.steps.toLocaleString()}
+                  </span>
+                )}
+                <span style={{ color: TEXT_MUTED, flexShrink: 0 }}>›</span>
+              </button>
+              {date <= today &&
+                [1, 2, 3].map((n) => {
+                  const on = ratings[date] === n;
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={`調子：${RATING_LABELS[n]}`}
+                      onClick={() => changeRating(on ? null : n)}
+                      style={{ flexShrink: 0, padding: "7px 9px", borderRadius: 9, border: `1px solid ${on ? ACCENT : LINE_2}`, background: on ? ACCENT : "transparent", color: on ? "#14130f" : TEXT_SUB, fontSize: "0.78rem", fontWeight: 600 }}
+                    >
+                      {RATING_LABELS[n]}
+                    </button>
+                  );
+                })}
             </div>
-          )}
-
-          {bd && (bd.sleepMin !== null || bd.steps !== null) && (
-            <button
-              type="button"
-              onClick={() => onOpen("body")}
-              style={{ width: "100%", textAlign: "left", display: "flex", gap: 18, alignItems: "center", background: "transparent", border: `1px solid ${LINE}`, borderRadius: 14, padding: "10px 14px", marginBottom: 18, color: TEXT_MAIN }}
-            >
-              <span style={{ ...cardLabelStyle, marginBottom: 0, color: SECTION_COLORS.body }}>からだ</span>
-              {bd.sleepMin !== null && (
-                <span style={{ fontSize: "0.85rem" }}>
-                  <span style={{ color: TEXT_MUTED, fontSize: "0.72rem" }}>睡眠 </span>
-                  {hm(bd.sleepMin)}
-                </span>
-              )}
-              {bd.steps !== null && (
-                <span style={{ fontSize: "0.85rem" }}>
-                  <span style={{ color: TEXT_MUTED, fontSize: "0.72rem" }}>歩数 </span>
-                  {bd.steps.toLocaleString()}
-                </span>
-              )}
-              <span style={{ marginLeft: "auto", color: TEXT_MUTED }}>›</span>
-            </button>
           )}
 
           {past.length > 0 && (
