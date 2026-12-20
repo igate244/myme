@@ -14,7 +14,7 @@ import type { DiaryEntry, TodoItem } from "../domain/models";
 import { cacheRating, fetchBodyDays, fetchRatings, loadCachedBodyDays, loadCachedRatings, saveRating, type RatingMap } from "../infrastructure/bodyRemote";
 import { RATING_LABELS } from "../domain/body";
 import { useBackClose } from "../hooks/useBackClose";
-import { takeHibiDate, takeNewIntent, type OpenFn } from "../navigation";
+import { onHibiJump, takeHibiDate, takeNewIntent, type OpenFn } from "../navigation";
 import { addDays, dueLabel } from "../domain/todos";
 import { newId } from "../utils/id";
 import { todoCandidates, type TodoCandidate } from "../domain/aiDiary";
@@ -27,6 +27,9 @@ import type { DailyInputs } from "../domain/dailyInput";
 import type { CollectionItem } from "../domain/selfQA";
 import { todayString } from "./strategy/common";
 import { useToday } from "../hooks/useToday";
+import PeopleText from "./people/PeopleText";
+import { personLine } from "../domain/people";
+import { openPerson, usePeople } from "./people/usePeople";
 import { useDiary } from "./hibi/useDiary";
 import DiaryEditor from "./hibi/DiaryEditor";
 import DiaryPhoto from "./hibi/DiaryPhoto";
@@ -84,7 +87,9 @@ const EntryBody: React.FC<{ e: DiaryEntry; onPhoto: (url: string) => void; big?:
   <div>
     <div style={{ color: TEXT_MAIN }}>
       {e.text ? (
-        <span style={{ display: "block", fontSize: big ? "1rem" : "0.93rem", lineHeight: 1.85, ...wrap }}>{e.text}</span>
+        <span style={{ display: "block", fontSize: big ? "1rem" : "0.93rem", lineHeight: 1.85, ...wrap }}>
+          <PeopleText text={e.text} entryId={e.id} />
+        </span>
       ) : (
         <span style={{ color: TEXT_MUTED, fontSize: "0.85rem" }}>（文章なし）</span>
       )}
@@ -110,12 +115,14 @@ const EntryBody: React.FC<{ e: DiaryEntry; onPhoto: (url: string) => void; big?:
 const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { user } = useAuth();
   const diary = useDiary();
+  const people = usePeople();
   const [date, setDate] = useState(() => takeHibiDate() ?? todayString());
   // 日をまたいだら・しばらく裏に置いてから戻ってきたら、今日の日付に戻す（朝に開くと昨日のままだった：2026-12-21）
   const editingRef = useRef(false);
   const today = useToday((now, awayMs) => {
     if (!editingRef.current && awayMs > 10 * 60_000) setDate(now);
   });
+  useEffect(() => onHibiJump((d) => setDate(d)), []);
   const lastToday = useRef(today);
   useEffect(() => {
     if (lastToday.current === today) return;
@@ -354,7 +361,10 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 {diary.entries.length.toLocaleString()}件{first ? `・${first}年から` : ""}
               </span>
             )}
-            <button type="button" onClick={() => onOpen("photos")} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
+            <button type="button" onClick={() => openPerson({ kind: "list" })} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
+              人
+            </button>
+            <button type="button" onClick={() => onOpen("photos")} style={{ ...secondaryButtonStyle, padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
               写真
             </button>
             <button type="button" onClick={() => onOpen("stats")} style={{ ...secondaryButtonStyle, padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
@@ -467,6 +477,19 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </div>
           )}
 
+          {/* その日が誕生日の人（人間図鑑から取り込んだ人） */}
+          {people.book.people
+            .filter((p) => p.birthDate && !p.deathDate && p.birthDate.slice(5) === date.slice(5))
+            .map((p) => (
+              <button
+                key={`bd-${p.id}`}
+                type="button"
+                onClick={() => openPerson({ kind: "person", id: p.id })}
+                style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "6px 2px", color: TEXT_SUB, fontSize: "0.84rem" }}
+              >
+                🎂 {p.name}の誕生日（{Number(date.slice(0, 4)) - Number(p.birthDate!.slice(0, 4))}歳）<span style={{ color: TEXT_MUTED, fontSize: "0.74rem" }}>　{personLine(p)}</span>
+              </button>
+            ))}
           {date <= today && <InputLine value={inputs[date]} collection={collection} finished={reading[date]} onSave={(text) => saveInput(date, text)} />}
 
           {suggest && suggest.date === date && (

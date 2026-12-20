@@ -5,6 +5,7 @@
 //   * 熟考：資料＋日記の要約ほぼ全部（なければ日記を満遍なく12万字）＋関係しそうな日記の本文 → 上位モデル（考える時間をとる）。数十円
 // 費用は押す前に目安を出す。答えは記録にあることだけを根拠に。医療的な判断はしない。
 import type { DiaryEntry, LifeLog, StrategyItem, TodoItem, BucketItem, LegacyItem, UserProfile, FamilyMember } from "./models";
+import { peopleContext, type Person } from "./people";
 import type { BodyDay } from "./body";
 import type { Ask } from "./aiDiary";
 import { pickEntries, wordsHint } from "./aiDiary";
@@ -30,6 +31,8 @@ export interface SelfData {
   lifeLogs: LifeLog[];
   strategies: StrategyItem[];
   family: FamilyMember[];
+  /** 人間図鑑から取り込んだ人と関係（日記に出てくる人が誰かわかるように） */
+  people?: Person[];
 }
 
 const clip = (s: string | undefined, n: number): string => (s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -50,6 +53,7 @@ export const buildSelfContext = (d: SelfData, opts: { deep?: boolean } = {}): st
     "家族",
     d.family.map((m) => `- ${m.name}（${m.role === "partner" ? "パートナー" : m.role === "other" ? "家族" : "子ども"}${m.birthDate ? `、${m.birthDate}生まれ` : ""}）`),
   );
+  if (d.people?.length) sec("まわりの人（日記に出てくる人が誰か。区分・自分との関係・所属）", peopleContext(d.people).split("\n").map((l) => `- ${l}`));
 
   // じぶん（質問カードの答え・価値観・好きなもの）
   if (d.qa.summary) sec("ひと言でいうと（CORE）", [d.qa.summary]);

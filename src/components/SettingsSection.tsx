@@ -13,6 +13,7 @@ import SectionHeader from "./SectionHeader";
 import CloudMigration from "./CloudMigration";
 import GeminiSettings from "./ai/GeminiSettings";
 import ReadingImportCard from "./ReadingImportCard";
+import PeopleImportCard from "./people/PeopleImportCard";
 import ChangelogPage from "./ChangelogPage";
 import { CURRENT_VERSION } from "../changelog";
 import {
@@ -107,6 +108,7 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
 
             <GeminiSettings />
             <ReadingImportCard />
+            <PeopleImportCard />
 
             <div style={{ ...cardStyle, margin: "16px 0 0", padding: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, color: TEXT_MAIN, fontWeight: 700, fontSize: "0.95rem" }}>

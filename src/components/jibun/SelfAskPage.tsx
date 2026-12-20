@@ -163,7 +163,7 @@ const SelfAskPage: React.FC<{
     let alive = true;
     void (async () => {
       const safe = <T,>(p: Promise<T>, fallback: T): Promise<T> => p.catch(() => fallback);
-      const [profile, qa, rl, inputs, ratings, body, todos, buckets, letters, lifeLogs, strategies, family, entries, idx] = await Promise.all([
+      const [profile, qa, rl, inputs, ratings, body, todos, buckets, letters, lifeLogs, strategies, family, entries, idx, pb] = await Promise.all([
         safe(store.getUserProfile(user.uid), null),
         store.getSelfQA(),
         safe(store.getReadingLog(), { books: [] }),
@@ -178,6 +178,7 @@ const SelfAskPage: React.FC<{
         safe(store.getFamilyMembers(), []),
         safe(store.getDiary(), []),
         safe(store.getDiaryIndex(), {}),
+        safe(store.getPeople(), { people: [], relations: [] }),
       ]);
       if (!alive) return;
       setData({
@@ -196,6 +197,7 @@ const SelfAskPage: React.FC<{
           lifeLogs,
           strategies,
           family,
+          people: pb.people,
         },
         entries,
         idx,

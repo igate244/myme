@@ -36,11 +36,12 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
     try {
       const ask = (parts: Parameters<typeof askGemini>[1], opts?: Parameters<typeof askGemini>[2]): Promise<string> => askGemini(key, parts, opts);
       // その日のインプット・調子も一緒に読ませる。日記の要約（索引）が6割以上あれば、要約で日を選んでから本文を読む2段階で聞く（2026-12-20 夜）
-      const [idx, inputs, rl, qa] = await Promise.all([
+      const [idx, inputs, rl, qa, pb] = await Promise.all([
         store.getDiaryIndex().catch(() => ({})),
         store.getDailyInputs().catch(() => ({})),
         store.getReadingLog().catch(() => ({ books: [] })),
         store.getSelfQA().catch(() => emptySelfQA()),
+        store.getPeople().catch(() => ({ people: [], relations: [] })),
       ]);
       const ratings = loadCachedRatings();
       const reading = finishedByDate(rl.books);
@@ -60,6 +61,7 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
         lifeLogs: [],
         strategies: [],
         family: [],
+        people: pb.people,
       }).slice(0, 15000);
       const plus = withDayNotes(entries, inputs, ratings, reading);
       const today = todayString();

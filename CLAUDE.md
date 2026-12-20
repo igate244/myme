@@ -132,3 +132,9 @@ npm run dev   # http://localhost:5173/?demo
 ## COREの見直し（2026-12-21、v2.33、本人の指定）
 - `jibun/ReviewPage.tsx`：今の答え（mine、無ければAI下書き）を全部入れて開く → 直したところだけ自分の答えに（`applyReview`、触らなかったAI下書きは下書きのまま）→ 日付つきで `SelfQA.history` に残す（`takeSnapshot`、同じ日は入れかえ）。理由（`reason`）は必須。いつでも見直せる（COREの入口のカード）。
 - ToDo：本人の誕生日（プロフィール）の前の日に毎年くり返す「COREの見直し」（`coreReviewTodo`、`link: "coreReview"`）を TodoSection が一度だけ足す（`SelfQA.reviewTodoAdded`。消したら足し直さない）。「開く ›」→ `setNewIntent("coreReview")` → CORE で見直しが開き、理由は「定期更新」入り。
+
+## 人と関係性（2026-12-21、v2.34、本人の指定：図鑑を丸ごとは入れない・タブは増やさない）
+- `src/domain/people.ts`：人間図鑑（igate244/ningen-zukan、MYME からは変えない）のバックアップ（ドライブの ningen-zukan-data.json か書き出し）を `parseZukanBackup` で読む。入れるのは名前・よみ・呼び名・下の名前・誕生日・命日・区分（家族/仕事/友人）・所属・グループ名・自分との関係・人どうしの関係だけ（連絡先・メモ・ログ・写真は入れない）。保存は settings/people（`getPeople`/`savePeople`）。取り込み直しは `mergePeople`（同じ名前はまとめ、MYMEで直した項目を残す）。
+- 日記の名前：`findPeople`（名前・呼び名・2文字以上の下の名前・1文字の下の名前は「〜ちゃん/くん/さん」だけ・自分で足した別の呼び方 aliases）。同じ呼び方の人が何人かいれば `people/PersonHost.tsx` の「どっちの〇〇？」→ `picks["日記id|呼び方"]` に覚える。
+- `people/PersonHost.tsx`（App に1つ）：人のページ・一覧・どっち。`openPerson()` で開く。人のページから日記へは `setHibiDate`（日記の画面が開いていれば `onHibiJump` でその日へ）。
+- 単語帳（useGeminiWords.all）に `peopleWords`、自分に聞く・日記に聞くの資料に `peopleContext`。検索に区分のしぼり込み、日記の画面にその日が誕生日の人。

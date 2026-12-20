@@ -35,8 +35,18 @@ export const takeNewIntent = (intent: NewIntent): boolean => {
 
 /** 日々を開いたときに最初に出す日（写真の一覧から、その日へ飛ぶため）。1回読んだら消える */
 let pendingDate: string | null = null;
+const hibiJumpers = new Set<(date: string) => void>();
 export const setHibiDate = (date: string): void => {
   pendingDate = date;
+  // 日記の画面がもう開いていれば、そのままその日へ（人のページから日記へ飛ぶとき：2026-12-21）
+  if (hibiJumpers.size > 0) {
+    pendingDate = null;
+    hibiJumpers.forEach((fn) => fn(date));
+  }
+};
+export const onHibiJump = (fn: (date: string) => void): (() => void) => {
+  hibiJumpers.add(fn);
+  return () => hibiJumpers.delete(fn);
 };
 export const takeHibiDate = (): string | null => {
   const d = pendingDate;

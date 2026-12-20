@@ -1,6 +1,8 @@
 // src/components/ai/useGeminiWords.ts — 声で日記の単語帳（名前や地名の書き方）。設定に保存した言葉＋家族の名前（自動）
 import { useCallback, useEffect, useState } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";
+import { peopleWords } from "../../domain/people";
+import { usePeople } from "../people/usePeople";
 
 let cachedWords: string[] | null = null;
 let cachedFamily: string[] | null = null;
@@ -9,6 +11,7 @@ const listeners = new Set<() => void>();
 export const useGeminiWords = (): { words: string[]; family: string[]; all: string[]; save: (w: string[]) => Promise<void> } => {
   const store = useLifeStore();
   const [, setTick] = useState(0);
+  const { book } = usePeople();
 
   useEffect(() => {
     const on = (): void => setTick((t) => t + 1);
@@ -48,5 +51,8 @@ export const useGeminiWords = (): { words: string[]; family: string[]; all: stri
 
   const words = cachedWords ?? [];
   const family = cachedFamily ?? [];
-  return { words, family, all: [...new Set([...family, ...words])], save };
+  // 人間図鑑から取り込んだ人も「名前（よみ）：関係」で渡す（単語帳に同じ書き方があればそちらが先）
+  const mine = new Set([...family, ...words].map((w) => w.replace(/（.*$|：.*$/, "")));
+  const fromPeople = peopleWords(book.people).filter((w) => !mine.has(w.replace(/（.*$|：.*$/, "")));
+  return { words, family, all: [...new Set([...family, ...words, ...fromPeople])], save };
 };

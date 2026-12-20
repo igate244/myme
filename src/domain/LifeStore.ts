@@ -11,6 +11,7 @@ import type { DiaryIndex } from "./diaryIndex";
 import type { MonthPlan } from "./monthPlan";
 import type { ReadBook } from "./readingLog";
 import type { SelfAskRecord } from "./selfAsk";
+import type { PeopleBook } from "./people";
 import type {
   UserProfile, UserProfileInput,
   LifeLog, LifeLogInput,
@@ -157,6 +158,9 @@ export interface LifeStore {
   getSelfAskLog(): Promise<SelfAskRecord[]>;
   saveSelfAskRecord(r: SelfAskRecord): Promise<void>;
   deleteSelfAskRecord(id: string): Promise<void>;
+  /** 人と関係性（人間図鑑から取り込み、以後は MYME で持つ） */
+  getPeople(): Promise<PeopleBook>;
+  savePeople(book: PeopleBook): Promise<void>;
   getMonthPlan(): Promise<MonthPlan | null>;
   saveMonthPlan(plan: MonthPlan): Promise<void>;
   savePhotoThumb(id: string, dataUrl: string): Promise<void>;

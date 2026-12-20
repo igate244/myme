@@ -9,6 +9,7 @@
 
 import { normalizeReadBook, type ReadBook } from "../domain/readingLog";
 import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../domain/selfAsk";
+import { normalizePeopleBook, type PeopleBook } from "../domain/people";
 import { normalizeMonthPlan, type MonthPlan } from "../domain/monthPlan";
 import { normalizeInputs, type DailyInputs } from "../domain/dailyInput";
 import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
@@ -655,6 +656,14 @@ export class FirestoreLifeStore implements LifeStore {
   async deleteSelfAskRecord(id: string): Promise<void> {
     const { db, mod, uid } = await this.ctx();
     await settle(mod.deleteDoc(mod.doc(db, "users", uid, "selfAsk", id)));
+  }
+
+  async getPeople(): Promise<PeopleBook> {
+    return normalizePeopleBook(await this.getSetting("people"));
+  }
+
+  async savePeople(book: PeopleBook): Promise<void> {
+    await this.putSetting("people", JSON.parse(JSON.stringify(book)));
   }
 
   async getMonthPlan(): Promise<MonthPlan | null> {

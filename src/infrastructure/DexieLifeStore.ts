@@ -6,6 +6,7 @@
 
 import { normalizeReadBook, type ReadBook } from "../domain/readingLog";
 import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../domain/selfAsk";
+import { normalizePeopleBook, type PeopleBook } from "../domain/people";
 import { normalizeMonthPlan, type MonthPlan } from "../domain/monthPlan";
 import { normalizeInputs, type DailyInputs } from "../domain/dailyInput";
 import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
@@ -535,6 +536,14 @@ export class DexieLifeStore implements LifeStore {
 
   async deleteSelfAskRecord(id: string): Promise<void> {
     await db.appSettings.put({ id: "selfAsk", value: (await this.getSelfAskLog()).filter((x) => x.id !== id) });
+  }
+
+  async getPeople(): Promise<PeopleBook> {
+    return normalizePeopleBook((await db.appSettings.get("people"))?.value);
+  }
+
+  async savePeople(book: PeopleBook): Promise<void> {
+    await db.appSettings.put({ id: "people", value: book });
   }
 
   async getMonthPlan(): Promise<MonthPlan | null> {
