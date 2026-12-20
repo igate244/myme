@@ -64,6 +64,8 @@ export const fixedHeaderStyle: CSSProperties = {
   zIndex: 100,
   flexShrink: 0,
   borderBottom: `1px solid ${LINE}`,
+  // 下に背景色のうすいフェード。スクロールした中身が線の下で途中から切れて見えないように（2026-12-20 夜）
+  boxShadow: `0 10px 14px -2px ${BG_COLOR}`,
   padding: "calc(10px + env(safe-area-inset-top)) 16px 10px",
   position: "sticky",
   top: 0,

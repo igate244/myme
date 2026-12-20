@@ -1,7 +1,7 @@
 // src/components/PersonRow.tsx — 年表・これからの上に並ぶ家族の丸いアイコン（目線の切り替え）
 import React from "react";
 import type { FamilyPerson } from "./kiroku/useFamily";
-import { ACCENT, LINE_2, TEXT_MAIN, TEXT_MUTED, SURFACE_2 } from "./uiStyles";
+import { ACCENT, TEXT_MAIN, TEXT_MUTED } from "./uiStyles";
 
 export const ALL = "__all";
 
@@ -34,14 +34,14 @@ const PersonRow: React.FC<{
               justifyContent: "center",
               fontWeight: 800,
               fontSize: p.id === ALL ? "0.78rem" : "1rem",
-              background: on ? p.color : SURFACE_2,
+              background: on ? p.color : `${p.color}22`,
               color: on ? "#1a160f" : p.color,
-              border: `2px solid ${on ? p.color : LINE_2}`,
+              border: `2px solid ${on ? p.color : `${p.color}88`}`,
             }}
           >
             {p.id === ALL ? "全員" : initial(p.name)}
           </span>
-          <span style={{ fontSize: "0.7rem", color: on ? TEXT_MAIN : TEXT_MUTED, fontWeight: on ? 700 : 500, whiteSpace: "nowrap" }}>{p.name}</span>
+          <span style={{ fontSize: "0.7rem", color: on ? TEXT_MAIN : p.id === ALL ? TEXT_MUTED : `${p.color}cc`, fontWeight: on ? 700 : 500, whiteSpace: "nowrap" }}>{p.name}</span>
         </button>
       );
     })}
