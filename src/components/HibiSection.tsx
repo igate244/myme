@@ -205,11 +205,19 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     });
   };
 
-  /** 日記の要約（索引）：保存した1件だけ、本文が変わったときに軽いモデルで作る（0.1円くらい） */
-  const indexOne = (e: DiaryEntry, beforeText: string | undefined): void => {
-    if (!geminiKey || e.text.trim().length < 8 || e.text === beforeText) return;
+  /**
+   * 日記の要約（索引）：保存するたびに、本文か日付が変わっていればその1件だけ作り直して上書き（軽いモデルで0.1円くらい）。
+   * 1週間前の日記をあとから書いた・直したときも、要約はその日記の日付で入る（本人とも確認：2026-12-20 夜）。
+   * 日付を別の月に動かしたときは、前の月の要約を消す
+   */
+  const indexOne = (e: DiaryEntry, beforeText: string | undefined, beforeDate: string | undefined): void => {
+    const moved = beforeDate !== undefined && beforeDate !== e.date;
+    if (!geminiKey || e.text.trim().length < 8 || (e.text === beforeText && !moved)) return;
     void indexEntries((parts, opts) => askGemini(geminiKey, parts, opts), [e])
-      .then((idx) => (Object.keys(idx).length ? store.saveDiaryIndex(idx) : undefined))
+      .then(async (idx) => {
+        if (moved && beforeDate!.slice(0, 7) !== e.date.slice(0, 7)) await store.removeDiaryIndex(e.id, beforeDate!);
+        if (Object.keys(idx).length) await store.saveDiaryIndex(idx);
+      })
       .catch((err: unknown) => console.error("日記の要約を作れなかった", err));
   };
   const SUGGEST_KEY = "myme.todoSuggest";
@@ -534,9 +542,10 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           allTags={allTags}
           onSave={async (e, prev) => {
             const before = editing.entry?.text;
+            const beforeDate = editing.entry?.date;
             await diary.save(e, prev);
             findTodos(e, before);
-            indexOne(e, before);
+            indexOne(e, before, beforeDate);
             setSlide(0);
             setDate(e.date);
             void processQueue(store).then(() => diary.reload());

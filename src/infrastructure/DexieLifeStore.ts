@@ -506,6 +506,12 @@ export class DexieLifeStore implements LifeStore {
     await db.appSettings.put({ id: "diaryIndex", value: { ...cur, ...items } });
   }
 
+  async removeDiaryIndex(id: string): Promise<void> {
+    const cur = { ...(((await db.appSettings.get("diaryIndex"))?.value ?? {}) as Record<string, unknown>) };
+    delete cur[id];
+    await db.appSettings.put({ id: "diaryIndex", value: cur });
+  }
+
   async getMonthPlan(): Promise<MonthPlan | null> {
     return normalizeMonthPlan((await db.appSettings.get("monthPlan"))?.value);
   }

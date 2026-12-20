@@ -606,6 +606,15 @@ export class FirestoreLifeStore implements LifeStore {
     }
   }
 
+  async removeDiaryIndex(id: string, date: string): Promise<void> {
+    const { db, mod, uid } = await this.ctx();
+    try {
+      await settle(mod.updateDoc(mod.doc(db, "users", uid, "diaryIndex", date.slice(0, 7)), { [`items.${id}`]: mod.deleteField() }));
+    } catch {
+      /* その月の要約がまだなければ何もしない */
+    }
+  }
+
   async getMonthPlan(): Promise<MonthPlan | null> {
     return normalizeMonthPlan(await this.getSetting("monthPlan"));
   }
