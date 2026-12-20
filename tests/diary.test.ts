@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseTenNikki, mergeImport, sameDay, searchDiary, tagCounts, byMonth, attachPhotos } from "../src/domain/diary.ts";
+import { parseTenNikki, mergeImport, sameDay, searchDiary, tagCounts, byMonth, attachPhotos, diaryStats, charCount } from "../src/domain/diary.ts";
 import { parsePastPhotoName, pastPhotoDriveNames } from "../src/domain/photos.ts";
 import type { DiaryEntry } from "../src/domain/models.ts";
 
@@ -90,4 +90,18 @@ test("過去写真：その日の日記につける・無ければ写真だけ�
   assert.equal(created?.id, "10p-2020-03-04");
   assert.equal(created?.text, "");
   assert.deepEqual(created?.photos, ["q"]);
+});
+
+test("分析：件数・日数・文字数・年ごと・月ごと・場所", () => {
+  const list = parseTenNikki(SAMPLE);
+  const s = diaryStats(list);
+  assert.equal(s.entries, list.length);
+  assert.ok(s.days < s.entries); // 12/18 は2件
+  assert.equal(s.first, "2019-04-30");
+  assert.equal(s.monthDays.get("2026")?.[11], 2);
+  assert.ok(s.byYear.length >= 4);
+  assert.ok(s.chars > 0 && s.longest !== null);
+  assert.ok(s.topPlaces.some((p) => p.name === "東京都 港区"));
+  assert.ok(!s.topPlaces.some((p) => p.name.startsWith("null")));
+  assert.equal(charCount("あ い\nう😀"), 4);
 });

@@ -13,7 +13,7 @@ const SearchSheet: React.FC<{ entries: DiaryEntry[]; onPick: (e: DiaryEntry) => 
     <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: BG_COLOR, display: "flex", flexDirection: "column" }}>
       <div style={{ padding: "calc(10px + env(safe-area-inset-top)) 14px 12px", borderBottom: `1px solid ${LINE}`, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", gap: 8 }}>
-          <input value={words} onChange={(e) => setWords(e.target.value)} placeholder="言葉で探す（スペースで区切ると全部ふくむもの）" autoFocus type="search" style={{ ...inputStyle, flex: 1 }} />
+          <input value={words} onChange={(e) => setWords(e.target.value)} placeholder="言葉で検索（スペースで区切ると全部ふくむもの）" autoFocus type="search" style={{ ...inputStyle, flex: 1 }} />
           <button type="button" onClick={onClose} style={{ ...secondaryButtonStyle, border: "none" }}>閉じる</button>
         </div>
         {tags.length > 0 && (

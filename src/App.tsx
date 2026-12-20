@@ -22,6 +22,7 @@ import StrategySection from "./components/StrategySection";
 import QuoteSection from "./components/QuoteSection";
 import ProfileSection from "./components/ProfileSection";
 import LegacySection from "./components/LegacySection";
+import DiaryStatsPage from "./components/hibi/DiaryStatsPage";
 import BodySection from "./components/BodySection";
 import FavoritesSection from "./components/FavoritesSection";
 import AuthScreen from "./components/AuthScreen";
@@ -197,7 +198,7 @@ const AppContent: React.FC = () => {
         return;
       }
       const now = routeRef.current;
-      if (!tab && view !== "settings" && view !== "body") {
+      if (!tab && view !== "settings" && view !== "body" && view !== "stats") {
         goNav(view as NavKey);
         return;
       }
@@ -259,6 +260,9 @@ const AppContent: React.FC = () => {
         <BodySection onBack={() => backTo("hibi")} />
       </HubContext.Provider>
     );
+  } else if (route.view === "stats") {
+    // 日記の分析も日々の中から開く
+    body = <DiaryStatsPage onBack={() => backTo("hibi")} />;
   } else {
     body = <SettingsSection onBack={goHome} />;
   }

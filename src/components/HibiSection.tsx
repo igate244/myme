@@ -161,8 +161,11 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 日記 {diary.entries.length.toLocaleString()}件{first ? `・${first}年から` : ""}
               </span>
             )}
-            <button type="button" onClick={() => setSearching(true)} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "6px 12px", fontSize: "0.8rem" }}>
-              探す
+            <button type="button" onClick={() => onOpen("stats")} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "6px 12px", fontSize: "0.8rem" }}>
+              分析
+            </button>
+            <button type="button" onClick={() => setSearching(true)} style={{ ...secondaryButtonStyle, padding: "6px 12px", fontSize: "0.8rem" }}>
+              検索
             </button>
           </div>
           <div style={{ display: "flex", alignItems: "center" }}>

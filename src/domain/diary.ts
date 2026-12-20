@@ -129,3 +129,78 @@ export const attachPhotos = (entries: DiaryEntry[], date: string, refs: string[]
   if (add.length === 0) return null;
   return { ...target, photos: [...(target.photos ?? []), ...new Set(add)], updatedAt: now };
 };
+
+/** 文字数（改行と空白は数えない。絵文字なども1文字） */
+export const charCount = (text: string): number => [...text.replace(/\s/g, "")].length;
+
+export interface DiaryStats {
+  entries: number;
+  days: number;
+  chars: number;
+  photos: number;
+  tags: number;
+  places: number;
+  first: string | null;
+  last: string | null;
+  avgChars: number;
+  longest: { date: string; chars: number } | null;
+  byYear: Array<{ year: string; entries: number; days: number; chars: number; photos: number }>;
+  /** 年 → 12か月それぞれの書いた日数 */
+  monthDays: Map<string, number[]>;
+  topTags: Array<{ name: string; count: number }>;
+  topPlaces: Array<{ name: string; count: number }>;
+}
+
+/** 日記の分析（10年日記のホームにあった数字＋年ごと・月ごと・タグ・場所） */
+export const diaryStats = (entries: DiaryEntry[]): DiaryStats => {
+  const dates = new Set<string>();
+  const years = new Map<string, { entries: number; days: Set<string>; chars: number; photos: number }>();
+  const monthSets = new Map<string, Array<Set<string>>>();
+  const places = new Map<string, number>();
+  let chars = 0;
+  let photos = 0;
+  let longest: { date: string; chars: number } | null = null;
+  let withText = 0;
+  for (const e of entries) {
+    const c = charCount(e.text);
+    chars += c;
+    if (c > 0) withText += 1;
+    photos += e.photos?.length ?? 0;
+    dates.add(e.date);
+    if (!longest || c > longest.chars) longest = { date: e.date, chars: c };
+    const y = e.date.slice(0, 4);
+    const yr = years.get(y) ?? { entries: 0, days: new Set<string>(), chars: 0, photos: 0 };
+    yr.entries += 1;
+    yr.days.add(e.date);
+    yr.chars += c;
+    yr.photos += e.photos?.length ?? 0;
+    years.set(y, yr);
+    const ms = monthSets.get(y) ?? Array.from({ length: 12 }, () => new Set<string>());
+    ms[Number(e.date.slice(5, 7)) - 1]?.add(e.date);
+    monthSets.set(y, ms);
+    if (e.place) {
+      const p = e.place.replace(/^null\s*/, "").trim();
+      if (p) places.set(p, (places.get(p) ?? 0) + 1);
+    }
+  }
+  const sorted = [...dates].sort();
+  const tags = tagCounts(entries);
+  return {
+    entries: entries.length,
+    days: dates.size,
+    chars,
+    photos,
+    tags: tags.length,
+    places: places.size,
+    first: sorted[0] ?? null,
+    last: sorted[sorted.length - 1] ?? null,
+    avgChars: withText > 0 ? Math.round(chars / withText) : 0,
+    longest: longest && longest.chars > 0 ? longest : null,
+    byYear: [...years.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([year, v]) => ({ year, entries: v.entries, days: v.days.size, chars: v.chars, photos: v.photos })),
+    monthDays: new Map([...monthSets.entries()].map(([y, ms]) => [y, ms.map((s) => s.size)])),
+    topTags: tags.slice(0, 15).map((t) => ({ name: t.tag, count: t.count })),
+    topPlaces: [...places.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([name, count]) => ({ name, count })),
+  };
+};
