@@ -23,6 +23,7 @@ import QuoteSection from "./components/QuoteSection";
 import ProfileSection from "./components/ProfileSection";
 import LegacySection from "./components/LegacySection";
 import DiaryStatsPage from "./components/hibi/DiaryStatsPage";
+import PhotoGalleryPage from "./components/hibi/PhotoGalleryPage";
 import BodySection from "./components/BodySection";
 import FavoritesSection from "./components/FavoritesSection";
 import AuthScreen from "./components/AuthScreen";
@@ -198,7 +199,7 @@ const AppContent: React.FC = () => {
         return;
       }
       const now = routeRef.current;
-      if (!tab && view !== "settings" && view !== "body" && view !== "stats") {
+      if (!tab && view !== "settings" && view !== "body" && view !== "stats" && view !== "photos") {
         goNav(view as NavKey);
         return;
       }
@@ -260,6 +261,9 @@ const AppContent: React.FC = () => {
         <BodySection onBack={() => backTo("hibi")} />
       </HubContext.Provider>
     );
+  } else if (route.view === "photos") {
+    // 写真の一覧も日々の中から開く。押した写真の日を日々で出す
+    body = <PhotoGalleryPage onBack={() => backTo("hibi")} />;
   } else if (route.view === "stats") {
     // 日記の分析も日々の中から開く
     body = <DiaryStatsPage onBack={() => backTo("hibi")} />;

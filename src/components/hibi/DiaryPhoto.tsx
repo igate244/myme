@@ -7,7 +7,14 @@ import { useLifeStore } from "../../domain/LifeStoreContext";
 import { thumbUrl } from "./photoThumbs";
 import { SURFACE_2, TEXT_MUTED, ACCENT } from "../uiStyles";
 
-const DiaryPhoto: React.FC<{ fileId: string; size?: number; onOpen?: (url: string) => void }> = ({ fileId, size = 96, onOpen }) => {
+const DiaryPhoto: React.FC<{
+  fileId: string;
+  /** 数字はその大きさの正方形、"fill" は入れ物いっぱいの正方形（写真の一覧） */
+  size?: number | "fill";
+  onOpen?: (url: string) => void;
+  /** 押したとき大きい写真を開く代わりにこれを呼ぶ */
+  onTap?: () => void;
+}> = ({ fileId, size = 96, onOpen, onTap }) => {
   const { full } = splitPhoto(fileId);
   const [url, setUrl] = useState<string | null>(null);
   const [state, setState] = useState<"wait" | "loading" | "auth" | "error" | "ok">("wait");
@@ -43,6 +50,10 @@ const DiaryPhoto: React.FC<{ fileId: string; size?: number; onOpen?: (url: strin
   }, [fileId]);
 
   const open = (): void => {
+    if (onTap) {
+      onTap();
+      return;
+    }
     if (!onOpen) return;
     setOpening(true);
     // 大きい写真はドライブから。連携が切れていたら、押した流れのまま（先に）つなぎ直してから読む
@@ -52,9 +63,10 @@ const DiaryPhoto: React.FC<{ fileId: string; size?: number; onOpen?: (url: strin
       .finally(() => setOpening(false));
   };
 
-  const box: React.CSSProperties = { width: size, height: size, borderRadius: 10, background: SURFACE_2, flexShrink: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", border: "none", padding: 0, position: "relative" };
+  const fill = size === "fill";
+  const box: React.CSSProperties = { width: fill ? "100%" : size, height: fill ? "auto" : size, aspectRatio: "1", borderRadius: 10, background: SURFACE_2, flexShrink: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", border: "none", padding: 0, position: "relative" };
   return (
-    <span ref={ref} style={{ display: "inline-flex" }}>
+    <span ref={ref} style={{ display: fill ? "flex" : "inline-flex", width: fill ? "100%" : undefined }}>
       {state === "ok" && url ? (
         <button type="button" onClick={open} style={box}>
           <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: opening ? 0.5 : 1 }} />

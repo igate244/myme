@@ -13,7 +13,7 @@ import type { BodyDay } from "../domain/body";
 import type { DiaryEntry } from "../domain/models";
 import { fetchBodyDays, loadCachedBodyDays } from "../infrastructure/bodyRemote";
 import { useBackClose } from "../hooks/useBackClose";
-import { takeNewIntent, type OpenFn } from "../navigation";
+import { takeHibiDate, takeNewIntent, type OpenFn } from "../navigation";
 import { addDays } from "../domain/todos";
 import { todayString } from "./strategy/common";
 import { useDiary } from "./hibi/useDiary";
@@ -84,7 +84,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { user } = useAuth();
   const diary = useDiary();
   const today = todayString();
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(() => takeHibiDate() ?? today);
   const [editing, setEditing] = useState<Editing>(() => (takeNewIntent("diary") ? { entry: null, date: todayString() } : null));
   const [calendar, setCalendar] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -166,17 +166,20 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     <div style={outerStyle}>
       <div style={fixedHeaderStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
             <h1 style={pageTitleStyle}>日々</h1>
             {diary.entries.length > 0 && (
-              <span style={{ fontSize: "0.75rem", color: TEXT_MUTED }}>
+              <span style={{ fontSize: "0.75rem", color: TEXT_MUTED, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 日記 {diary.entries.length.toLocaleString()}件{first ? `・${first}年から` : ""}
               </span>
             )}
-            <button type="button" onClick={() => onOpen("stats")} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "6px 12px", fontSize: "0.8rem" }}>
+            <button type="button" onClick={() => onOpen("photos")} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
+              写真
+            </button>
+            <button type="button" onClick={() => onOpen("stats")} style={{ ...secondaryButtonStyle, padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
               分析
             </button>
-            <button type="button" onClick={() => setSearching(true)} style={{ ...secondaryButtonStyle, padding: "6px 12px", fontSize: "0.8rem" }}>
+            <button type="button" onClick={() => setSearching(true)} style={{ ...secondaryButtonStyle, padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
               検索
             </button>
           </div>

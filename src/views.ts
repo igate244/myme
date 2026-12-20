@@ -6,7 +6,7 @@
 //   #/jibun/strategy  真理図鑑（ほか favorites / quotes / profile）
 //   #/korekara        家族の未来年表
 //   #/korekara/legacy 手紙の一覧（ほか bucketList）
-export type SectionView = "timeline" | "hibi" | "jibun" | "korekara" | "body" | "stats" | "settings";
+export type SectionView = "timeline" | "hibi" | "jibun" | "korekara" | "body" | "stats" | "photos" | "settings";
 
 export type View = "home" | SectionView;
 
@@ -41,7 +41,7 @@ const OLD_ROUTES: Record<string, Route> = {
 
 export const parseRoute = (hash: string): Route => {
   const [head, tab] = hash.replace(/^#\/?/, "").split("/");
-  if (head === "timeline" || head === "hibi" || head === "body" || head === "stats" || head === "settings") return { view: head };
+  if (head === "timeline" || head === "hibi" || head === "body" || head === "stats" || head === "photos" || head === "settings") return { view: head };
   if (head === "jibun" || head === "korekara") {
     return SUB_SCREENS[head].some((t) => t.key === tab) ? { view: head, tab } : { view: head };
   }

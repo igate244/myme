@@ -16,5 +16,16 @@ export const takeNewIntent = (intent: NewIntent): boolean => {
   return true;
 };
 
+/** 日々を開いたときに最初に出す日（写真の一覧から、その日へ飛ぶため）。1回読んだら消える */
+let pendingDate: string | null = null;
+export const setHibiDate = (date: string): void => {
+  pendingDate = date;
+};
+export const takeHibiDate = (): string | null => {
+  const d = pendingDate;
+  pendingDate = null;
+  return d;
+};
+
 /** ページ間の移動（"home" は年表）。App が作って、タブのあるページに渡す */
 export type OpenFn = (view: import("./views").View, tab?: string) => void;
