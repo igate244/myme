@@ -23,6 +23,8 @@ type StackEntry = { close: () => void };
 const stack: StackEntry[] = [];
 let listenerAttached = false;
 let ignoreNextPopStateCount = 0;
+/** いま届いている popstate が片付けの「戻る」だったか。App の listener がこのあとに呼ばれても分かるように、同じ流れの間だけ立てておく */
+let consumedProgrammatic = false;
 
 function ensureListener(): void {
   if (listenerAttached) return;
@@ -33,6 +35,12 @@ function ensureListener(): void {
     // 本物の「戻るボタン」ではないので読み飛ばす。
     if (ignoreNextPopStateCount > 0) {
       ignoreNextPopStateCount -= 1;
+      // App の listener がこちらより後に呼ばれると、数が0に戻っていて本物の戻るに見えてしまい、
+      // 下のタブで移った先から元の画面へ引き戻されていた（じぶんの箱を開いたまま別のタブを押すと1回目が効かない：2026-12-20）
+      consumedProgrammatic = true;
+      setTimeout(() => {
+        consumedProgrammatic = false;
+      }, 0);
       return;
     }
     const top = stack.pop();
@@ -42,7 +50,7 @@ function ensureListener(): void {
 
 /** useBackClose 自身が片付けのために戻した（本物の戻るボタンではない）ところか。App の画面切り替えが読む */
 export function isProgrammaticBack(): boolean {
-  return ignoreNextPopStateCount > 0;
+  return ignoreNextPopStateCount > 0 || consumedProgrammatic;
 }
 
 export function useBackClose(isOpen: boolean, onClose: () => void): void {

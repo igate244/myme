@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.15",
+    date: "2026-12-20",
+    title: "下のタブの1回目が効かないのを直す",
+    changes: ["じぶんの箱を開いたまま（やシートを開いたまま）下の別のタブを押すと、1回目で元の画面に引き戻されていたのを直した"],
+  },
+  {
     version: "2.14",
     date: "2026-12-20",
     title: "ドライブに自動でつなぎ直す",
