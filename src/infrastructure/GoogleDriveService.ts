@@ -321,6 +321,21 @@ export class GoogleDriveService {
     return id;
   }
 
+  /** 写真のフォルダにある、名前が prefix で始まるファイル（名前→id）。過去写真の続きからに使う */
+  async listPhotoFiles(prefix: string): Promise<Map<string, string>> {
+    const folderId = await this.getPhotoFolderId();
+    const map = new Map<string, string>();
+    const q = `'${folderId}' in parents and trashed=false and name contains '${prefix.replace(/'/g, "\\'")}'`;
+    let pageToken = "";
+    do {
+      const url = `${DRIVE_FILES_URL}?q=${encodeURIComponent(q)}&fields=${encodeURIComponent("nextPageToken,files(id,name)")}&pageSize=1000&spaces=drive${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
+      const res = (await (await this.authorizedFetch(url)).json()) as { nextPageToken?: string; files?: Array<{ id?: string; name?: string }> };
+      for (const f of res.files ?? []) if (f.id && f.name && f.name.startsWith(prefix)) map.set(f.name, f.id);
+      pageToken = res.nextPageToken ?? "";
+    } while (pageToken);
+    return map;
+  }
+
   /** 写真を1枚ドライブに置いて、その id を返す */
   async uploadPhoto(blob: Blob, fileName: string): Promise<string> {
     const folderId = await this.getPhotoFolderId();

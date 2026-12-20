@@ -50,5 +50,7 @@ export const useDiary = () => {
     [store, reload],
   );
 
-  return { entries, loaded, error, reload, save, remove, importAll };
+  const attachPhotos = useCallback((byDate: Map<string, string[]>) => store.attachDiaryPhotos(byDate), [store]);
+
+  return { entries, loaded, error, reload, save, remove, importAll, attachPhotos };
 };

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseTenNikki, mergeImport, sameDay, searchDiary, tagCounts, byMonth } from "../src/domain/diary.ts";
+import { parseTenNikki, mergeImport, sameDay, searchDiary, tagCounts, byMonth, attachPhotos } from "../src/domain/diary.ts";
+import { parsePastPhotoName, pastPhotoDriveNames } from "../src/domain/photos.ts";
+import type { DiaryEntry } from "../src/domain/models.ts";
 
 // 10年日記の書き出しと同じ形の、作りものの見本
 const SAMPLE = [
@@ -67,4 +69,25 @@ test("写真の id：大きい写真と小さい写真", async () => {
   assert.deepEqual(splitPhoto("A|B"), { full: "A", thumb: "B" });
   assert.deepEqual(splitPhoto("A"), { full: "A", thumb: null });
   assert.equal(joinPhoto("A", "B"), "A|B");
+});
+
+test("過去写真：ファイル名から日付と何枚目かを読む", () => {
+  assert.deepEqual(parsePastPhotoName("2025_12_6-1.jpg"), { date: "2025-12-06", order: 1 });
+  assert.deepEqual(parsePastPhotoName("2018_7_23-12.JPG"), { date: "2018-07-23", order: 12 });
+  assert.equal(parsePastPhotoName("2025_2_30-1.jpg"), null);
+  assert.equal(parsePastPhotoName("IMG_0001.jpg"), null);
+  assert.deepEqual(pastPhotoDriveNames("2025_12_6-1.jpg"), { full: "10n_2025_12_6-1.jpg", thumb: "10n_2025_12_6-1_小.jpg" });
+});
+
+test("過去写真：その日の日記につける・無ければ写真だけの日記・二重にしない", () => {
+  const base: DiaryEntry = { id: "a", date: "2020-01-02", text: "x", tags: [], source: "10nikki", createdAt: 1, updatedAt: 1, photos: ["p0"] };
+  const later: DiaryEntry = { ...base, id: "b", createdAt: 5, photos: undefined };
+  const added = attachPhotos([later, base], "2020-01-02", ["p0", "p1", "p2"], 9);
+  assert.equal(added?.id, "a");
+  assert.deepEqual(added?.photos, ["p0", "p1", "p2"]);
+  assert.equal(attachPhotos([added as DiaryEntry], "2020-01-02", ["p1"], 9), null);
+  const created = attachPhotos([base], "2020-03-04", ["q"], 9);
+  assert.equal(created?.id, "10p-2020-03-04");
+  assert.equal(created?.text, "");
+  assert.deepEqual(created?.photos, ["q"]);
 });

@@ -7,7 +7,7 @@
 // 読み込みは端末内 DB と同じく normalizeXxx() を通す。
 // 書き込みは端末の控えにすぐ入るので、電波が無いときは届くのを待たずに先へ進む（つながったら送られる）。
 
-import { byMonth, mergeImport } from "../domain/diary";
+import { attachPhotos, byMonth, mergeImport } from "../domain/diary";
 import { newId as uuidv4 } from "../utils/id";
 import { loadAuth, loadFirestore } from "./firebaseClient";
 import { parseBackup, type ParsedBackup } from "../domain/backup";
@@ -512,6 +512,36 @@ export class FirestoreLifeStore implements LifeStore {
       await batch.commit();
     }
     return { added: result.added, updated: result.updated, kept: result.kept };
+  }
+
+  async attachDiaryPhotos(byDate: Map<string, string[]>): Promise<number> {
+    const { db, mod, uid } = await this.ctx();
+    const months = new Map<string, string[]>();
+    for (const date of byDate.keys()) months.set(date.slice(0, 7), [...(months.get(date.slice(0, 7)) ?? []), date]);
+    const now = Date.now();
+    let changed = 0;
+    const writes: Array<{ month: string; entries: DiaryEntry[] }> = [];
+    for (const [month, dates] of months) {
+      // 月の文書をその場で読み直してから足す（ほかで直した日記を古い内容で上書きしない）
+      const snap = await mod.getDoc(mod.doc(db, "users", uid, "diaryMonths", month));
+      const raw = snap.exists() ? snap.data()?.entries : [];
+      let list = (Array.isArray(raw) ? raw : []).map(normalizeDiaryEntry).filter(isNotNull);
+      let touched = false;
+      for (const date of dates) {
+        const next = attachPhotos(list, date, byDate.get(date) ?? [], now);
+        if (!next) continue;
+        list = [...list.filter((e) => e.id !== next.id), next];
+        touched = true;
+        changed += 1;
+      }
+      if (touched) writes.push({ month, entries: list });
+    }
+    for (let i = 0; i < writes.length; i += 300) {
+      const batch = mod.writeBatch(db);
+      for (const w of writes.slice(i, i + 300)) batch.set(mod.doc(db, "users", uid, "diaryMonths", w.month), { entries: w.entries });
+      await batch.commit();
+    }
+    return changed;
   }
 
   async getTodos(): Promise<TodoItem[]> {

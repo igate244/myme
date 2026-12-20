@@ -1,5 +1,7 @@
 // src/components/HibiSection.tsx — 日々（日記＋からだ）。2026-12-20 追加
 //
+//   * 「10年日記の写真を取り込む」で過去の写真（2025_12_6-1.jpg の形）を日付の日記につける（hibi/PastPhotoImport）
+//
 // 毎日の日記を10年日記から引っ越せるようにした場所。からだ（睡眠・歩数）もこの日の分を一緒に出す。
 //   * 上で日付を動かす（押すとカレンダー）。その日の日記 → その日のからだ → 同じ日の過去の日記（10年日記の「10年」）
 //   * 右下の「＋」で今日の日記を書く。写真は Google ドライブの「MYME 日記写真」に置く
@@ -19,6 +21,7 @@ import DiaryEditor from "./hibi/DiaryEditor";
 import DiaryPhoto from "./hibi/DiaryPhoto";
 import CalendarSheet from "./hibi/CalendarSheet";
 import SearchSheet from "./hibi/SearchSheet";
+import PastPhotoImport from "./hibi/PastPhotoImport";
 import {
   outerStyle,
   scrollAreaStyle,
@@ -85,6 +88,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [photo, setPhoto] = useState<string | null>(null);
   const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
   const [importing, setImporting] = useState<string | null>(null);
+  const [photoImport, setPhotoImport] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
@@ -92,6 +96,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   useBackClose(calendar, () => setCalendar(false));
   useBackClose(searching, () => setSearching(false));
   useBackClose(photo !== null, () => setPhoto(null));
+  useBackClose(photoImport, () => setPhotoImport(false));
 
   useEffect(() => {
     if (!user) return;
@@ -263,6 +268,9 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               }}
             />
             {importing && <p style={{ margin: 0, fontSize: "0.82rem", color: TEXT_SUB, textAlign: "center" }}>{importing}</p>}
+            <button type="button" onClick={() => setPhotoImport(true)} style={{ ...secondaryButtonStyle, width: "100%" }}>
+              10年日記の写真を取り込む
+            </button>
           </div>
         </div>
       </div>
@@ -326,6 +334,9 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           }}
           onClose={() => setSearching(false)}
         />
+      )}
+      {photoImport && (
+        <PastPhotoImport entries={diary.entries} attach={diary.attachPhotos} onFinished={() => void diary.reload()} onClose={() => setPhotoImport(false)} />
       )}
       {photo && (
         <div onClick={() => setPhoto(null)} style={{ position: "fixed", inset: 0, zIndex: 1100, background: "rgba(0,0,0,0.92)", display: "flex", alignItems: "center", justifyContent: "center" }}>

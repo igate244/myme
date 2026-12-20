@@ -114,6 +114,8 @@ export interface LifeStore {
   deleteDiaryEntry(entry: DiaryEntry): Promise<void>;
   /** 10年日記の取り込み（同じ id はMYMEで直したもの以外を書きかえる） */
   importDiary(entries: DiaryEntry[]): Promise<{ added: number; updated: number; kept: number }>;
+  /** 過去写真をまとめて日記につける（日付→写真の一覧）。つけた日数を返す */
+  attachDiaryPhotos(byDate: Map<string, string[]>): Promise<number>;
   saveTodos(todos: TodoItem[]): Promise<void>;
 
   /* ---------------------------------------------------- バックアップ入出力 */

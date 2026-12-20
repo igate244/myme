@@ -4,7 +4,7 @@
 // 読み込み時は必ず normalizeXxx() を通して、古い形式で保存されたデータも
 // 現在の形に揃えてから画面へ渡す。保存するのは現在の形の項目だけ。
 
-import { mergeImport } from "../domain/diary";
+import { attachPhotos, mergeImport } from "../domain/diary";
 import { newId as uuidv4 } from "../utils/id";
 import { db } from "./db";
 import { parseBackup } from "../domain/backup";
@@ -440,6 +440,20 @@ export class DexieLifeStore implements LifeStore {
     const result = mergeImport(await this.getDiary(), entries);
     await db.diary.bulkPut(result.next);
     return { added: result.added, updated: result.updated, kept: result.kept };
+  }
+
+  async attachDiaryPhotos(byDate: Map<string, string[]>): Promise<number> {
+    let list = await this.getDiary();
+    const now = Date.now();
+    const out: DiaryEntry[] = [];
+    for (const [date, refs] of byDate) {
+      const next = attachPhotos(list, date, refs, now);
+      if (!next) continue;
+      list = [...list.filter((e) => e.id !== next.id), next];
+      out.push(next);
+    }
+    await db.diary.bulkPut(out);
+    return out.length;
   }
 
   async getTodos(): Promise<TodoItem[]> {

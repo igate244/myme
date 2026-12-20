@@ -110,3 +110,22 @@ export const tagCounts = (entries: DiaryEntry[]): Array<{ tag: string; count: nu
   for (const e of entries) for (const t of e.tags) m.set(t, (m.get(t) ?? 0) + 1);
   return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag, count]) => ({ tag, count }));
 };
+
+/**
+ * その日の日記に写真をつける（同じ写真は二重につけない）。日記が無い日は写真だけの日記を作る。
+ * 一つの日に日記がいくつかあるときは、いちばん先に書いたものにつける。
+ * 戻り値は変えた・作った日記（変わらなければ null）
+ */
+export const attachPhotos = (entries: DiaryEntry[], date: string, refs: string[], now: number): DiaryEntry | null => {
+  const sameDate = entries.filter((e) => e.date === date).sort((a, b) => a.createdAt - b.createdAt);
+  const target = sameDate[0];
+  if (!target) {
+    if (refs.length === 0) return null;
+    const t = new Date(`${date}T12:00:00`).getTime();
+    return { id: `10p-${date}`, date, text: "", tags: [], photos: [...new Set(refs)], source: "10nikki", createdAt: t, updatedAt: now };
+  }
+  const have = new Set(target.photos ?? []);
+  const add = refs.filter((r) => !have.has(r));
+  if (add.length === 0) return null;
+  return { ...target, photos: [...(target.photos ?? []), ...new Set(add)], updatedAt: now };
+};
