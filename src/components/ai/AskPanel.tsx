@@ -7,11 +7,13 @@ import type { DiaryEntry } from "../../domain/models";
 import { askDiary, type AskResult } from "../../domain/aiDiary";
 import { askGemini, GeminiError } from "../../infrastructure/gemini";
 import { useGeminiKey } from "./useGeminiKey";
+import { useGeminiWords } from "./useGeminiWords";
 import { todayString } from "../strategy/common";
 import { inputStyle, primaryButtonStyle, chipStyle, errorTextStyle, LINE, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED } from "../uiStyles";
 
 const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => void }> = ({ entries, onPickDate }) => {
   const { key, loaded } = useGeminiKey();
+  const { all: words } = useGeminiWords();
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<AskResult | null>(null);
@@ -23,7 +25,7 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
     setError(null);
     setResult(null);
     try {
-      setResult(await askDiary((parts, opts) => askGemini(key, parts, opts), q.trim(), entries, todayString()));
+      setResult(await askDiary((parts, opts) => askGemini(key, parts, opts), q.trim(), entries, todayString(), words));
     } catch (e) {
       console.error(e);
       setError(e instanceof GeminiError ? e.message : "うまく聞けなかった");

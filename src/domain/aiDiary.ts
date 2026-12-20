@@ -18,8 +18,37 @@ export const VOICE_SYSTEM =
   "話した内容は足さず、減らしすぎず、口調（話し言葉・方言）はそのまま残します。" +
   "要約や見出し、前置きは書かず、日記の本文だけを出してください。";
 
-export const voiceToDiary = async (ask: Ask, audioBase64: string, mime: string): Promise<string> =>
-  (await ask([{ text: "この音声を日記の文章にしてください。" }, { inline_data: { mime_type: mime, data: audioBase64 } }], { system: VOICE_SYSTEM })).trim();
+/** 単語帳を指示に足す（「花子（はなこ）」のように読みを添えてもいい） */
+export const wordsHint = (words: string[]): string => {
+  const list = [...new Set(words.map((w) => w.trim()).filter(Boolean))];
+  return list.length === 0
+    ? ""
+    : `\n次の言葉は日記によく出る名前や言葉です。音が近いときは必ずこの書き方にしてください（括弧の中は読み）：${list.join("、")}`;
+};
+
+export const voiceToDiary = async (ask: Ask, audioBase64: string, mime: string, words: string[] = []): Promise<string> =>
+  (
+    await ask([{ text: "この音声を日記の文章にしてください。" }, { inline_data: { mime_type: mime, data: audioBase64 } }], {
+      system: VOICE_SYSTEM + wordsHint(words),
+    })
+  ).trim();
+
+/** 日記によく出る「〇〇ちゃん」「〇〇くん」「〇〇さん」（漢字の名前）を多い順に。単語帳の候補 */
+export const nameCandidates = (entries: DiaryEntry[], limit = 20): Array<{ word: string; count: number }> => {
+  const m = new Map<string, number>();
+  const re = /([一-龥々]{1,4})(ちゃん|くん|君|さん)/g;
+  for (const e of entries) {
+    for (const hit of e.text.matchAll(re)) {
+      const w = hit[1] + hit[2];
+      m.set(w, (m.get(w) ?? 0) + 1);
+    }
+  }
+  return [...m.entries()]
+    .filter(([, c]) => c >= 3)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([word, count]) => ({ word, count }));
+};
 
 /* ------------------------------------------------------------------ 日記に聞く */
 const line = (e: DiaryEntry): string =>
@@ -55,7 +84,7 @@ export interface AskResult {
   searched: number;
 }
 
-export const askDiary = async (ask: Ask, question: string, entries: DiaryEntry[], today: string): Promise<AskResult> => {
+export const askDiary = async (ask: Ask, question: string, entries: DiaryEntry[], today: string, words: string[] = []): Promise<AskResult> => {
   // 1. 探す言葉を出してもらう（日記の本文は送らない）
   const kw = parse<{ keywords?: unknown; from?: unknown; to?: unknown }>(
     await ask(
@@ -64,7 +93,7 @@ export const askDiary = async (ask: Ask, question: string, entries: DiaryEntry[]
           text:
             `今日は${today}。次の質問の答えを、日本語の日記から文字の一致で探します。日記に出てきそうな言葉を10〜25個、JSONで出してください。` +
             "名前はひらがな・カタカナ・漢字、ちゃん付けや呼び名、略し方も入れてください。期間がはっきりしていれば from / to（YYYY-MM-DD）も。" +
-            `形式：{"keywords":["…"],"from":null,"to":null}\n質問：${question}`,
+            `形式：{"keywords":["…"],"from":null,"to":null}${wordsHint(words)}\n質問：${question}`,
         },
       ],
       { json: true },
@@ -127,4 +156,66 @@ export const todoCandidates = async (ask: Ask, entry: DiaryEntry, today: string,
     out.push(c);
   }
   return out.slice(0, 5);
+};
+
+/* ------------------------------------------------------------ 単語帳を過去の日記から作る */
+export interface WordEntry {
+  word: string;
+  reading?: string;
+}
+
+/** 「花子（はなこ）」の形にする／読む */
+export const formatWord = (w: WordEntry): string => (w.reading && w.reading !== w.word ? `${w.word}（${w.reading}）` : w.word);
+export const wordOf = (s: string): string => s.replace(/（.*?）$/, "").trim();
+
+/** 日記を分けて Gemini に読ませ、聞き間違えやすい名前（人・呼び名・地名・店・施設）を読みつきで集める。日記に2回以上出るものだけ、多い順に */
+export const buildWordBook = async (
+  ask: Ask,
+  entries: DiaryEntry[],
+  onProgress?: (done: number, total: number) => void,
+  chunkChars = 60000,
+): Promise<string[]> => {
+  const lines = [...entries].sort((a, b) => a.date.localeCompare(b.date)).map((e) => e.text.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const chunks: string[] = [];
+  let cur = "";
+  for (const l of lines) {
+    if (cur.length + l.length > chunkChars && cur) {
+      chunks.push(cur);
+      cur = "";
+    }
+    cur += `${l}\n`;
+  }
+  if (cur) chunks.push(cur);
+
+  const found = new Map<string, string | undefined>();
+  for (let i = 0; i < chunks.length; i++) {
+    onProgress?.(i, chunks.length);
+    const res = parse<{ words?: unknown }>(
+      await ask([{ text: chunks[i] }], {
+        system:
+          "これは一人の人の日記です。音声入力で聞き間違えやすい固有名詞を抜き出してください。" +
+          "人の名前と呼び名（〇〇ちゃん・〇〇くんも別に）、地名、店や施設の名前、珍しい読みの言葉が対象です。ふつうの言葉は入れません。" +
+          "reading はひらがなの読み（日記から読みがわからなければ一般的な読み）。最大80件。" +
+          '形式：{"words":[{"word":"…","reading":"…"}]}',
+        json: true,
+      }),
+    );
+    for (const w of Array.isArray(res?.words) ? res.words : []) {
+      const o = w as { word?: unknown; reading?: unknown };
+      if (typeof o.word !== "string") continue;
+      const word = o.word.trim();
+      if (word.length < 1 || word.length > 20) continue;
+      if (!found.has(word)) found.set(word, typeof o.reading === "string" && o.reading.trim() ? o.reading.trim() : undefined);
+    }
+  }
+  onProgress?.(chunks.length, chunks.length);
+
+  // 日記に何回出るかを数えて、2回以上のものを多い順に
+  const all = lines.join("\n");
+  const counted = [...found.entries()]
+    .map(([word, reading]) => ({ word, reading, count: all.split(word).length - 1 }))
+    .filter((x) => x.count >= 2)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 200);
+  return counted.map((x) => formatWord({ word: x.word, reading: x.reading }));
 };

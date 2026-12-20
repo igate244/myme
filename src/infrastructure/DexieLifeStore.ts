@@ -465,6 +465,15 @@ export class DexieLifeStore implements LifeStore {
     await db.appSettings.put({ id: "geminiKey", value: key });
   }
 
+  async getGeminiWords(): Promise<string[]> {
+    const row = await db.appSettings.get("geminiWords");
+    return Array.isArray(row?.value) ? (row.value as unknown[]).filter((x): x is string => typeof x === "string") : [];
+  }
+
+  async saveGeminiWords(words: string[]): Promise<void> {
+    await db.appSettings.put({ id: "geminiWords", value: words });
+  }
+
   async getPhotoThumb(id: string): Promise<string | null> {
     const row = await db.appSettings.get(`thumb:${id}`);
     return typeof row?.value === "string" ? row.value : null;

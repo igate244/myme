@@ -1,6 +1,7 @@
 // src/components/ai/GeminiSettings.tsx — 設定の「Gemini（AI）」：APIキーを貼る欄（2026-12-20）
 import React, { useState } from "react";
 import { useGeminiKey } from "./useGeminiKey";
+import WordBook from "./WordBook";
 import { cardStyle, inputStyle, primaryButtonStyle, secondaryButtonStyle, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, OK_COLOR } from "../uiStyles";
 
 const GeminiSettings: React.FC = () => {
@@ -49,6 +50,7 @@ const GeminiSettings: React.FC = () => {
         </button>
       )}
       {msg && <p style={{ fontSize: "0.78rem", color: TEXT_MUTED, margin: "8px 0 0" }}>{msg}</p>}
+      {key && <WordBook />}
     </div>
   );
 };

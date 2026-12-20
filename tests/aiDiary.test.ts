@@ -32,3 +32,20 @@ test("やること候補：済んでないのと重ならない・期限は今�
   const r = await todoCandidates(ask, e("2026-12-20", "おむつ買わな"), "2026-12-20", existing);
   assert.deepEqual(r, [{ title: "おむつを買う", due: "2026-12-21" }, { title: "牛乳を買う" }]);
 });
+
+test("単語帳：日記によく出る呼び名の候補と、指示への足し方", async () => {
+  const { nameCandidates, wordsHint } = await import("../src/domain/aiDiary.ts");
+  const es = [e("2024-01-01", "花ちゃんと太郎くん"), e("2024-01-02", "花ちゃん元気"), e("2024-01-03", "花ちゃんと公園、太郎くん"), e("2024-01-04", "太郎くんと花ちゃん")];
+  assert.deepEqual(nameCandidates(es).map((c) => c.word), ["花ちゃん", "太郎くん"]);
+  assert.equal(wordsHint([]), "");
+  assert.ok(wordsHint(["花子（はなこ）", "花ちゃん"]).includes("花子（はなこ）、花ちゃん"));
+});
+
+test("単語帳を過去の日記から：2回以上出るものだけ、多い順、読みつき", async () => {
+  const { buildWordBook, wordOf } = await import("../src/domain/aiDiary.ts");
+  const es = [e("2024-01-01", "花ちゃんと山田公園"), e("2024-01-02", "花ちゃんと山田公園へ"), e("2024-01-03", "花ちゃん、一回だけ海浜館")];
+  const ask = async () => '{"words":[{"word":"花ちゃん","reading":"はなちゃん"},{"word":"山田公園","reading":"やまだこうえん"},{"word":"海浜館","reading":"かいひんかん"}]}';
+  const r = await buildWordBook(ask, es);
+  assert.deepEqual(r, ["花ちゃん（はなちゃん）", "山田公園（やまだこうえん）"]);
+  assert.equal(wordOf("花ちゃん（はなちゃん）"), "花ちゃん");
+});

@@ -46,6 +46,7 @@
   - Gemini（2026-12-20、有料枠で使う）：キーは設定「Gemini（AI）」に貼る → `settings/geminiKey`（バックアップの書き出しには入らない）。呼ぶのは `src/infrastructure/gemini.ts`（モデルは `gemini-flash-latest`）、受け渡しは `src/domain/aiDiary.ts`
     - 声で日記：日記の「🎙 話して書く」→ 録音（webm）を Gemini で清書して本文に足す（`ai/VoiceButton.tsx`、最長10分）
     - 日記に聞く：検索の「AIに聞く」（`ai/AskPanel.tsx`）。1回目は質問から探す言葉だけ出させ（日記は送らない）、手元で絞った日記（最大6万字）だけを渡して答えさせる。根拠の日付を押すとその日へ
+    - 単語帳（`ai/WordBook.tsx`、設定の Gemini の下）：声で日記と日記に聞くの指示に毎回入れる言葉（「漢字（よみ）」）。家族の一覧の名前は自動で入る。「過去の日記から作る」で日記を6万字ずつ Gemini に読ませ、人名・呼び名・地名・店などを読みつきで集め、日記に2回以上出るものを多い順に最大200個（`buildWordBook`）。保存は `settings/geminiWords`（コードには名前を入れない）
     - やること候補：日記を保存したとき（直近3日の日記で文章が変わったら）Gemini がこれからやることを抜き出し、日々に「日記から「やること」候補」→「足す」でやることへ（端末に控える `myme.todoSuggest`）
 - アイコン長押しのメニュー（`public/app.webmanifest` の shortcuts）：「日記を書く」`/?new=diary#/hibi`・「やることを足す」`/?new=todo`。`navigation.ts` が起動時に ?new を読んで setNewIntent し、アドレスから消す（2026-12-20）
   - 日記の中身は本人のクラウドだけ。テストの見本は作りもの

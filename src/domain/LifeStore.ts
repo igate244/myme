@@ -121,6 +121,9 @@ export interface LifeStore {
   /** Gemini の APIキー（本人が設定に貼る。2026-12-20） */
   getGeminiKey(): Promise<string>;
   saveGeminiKey(key: string): Promise<void>;
+  /** 声で日記の単語帳（名前や地名の書き方。2026-12-20） */
+  getGeminiWords(): Promise<string[]>;
+  saveGeminiWords(words: string[]): Promise<void>;
   savePhotoThumb(id: string, dataUrl: string): Promise<void>;
   saveTodos(todos: TodoItem[]): Promise<void>;
 
