@@ -5,6 +5,7 @@ import React, { useMemo, useState } from "react";
 import { buildWordBook, wordOf } from "../../domain/aiDiary";
 import { askGemini, GeminiError } from "../../infrastructure/gemini";
 import { useBackClose } from "../../hooks/useBackClose";
+import { useKeyboardViewport } from "../../hooks/useKeyboardViewport";
 import { useDiary } from "../hibi/useDiary";
 import { useGeminiKey } from "./useGeminiKey";
 import { useGeminiWords } from "./useGeminiWords";
@@ -42,15 +43,33 @@ const WordBookPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [word, setWord] = useState("");
   const [reading, setReading] = useState("");
   const [filter, setFilter] = useState("");
+  const keyboardBox = useKeyboardViewport();
   const [building, setBuilding] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // 家族の名前は自動で入る。よみを足すと、同じ書き方の言葉として単語帳に保存して、そちらを出す
   const rows = useMemo(() => {
     const f = filter.trim();
-    const list = [...family.map((w) => ({ raw: w, family: true })), ...words.map((w) => ({ raw: w, family: false }))];
+    const saved = new Set(words.map(wordOf));
+    const fam = new Set(family);
+    const list = [
+      ...family.filter((w) => !saved.has(w)).map((w) => ({ raw: w, family: true, auto: true })),
+      ...words.map((w) => ({ raw: w, family: fam.has(wordOf(w)), auto: false })),
+    ];
     return f ? list.filter((r) => r.raw.includes(f)) : list;
   }, [family, words, filter]);
+
+  const [editing, setEditing] = useState<{ raw: string; word: string; reading: string } | null>(null);
+  const saveEdit = (): void => {
+    if (!editing) return;
+    const w = editing.word.trim();
+    if (!w) return;
+    const r = editing.reading.trim();
+    const entry = r && r !== w ? `${w}（${r}）` : w;
+    void save([...words.filter((x) => x !== editing.raw && wordOf(x) !== w), entry]);
+    setEditing(null);
+  };
 
   const add = (): void => {
     const w = word.trim();
@@ -84,7 +103,7 @@ const WordBookPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: BG_COLOR, display: "flex", flexDirection: "column" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: BG_COLOR, display: "flex", flexDirection: "column", ...keyboardBox }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "calc(10px + env(safe-area-inset-top)) 12px 10px", borderBottom: `1px solid ${LINE}` }}>
         <button type="button" onClick={onClose} style={{ ...secondaryButtonStyle, border: "none", padding: "8px 6px" }}>
           ‹ 設定
@@ -93,7 +112,7 @@ const WordBookPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <span style={{ width: 56, textAlign: "right", fontSize: "0.75rem", color: TEXT_MUTED }}>{words.length + family.length}個</span>
       </div>
       <div style={{ flex: 1, overflowY: "auto", padding: "12px 14px 32px", maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10 }}>
-        <p style={{ margin: 0, fontSize: "0.78rem", color: TEXT_MUTED, lineHeight: 1.6 }}>声で日記と日記に聞くで、名前や地名をこの書き方にする。家族の名前は家族の一覧から自動で入る。</p>
+        <p style={{ margin: 0, fontSize: "0.78rem", color: TEXT_MUTED, lineHeight: 1.6 }}>声で日記と日記に聞くで、名前や地名をこの書き方にする。行を押すと直せる。家族の名前は家族の一覧から自動で入る（よみは足せる）。</p>
         <button type="button" onClick={() => void build()} disabled={building !== null || !diary.loaded} style={{ ...secondaryButtonStyle, width: "100%", fontSize: "0.82rem", color: ACCENT, borderColor: ACCENT }}>
           {building ?? (diary.loaded ? "過去の日記から足す" : "日記を読み込み中…")}
         </button>
@@ -127,21 +146,52 @@ const WordBookPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={(r.family ? "f:" : "") + r.raw}>
-                <td style={{ ...cell, color: TEXT_MAIN }}>{wordOf(r.raw)}</td>
-                <td style={{ ...cell, color: TEXT_SUB }}>{readingOf(r.raw) || <span style={{ color: TEXT_MUTED }}>—</span>}</td>
-                <td style={{ ...cell, textAlign: "right" }}>
-                  {r.family ? (
-                    <span style={{ fontSize: "0.7rem", color: TEXT_MUTED }}>家族</span>
-                  ) : (
-                    <button type="button" aria-label={`${wordOf(r.raw)}を消す`} onClick={() => void save(words.filter((x) => x !== r.raw))} style={{ background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.95rem", padding: "2px 6px" }}>
-                      ×
+            {rows.map((r) =>
+              editing && editing.raw === r.raw ? (
+                <tr key={`e:${r.raw}`}>
+                  <td style={cell}>
+                    <input value={editing.word} onChange={(e) => setEditing({ ...editing, word: e.target.value })} disabled={r.family} style={{ ...inputStyle, padding: "5px 8px", fontSize: "0.85rem" }} />
+                  </td>
+                  <td style={cell}>
+                    <input
+                      value={editing.reading}
+                      onChange={(e) => setEditing({ ...editing, reading: e.target.value })}
+                      onKeyDown={(e) => e.key === "Enter" && saveEdit()}
+                      autoFocus
+                      placeholder="よみ"
+                      style={{ ...inputStyle, padding: "5px 8px", fontSize: "0.85rem" }}
+                    />
+                  </td>
+                  <td style={{ ...cell, textAlign: "right", whiteSpace: "nowrap" }}>
+                    <button type="button" onClick={saveEdit} style={{ background: "transparent", border: "none", color: ACCENT, fontSize: "0.8rem", padding: "2px 4px" }}>
+                      保存
                     </button>
-                  )}
-                </td>
-              </tr>
-            ))}
+                  </td>
+                </tr>
+              ) : (
+                <tr key={(r.auto ? "f:" : "") + r.raw} onClick={() => setEditing({ raw: r.raw, word: wordOf(r.raw), reading: readingOf(r.raw) })} style={{ cursor: "pointer" }}>
+                  <td style={{ ...cell, color: TEXT_MAIN }}>{wordOf(r.raw)}</td>
+                  <td style={{ ...cell, color: TEXT_SUB }}>{readingOf(r.raw) || <span style={{ color: TEXT_MUTED }}>—</span>}</td>
+                  <td style={{ ...cell, textAlign: "right" }}>
+                    {r.auto ? (
+                      <span style={{ fontSize: "0.7rem", color: TEXT_MUTED }}>家族</span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={r.family ? `${wordOf(r.raw)}のよみを消す` : `${wordOf(r.raw)}を消す`}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          void save(words.filter((x) => x !== r.raw));
+                        }}
+                        style={{ background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.95rem", padding: "2px 6px" }}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ),
+            )}
           </tbody>
         </table>
         {rows.length === 0 && <p style={{ margin: 0, fontSize: "0.8rem", color: TEXT_MUTED, textAlign: "center" }}>{filter ? "見つからない" : "まだ言葉がないよ"}</p>}
