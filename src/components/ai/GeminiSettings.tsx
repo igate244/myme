@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { useGeminiKey } from "./useGeminiKey";
 import WordBook from "./WordBook";
+import StyleBook from "./StyleBook";
 import { cardStyle, inputStyle, primaryButtonStyle, secondaryButtonStyle, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, OK_COLOR } from "../uiStyles";
 
 const GeminiSettings: React.FC = () => {
@@ -51,6 +52,7 @@ const GeminiSettings: React.FC = () => {
       )}
       {msg && <p style={{ fontSize: "0.78rem", color: TEXT_MUTED, margin: "8px 0 0" }}>{msg}</p>}
       {key && <WordBook />}
+      {key && <StyleBook />}
     </div>
   );
 };

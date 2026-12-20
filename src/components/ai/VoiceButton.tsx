@@ -4,6 +4,7 @@ import { askGemini, blobToBase64, GeminiError } from "../../infrastructure/gemin
 import { voiceToDiary } from "../../domain/aiDiary";
 import { useGeminiKey } from "./useGeminiKey";
 import { useGeminiWords } from "./useGeminiWords";
+import { useGeminiStyle } from "./useGeminiStyle";
 import { secondaryButtonStyle, ACCENT, DANGER_COLOR } from "../uiStyles";
 
 /** 1回の録音の長さの上限（Gemini に一度に送れる大きさに収める） */
@@ -12,6 +13,7 @@ const MAX_SEC = 10 * 60;
 const VoiceButton: React.FC<{ onText: (text: string) => void; onError: (msg: string) => void }> = ({ onText, onError }) => {
   const { key } = useGeminiKey();
   const { all: words } = useGeminiWords();
+  const { style: diaryStyle } = useGeminiStyle();
   const [phase, setPhase] = useState<"idle" | "rec" | "busy">("idle");
   const [sec, setSec] = useState(0);
   const rec = useRef<MediaRecorder | null>(null);
@@ -48,7 +50,7 @@ const VoiceButton: React.FC<{ onText: (text: string) => void; onError: (msg: str
         const blob = new Blob(chunks.current, { type });
         setPhase("busy");
         void blobToBase64(blob)
-          .then((b64) => voiceToDiary((parts, opts) => askGemini(key, parts, opts), b64, type, words))
+          .then((b64) => voiceToDiary((parts, opts) => askGemini(key, parts, opts), b64, type, words, diaryStyle))
           .then(onText)
           .catch((e: unknown) => {
             console.error(e);

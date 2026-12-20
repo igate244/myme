@@ -49,3 +49,18 @@ test("単語帳を過去の日記から：2回以上出るものだけ、多い�
   assert.deepEqual(r, ["花ちゃん（はなちゃん）", "山田公園（やまだこうえん）"]);
   assert.equal(wordOf("花ちゃん（はなちゃん）"), "花ちゃん");
 });
+
+test("文体：見本は日にちを散らして、説明書と見本を指示に足す", async () => {
+  const { pickStyleSamples, buildStyle, styleHint } = await import("../src/domain/aiDiary.ts");
+  const long = "あ".repeat(100);
+  const es = Array.from({ length: 30 }, (_, i) => e(`2024-01-${String(i + 1).padStart(2, "0")}`, long + i));
+  const picked = pickStyleSamples(es, 5);
+  assert.equal(picked.length, 5);
+  assert.equal(new Set(picked.map((p) => p.date)).size, 5);
+  assert.equal(pickStyleSamples([e("2024-01-01", "短い")], 5).length, 0);
+  const s = await buildStyle(async () => "- 語尾は「〜した」\n- 笑をよく使う", es);
+  assert.ok(s.guide.includes("語尾"));
+  assert.equal(s.samples.length, 5);
+  assert.ok(styleHint(s).includes("見本"));
+  assert.equal(styleHint(null), "");
+});

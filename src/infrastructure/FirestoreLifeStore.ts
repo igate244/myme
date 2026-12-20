@@ -8,6 +8,7 @@
 // 書き込みは端末の控えにすぐ入るので、電波が無いときは届くのを待たずに先へ進む（つながったら送られる）。
 
 import { attachPhotos, byMonth, mergeImport } from "../domain/diary";
+import { normalizeStyle, type DiaryStyle } from "../domain/aiDiary";
 import { newId as uuidv4 } from "../utils/id";
 import { loadAuth, loadFirestore } from "./firebaseClient";
 import { parseBackup, type ParsedBackup } from "../domain/backup";
@@ -560,6 +561,14 @@ export class FirestoreLifeStore implements LifeStore {
 
   async saveGeminiWords(words: string[]): Promise<void> {
     await this.putSetting("geminiWords", words);
+  }
+
+  async getGeminiStyle(): Promise<DiaryStyle | null> {
+    return normalizeStyle(await this.getSetting("geminiStyle"));
+  }
+
+  async saveGeminiStyle(style: DiaryStyle | null): Promise<void> {
+    await this.putSetting("geminiStyle", style);
   }
 
   async getPhotoThumb(id: string): Promise<string | null> {

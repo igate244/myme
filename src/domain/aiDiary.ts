@@ -15,7 +15,7 @@ const parse = <T>(text: string): T | null => {
 export const VOICE_SYSTEM =
   "あなたは日記の清書係です。音声を聞き取り、話した本人が書いた日記の文章にしてください。" +
   "「えー」「あの」などの言いよどみや言い直しは取り、聞き取りや変換の誤りは直します。" +
-  "話した内容は足さず、減らしすぎず、口調（話し言葉・方言）はそのまま残します。" +
+  "話した内容は足さず、減らしすぎません。書き方は、下に本人の書き方の説明があればそれに合わせ、無ければ話した口調（話し言葉・方言）のままにします。" +
   "要約や見出し、前置きは書かず、日記の本文だけを出してください。";
 
 /** 単語帳を指示に足す（「花子（はなこ）」のように読みを添えてもいい） */
@@ -26,10 +26,10 @@ export const wordsHint = (words: string[]): string => {
     : `\n次の言葉は日記によく出る名前や言葉です。音が近いときは必ずこの書き方にしてください（括弧の中は読み）：${list.join("、")}`;
 };
 
-export const voiceToDiary = async (ask: Ask, audioBase64: string, mime: string, words: string[] = []): Promise<string> =>
+export const voiceToDiary = async (ask: Ask, audioBase64: string, mime: string, words: string[] = [], style: DiaryStyle | null = null): Promise<string> =>
   (
     await ask([{ text: "この音声を日記の文章にしてください。" }, { inline_data: { mime_type: mime, data: audioBase64 } }], {
-      system: VOICE_SYSTEM + wordsHint(words),
+      system: VOICE_SYSTEM + wordsHint(words) + styleHint(style),
     })
   ).trim();
 
@@ -218,4 +218,57 @@ export const buildWordBook = async (
     .sort((a, b) => b.count - a.count)
     .slice(0, 200);
   return counted.map((x) => formatWord({ word: x.word, reading: x.reading }));
+};
+
+/* ------------------------------------------------------------ 文体（声で日記を本人の書き方に寄せる） */
+export interface DiaryStyle {
+  /** 文体の説明書（Gemini が過去の日記から作る。本人が直せる） */
+  guide: string;
+  /** 見本（本人の実際の日記から選んだもの） */
+  samples: string[];
+}
+
+/** 見本の候補：新しい日記から、短すぎず長すぎないものを、日にちを散らして選ぶ */
+export const pickStyleSamples = (entries: DiaryEntry[], count: number, minLen = 60, maxLen = 400): DiaryEntry[] => {
+  const ok = [...entries]
+    .filter((e) => e.text.trim().length >= minLen && e.text.trim().length <= maxLen)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  if (ok.length <= count) return ok;
+  const pool = ok.slice(0, Math.max(count * 6, 60)); // 最近の書き方を優先
+  const step = pool.length / count;
+  return Array.from({ length: count }, (_, i) => pool[Math.floor(i * step)]);
+};
+
+export const STYLE_SAMPLE_COUNT = 5;
+
+/** 過去の日記から文体の説明書を作る（読ませるのは選んだ40件ほど、1〜2万字） */
+export const buildStyle = async (ask: Ask, entries: DiaryEntry[]): Promise<DiaryStyle> => {
+  const reading = pickStyleSamples(entries, 40);
+  if (reading.length === 0) throw new Error("見本にできる日記がありません");
+  const guide = (
+    await ask([{ text: reading.map((e) => `---\n${e.text.trim()}`).join("\n") }], {
+      system:
+        "これは一人の人の日記です。この人の書き方を、別の人がまねて書けるように説明してください。" +
+        "一人称、文の終わり方（語尾）、話し言葉か書き言葉か、方言、よく使う言い回し、！や笑・絵文字などの記号、改行の仕方、1日の長さ、書く順番、を短い箇条書きで15行以内。" +
+        "内容（出来事や人）は書かず、書き方だけを書きます。前置きは書かず、箇条書きだけを出してください。",
+    })
+  ).trim();
+  const samples = pickStyleSamples(entries, STYLE_SAMPLE_COUNT, 80, 300).map((e) => e.text.trim());
+  return { guide, samples };
+};
+
+/** 文体を指示に足す */
+export const styleHint = (style: DiaryStyle | null): string => {
+  if (!style || (!style.guide.trim() && style.samples.length === 0)) return "";
+  return (
+    "\n\nこの人の日記の書き方に合わせてください（内容はまねず、書き方だけ）。" +
+    (style.guide.trim() ? `\n書き方の説明：\n${style.guide.trim()}` : "") +
+    (style.samples.length ? `\n本人の日記の見本：\n${style.samples.map((s) => `---\n${s}`).join("\n")}` : "")
+  );
+};
+
+export const normalizeStyle = (v: unknown): DiaryStyle | null => {
+  if (!v || typeof v !== "object") return null;
+  const o = v as { guide?: unknown; samples?: unknown };
+  return { guide: typeof o.guide === "string" ? o.guide : "", samples: Array.isArray(o.samples) ? o.samples.filter((x): x is string => typeof x === "string") : [] };
 };

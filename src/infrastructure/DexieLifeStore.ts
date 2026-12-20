@@ -5,6 +5,7 @@
 // 現在の形に揃えてから画面へ渡す。保存するのは現在の形の項目だけ。
 
 import { attachPhotos, mergeImport } from "../domain/diary";
+import { normalizeStyle, type DiaryStyle } from "../domain/aiDiary";
 import { newId as uuidv4 } from "../utils/id";
 import { db } from "./db";
 import { parseBackup } from "../domain/backup";
@@ -472,6 +473,14 @@ export class DexieLifeStore implements LifeStore {
 
   async saveGeminiWords(words: string[]): Promise<void> {
     await db.appSettings.put({ id: "geminiWords", value: words });
+  }
+
+  async getGeminiStyle(): Promise<DiaryStyle | null> {
+    return normalizeStyle((await db.appSettings.get("geminiStyle"))?.value);
+  }
+
+  async saveGeminiStyle(style: DiaryStyle | null): Promise<void> {
+    await db.appSettings.put({ id: "geminiStyle", value: style });
   }
 
   async getPhotoThumb(id: string): Promise<string | null> {
