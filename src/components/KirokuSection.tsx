@@ -1,7 +1,7 @@
 // src/components/KirokuSection.tsx — 家族の年表。2026-12-19 作り直し、同日「見た目C」。12-20 からホームは「やること」、ここは下のタブの2番目（#/timeline）。
 //
 // 毎日の日記は別のアプリで書いているので、ここは節目・家族の出来事・子どもの成長の場所。
-// 上に「これから」（未来の年表の近いもの）と「この日の過去」を出す。
+// 上の「今日のToDo」「これから」「この日の過去」は 2026-12-21 に外した（日記の画面で見られるので。SHOW_TOP_CARDS で戻せる）。
 // 旧「ライフログ」と「子どもの記録」を1本の年表にまとめた画面。
 // ふだんは家族全員の目線。自分・家族の誰かを選ぶと、その人に関係する記録だけになる。
 // 誕生（誕生日）と毎年の日の始まりは、家族の設定から自動で出す（記録としては保存しない）。
@@ -48,6 +48,9 @@ import {
 } from "./uiStyles";
 
 type Props = { onOpen: OpenFn };
+
+/** 上の「今日のToDo」「VISION の近いもの」「この日の過去」を出すか。日記の画面で見られるので外した（2026-12-21 本人の指定）。戻すときは true に */
+const SHOW_TOP_CARDS = false;
 
 const smallButton: React.CSSProperties = { ...secondaryButtonStyle, padding: "6px 12px", fontSize: "0.8rem" };
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
@@ -238,7 +241,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
       <div style={scrollAreaStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 48, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
-          {!query && !turningOnly && dueNow(todos, future.today).length > 0 && (
+          {SHOW_TOP_CARDS && !query && !turningOnly && dueNow(todos, future.today).length > 0 && (
             <button
               type="button"
               onClick={() => onOpen("home")}
@@ -252,7 +255,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
               <span style={{ color: TEXT_MUTED }}>›</span>
             </button>
           )}
-          {!query && !turningOnly && soon.length > 0 && (
+          {SHOW_TOP_CARDS && !query && !turningOnly && soon.length > 0 && (
             <section style={{ marginBottom: 18 }}>
               <div style={{ display: "flex", alignItems: "baseline", marginBottom: 8 }}>
                 <span style={{ ...cardLabelStyle, marginBottom: 0, flex: 1 }}>VISION</span>
@@ -265,7 +268,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
               ))}
             </section>
           )}
-          {past.length > 0 && (
+          {SHOW_TOP_CARDS && past.length > 0 && (
             <section style={{ marginBottom: 18, background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 14px" }}>
               <span style={cardLabelStyle}>この日の過去</span>
               {past.map((e) => (

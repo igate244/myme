@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.37",
+    date: "2026-12-21",
+    title: "年表をすっきり",
+    changes: ["年表の上の「今日のToDo」「VISION」「この日の過去」を外して、年ごとの記録から始まるように（日記の画面で見られるので）"],
+  },
+  {
     version: "2.36",
     date: "2026-12-21",
     title: "声で日記とToDoを振り分け",
