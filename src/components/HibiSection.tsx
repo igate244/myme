@@ -26,6 +26,7 @@ import { finishedByDate } from "../domain/readingLog";
 import type { DailyInputs } from "../domain/dailyInput";
 import type { CollectionItem } from "../domain/selfQA";
 import { todayString } from "./strategy/common";
+import { mergeIntoDay } from "../domain/diary";
 import { useToday } from "../hooks/useToday";
 import PeopleText from "./people/PeopleText";
 import { personLine } from "../domain/people";
@@ -563,7 +564,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         type="button"
         aria-label="日記を書く"
         className="hide-on-kb"
-        onClick={() => setEditing({ entry: todays[0] && date === today ? todays[0] : null, date })}
+        onClick={() => setEditing({ entry: todays[0] ?? null, date })}
         style={{
           position: "fixed",
           right: 18,
@@ -587,10 +588,18 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           entry={editing.entry}
           date={editing.date}
           allTags={allTags}
-          onSave={async (e, prev) => {
+          onSave={async (e0, prev) => {
             const before = editing.entry?.text;
             const beforeDate = editing.entry?.date;
-            await diary.save(e, prev);
+            // 同じ日に日記が2つできないように：新しく書いた日記・日付を動かした日記は、その日にもうある日記に足す（2026-12-21）
+            const moved = Boolean(editing.entry && prev && prev !== e0.date);
+            const target = !editing.entry || moved ? diary.entries.filter((x) => x.date === e0.date && x.id !== e0.id).sort((a, b) => a.createdAt - b.createdAt)[0] : undefined;
+            const e = target ? mergeIntoDay(e0, target) : e0;
+            await diary.save(e, target ? undefined : prev);
+            if (target && moved && editing.entry) {
+              await diary.remove(editing.entry);
+              void store.removeDiaryIndex(editing.entry.id, editing.entry.date).catch(() => undefined);
+            }
             findTodos(e, before);
             indexOne(e, before, beforeDate);
             setSlide(0);

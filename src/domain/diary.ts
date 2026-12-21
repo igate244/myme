@@ -204,3 +204,24 @@ export const diaryStats = (entries: DiaryEntry[]): DiaryStats => {
     topPlaces: [...places.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([name, count]) => ({ name, count })),
   };
 };
+
+/**
+ * 同じ日の日記に足す（2026-12-21：同じ日に日記が2つできないように）。
+ * もとの日記の id・作った日時は残し、文は空行をはさんで後ろに足す（同じ文がもう入っていれば足さない）。写真・タグは合わせる。
+ */
+export const mergeIntoDay = (add: DiaryEntry, into: DiaryEntry, now = Date.now()): DiaryEntry => {
+  const a = add.text.trim();
+  const base = into.text.replace(/\s+$/, "");
+  const text = !a || base.includes(a) ? into.text : base ? `${base}\n\n${a}` : a;
+  const photos = [...new Set([...(into.photos ?? []), ...(add.photos ?? [])])];
+  const out: DiaryEntry = {
+    ...into,
+    text,
+    tags: [...new Set([...into.tags, ...add.tags])],
+    updatedAt: now,
+    ...(photos.length ? { photos } : {}),
+    ...(into.place ? {} : add.place ? { place: add.place, ...(add.temp !== undefined ? { temp: add.temp } : {}) } : {}),
+  };
+  if (into.source === "10nikki") out.edited = true;
+  return out;
+};

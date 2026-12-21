@@ -114,3 +114,16 @@ test("動画の入れ方", () => {
   assert.equal(videoId(r), "abc");
   assert.equal(videoViewUrl(r), "https://drive.google.com/file/d/abc/view");
 });
+
+test("同じ日の日記に足す：id は残し、文は後ろに、写真・タグは合わせる", async () => {
+  const { mergeIntoDay } = await import("../src/domain/diary.ts");
+  const into = { id: "a", date: "2026-12-21", text: "朝の話", tags: ["家族"], photos: ["p1"], source: "10nikki" as const, createdAt: 1, updatedAt: 1 };
+  const add = { id: "b", date: "2026-12-21", text: "夜の話", tags: ["家族", "仕事"], photos: ["p2"], source: "myme" as const, createdAt: 2, updatedAt: 2 };
+  const m = mergeIntoDay(add, into, 9);
+  assert.equal(m.id, "a");
+  assert.equal(m.text, "朝の話\n\n夜の話");
+  assert.deepEqual(m.tags, ["家族", "仕事"]);
+  assert.deepEqual(m.photos, ["p1", "p2"]);
+  assert.equal(m.edited, true);
+  assert.equal(mergeIntoDay({ ...add, text: "朝の話" }, into).text, "朝の話");
+});

@@ -228,8 +228,8 @@ const DiaryEditor: React.FC<{
           <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ position: "absolute", inset: 0, opacity: 0 }} aria-label="日付" />
         </label>
         {onDelete && (
-          <button type="button" onClick={() => setMenu((v) => !v)} aria-label="ほか" style={{ background: "transparent", border: "none", color: TEXT_SUB, fontSize: "1.2rem", padding: "6px 8px" }}>
-            ⋯
+          <button type="button" onClick={() => setMenu((v) => !v)} aria-label="この日記を消す" style={{ background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.82rem", padding: "6px 8px" }}>
+            消す
           </button>
         )}
         <button type="button" onClick={() => void save()} disabled={saving || uploading > 0 || (!text.trim() && photos.length === 0)} style={{ ...primaryButtonStyle, width: "auto", padding: "7px 16px", fontSize: "0.9rem" }}>

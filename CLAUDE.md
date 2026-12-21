@@ -147,3 +147,7 @@ npm run dev   # http://localhost:5173/?demo
 ## 声で日記とToDoの振り分け（2026-12-21、v2.36）
 - `voiceToDiaryAndTodos`（aiDiary.ts）：今までの声で日記の指示に「ToDoに入れて」の部分を todos に分ける指示を足し、JSON（diary, todos[title, due, repeat]）で1回で返させる。今日の日付と曜日を渡して「明日」「金曜」を日付に。`parseVoiceSplit` は JSON でなければ全部日記。
 - `ai/VoiceTodoPanel.tsx`：日記の書く画面で「ToDoにも入れる？」を出し、確かめてから入れる（useTodos の読み込みを待ってから足す：読み込み前に足すと今のToDoが消えるため）。
+
+## 同じ日に日記を2つ作らない（2026-12-21、v2.38）
+- HibiSection の保存：新しい日記（entry なし）か、日付を動かした日記は、その日の一番古い日記に `mergeIntoDay`（domain/diary.ts）で足す。動かした方は消し、要約も消す。10年日記から取り込んだ1日複数の日記はそのまま（取り込み直しで二重にならないよう、まとめない）。
+- 右下の✎はその日の日記があればどの日でも開く。年表の上の3つは v2.37 で外した（`SHOW_TOP_CARDS`）。
