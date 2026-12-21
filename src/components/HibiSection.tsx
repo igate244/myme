@@ -29,6 +29,9 @@ import { todayString } from "./strategy/common";
 import { mergeIntoDay } from "../domain/diary";
 import { useToday } from "../hooks/useToday";
 import PeopleText from "./people/PeopleText";
+import PhotoViewer from "./hibi/PhotoViewer";
+import { isVideo } from "../domain/photos";
+import { isPending, resolveRef } from "./hibi/uploadQueue";
 import { personLine } from "../domain/people";
 import { openPerson, usePeople } from "./people/usePeople";
 import { useDiary } from "./hibi/useDiary";
@@ -84,7 +87,11 @@ const onDoubleTap = (id: string, run: () => void) => (ev: React.MouseEvent): voi
   lastTap.at = now;
 };
 
-const EntryBody: React.FC<{ e: DiaryEntry; onPhoto: (url: string) => void; big?: boolean }> = ({ e, onPhoto, big }) => (
+/** 写真を押したとき：その日記の写真（動画と、まだ上がっていないものは除く）の中の何枚目か */
+export type OpenPhotos = (refs: string[], index: number) => void;
+const viewable = (e: DiaryEntry): string[] => (e.photos ?? []).filter((p) => !isVideo(resolveRef(p)) && !isPending(resolveRef(p)));
+
+const EntryBody: React.FC<{ e: DiaryEntry; onPhoto: OpenPhotos; big?: boolean }> = ({ e, onPhoto, big }) => (
   <div>
     <div style={{ color: TEXT_MAIN }}>
       {e.text ? (
@@ -98,7 +105,12 @@ const EntryBody: React.FC<{ e: DiaryEntry; onPhoto: (url: string) => void; big?:
     {e.photos && e.photos.length > 0 && (
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
         {e.photos.map((p) => (
-          <DiaryPhoto key={p} fileId={p} size={big ? 110 : 84} onOpen={onPhoto} />
+          <DiaryPhoto
+            key={p}
+            fileId={p}
+            size={big ? 110 : 84}
+            onTap={viewable(e).includes(p) ? () => onPhoto(viewable(e), viewable(e).indexOf(p)) : undefined}
+          />
         ))}
       </div>
     )}
@@ -139,7 +151,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   editingRef.current = editing !== null;
   const [calendar, setCalendar] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<{ refs: string[]; index: number } | null>(null);
   const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
   const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
   const [importing, setImporting] = useState<string | null>(null);
@@ -423,7 +435,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           ) : todays.length > 0 ? (
             todays.map((e) => (
               <section key={e.id} onClick={onDoubleTap(e.id, () => setEditing({ entry: e, date: e.date }))} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 16, padding: "16px 16px 14px", marginBottom: 12 }}>
-                <EntryBody e={e} big onPhoto={setPhoto} />
+                <EntryBody e={e} big onPhoto={(refs, index) => setPhoto({ refs, index })} />
               </section>
             ))
           ) : (
@@ -527,7 +539,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                       <span style={{ fontSize: "0.75rem", color: wd(e.date) === "日" ? DANGER_COLOR : TEXT_MUTED }}>{wd(e.date)}曜日</span>
                       <span style={{ fontSize: "0.72rem", color: ACCENT }}>{ago > 0 ? `${ago}年前` : `${-ago}年後`}</span>
                     </div>
-                    <EntryBody e={e} onPhoto={setPhoto} />
+                    <EntryBody e={e} onPhoto={(refs, index) => setPhoto({ refs, index })} />
                   </div>
                 );
               })}
@@ -641,11 +653,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       {photoImport && (
         <PastPhotoImport entries={diary.entries} attach={diary.attachPhotos} onFinished={() => void diary.reload()} onClose={() => setPhotoImport(false)} />
       )}
-      {photo && (
-        <div onClick={() => setPhoto(null)} style={{ position: "fixed", inset: 0, zIndex: 1100, background: "rgba(0,0,0,0.92)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <img src={photo} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
-        </div>
-      )}
+      {photo && <PhotoViewer refs={photo.refs} start={photo.index} onClose={() => setPhoto(null)} />}
     </div>
   );
 };

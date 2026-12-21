@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.39",
+    date: "2026-12-21",
+    title: "写真を左右に",
+    changes: ["日記の写真を開いたあと、左右にスワイプ（か ‹ ›）でその日記の前後の写真へ。何枚目かも出る。動画は入れない"],
+  },
+  {
     version: "2.38",
     date: "2026-12-21",
     title: "同じ日に日記が2つできないように",
