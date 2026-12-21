@@ -9,6 +9,10 @@ GitHub Actions が自動でテスト → ビルド → Firebase Hosting に公�
 スマホのアプリを開き直すと新しい版になる
 ```
 
+## パソコンの Antigravity でも触るとき（2026-12-21〜）
+- 作業ルールは `AGENTS.md`（Antigravity は `.agent/rules/myme.md` と `GEMINI.md` からそこを読む）。
+- 始める前に Claude に「Antigravity で作業する」と伝える（同時に触らない）。始める前に `git pull`、終わったら `git push origin main`（push で公開）。
+
 ## アプリのURL
 **`https://myme-c829c.web.app/`**（旧 MYME と同じ。データはそのまま）
 → Chromeで開いて「︙ → アプリをインストール」。オフラインでも開ける。
