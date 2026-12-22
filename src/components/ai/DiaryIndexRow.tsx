@@ -32,8 +32,9 @@ const DiaryIndexRow: React.FC = () => {
   const target = entries.filter((e) => e.text.trim().length >= 8);
   const todo = target.filter((e) => needsIndex(e, idx));
   const est = estimateIndexYen(todo);
+  const estAll = estimateIndexYen(target);
 
-  const run = async (): Promise<void> => {
+  const run = async (list: DiaryEntry[] = todo): Promise<void> => {
     setRunning(true);
     setError(null);
     setDone(0);
@@ -43,7 +44,7 @@ const DiaryIndexRow: React.FC = () => {
     let count = 0;
     try {
       // 新しい日記から作る（日記に聞くでよく使うので）。3つずつ並べて送る
-      const chunks = chunkEntries([...todo].sort((a, b) => b.date.localeCompare(a.date)));
+      const chunks = chunkEntries([...list].sort((a, b) => b.date.localeCompare(a.date)));
       let next = 0;
       const worker = async (): Promise<void> => {
         while (!stop.current && next < chunks.length) {
@@ -80,13 +81,13 @@ const DiaryIndexRow: React.FC = () => {
         </span>
       </div>
       <span style={{ fontSize: "0.76rem", color: TEXT_MUTED, lineHeight: 1.7 }}>
-        日記1件ごとに1行要約・出てくる人・気持ち・初めての出来事を作っておくと、「日記に聞く」が10年分から日を選んで本文を読み直して答えられる。新しく保存した日記は自動で作る（1件0.1円くらい）。
+        日記1件ごとに要約（長い日記は話題を全部、短い日記は本文そのまま）・出てくる人・気持ち・初めての出来事・手がかりの言葉を作っておくと、「日記に聞く」が10年分から日を選んで本文を読み直して答えられる。新しく保存した日記は自動で作る（1件0.1円くらい）。
       </span>
       {error && <p style={errorTextStyle}>{error}</p>}
       {running ? (
         <>
           <span style={{ fontSize: "0.82rem", color: ACCENT }}>
-            作っています… {done}/{todo.length + done}件（閉じずに待ってね）
+            作っています… {done}件（閉じずに待ってね）
           </span>
           <button type="button" onClick={() => (stop.current = true)} style={secondaryButtonStyle}>
             ここで止める（続きはあとで）
@@ -98,6 +99,19 @@ const DiaryIndexRow: React.FC = () => {
         </button>
       ) : (
         <span style={{ fontSize: "0.8rem", color: ACCENT }}>全部の日記に要約がある</span>
+      )}
+      {!running && target.length > 0 && (
+        // 本文は触らず、要約だけを全部いまの作り方で作り直す（前の要約は上書き）
+        <button
+          type="button"
+          disabled={!key}
+          onClick={() => {
+            if (window.confirm(`全部の日記（${target.length.toLocaleString()}件）の要約を作り直す？日記の本文は変わらない。約${estAll.yen}円`)) void run(target);
+          }}
+          style={{ ...secondaryButtonStyle, fontSize: "0.8rem" }}
+        >
+          要約を全部作り直す（約{estAll.yen}円）
+        </button>
       )}
     </div>
   );

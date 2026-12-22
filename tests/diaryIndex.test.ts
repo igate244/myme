@@ -28,7 +28,8 @@ test("区切りと費用の目安", () => {
 });
 
 test("要約を作る：知らない id は捨て、日付とハッシュはこちらで入れる", async () => {
-  const es = [entry("a", "2026-01-01", "初めて自転車に乗れた日"), entry("b", "2026-01-02", "雨で一日中家にいた日")];
+  const pad = "。".repeat(70); // 短い日記は AI を呼ばないので、長めにする
+  const es = [entry("a", "2026-01-01", "初めて自転車に乗れた日" + pad), entry("b", "2026-01-02", "雨で一日中家にいた日" + pad)];
   let opts: unknown;
   const ask = async (_p: unknown, o?: unknown): Promise<string> => {
     opts = o;
@@ -61,4 +62,26 @@ test("要約で日を選んでから本文で答える", async () => {
   assert.match(calls[0], /雨で一日中家にいた日/); // 要約のない日記も頭だけ並ぶ
   assert.match(calls[1], /初めて自転車に乗れた日/);
   assert.doesNotMatch(calls[1], /雨で一日中家にいた日/);
+});
+
+test("要約v2：短い日記は本文そのまま（AIを呼ばない）、長い日記の前の版は作り直す、言葉も残す", async () => {
+  const { indexEntries, needsIndex, hashText, estimateIndexYen, indexLine } = await import("../src/domain/diaryIndex.ts");
+  const short = { id: "s1", date: "2026-12-01", text: "雨。家でのんびり。", tags: [], source: "myme" as const, createdAt: 1, updatedAt: 1 };
+  const long = { id: "l1", date: "2026-12-02", text: "あ".repeat(3000) + "最後に神田川公園へ行った", tags: [], source: "myme" as const, createdAt: 1, updatedAt: 1 };
+  let sent = "";
+  const idx = await indexEntries(async (parts) => {
+    sent = (parts[0] as { text: string }).text;
+    return JSON.stringify({ items: [{ id: "l1", s: "話題A。話題B。神田川公園へ行った", p: [], t: "", f: "", h: "", k: ["神田川公園"] }] });
+  }, [short, long]);
+  assert.equal(idx.s1.s, "雨。家でのんびり。");
+  assert.ok(!sent.includes("s1"));
+  assert.ok(sent.includes("神田川公園")); // 1500字で切らずに最後まで読む
+  assert.deepEqual(idx.l1.k, ["神田川公園"]);
+  assert.equal(idx.l1.v, 2);
+  assert.ok(indexLine(idx.l1).includes("語:神田川公園"));
+  // 前の版の要約（v なし）の長い日記は作り直す、短い日記はそのまま
+  const old = { l1: { d: long.date, s: "40字", p: [], t: "", x: hashText(long.text) }, s1: { d: short.date, s: "x", p: [], t: "", x: hashText(short.text) } };
+  assert.equal(needsIndex(long, old), true);
+  assert.equal(needsIndex(short, old), false);
+  assert.equal(estimateIndexYen([short]).yen, 0);
 });
