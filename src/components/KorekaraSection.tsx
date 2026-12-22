@@ -254,7 +254,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 onOpen={openEntry}
                 onAdd={(year) => setEditing({ kind: "bucket", item: null, deadline: year === null ? undefined : `${year}-12-31` })}
               />
-              <p style={{ fontSize: "0.72rem", color: TEXT_MUTED, margin: "2px 0 0" }}>印を押すと ✧まだ → ✦やっている → ✓達成。右下の＋でやりたいことを足せる。年齢はその年の誕生日を過ぎたあとの歳。</p>
+              <p style={{ fontSize: "0.72rem", color: TEXT_MUTED, margin: "2px 0 0" }}>印を押すと ✧まだ → ✦やっている → ✓達成。右下の＋か、年の横の小さな＋でやりたいことを足せる。年齢はその年の誕生日を過ぎたあとの歳。</p>
             </>
           )}
 

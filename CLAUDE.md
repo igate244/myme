@@ -191,3 +191,4 @@ npm run dev   # http://localhost:5173/?demo
 
 ## 入力ボタンの統一（v2.58）
 - components/Fab.tsx（50px、ACCENT、SVGの＋）を全ページで使う：WriteButton（年表・CORE、選ぶシート）、HibiSection（日記の編集を開く）、KorekaraSection（やりたいことを足す）、TodoSection（上の入力欄を開く。composing のときだけ入力欄を出す、閉じる／戻るでしまう）。VISION の年ごとの＋（FLOW_VISION）は外した。
+- v2.59：年表（KirokuSection）のカードを VISION と同じ見た目（枠なし・うすい面 rgba(236,230,218,0.04)・角丸14、名前は TEXT_SUB、印は札）に。縦幅（padding 6px）は前のまま。左の点は人の色のまま。VISION の年の横に控えめな＋（opacity 0.55、枠なし）を戻した。

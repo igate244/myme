@@ -315,7 +315,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
                     <span style={{ marginLeft: "auto", fontSize: "0.8rem", color: TEXT_MUTED }}>{isCollapsed ? "開く" : "閉じる"}</span>
                   </button>
                   {!isCollapsed && (
-                    <div style={{ borderLeft: `1px solid ${LINE}`, marginLeft: 5, paddingLeft: 12, display: "flex", flexDirection: "column", gap: 4 }}>
+                    <div style={{ borderLeft: "1.5px solid rgba(226,195,155,0.18)", marginLeft: 5, paddingLeft: 12, display: "flex", flexDirection: "column", gap: 4 }}>
                       {entries.map((e) => {
                         const isEvent = e.kind === "event";
                         const color = isEvent ? colorOf(e.who) : colorOf(e.who);
@@ -331,10 +331,11 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
                             style={{
                               position: "relative",
                               textAlign: "left",
-                              background: isEvent ? "transparent" : SURFACE,
-                              border: isEvent ? `1px dashed ${LINE}` : `1px solid ${LINE}`,
-                              borderRadius: 10,
-                              padding: "6px 10px",
+                              // VISION と同じ柔らかいカード（枠なし・うすい面・角丸14）。縦幅は前のまま（2026-12-23 本人）
+                              background: isEvent ? "transparent" : "rgba(236,230,218,0.04)",
+                              border: isEvent ? `1px dashed ${LINE}` : "1px solid transparent",
+                              borderRadius: 14,
+                              padding: "6px 12px",
                               color: "inherit",
                               display: "flex",
                               flexDirection: "column",
@@ -346,7 +347,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
                             <span style={{ position: "absolute", left: -18, top: 11, width: 7, height: 7, borderRadius: 999, background: color }} />
                             <span style={{ display: "flex", gap: 6, alignItems: "baseline", fontSize: "0.68rem", color: TEXT_MUTED, minWidth: 0, lineHeight: 1.4 }}>
                               <span style={{ flexShrink: 0 }}>{e.date.slice(5).replace("-", "/")}</span>
-                              <span style={{ color, fontWeight: 700, minWidth: 0, ...wrap }}>
+                              <span style={{ color: TEXT_SUB, fontWeight: 500, minWidth: 0, ...wrap }}>
                                 {isEvent ? (e.tags.includes("birthday") ? "誕生日" : "毎年の日") : label}
                                 {age && <span style={{ color: TEXT_MUTED, fontWeight: 500 }}> {age}</span>}
                               </span>
@@ -355,7 +356,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
                                   {e.tags.map((t) => {
                                     const def = e.kind === "growth" ? growthTag(t) : lifeTag(t);
                                     return (
-                                      <span key={t} style={{ fontSize: "0.6rem", color: def.color, border: `1px solid ${def.color}55`, borderRadius: 999, padding: "0 5px", lineHeight: 1.5 }}>
+                                      <span key={t} style={{ fontSize: "0.6rem", color: TEXT_MUTED, background: "rgba(236,230,218,0.06)", borderRadius: 999, padding: "1px 7px", lineHeight: 1.5 }}>
                                         {def.label}
                                       </span>
                                     );
@@ -363,7 +364,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
                                 </span>
                               )}
                             </span>
-                            <span style={{ fontWeight: 700, fontSize: "0.86rem", color: TEXT_MAIN, lineHeight: 1.4, ...wrap }}>{e.title}</span>
+                            <span style={{ fontWeight: 500, fontSize: "0.88rem", color: TEXT_MAIN, lineHeight: 1.4, ...wrap }}>{e.title}</span>
                             {e.body && (
                               <span
                                 style={{
