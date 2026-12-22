@@ -287,18 +287,18 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
             years.map(({ year, entries }) => {
               const isCollapsed = collapsed[year] === true;
               return (
-                <section key={year} style={{ marginBottom: 18 }}>
+                <section key={year} style={{ marginBottom: 12 }}>
                   <button
                     type="button"
                     onClick={() => setCollapsed((p) => ({ ...p, [year]: !isCollapsed }))}
-                    style={{ display: "flex", alignItems: "baseline", gap: 8, background: "transparent", border: "none", color: TEXT_MAIN, padding: "4px 2px 8px", width: "100%", textAlign: "left" }}
+                    style={{ display: "flex", alignItems: "baseline", gap: 8, background: "transparent", border: "none", color: TEXT_MAIN, padding: "2px 2px 6px", width: "100%", textAlign: "left" }}
                   >
-                    <span style={{ fontSize: "1.15rem", fontWeight: 800, letterSpacing: "0.04em" }}>{year}</span>
+                    <span style={{ fontSize: "1rem", fontWeight: 800, letterSpacing: "0.04em" }}>{year}</span>
                     <span style={{ fontSize: "0.76rem", color: TEXT_MUTED }}>{entries.length}件</span>
                     <span style={{ marginLeft: "auto", fontSize: "0.8rem", color: TEXT_MUTED }}>{isCollapsed ? "開く" : "閉じる"}</span>
                   </button>
                   {!isCollapsed && (
-                    <div style={{ borderLeft: `1px solid ${LINE}`, marginLeft: 6, paddingLeft: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div style={{ borderLeft: `1px solid ${LINE}`, marginLeft: 5, paddingLeft: 12, display: "flex", flexDirection: "column", gap: 4 }}>
                       {entries.map((e) => {
                         const isEvent = e.kind === "event";
                         const color = isEvent ? colorOf(e.who) : colorOf(e.who);
@@ -316,51 +316,51 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
                               textAlign: "left",
                               background: isEvent ? "transparent" : SURFACE,
                               border: isEvent ? `1px dashed ${LINE}` : `1px solid ${LINE}`,
-                              borderRadius: 12,
-                              padding: isEvent ? "8px 12px" : "10px 12px",
+                              borderRadius: 10,
+                              padding: "6px 10px",
                               color: "inherit",
                               display: "flex",
                               flexDirection: "column",
-                              gap: 4,
+                              gap: 1,
                               minWidth: 0,
                               width: "100%",
                             }}
                           >
-                            <span style={{ position: "absolute", left: -20, top: 16, width: 9, height: 9, borderRadius: 999, background: color }} />
-                            <span style={{ display: "flex", gap: 8, alignItems: "baseline", fontSize: "0.74rem", color: TEXT_MUTED, minWidth: 0 }}>
+                            <span style={{ position: "absolute", left: -18, top: 11, width: 7, height: 7, borderRadius: 999, background: color }} />
+                            <span style={{ display: "flex", gap: 6, alignItems: "baseline", fontSize: "0.68rem", color: TEXT_MUTED, minWidth: 0, lineHeight: 1.4 }}>
                               <span style={{ flexShrink: 0 }}>{e.date.slice(5).replace("-", "/")}</span>
                               <span style={{ color, fontWeight: 700, minWidth: 0, ...wrap }}>
                                 {isEvent ? (e.tags.includes("birthday") ? "誕生日" : "毎年の日") : label}
                                 {age && <span style={{ color: TEXT_MUTED, fontWeight: 500 }}> {age}</span>}
                               </span>
+                              {!isEvent && e.tags.length > 0 && (
+                                <span style={{ marginLeft: "auto", display: "flex", gap: 3, flexShrink: 0 }}>
+                                  {e.tags.map((t) => {
+                                    const def = e.kind === "growth" ? growthTag(t) : lifeTag(t);
+                                    return (
+                                      <span key={t} style={{ fontSize: "0.6rem", color: def.color, border: `1px solid ${def.color}55`, borderRadius: 999, padding: "0 5px", lineHeight: 1.5 }}>
+                                        {def.label}
+                                      </span>
+                                    );
+                                  })}
+                                </span>
+                              )}
                             </span>
-                            <span style={{ fontWeight: 700, fontSize: "0.95rem", color: TEXT_MAIN, lineHeight: 1.5, ...wrap }}>{e.title}</span>
+                            <span style={{ fontWeight: 700, fontSize: "0.86rem", color: TEXT_MAIN, lineHeight: 1.4, ...wrap }}>{e.title}</span>
                             {e.body && (
                               <span
                                 style={{
-                                  fontSize: "0.82rem",
+                                  fontSize: "0.74rem",
                                   color: TEXT_SUB,
-                                  lineHeight: 1.6,
+                                  lineHeight: 1.45,
                                   display: "-webkit-box",
-                                  WebkitLineClamp: 2,
+                                  WebkitLineClamp: 1,
                                   WebkitBoxOrient: "vertical",
                                   overflow: "hidden",
                                   ...wrap,
                                 }}
                               >
                                 {e.body}
-                              </span>
-                            )}
-                            {!isEvent && e.tags.length > 0 && (
-                              <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                                {e.tags.map((t) => {
-                                  const def = e.kind === "growth" ? growthTag(t) : lifeTag(t);
-                                  return (
-                                    <span key={t} style={{ fontSize: "0.68rem", color: def.color, border: `1px solid ${def.color}55`, borderRadius: 999, padding: "0 7px" }}>
-                                      {def.label}
-                                    </span>
-                                  );
-                                })}
                               </span>
                             )}
                           </button>

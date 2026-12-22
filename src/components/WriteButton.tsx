@@ -10,8 +10,8 @@ export type WriteChoice = { intent: NewIntent; label: string; desc: string; view
 export const WRITE_CHOICES: WriteChoice[] = [
   { intent: "todo", label: "ToDo", desc: "近いうちに", view: "home" },
   { intent: "diary", label: "今日の日記", desc: "日記", view: "hibi" },
-  { intent: "life", label: "出来事・節目", desc: "年表", view: "timeline" },
-  { intent: "growth", label: "子どもの成長", desc: "年表", view: "timeline" },
+  // 出来事と子どもの成長はどちらも年表なので一つに（書く画面の中で切り替える。子どもで絞っているときは成長から開く）
+  { intent: "life", label: "出来事・成長", desc: "年表", view: "timeline" },
   { intent: "bucket", label: "やりたいこと", desc: "VISION", view: "korekara" },
   { intent: "letter", label: "未来への手紙", desc: "VISION", view: "korekara" },
   { intent: "favorite", label: "好き・苦手", desc: "CORE", view: "jibun", tab: "favorites" },

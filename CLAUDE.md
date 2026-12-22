@@ -160,3 +160,7 @@ npm run dev   # http://localhost:5173/?demo
 - 残し方は src/domain/backupRetention.ts の staleBackups：直近24時間は全部、7日までは1日1つ（その日の最新）、それより前は1か月に1つ（その月の最新、上限なし）、名前に Manual が付く手動分は新しい10個を必ず残す。
 - GoogleDriveService.pruneBackups はアップロード後にこれで消す。一覧はページをたどって全部取る（取りきれないときは例外になり、消さない）。
 - 戻すのは useDriveSync.restoreFrom(file)。設定の「前のバックアップを選んで戻す」で日付を選ぶ。バックアップは文字のデータだけ（写真・動画はドライブに元からある）。
+
+## 年表の詰め（v2.44）
+- KirokuSection の年表カードは小さめ（日付・だれ・印を1行目、タイトル0.86rem、くわしくは1行）。
+- 「何を残す？」（WriteButton）は「出来事・成長」1つ（intent life）。成長は EntryEditor の切り替えで書く。子どもで絞っているときは openNew が成長から開く。intent "growth" は型に残っているが選択肢からは外した。
