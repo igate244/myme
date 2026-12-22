@@ -437,15 +437,15 @@ export interface TimelineCandidate {
 const LIFE_TAG_IDS = ["turning_point", "family", "work", "hobby", "other"];
 const GROWTH_TAG_IDS = ["daily", "event", "skill", "dialogue", "other"];
 
-/** 日記1件から、年表に残す候補を出す（複数の話題があれば複数。いきなり登録はしない） */
+/** 日記1件から、年表に残す候補を出す（話題ごとに広めに最大10件。選ぶのは本人。いきなり登録はしない） */
 export const timelineCandidates = async (ask: Ask, entry: DiaryEntry, family: Array<{ id: string; name: string; role: string }>, words: string[] = []): Promise<TimelineCandidate[]> => {
   if (!entry.text.trim()) return [];
   const famLine = family.map((p) => `${p.id}=${p.role === "self" ? "自分（書いた本人）" : p.name}${p.role === "child" ? "（子ども）" : p.role === "partner" ? "（配偶者）" : ""}`).join("、");
   const res = parse<{ items?: unknown }>(
     await ask([{ text: `日記の日付：${entry.date}\n家族（id=名前）：${famLine}\n日記：\n${entry.text.slice(0, 8000)}` }], {
       system:
-        "家族の年表に残す項目を、日記から選んで要約します。年表は、あとで見返したい出来事・節目・初めてのこと・子どもの成長を残すものです。" +
-        "日記にいくつかの話題があれば、残す価値のあるものを話題ごとに分けて出します（最大5件、価値の高い順）。ただの日常の繰り返しは入れません。ただし日記に中身があれば、いちばん大事な話題を最低1件は出します。" +
+        "家族の年表に残す候補を、日記から作ります。年表は、あとで見返したい出来事・節目・初めてのこと・子どもの成長・仕事の動き・感じたことを残すものです。" +
+        "残すかどうかは本人が選ぶので、絞りすぎないでください。日記に出てくる話題は、小さなことでも話題ごとに分けて全部候補にします（最大10件、年表に向く順）。同じ話題は1件にまとめます。" +
         "title は年表の見出しで、30字以内の言い切り（例「初めて家族でキャンプ」）。detail はくわしく（1〜2文、なければ空）。書いた本人の言葉や口調をなるべく生かし、日記に無いことは足しません。" +
         "date は基本は日記の日付。日記の中で別の日のことだと明らかならその日（YYYY-MM-DD）。" +
         "people は関係する家族の id（本人のことなら self）。kind は、子ども1人ができるようになったこと・言ったこと・行事など、その子の成長の記録なら growth にして childId にその子の id、それ以外は life。" +
@@ -470,5 +470,5 @@ export const timelineCandidates = async (ask: Ask, entry: DiaryEntry, family: Ar
     const tags = Array.isArray(o.tags) ? [...new Set(o.tags.filter((x): x is string => typeof x === "string" && allowed.includes(x)))].slice(0, 2) : [];
     out.push({ kind, date, title, detail: typeof o.detail === "string" ? o.detail.trim() : "", people: people.length > 0 ? people : ["self"], childId, tags });
   }
-  return out.slice(0, 5);
+  return out.slice(0, 10);
 };

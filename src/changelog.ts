@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.47",
+    date: "2026-12-22",
+    title: "年表の候補を広めに",
+    changes: ["「年表に残す」の候補を、大きい出来事だけに絞らず話題ごとに全部出すように（最大10件）。選ぶのは自分で"],
+  },
+  {
     version: "2.46",
     date: "2026-12-22",
     title: "年表を印で絞る",
