@@ -68,6 +68,7 @@ import {
 } from "./uiStyles";
 
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
+const menuRow: React.CSSProperties = { display: "flex", alignItems: "center", width: "100%", justifyContent: "space-between", background: "transparent", border: "1px solid #2e2a23", borderRadius: 12, padding: "11px 14px", color: "#ece6da", fontSize: "0.9rem", textAlign: "left" };
 const linkBtn: React.CSSProperties = { background: "transparent", border: "none", color: ACCENT, padding: 0, fontSize: "0.8rem" };
 
 type Asking = { id: string; chain: boolean } | null;
@@ -510,7 +511,11 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       )}
       {noKey && <p style={{ fontSize: "0.8rem", color: TEXT_MUTED, lineHeight: 1.7, marginTop: 14 }}>AIの下書き・まとめを使うには、設定の「Gemini（AI）」でAPIキーを貼ってね。</p>}
 
-      <button type="button" onClick={() => setOldRecords(true)} style={{ ...linkBtn, color: TEXT_MUTED, marginTop: 22, fontSize: "0.76rem" }}>
+      <button type="button" onClick={() => onOpen("jibun", "legacy")} style={{ ...menuRow, marginTop: 18 }}>
+        <span>未来への手紙</span>
+        <span style={{ color: TEXT_MUTED, fontSize: "0.8rem" }}>一覧 ›</span>
+      </button>
+      <button type="button" onClick={() => setOldRecords(true)} style={{ ...linkBtn, color: TEXT_MUTED, marginTop: 18, fontSize: "0.76rem", display: "block" }}>
         前の記録（消さずに残してある） ›
       </button>
     </>

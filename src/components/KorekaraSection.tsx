@@ -29,7 +29,6 @@ import {
   fixedHeaderStyle,
   pageTitleStyle,
   cardLabelStyle,
-  menuButtonStyle,
   modalOverlayStyle,
   modalContentStyle,
   inputStyle,
@@ -128,8 +127,6 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         for (const m of r.milestones) if (m.date >= future.today) list.push({ ...m, name: r.person.name, color: family.people.find((p) => p.id === r.person.id)?.color ?? TEXT_SUB });
     return list.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   }, [columns, future.today, family.people]);
-  const doneCount = future.buckets.filter((b) => b.status === "done").length;
-  const sealed = future.letters.filter((l) => !l.openDate).length;
   const defaultPeople = who === ALL ? ["self"] : who === "self" ? ["self"] : ["self", who];
 
   const openEntry = (e: FutureEntry): (() => void) | undefined => {
@@ -315,17 +312,6 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </>
           )}
 
-          <div style={{ marginTop: 24 }}>
-            <span style={cardLabelStyle}>一覧でくわしく見る</span>
-            <button type="button" onClick={() => onOpen("korekara", "bucketList")} style={menuButtonStyle}>
-              <span>やりたいこと一覧</span>
-              <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>できたこと {doneCount}件 ›</span>
-            </button>
-            <button type="button" onClick={() => onOpen("korekara", "legacy")} style={menuButtonStyle}>
-              <span>手紙の一覧</span>
-              <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>{sealed > 0 ? `ひらく日なし ${sealed}通 ›` : "›"}</span>
-            </button>
-          </div>
         </div>
       </div>
 

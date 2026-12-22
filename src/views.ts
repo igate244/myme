@@ -18,11 +18,10 @@ export const SUB_SCREENS: Record<"jibun" | "korekara", Array<{ key: string; labe
     { key: "strategy", label: "真理図鑑" },
     { key: "quotes", label: "名言" },
     { key: "profile", label: "自己分析" },
-  ],
-  korekara: [
-    { key: "bucketList", label: "やりたいこと一覧" },
+    // 手紙の一覧は CORE へ（2026-12-22 本人の指定）
     { key: "legacy", label: "手紙の一覧" },
   ],
+  korekara: [{ key: "bucketList", label: "やりたいこと一覧" }],
 };
 
 /** 前のアドレス（#/strategy、#/kiroku など）も、新しい場所で開けるようにする */
@@ -36,12 +35,13 @@ const OLD_ROUTES: Record<string, Route> = {
   favorites: { view: "jibun", tab: "favorites" },
   profile: { view: "jibun", tab: "profile" },
   bucketList: { view: "korekara", tab: "bucketList" },
-  legacy: { view: "korekara", tab: "legacy" },
+  legacy: { view: "jibun", tab: "legacy" },
 };
 
 export const parseRoute = (hash: string): Route => {
   const [head, tab] = hash.replace(/^#\/?/, "").split("/");
   if (head === "timeline" || head === "hibi" || head === "body" || head === "stats" || head === "photos" || head === "settings") return { view: head };
+  if (head === "korekara" && tab === "legacy") return { view: "jibun", tab: "legacy" };
   if (head === "jibun" || head === "korekara") {
     return SUB_SCREENS[head].some((t) => t.key === tab) ? { view: head, tab } : { view: head };
   }

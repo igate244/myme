@@ -161,7 +161,9 @@ export const useDriveSync = (): DriveSync => {
           return true;
         }
 
-        await driveService.uploadBackup(`MYME_${label}Backup_${toFileTimestamp()}.json`, json);
+        const upload = (): Promise<void> => driveService.uploadBackup(`MYME_${label}Backup_${toFileTimestamp()}.json`, json);
+        // 手動のときは押した操作の中なので、切れていれば取り直してよい
+        await (label === "Manual" ? driveService.userAction(upload) : upload());
         lastUploadedSignature = json;
         const now = Date.now();
         writeLocal(LAST_BACKUP_KEY, String(now));
@@ -210,7 +212,7 @@ export const useDriveSync = (): DriveSync => {
         let file = target;
         if (!file) {
           notify("バックアップを探しています...", 0);
-          const files = await driveService.listBackups();
+          const files = await driveService.userAction(() => driveService.listBackups());
           if (files.length === 0) {
             notify("バックアップが見つかりませんでした");
             return false;
@@ -230,7 +232,7 @@ export const useDriveSync = (): DriveSync => {
         }
 
         notify("ダウンロード中...", 0);
-        const data = await driveService.downloadBackup(file.id);
+        const data = await driveService.userAction(() => driveService.downloadBackup(file.id));
 
         notify("復元中...", 0);
         await store.importData(user.uid, data);
@@ -249,7 +251,7 @@ export const useDriveSync = (): DriveSync => {
   );
 
   const restoreLatest = useCallback(() => restoreFrom(), [restoreFrom]);
-  const listBackups = useCallback(() => driveService.listBackups(), []);
+  const listBackups = useCallback(() => driveService.userAction(() => driveService.listBackups()), []);
 
   return {
     configured: driveService.isConfigured,

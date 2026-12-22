@@ -9,6 +9,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.53",
+    date: "2026-12-22",
+    title: "手紙をCOREへ、いつかに一本化、白い画面を出さない",
+    changes: [
+      "未来への手紙の一覧をVISIONからCOREへ移した（COREの下の「未来への手紙」から開く）",
+      "VISIONの下の「やりたいこと一覧」をやめて、上の「いつか」に一本化",
+      "使っている最中にGoogleの白い画面が一瞬出ないように。Googleの許可の取り直しは、アプリを開いた・戻ってきた直後と、自分で押したバックアップ・復元のときだけにした",
+    ],
+  },
+  {
     version: "2.52",
     date: "2026-12-22",
     title: "できた日と年表に追加",

@@ -180,3 +180,7 @@ npm run dev   # http://localhost:5173/?demo
 - いつか・できた（v2.51）：VISION の年表（shown）は日付のある「まだ」だけ。日付のないやりたいこと（somedayList）とできたもの（doneList、doneDate の新しい順）は、次の節目の下の入口2行 → listOpen のシートで一覧。印で状態切り替え、名前で編集。
 - できた日・年表に追加（v2.52）：FutureEditors の BucketEditor に doneDate 入力（status done のとき）と「年表に追加」（onAddToTimeline → addLifeLog、日付はできた日／まだなら今日、people はやりたいことの「誰と」）。重複の記録はしない（押した後そのシートでは押せない）。
 - できたにするとき（v2.52）：印を押して「できた」になるときは donePrompt で日付を聞く（初期値今日）。できた一覧は PlanVsActual で「目標 → できた（○日早く/遅れ）」。
+
+## 手紙をCOREへ・いつかに一本化・白い画面（v2.53）
+- 手紙の一覧（LegacySection）は jibun のサブ画面（#/jibun/legacy、前の #/korekara/legacy も読み替え）。CORE の下に「未来への手紙」ボタン。VISION の下の「一覧でくわしく見る」は削除（やりたいこと一覧＝いつか）。BucketListSection は #/korekara/bucketList でまだ開ける。
+- Google の取り直し（GIS の prompt none でも白いポップアップが一瞬開く）は、driveService.canRefreshNow（開いた・戻った15秒以内 or userAction の中）のときだけ。DriveAutoReconnect は開いた・戻った直後に、切れている／30分以内に切れるなら取り直す。使用中の5分前・触ったときの取り直しは REFRESH_WHILE_USING=false で止めた。手動バックアップ・復元は userAction で包む。

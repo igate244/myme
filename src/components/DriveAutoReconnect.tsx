@@ -1,10 +1,10 @@
 // src/components/DriveAutoReconnect.tsx — ドライブに自動でつなぎ直して、アップ待ちの写真を上げる（2026-12-20、本人「自動でつなぎ直して」）
 //
-// ブラウザのアプリでは Google の許可（トークン）が1時間ほどで切れる。
-//   1. アプリを開いた・前に戻した・アップ待ちが増えたとき、待ちがあってつながっていなければ、画面を出さずに取り直す
-//   2. 切れる5分前にも、画面を出さずに取り直しておく
-//   3. 画面なしで取れなかったら、次に画面のどこかを触ったときに取り直す（ブラウザは触った流れでないと Google の画面を出させてくれない。
-//      一度許可していれば、一瞬開いてすぐ閉じる）。触ったときの取り直しは前に戻るごとに1回だけ（キャンセルされたらしつこくしない）
+// ブラウザのアプリでは Google の許可（トークン）が1時間ほどで切れる。取り直すと Google の白い画面が一瞬開いて閉じる。
+// 使っている最中に出るとびっくりするので（2026-12-22 本人）、取り直すのはアプリを開いた・前に戻した直後だけにした。
+//   1. 開いた・戻ったとき、つないだことがあって、切れている／30分以内に切れるなら、画面を出さずに取り直す（その後アップ待ちを上げる）
+//   2. 使っている最中（切れる5分前の取り直し・触ったときの取り直し）はもうしない。切れていたらアップ待ちは次に開いたときに上がる
+//   前の動き（5分前・触ったとき）に戻すときは REFRESH_WHILE_USING を true に
 // 一度もつないだことがない人には何もしない（日々の「今すぐ上げる」からつなぐ）。
 import { useEffect } from "react";
 import { useLifeStore } from "../domain/LifeStoreContext";
@@ -12,6 +12,8 @@ import { driveService } from "../infrastructure/GoogleDriveService";
 import { processQueue, queueCounts, subscribeQueue } from "./hibi/uploadQueue";
 
 const REFRESH_BEFORE_MS = 5 * 60_000;
+const REFRESH_ON_OPEN_MS = 30 * 60_000;
+const REFRESH_WHILE_USING = false;
 
 export const DriveAutoReconnect: React.FC = () => {
   const store = useLifeStore();
@@ -40,7 +42,7 @@ export const DriveAutoReconnect: React.FC = () => {
         .catch((e: unknown) => console.warn("ドライブにつなぎ直せなかった", e));
     };
     const armTap = (): void => {
-      if (tapArmed || tapTried) return;
+      if (!REFRESH_WHILE_USING || tapArmed || tapTried) return;
       tapArmed = true;
       document.addEventListener("pointerup", onTap, true);
     };
@@ -48,7 +50,7 @@ export const DriveAutoReconnect: React.FC = () => {
     const schedule = (): void => {
       if (timer) clearTimeout(timer);
       timer = null;
-      if (!driveService.isSignedIn) return;
+      if (!REFRESH_WHILE_USING || !driveService.isSignedIn) return;
       timer = setTimeout(() => void refreshSoon(), Math.max(10_000, driveService.expiresInMs - REFRESH_BEFORE_MS));
     };
 
@@ -65,12 +67,12 @@ export const DriveAutoReconnect: React.FC = () => {
 
     const check = async (): Promise<void> => {
       if (!alive || busy || document.visibilityState !== "visible" || !driveService.wasLinked) return;
-      if (driveService.isSignedIn) {
-        if (driveService.expiresInMs <= REFRESH_BEFORE_MS) await refreshSoon();
+      if (driveService.isSignedIn && (driveService.expiresInMs > REFRESH_ON_OPEN_MS || !driveService.canRefreshNow)) {
         if ((await waiting()) > 0) void processQueue(store);
         return;
       }
-      if ((await waiting()) === 0) return;
+      // 切れている／もうすぐ切れる：開いた直後だけ取り直す（使っている最中はしない）
+      if (!driveService.canRefreshNow) return;
       busy = true;
       let ok = false;
       try {
@@ -84,6 +86,7 @@ export const DriveAutoReconnect: React.FC = () => {
 
     const onVisible = (): void => {
       if (document.visibilityState !== "visible") return;
+      driveService.markOpened();
       tapTried = false;
       void check();
     };

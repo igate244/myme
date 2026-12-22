@@ -47,8 +47,8 @@ type Screen = React.FC<{ onBack: () => void }>;
 import type { OpenFn } from "./navigation";
 
 const SUB_SCREENS: Record<"jibun" | "korekara", Record<string, Screen>> = {
-  jibun: { favorites: FavoritesSection, strategy: StrategySection, quotes: QuoteSection, profile: ProfileSection },
-  korekara: { bucketList: BucketListSection, legacy: LegacySection },
+  jibun: { favorites: FavoritesSection, strategy: StrategySection, quotes: QuoteSection, profile: ProfileSection, legacy: LegacySection },
+  korekara: { bucketList: BucketListSection },
 };
 
 const BACK_LABEL: Record<"jibun" | "korekara", string> = { jibun: "CORE", korekara: "VISION" };

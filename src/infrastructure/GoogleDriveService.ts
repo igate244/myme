@@ -164,6 +164,31 @@ export class GoogleDriveService {
     return this.signInSilently();
   }
 
+  // 「画面を出さずに取り直す」でも、Google の白い画面が一瞬だけ開いて閉じる。使っている最中に出るとびっくりするので
+  // （2026-12-22 本人）、取り直してよいのは「アプリを開いた・戻ってきた直後」と「自分で押した操作の中」だけにする。
+  private openedAt = Date.now();
+  private userDepth = 0;
+  /** アプリを開いた・戻ってきたときに呼ぶ */
+  markOpened(): void {
+    this.openedAt = Date.now();
+  }
+  /** 今、取り直し（白い画面が一瞬出る）をしてよいか */
+  get canRefreshNow(): boolean {
+    return this.userDepth > 0 || Date.now() - this.openedAt < 15_000;
+  }
+  /** 自分で押した操作（手動のバックアップなど）の中で呼ぶと、その間は取り直してよい */
+  async userAction<T>(fn: () => Promise<T>): Promise<T> {
+    this.userDepth++;
+    try {
+      return await fn();
+    } finally {
+      this.userDepth--;
+    }
+  }
+  private refreshIfAllowed(): Promise<boolean> {
+    return this.canRefreshNow ? this.signInSilently() : Promise.resolve(false);
+  }
+
   /** GIS のスクリプト読み込みを待ってトークンクライアントを用意する（何度呼んでも 1 回だけ実行される） */
   init(): Promise<void> {
     if (!this.initPromise) {
@@ -280,7 +305,7 @@ export class GoogleDriveService {
 
   private async authorizedFetch(url: string, init: RequestInit = {}, allowRetry = true): Promise<Response> {
     if (!this.isSignedIn && allowRetry) {
-      const refreshed = await this.signInSilently();
+      const refreshed = await this.refreshIfAllowed();
       if (!refreshed) throw new DriveAuthError();
     }
     const token = this.token;
@@ -293,7 +318,7 @@ export class GoogleDriveService {
     if ((response.status === 401 || response.status === 403) && allowRetry) {
       // 期限切れ・権限エラーのときは 1 度だけ取り直して再試行する
       this.setToken(null);
-      const refreshed = await this.signInSilently();
+      const refreshed = await this.refreshIfAllowed();
       if (refreshed) return this.authorizedFetch(url, init, false);
       throw new DriveAuthError();
     }
@@ -308,7 +333,7 @@ export class GoogleDriveService {
   /** 今のトークン（無ければ画面を出さずに取り直し、だめなら連携の画面を出す）。ファイル選び（Picker）に使う */
   async accessToken(interactive = true): Promise<string> {
     if (!this.isSignedIn) {
-      const ok = await this.signInSilently();
+      const ok = interactive ? await this.signInSilently() : await this.refreshIfAllowed();
       if (!ok) {
         if (!interactive) throw new DriveAuthError();
         await this.signIn();
@@ -691,3 +716,8 @@ const waitForGis = (timeoutMs = 15_000): Promise<GoogleAccountsOAuth2> =>
   });
 
 export const driveService = new GoogleDriveService();
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") driveService.markOpened();
+  });
+}
