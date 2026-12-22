@@ -420,3 +420,55 @@ export const guessWordMeanings = async (
   onProgress?.(targets.length, targets.length);
   return out;
 };
+
+/* ------------------------------------------------------------ 日記から「年表」候補（2026-12-22） */
+export interface TimelineCandidate {
+  kind: "life" | "growth";
+  date: string;
+  title: string;
+  detail: string;
+  /** 関係する人の id（family の id。自分は "self"） */
+  people: string[];
+  /** 子どもの成長のときの子ども */
+  childId?: string;
+  tags: string[];
+}
+
+const LIFE_TAG_IDS = ["turning_point", "family", "work", "hobby", "other"];
+const GROWTH_TAG_IDS = ["daily", "event", "skill", "dialogue", "other"];
+
+/** 日記1件から、年表に残す候補を出す（複数の話題があれば複数。いきなり登録はしない） */
+export const timelineCandidates = async (ask: Ask, entry: DiaryEntry, family: Array<{ id: string; name: string; role: string }>, words: string[] = []): Promise<TimelineCandidate[]> => {
+  if (!entry.text.trim()) return [];
+  const famLine = family.map((p) => `${p.id}=${p.role === "self" ? "自分（書いた本人）" : p.name}${p.role === "child" ? "（子ども）" : p.role === "partner" ? "（配偶者）" : ""}`).join("、");
+  const res = parse<{ items?: unknown }>(
+    await ask([{ text: `日記の日付：${entry.date}\n家族（id=名前）：${famLine}\n日記：\n${entry.text.slice(0, 8000)}` }], {
+      system:
+        "家族の年表に残す項目を、日記から選んで要約します。年表は、あとで見返したい出来事・節目・初めてのこと・子どもの成長を残すものです。" +
+        "日記にいくつかの話題があれば、残す価値のあるものを話題ごとに分けて出します（最大5件、価値の高い順）。ただの日常の繰り返しは入れません。ただし日記に中身があれば、いちばん大事な話題を最低1件は出します。" +
+        "title は年表の見出しで、30字以内の言い切り（例「初めて家族でキャンプ」）。detail はくわしく（1〜2文、なければ空）。書いた本人の言葉や口調をなるべく生かし、日記に無いことは足しません。" +
+        "date は基本は日記の日付。日記の中で別の日のことだと明らかならその日（YYYY-MM-DD）。" +
+        "people は関係する家族の id（本人のことなら self）。kind は、子ども1人ができるようになったこと・言ったこと・行事など、その子の成長の記録なら growth にして childId にその子の id、それ以外は life。" +
+        `tags は life なら ${LIFE_TAG_IDS.join("/")}、growth なら ${GROWTH_TAG_IDS.join("/")} から0〜2個。` +
+        '形式：{"items":[{"kind":"life","date":"YYYY-MM-DD","title":"…","detail":"…","people":["self"],"childId":null,"tags":["family"]}]}' +
+        wordsHint(words),
+      json: true,
+    }),
+  );
+  const ids = new Set(family.map((p) => p.id));
+  const children = new Set(family.filter((p) => p.role === "child").map((p) => p.id));
+  const out: TimelineCandidate[] = [];
+  for (const raw of Array.isArray(res?.items) ? res.items : []) {
+    const o = raw as Record<string, unknown>;
+    const title = typeof o.title === "string" ? o.title.trim().slice(0, 60) : "";
+    if (!title) continue;
+    const date = typeof o.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : entry.date;
+    const people = Array.isArray(o.people) ? [...new Set(o.people.filter((x): x is string => typeof x === "string" && ids.has(x)))] : [];
+    const childId = typeof o.childId === "string" && children.has(o.childId) ? o.childId : undefined;
+    const kind: "life" | "growth" = o.kind === "growth" && childId ? "growth" : "life";
+    const allowed = kind === "growth" ? GROWTH_TAG_IDS : LIFE_TAG_IDS;
+    const tags = Array.isArray(o.tags) ? [...new Set(o.tags.filter((x): x is string => typeof x === "string" && allowed.includes(x)))].slice(0, 2) : [];
+    out.push({ kind, date, title, detail: typeof o.detail === "string" ? o.detail.trim() : "", people: people.length > 0 ? people : ["self"], childId, tags });
+  }
+  return out.slice(0, 5);
+};

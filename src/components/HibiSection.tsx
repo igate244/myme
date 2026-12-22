@@ -17,6 +17,7 @@ import { useBackClose } from "../hooks/useBackClose";
 import { onHibiJump, takeHibiDate, takeNewIntent, type OpenFn } from "../navigation";
 import { addDays, dueLabel } from "../domain/todos";
 import { newId } from "../utils/id";
+import ToTimelineSheet from "./hibi/ToTimelineSheet";
 import { todoCandidates, type TodoCandidate } from "../domain/aiDiary";
 import { askGemini } from "../infrastructure/gemini";
 import { useGeminiKey } from "./ai/useGeminiKey";
@@ -218,6 +219,22 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
 
   // 日記から「やること」候補（Gemini）。保存した日記に、これからやることが書いてあれば出す。端末に控えて、足すか閉じるまで残す
   const { key: geminiKey } = useGeminiKey();
+  // 日記から年表へ（AIが候補を出す → 選ぶ → 直す → 登録）
+  const [toTimeline, setToTimeline] = useState<DiaryEntry | null>(null);
+  useEffect(() => setToTimeline(null), [date]);
+  const timelineLink = (e: DiaryEntry): React.ReactNode =>
+    geminiKey && e.text.trim() ? (
+      <button
+        type="button"
+        onClick={(ev) => {
+          ev.stopPropagation();
+          setToTimeline(e);
+        }}
+        style={{ display: "block", marginLeft: "auto", marginTop: 8, background: "transparent", border: "none", color: ACCENT, fontSize: "0.76rem", padding: "2px 0" }}
+      >
+        年表に残す ›
+      </button>
+    ) : null;
 
   // その日のインプット（本・曲・映画・言葉）。好きなもの一覧と照らして ★ を付ける
   const [inputs, setInputs] = useState<DailyInputs>({});
@@ -436,6 +453,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             todays.map((e) => (
               <section key={e.id} onClick={onDoubleTap(e.id, () => setEditing({ entry: e, date: e.date }))} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 16, padding: "16px 16px 14px", marginBottom: 12 }}>
                 <EntryBody e={e} big onPhoto={(refs, index) => setPhoto({ refs, index })} />
+                {timelineLink(e)}
               </section>
             ))
           ) : (
@@ -540,6 +558,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                       <span style={{ fontSize: "0.72rem", color: ACCENT }}>{ago > 0 ? `${ago}年前` : `${-ago}年後`}</span>
                     </div>
                     <EntryBody e={e} onPhoto={(refs, index) => setPhoto({ refs, index })} />
+                    {timelineLink(e)}
                   </div>
                 );
               })}
@@ -594,6 +613,8 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       >
         ✎
       </button>
+
+      {toTimeline && <ToTimelineSheet entry={toTimeline} geminiKey={geminiKey} onClose={() => setToTimeline(null)} />}
 
       {editing && (
         <DiaryEditor

@@ -91,3 +91,26 @@ test("声：日記とToDoに分ける（JSONでなければ全部日記）", asy
   assert.equal(out.diary, "x");
   assert.ok(sent.includes("2026-12-21（月）") && sent.includes("todos"));
 });
+
+test("日記から年表の候補：家族にない人や子どもでない成長ははじく", async () => {
+  const { timelineCandidates } = await import("../src/domain/aiDiary.ts");
+  const fam = [
+    { id: "self", name: "自分", role: "self" },
+    { id: "k1", name: "A", role: "child" },
+    { id: "p1", name: "B", role: "partner" },
+  ];
+  const ask = async () =>
+    JSON.stringify({
+      items: [
+        { kind: "growth", date: "2026-12-01", title: "自転車に乗れた", detail: "", people: ["k1", "zz"], childId: "k1", tags: ["skill", "bad"] },
+        { kind: "growth", date: "bad", title: "ピアノ発表会", detail: "よかった", people: ["p1"], childId: "p1", tags: ["family"] },
+        { kind: "life", title: "" },
+      ],
+    });
+  const out = await timelineCandidates(ask, { id: "d", date: "2026-12-02", text: "いろいろあった日" } as never, fam);
+  assert.equal(out.length, 2);
+  assert.deepEqual(out[0], { kind: "growth", date: "2026-12-01", title: "自転車に乗れた", detail: "", people: ["k1"], childId: "k1", tags: ["skill"] });
+  assert.equal(out[1].kind, "life");
+  assert.equal(out[1].date, "2026-12-02");
+  assert.deepEqual(out[1].tags, ["family"]);
+});

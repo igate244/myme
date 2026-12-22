@@ -164,3 +164,8 @@ npm run dev   # http://localhost:5173/?demo
 ## 年表の詰め（v2.44）
 - KirokuSection の年表カードは小さめ（日付・だれ・印を1行目、タイトル0.86rem、くわしくは1行）。
 - 「何を残す？」（WriteButton）は「出来事・成長」1つ（intent life）。成長は EntryEditor の切り替えで書く。子どもで絞っているときは openNew が成長から開く。intent "growth" は型に残っているが選択肢からは外した。
+
+## 日記から年表へ（v2.45）
+- 日記のカード（今日の分・この日の過去）の「年表に残す ›」→ hibi/ToTimelineSheet.tsx。Gemini キーがあるときだけ出る。
+- aiDiary.timelineCandidates が日記1件から最大5件の候補（kind life/growth、date、title、detail、people、childId、tags）を出す。家族の id と役割を渡し、家族にない id・子どもでない成長・知らない印ははじく。
+- 流れ：候補を選ぶ（1件だけなら最初から選択）→ 確認画面で直す → 「年表に登録」。出来事は addLifeLog、成長は saveGrowthLog（content = 見出し＋改行＋くわしく）。
