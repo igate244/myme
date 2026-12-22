@@ -32,6 +32,8 @@ import {
   menuButtonStyle,
   modalOverlayStyle,
   modalContentStyle,
+  inputStyle,
+  primaryButtonStyle,
   ACCENT,
   LINE_2,
   errorTextStyle,
@@ -40,6 +42,22 @@ import {
   TEXT_SUB,
   TEXT_MUTED,
 } from "./uiStyles";
+
+/** 目標日（希望日）に対して、できた日（実績）。差の日数も（2026-12-22） */
+const dayDiff = (a: string, b: string): number => Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / 86400000);
+const fmt = (d: string): string => d.replaceAll("-", "/");
+const PlanVsActual: React.FC<{ target?: string; done?: string }> = ({ target, done }) => {
+  if (!target && !done) return null;
+  const diff = target && done ? dayDiff(target, done) : null;
+  return (
+    <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginTop: 2 }}>
+      {target ? `目標 ${fmt(target)}` : "目標なし"}
+      {"　→　"}
+      {done ? `できた ${fmt(done)}` : "できた日なし"}
+      {diff !== null && <span style={{ marginLeft: 6, color: diff <= 0 ? ACCENT : TEXT_SUB }}>{diff === 0 ? "（ぴったり）" : diff < 0 ? `（${-diff}日早く）` : `（${diff}日遅れ）`}</span>}
+    </span>
+  );
+};
 
 type Editing = { kind: "bucket"; item: BucketItem | null; deadline?: string } | { kind: "letter"; item: LegacyItem | null } | null;
 
@@ -122,17 +140,18 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   };
 
   /** やりたいことの状態を ✧まだ → ✦やっている → ✓できた → ✧まだ と切りかえる */
-  const cycleStatus = (e: FutureEntry): void => {
-    const b = e.item as BucketItem | undefined;
-    if (!user || e.kind !== "bucket" || !b) return;
-    const status = b.status === "want" ? "doing" : b.status === "doing" ? "done" : "want";
+  // 「できた」にするときは、できた日を聞く（初期値は今日。2026-12-22）
+  const [donePrompt, setDonePrompt] = useState<{ item: BucketItem; date: string } | null>(null);
+  useBackClose(donePrompt !== null, () => setDonePrompt(null));
+  const writeStatus = (b: BucketItem, status: BucketItem["status"], doneDate?: string): void => {
+    if (!user) return;
     const input: BucketItemInput = {
       title: b.title,
       status,
       category: b.category,
       deadline: b.deadline,
       detail: b.detail,
-      doneDate: status === "done" ? future.today : undefined,
+      doneDate: status === "done" ? doneDate ?? future.today : undefined,
       checklist: b.checklist,
       people: b.people,
       target: b.target,
@@ -144,6 +163,16 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         console.error(err);
         setError("状態を変えられなかった");
       });
+  };
+  const cycleStatus = (e: FutureEntry): void => {
+    const b = e.item as BucketItem | undefined;
+    if (!user || e.kind !== "bucket" || !b) return;
+    const status = b.status === "want" ? "doing" : b.status === "doing" ? "done" : "want";
+    if (status === "done") {
+      setDonePrompt({ item: b, date: future.today });
+      return;
+    }
+    writeStatus(b, status);
   };
 
   /** 「次の節目」を押したら、その年へ流して開く */
@@ -341,7 +370,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                         }}
                       >
                         {e.title}
-                        {listOpen === "done" && b?.doneDate && <span style={{ marginLeft: 8, fontSize: "0.72rem", color: TEXT_MUTED }}>{b.doneDate.replaceAll("-", "/")}</span>}
+                        {listOpen === "done" && <PlanVsActual target={b?.deadline} done={b?.doneDate} />}
                       </button>
                     </div>
                   );
@@ -375,6 +404,34 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         </div>
       )}
 
+      {donePrompt && (
+        <div style={modalOverlayStyle} onClick={() => setDonePrompt(null)}>
+          <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: "0 0 4px", fontSize: "1rem", color: TEXT_MAIN }}>できた！</h3>
+            <p style={{ margin: "0 0 10px", fontSize: "0.86rem", color: TEXT_SUB }}>{donePrompt.item.title}</p>
+            <label style={{ display: "block", fontSize: "0.78rem", color: TEXT_MUTED, marginBottom: 4 }}>
+              できた日{donePrompt.item.deadline ? `（目標 ${fmt(donePrompt.item.deadline)}）` : ""}
+            </label>
+            <input type="date" value={donePrompt.date} onChange={(e) => setDonePrompt({ ...donePrompt, date: e.target.value })} style={{ ...inputStyle, marginBottom: 12 }} />
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  writeStatus(donePrompt.item, "done", donePrompt.date || future.today);
+                  setDonePrompt(null);
+                }}
+                style={{ ...primaryButtonStyle, flex: 2 }}
+              >
+                できたにする
+              </button>
+              <button type="button" onClick={() => setDonePrompt(null)} style={{ ...secondaryButtonStyle, flex: 1 }}>
+                やめる
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {editing?.kind === "bucket" && (
         <BucketEditor
           item={editing.item}
@@ -386,6 +443,10 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           onSave={(input) => saveBucket(input, editing.item)}
           onDelete={editing.item ? () => void run(() => store.deleteBucketItem(user!.uid, editing.item!.id)) : undefined}
           onClose={() => setEditing(null)}
+          onAddToTimeline={async (v) => {
+            if (!user) throw new Error("not signed in");
+            await store.addLifeLog(user.uid, { date: v.date, title: v.title, detail: v.detail, tags: [], people: v.people });
+          }}
         />
       )}
       {editing?.kind === "letter" && (

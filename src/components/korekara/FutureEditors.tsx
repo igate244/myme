@@ -153,7 +153,9 @@ export const BucketEditor: React.FC<{
   onClose: () => void;
   /** 年表の年の列から足したとき、その年の終わりを期限に入れておく */
   defaultDeadline?: string;
-}> = ({ item, people, defaultPeople, today, saving, onSave, onDelete, onClose, defaultDeadline }) => {
+  /** 「年表に追加」：出来事として年表に入れる（2026-12-22） */
+  onAddToTimeline?: (v: { date: string; title: string; detail?: string; people: string[] }) => Promise<void>;
+}> = ({ item, people, defaultPeople, today, saving, onSave, onDelete, onClose, defaultDeadline, onAddToTimeline }) => {
   const firstChild = useMemo(() => people.find((p) => p.role === "child" && p.birthDate)?.id ?? people.find((p) => p.birthDate)?.id ?? "self", [people]);
   const [title, setTitle] = useState(item?.title ?? "");
   const [who, setWho] = useState<string[]>(item?.people ?? defaultPeople);
@@ -163,6 +165,21 @@ export const BucketEditor: React.FC<{
   const [date, setDate] = useState(item?.deadline ?? defaultDeadline ?? "");
   const [status, setStatus] = useState<BucketStatus>(item?.status ?? "want");
   const [detail, setDetail] = useState(item?.detail ?? "");
+  // できた日（自分で入れ・直せる。2026-12-22）
+  const [doneDate, setDoneDate] = useState(item?.doneDate ?? today);
+  const [added, setAdded] = useState<"no" | "busy" | "yes" | "error">("no");
+
+  const addToTimeline = async (): Promise<void> => {
+    if (!onAddToTimeline || !title.trim()) return;
+    setAdded("busy");
+    try {
+      await onAddToTimeline({ date: status === "done" ? doneDate || today : today, title: title.trim(), detail: detail.trim() || undefined, people: who.length > 0 ? who : ["self"] });
+      setAdded("yes");
+    } catch (e) {
+      console.error(e);
+      setAdded("error");
+    }
+  };
 
   const save = (): void => {
     const target = mode === "age" && age > 0 ? { person, age } : undefined;
@@ -173,7 +190,7 @@ export const BucketEditor: React.FC<{
       category: item?.category ?? "other",
       deadline,
       detail: detail.trim() || undefined,
-      doneDate: status === "done" ? (item?.doneDate ?? today) : item?.doneDate,
+      doneDate: status === "done" ? doneDate || today : item?.doneDate,
       checklist: item?.checklist ?? [],
       people: who.length > 0 ? who : undefined,
       target,
@@ -212,9 +229,24 @@ export const BucketEditor: React.FC<{
             ))}
           </div>
         </div>
+        {status === "done" && (
+          <Field label={mode === "none" ? "できた日" : `できた日（目標 ${(mode === "age" ? ageDate(person, age, people) ?? "" : date).replaceAll("-", "/") || "なし"}）`} name="bucket-done">
+            <input id="bucket-done" type="date" value={doneDate} onChange={(e) => setDoneDate(e.target.value)} style={inputStyle} />
+          </Field>
+        )}
         <Field label="メモ" name="bucket-detail">
           <textarea id="bucket-detail" value={detail} onChange={(e) => setDetail(e.target.value)} rows={3} style={textareaStyle} />
         </Field>
+        {item && onAddToTimeline && (
+          <button
+            type="button"
+            disabled={added === "busy" || added === "yes" || !title.trim()}
+            onClick={() => void addToTimeline()}
+            style={{ ...secondaryButtonStyle, width: "100%", color: added === "yes" ? TEXT_MUTED : SECTION_COLORS.bucketList }}
+          >
+            {added === "busy" ? "年表に入れています…" : added === "yes" ? "年表に入れた ✓" : added === "error" ? "入れられなかった。もう一度" : `年表に追加（${(status === "done" ? doneDate || today : today).replaceAll("-", "/")}の出来事として）`}
+          </button>
+        )}
         {item && item.checklist.length > 0 && <p style={{ margin: 0, fontSize: "0.78rem", color: TEXT_MUTED }}>チェックリスト（{item.checklist.length}個）はそのまま残るよ。</p>}
         <Buttons saving={saving} canSave={title.trim().length > 0} onSave={save} onDelete={onDelete} onClose={onClose} />
       </div>
