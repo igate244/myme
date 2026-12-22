@@ -31,7 +31,11 @@ export const MilestoneIcon: React.FC<{ color: string; size?: number }> = ({ colo
 export const leftYM = (date: string, today: string): string => {
   const months = (Number(date.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + (Number(date.slice(5, 7)) - Number(today.slice(5, 7)));
   if (date < today && months <= 0) return "";
-  if (months <= 0) return "今月";
+  // 今年中のものは「あと○日」（2026-12-22 本人の指定）
+  if (date.slice(0, 4) === today.slice(0, 4) || months <= 1) {
+    const days = Math.round((new Date(`${date}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / 86400000);
+    return days <= 0 ? (days === 0 ? "今日" : "") : `あと${days}日`;
+  }
   const y = Math.floor(months / 12);
   const m = months % 12;
   return `あと${y > 0 ? `${y}年` : ""}${m > 0 ? `${m}か月` : ""}`;

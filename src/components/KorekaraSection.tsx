@@ -220,9 +220,6 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             <button type="button" onClick={() => setEditing({ kind: "bucket", item: null })} style={{ ...secondaryButtonStyle, flex: 1 }}>
               ＋ やりたいこと
             </button>
-            <button type="button" onClick={() => setEditing({ kind: "letter", item: null })} style={{ ...secondaryButtonStyle, flex: 1 }}>
-              ＋ 未来への手紙
-            </button>
           </div>
 
           {!future.loaded || !family.loaded ? (

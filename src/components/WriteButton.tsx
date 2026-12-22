@@ -13,7 +13,7 @@ export const WRITE_CHOICES: WriteChoice[] = [
   // 出来事と子どもの成長はどちらも年表なので一つに（書く画面の中で切り替える。子どもで絞っているときは成長から開く）
   { intent: "life", label: "出来事・成長", desc: "年表", view: "timeline" },
   { intent: "bucket", label: "やりたいこと", desc: "VISION", view: "korekara" },
-  { intent: "letter", label: "未来への手紙", desc: "VISION", view: "korekara" },
+  { intent: "letter", label: "未来への手紙", desc: "CORE", view: "jibun", tab: "legacy" },
   { intent: "favorite", label: "好き・苦手", desc: "CORE", view: "jibun", tab: "favorites" },
   { intent: "truth", label: "見つけた真理", desc: "CORE", view: "jibun", tab: "strategy" },
   { intent: "quote", label: "刺さった言葉", desc: "CORE", view: "jibun", tab: "quotes" },

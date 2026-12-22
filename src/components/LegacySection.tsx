@@ -6,6 +6,7 @@
 //  * フォームの「記入日」が保存されていなかったのを保存するようにした。
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { takeNewIntent } from "../navigation";
 import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import type { LegacyItem, LegacyItemInput, UserProfile } from "../domain/models";
@@ -25,6 +26,8 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
   const { user } = useAuth();
   const store = useLifeStore();
 
+  // 「何を残す？」の「未来への手紙」から来たとき、その印をここで受け取っておく（VISION で手紙の画面が勝手に開かないように）
+  useState(() => takeNewIntent("letter"));
   const [allItems, setAllItems] = useState<LegacyItem[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
