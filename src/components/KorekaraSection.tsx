@@ -50,7 +50,7 @@ const PlanVsActual: React.FC<{ target?: string; done?: string }> = ({ target, do
     <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginTop: 2 }}>
       {target ? `目標 ${fmt(target)}` : "目標なし"}
       {"　→　"}
-      {done ? `できた ${fmt(done)}` : "できた日なし"}
+      {done ? `達成 ${fmt(done)}` : "達成日なし"}
       {diff !== null && <span style={{ marginLeft: 6, color: diff <= 0 ? ACCENT : TEXT_SUB }}>{diff === 0 ? "（ぴったり）" : diff < 0 ? `（${-diff}日早く）` : `（${diff}日遅れ）`}</span>}
     </span>
   );
@@ -227,7 +227,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 {(
                   [
                     ["someday", "いつか", somedayList.length],
-                    ["done", "できた", doneList.length],
+                    ["done", "達成", doneList.length],
                   ] as const
                 ).map(([k, label, n]) => (
                   <button
@@ -252,7 +252,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 onOpen={openEntry}
                 onAdd={(year) => setEditing({ kind: "bucket", item: null, deadline: year === null ? undefined : `${year}-12-31` })}
               />
-              <p style={{ fontSize: "0.72rem", color: TEXT_MUTED, margin: "2px 0 0" }}>年を押すとその年が開く。右上の＋でその年にやりたいことを足せる。年齢はその年の誕生日を過ぎたあとの歳。</p>
+              <p style={{ fontSize: "0.72rem", color: TEXT_MUTED, margin: "2px 0 0" }}>印を押すと ✧まだ → ✦やっている → ✓達成。見出しの＋でその年にやりたいことを足せる。年齢はその年の誕生日を過ぎたあとの歳。</p>
             </>
           )}
 
@@ -262,9 +262,9 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       {listOpen && (
         <div style={modalOverlayStyle} onClick={() => setListOpen(null)}>
           <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: "0 0 10px", fontSize: "1rem", color: TEXT_MAIN }}>{listOpen === "someday" ? `いつか（${somedayList.length}件）` : `できた（${doneList.length}件）`}</h3>
+            <h3 style={{ margin: "0 0 10px", fontSize: "1rem", color: TEXT_MAIN }}>{listOpen === "someday" ? `いつか（${somedayList.length}件）` : `達成（${doneList.length}件）`}</h3>
             {(listOpen === "someday" ? somedayList : doneList).length === 0 ? (
-              <p style={{ fontSize: "0.84rem", color: TEXT_MUTED }}>{listOpen === "someday" ? "日付を決めていないやりたいことはまだない" : "できたことはまだない"}</p>
+              <p style={{ fontSize: "0.84rem", color: TEXT_MUTED }}>{listOpen === "someday" ? "日付を決めていないやりたいことはまだない" : "達成したことはまだない"}</p>
             ) : (
               <div style={{ display: "flex", flexDirection: "column" }}>
                 {(listOpen === "someday" ? somedayList : doneList).map((e) => {
@@ -319,7 +319,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 ＋ いつかやりたいことを足す
               </button>
             )}
-            <p style={{ fontSize: "0.68rem", color: TEXT_MUTED, margin: "8px 0 0" }}>印を押すと ✧まだ → ✦やっている → ✓できた。名前を押すと直せる。</p>
+            <p style={{ fontSize: "0.68rem", color: TEXT_MUTED, margin: "8px 0 0" }}>印を押すと ✧まだ → ✦やっている → ✓達成。名前を押すと直せる。</p>
             <button type="button" onClick={() => setListOpen(null)} style={{ ...secondaryButtonStyle, width: "100%", marginTop: 10 }}>
               閉じる
             </button>
@@ -349,10 +349,10 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       {donePrompt && (
         <div style={modalOverlayStyle} onClick={() => setDonePrompt(null)}>
           <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: "0 0 4px", fontSize: "1rem", color: TEXT_MAIN }}>できた！</h3>
+            <h3 style={{ margin: "0 0 4px", fontSize: "1rem", color: TEXT_MAIN }}>達成！</h3>
             <p style={{ margin: "0 0 10px", fontSize: "0.86rem", color: TEXT_SUB }}>{donePrompt.item.title}</p>
             <label style={{ display: "block", fontSize: "0.78rem", color: TEXT_MUTED, marginBottom: 4 }}>
-              できた日{donePrompt.item.deadline ? `（目標 ${fmt(donePrompt.item.deadline)}）` : ""}
+              達成した日{donePrompt.item.deadline ? `（目標 ${fmt(donePrompt.item.deadline)}）` : ""}
             </label>
             <input type="date" value={donePrompt.date} onChange={(e) => setDonePrompt({ ...donePrompt, date: e.target.value })} style={{ ...inputStyle, marginBottom: 12 }} />
             <div style={{ display: "flex", gap: 8 }}>
@@ -364,7 +364,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 }}
                 style={{ ...primaryButtonStyle, flex: 2 }}
               >
-                できたにする
+                達成にする
               </button>
               <button type="button" onClick={() => setDonePrompt(null)} style={{ ...secondaryButtonStyle, flex: 1 }}>
                 やめる

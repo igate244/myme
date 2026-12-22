@@ -13,6 +13,8 @@ import { TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, DANGER_COLOR, LINE, OK_COLOR }
 
 /** 落ち着いた見た目（色の点なし・人の色を使わない・帯を薄く）。2026-12-22 本人の指定「カラフルすぎ・ごちゃごちゃ」。前の見た目に戻すときは false に */
 export const CALM_VISION = true;
+/** 見出し型（カード枠なし。年の見出しの右に年齢を1行、下に項目。2026-12-22 本人の選択）。前の左に年・右にカードの形に戻すときは false に */
+export const LIST_VISION = true;
 
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
 
@@ -73,7 +75,7 @@ const Item: React.FC<{ e: FutureEntry; today: string; onOpen?: () => void; onSta
         <button
           type="button"
           onClick={onStatus}
-          aria-label={`状態を切りかえる（今：${st === "done" ? "できた" : st === "doing" ? "やっている" : "まだ"}）`}
+          aria-label={`状態を切りかえる（今：${st === "done" ? "達成" : st === "doing" ? "やっている" : "まだ"}）`}
           style={{ background: "transparent", border: "none", padding: "7px 4px 7px 10px", color: markColor(e), fontSize: "0.95rem", lineHeight: 1.4, width: 30, textAlign: "center" }}
         >
           {MARK[st]}
@@ -151,6 +153,84 @@ const Lifeline: React.FC<{
       {leftYM(m.date, today) && <span style={{ fontWeight: 400, fontSize: "0.7rem", color: TEXT_MUTED, whiteSpace: "nowrap", flexShrink: 0 }}>{leftYM(m.date, today)}</span>}
     </span>
   );
+
+  if (LIST_VISION)
+    return (
+      <div>
+        {columns.map((col, idx) => {
+          const someday = col.year === null;
+          const milestones = col.rows.flatMap((r) => r.milestones.map((m) => ({ ...m, person: people.find((p) => p.id === r.person.id) ?? (r.person as FamilyPerson) })));
+          const empty = milestones.length === 0 && col.items.length === 0;
+          return (
+            <section id={lifelineId(col.key)} key={col.key} style={{ borderTop: `1px solid ${LINE}`, padding: empty ? "8px 0" : "10px 0 12px", scrollMarginTop: 160 }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                <span style={{ fontSize: "0.95rem", fontWeight: 600, color: empty ? TEXT_SUB : TEXT_MAIN, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{someday ? "いつか" : col.year}</span>
+                {!someday && <span style={{ fontSize: "0.68rem", color: idx === 0 ? ACCENT : TEXT_MUTED, flexShrink: 0 }}>{yearNote(col.year!, thisYear)}</span>}
+                <span style={{ flex: 1, minWidth: 0, fontSize: "0.66rem", color: TEXT_MUTED, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                  {col.rows
+                    .map((r) => `${Array.from(r.person.name).slice(0, 2).join("")}${r.age === null ? "－" : r.age}${r.grade ? ` ${r.grade}` : ""}`)
+                    .join("　")}
+                </span>
+                <button
+                  type="button"
+                  aria-label={someday ? "いつかやりたいことを足す" : `${col.year}年にやりたいことを足す`}
+                  onClick={() => onAdd(col.year)}
+                  style={{ flexShrink: 0, background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.9rem", padding: "0 2px 0 6px", lineHeight: 1 }}
+                >
+                  ＋
+                </button>
+              </div>
+              {!empty && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 6 }}>
+                  {milestones.map((m) => (
+                    <div key={`${m.person.id}-${m.label}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0", fontSize: "0.86rem", color: TEXT_MAIN }}>
+                      <span style={{ width: 18, display: "flex", justifyContent: "center", flexShrink: 0 }}>
+                        <MilestoneIcon color={TEXT_MUTED} size={12} />
+                      </span>
+                      <span style={{ flex: 1, minWidth: 0, ...wrap }}>
+                        {m.person.name}の{m.label}
+                      </span>
+                      <span style={{ fontSize: "0.7rem", color: TEXT_MUTED, whiteSpace: "nowrap", flexShrink: 0 }}>{leftYM(m.date, today) || `${Number(m.date.slice(5, 7))}月`}</span>
+                    </div>
+                  ))}
+                  {col.items.map((e) => {
+                    const st = statusOf(e);
+                    const late = st !== "done" && isOverdue(e, today);
+                    const open = onOpen(e);
+                    return (
+                      <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.86rem" }}>
+                        {st !== null ? (
+                          <button
+                            type="button"
+                            onClick={() => onStatus(e)}
+                            aria-label={`状態を切りかえる（今：${st === "done" ? "達成" : st === "doing" ? "やっている" : "まだ"}）`}
+                            style={{ width: 18, flexShrink: 0, background: "transparent", border: "none", padding: "3px 0", color: markColor(e), fontSize: "0.85rem", lineHeight: 1.4 }}
+                          >
+                            {MARK[st]}
+                          </button>
+                        ) : (
+                          <span style={{ width: 18, flexShrink: 0, textAlign: "center", color: TEXT_MUTED, fontSize: "0.8rem" }}>✉</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={open}
+                          style={{ flex: 1, minWidth: 0, textAlign: "left", background: "transparent", border: "none", padding: "3px 0", color: late ? DANGER_COLOR : TEXT_MAIN, fontSize: "0.86rem", lineHeight: 1.5, ...wrap }}
+                        >
+                          {e.title}
+                          {st === "doing" && <span style={{ marginLeft: 6, fontSize: "0.68rem", color: ACCENT }}>やっている</span>}
+                          {late && <span style={{ marginLeft: 6, fontSize: "0.68rem", color: DANGER_COLOR }}>期限すぎ</span>}
+                        </button>
+                        {e.date && !late && <span style={{ fontSize: "0.7rem", color: TEXT_MUTED, whiteSpace: "nowrap", flexShrink: 0 }}>{leftYM(e.date, today)}</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    );
 
   return (
     <div style={{ position: "relative" }}>
@@ -272,7 +352,7 @@ const Lifeline: React.FC<{
                   <button type="button" onClick={() => onAdd(col.year)} style={{ background: "transparent", border: "none", color: ACCENT, fontSize: "0.82rem", padding: "2px 0", textAlign: "left" }}>
                     ＋ {someday ? "いつかやりたい" : `${col.year}年にやりたい`}
                   </button>
-                  <span style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>やりたいことの印を押すと ✧まだ → ✦やっている → ✓できた</span>
+                  <span style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>やりたいことの印を押すと ✧まだ → ✦やっている → ✓達成</span>
                 </div>
               )}
             </div>

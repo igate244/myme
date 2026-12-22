@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.56",
+    date: "2026-12-22",
+    title: "VISIONを見出し型に",
+    changes: [
+      "VISIONの年表をカードの枠なしの一覧に。年ごとの見出しの右に家族の年齢を1行、下に節目とやりたいことを並べる。予定のない年は見出しだけ",
+      "「できた」の呼び名を「達成」に",
+    ],
+  },
+  {
     version: "2.55",
     date: "2026-12-22",
     title: "VISIONの上をさらに整理",

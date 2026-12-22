@@ -139,7 +139,7 @@ const Buttons: React.FC<{ saving: boolean; canSave: boolean; onSave: () => void;
 const STATUS: Array<{ id: BucketStatus; label: string }> = [
   { id: "want", label: "やりたい" },
   { id: "doing", label: "やってる" },
-  { id: "done", label: "できた" },
+  { id: "done", label: "達成" },
 ];
 
 export const BucketEditor: React.FC<{
@@ -230,7 +230,7 @@ export const BucketEditor: React.FC<{
           </div>
         </div>
         {status === "done" && (
-          <Field label={mode === "none" ? "できた日" : `できた日（目標 ${(mode === "age" ? ageDate(person, age, people) ?? "" : date).replaceAll("-", "/") || "なし"}）`} name="bucket-done">
+          <Field label={mode === "none" ? "達成した日" : `達成した日（目標 ${(mode === "age" ? ageDate(person, age, people) ?? "" : date).replaceAll("-", "/") || "なし"}）`} name="bucket-done">
             <input id="bucket-done" type="date" value={doneDate} onChange={(e) => setDoneDate(e.target.value)} style={inputStyle} />
           </Field>
         )}
