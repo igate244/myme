@@ -12,6 +12,7 @@ import { useLifeStore } from "../domain/LifeStoreContext";
 import { dayBeforeBirthday } from "../domain/selfQA";
 import { addDays, completeTodo, coreReviewTodo, dueLabel, endOfMonth, firstOnOrAfter, groupTodos, recentDone, repeatLabel, uncompleteTodo, weekend } from "../domain/todos";
 import type { TodoItem, TodoRepeat } from "../domain/models";
+import Fab from "./Fab";
 import { useBackClose } from "../hooks/useBackClose";
 import { setNewIntent, takeNewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
@@ -267,8 +268,17 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [showDone, setShowDone] = useState(false);
   const [editing, setEditing] = useState<TodoItem | null>(null);
   useBackClose(editing !== null, () => setEditing(null));
+  // 入力は右下の丸い＋から開く（2026-12-22 本人「全ページ丸に＋で統一」）。戻るで閉じる
+  useBackClose(composing, () => setComposing(false));
 
-  const groups = useMemo(() => groupTodos(todos.filter((t) => !t.doneAt || justDone.includes(t.id)).map((t) => (justDone.includes(t.id) ? { ...t, doneAt: undefined } : t)), today), [todos, justDone, today]);
+  const groups = useMemo(
+    () =>
+      groupTodos(
+        todos.filter((t) => !t.doneAt || justDone.includes(t.id)).map((t) => (justDone.includes(t.id) ? { ...t, doneAt: undefined } : t)),
+        today,
+      ),
+    [todos, justDone, today],
+  );
   const done = useMemo(() => recentDone(todos, today).filter((t) => !justDone.includes(t.id)), [todos, today, justDone]);
   const openCount = todos.filter((t) => !t.doneAt).length;
 
@@ -323,7 +333,20 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         <button
           type="button"
           onClick={() => setEditing(t)}
-          style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", padding: 0, textAlign: "left", color: imp ? "#f3d2c2" : TEXT_MAIN, fontWeight: imp ? 700 : 400, fontSize: "0.9rem", lineHeight: 1.45, textDecoration: d ? "line-through" : "none", overflowWrap: "anywhere" }}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            background: "transparent",
+            border: "none",
+            padding: 0,
+            textAlign: "left",
+            color: imp ? "#f3d2c2" : TEXT_MAIN,
+            fontWeight: imp ? 700 : 400,
+            fontSize: "0.9rem",
+            lineHeight: 1.45,
+            textDecoration: d ? "line-through" : "none",
+            overflowWrap: "anywhere",
+          }}
         >
           {imp && <span style={{ color: IMPORTANT, marginRight: 4 }}>！</span>}
           {t.title}
@@ -361,35 +384,45 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               設定
             </button>
           </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              add();
-            }}
-            style={{ display: "flex", flexDirection: "column", gap: 6 }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, background: SURFACE_2, border: `1px solid ${composing ? LINE_2 : LINE}`, borderRadius: 12, padding: "2px 4px 2px 12px" }}>
-              <span style={{ color: ACCENT, fontSize: "1.05rem", lineHeight: 1 }}>＋</span>
-              <input
-                ref={inputRef}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onFocus={() => setComposing(true)}
-                placeholder="ToDoを足す"
-                enterKeyHint="done"
-                autoFocus={composing}
-                style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: TEXT_MAIN, fontSize: "0.95rem", padding: "7px 0" }}
-              />
-              {text.trim() && (
-                <button type="submit" style={{ ...primaryButtonStyle, width: "auto", padding: "5px 12px", fontSize: "0.8rem", borderRadius: 9 }}>
-                  足す
-                </button>
-              )}
-            </div>
-            {composing && (
+          {composing && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                add();
+              }}
+              style={{ display: "flex", flexDirection: "column", gap: 6 }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 8, background: SURFACE_2, border: `1px solid ${composing ? LINE_2 : LINE}`, borderRadius: 12, padding: "2px 4px 2px 12px" }}>
+                <span style={{ color: ACCENT, fontSize: "1.05rem", lineHeight: 1 }}>＋</span>
+                <input
+                  ref={inputRef}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onFocus={() => setComposing(true)}
+                  placeholder="ToDoを足す"
+                  enterKeyHint="done"
+                  autoFocus
+                  style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: TEXT_MAIN, fontSize: "0.95rem", padding: "7px 0" }}
+                />
+                {text.trim() && (
+                  <button type="submit" style={{ ...primaryButtonStyle, width: "auto", padding: "5px 12px", fontSize: "0.8rem", borderRadius: 9 }}>
+                    足す
+                  </button>
+                )}
+              </div>
               <WhenPicker value={due} onChange={setDue} date={date} onDate={setDate} repeat={repeat} onRepeat={setRepeat} today={today} important={important} onImportant={setImportant} />
-            )}
-          </form>
+              <button
+                type="button"
+                onClick={() => {
+                  setComposing(false);
+                  setText("");
+                }}
+                style={{ alignSelf: "flex-end", background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.76rem", padding: "2px 4px" }}
+              >
+                閉じる
+              </button>
+            </form>
+          )}
         </div>
       </div>
 
@@ -401,12 +434,22 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           ) : groups.length === 0 ? (
             <div style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 48, lineHeight: 1.9 }}>
               <div style={{ fontSize: "1.6rem", color: TEXT_SUB, marginBottom: 6 }}>○</div>
-              {todos.length === 0 ? "近いうちにやることを、上の1行に書いておこう。" : "ToDoは全部すんだ。"}
+              {todos.length === 0 ? "近いうちにやることを、右下の＋から書いておこう。" : "ToDoは全部すんだ。"}
             </div>
           ) : (
             groups.map((g) => (
               <section key={g.key} style={{ marginBottom: 12 }}>
-                <span style={{ display: "flex", gap: 6, fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.06em", color: g.key === "overdue" ? DANGER_COLOR : g.key === "today" ? ACCENT : TEXT_MUTED, margin: "0 4px 4px" }}>
+                <span
+                  style={{
+                    display: "flex",
+                    gap: 6,
+                    fontSize: "0.7rem",
+                    fontWeight: 700,
+                    letterSpacing: "0.06em",
+                    color: g.key === "overdue" ? DANGER_COLOR : g.key === "today" ? ACCENT : TEXT_MUTED,
+                    margin: "0 4px 4px",
+                  }}
+                >
                   {g.label}
                   <span style={{ fontWeight: 400, color: TEXT_MUTED }}>{g.items.length}</span>
                 </span>
@@ -426,6 +469,15 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         </div>
       </div>
 
+      {!composing && !editing && (
+        <Fab
+          label="ToDoを足す"
+          onClick={() => {
+            setComposing(true);
+            setTimeout(() => inputRef.current?.focus(), 30);
+          }}
+        />
+      )}
       {editing && (
         <TodoEditor
           item={editing}

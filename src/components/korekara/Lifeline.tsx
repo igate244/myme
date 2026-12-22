@@ -234,14 +234,7 @@ const Lifeline: React.FC<{
               <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
                 <span style={{ fontSize: someday ? "1.15rem" : "1.6rem", fontWeight: 200, letterSpacing: "0.02em", color: TEXT_MAIN, lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>{someday ? "いつか" : col.year}</span>
                 {!someday && <span style={{ fontSize: "0.72rem", color: now ? ACCENT : TEXT_MUTED, fontWeight: now ? 600 : 400 }}>{yearNote(col.year!, thisYear)}</span>}
-                <button
-                  type="button"
-                  aria-label={someday ? "いつかやりたいことを足す" : `${col.year}年にやりたいことを足す`}
-                  onClick={() => onAdd(col.year)}
-                  style={{ marginLeft: "auto", width: 26, height: 26, borderRadius: 999, border: `1px solid ${LINE}`, background: "transparent", color: TEXT_MUTED, fontSize: "0.85rem", lineHeight: 1, padding: 0 }}
-                >
-                  ＋
-                </button>
+                {/* 年ごとの＋はやめて、右下の＋に一本化（2026-12-22） */}
               </div>
               {col.rows.length > 0 && (
                 <div style={{ marginTop: 4, fontSize: "0.64rem", color: TEXT_MUTED, opacity: 0.8, letterSpacing: "0.02em", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{ageText(col)}</div>

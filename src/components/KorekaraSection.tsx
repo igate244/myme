@@ -16,6 +16,7 @@ import PersonRow, { ALL } from "./PersonRow";
 import { CALM_VISION } from "./korekara/Lifeline";
 import Lifeline from "./korekara/Lifeline";
 import MonthPlanCard from "./korekara/MonthPlanCard";
+import Fab from "./Fab";
 import { targetMonth } from "../domain/monthPlan";
 import { useGeminiKey } from "./ai/useGeminiKey";
 import { BucketEditor, LetterEditor } from "./korekara/FutureEditors";
@@ -253,12 +254,14 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 onOpen={openEntry}
                 onAdd={(year) => setEditing({ kind: "bucket", item: null, deadline: year === null ? undefined : `${year}-12-31` })}
               />
-              <p style={{ fontSize: "0.72rem", color: TEXT_MUTED, margin: "2px 0 0" }}>印を押すと ✧まだ → ✦やっている → ✓達成。見出しの＋でその年にやりたいことを足せる。年齢はその年の誕生日を過ぎたあとの歳。</p>
+              <p style={{ fontSize: "0.72rem", color: TEXT_MUTED, margin: "2px 0 0" }}>印を押すと ✧まだ → ✦やっている → ✓達成。右下の＋でやりたいことを足せる。年齢はその年の誕生日を過ぎたあとの歳。</p>
             </>
           )}
 
         </div>
       </div>
+
+      <Fab label="やりたいことを足す" onClick={() => setEditing({ kind: "bucket", item: null })} />
 
       {listOpen && (
         <div style={modalOverlayStyle} onClick={() => setListOpen(null)}>

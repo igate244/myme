@@ -1,9 +1,10 @@
 // src/components/WriteButton.tsx — 右下の「＋」と、何を書くかを選ぶシート（年表・じぶん・これから で共通）
 import React, { useState } from "react";
 import { useBackClose } from "../hooks/useBackClose";
+import Fab from "./Fab";
 import type { NewIntent } from "../navigation";
 import type { SectionView } from "../views";
-import { modalOverlayStyle, modalContentStyle, sectionTitleStyle, secondaryButtonStyle, LINE, TEXT_MAIN, TEXT_MUTED, ACCENT, NAV_HEIGHT } from "./uiStyles";
+import { modalOverlayStyle, modalContentStyle, sectionTitleStyle, secondaryButtonStyle, LINE, TEXT_MAIN, TEXT_MUTED } from "./uiStyles";
 
 export type WriteChoice = { intent: NewIntent; label: string; desc: string; view: SectionView | "home"; tab?: string };
 
@@ -24,30 +25,7 @@ const WriteButton: React.FC<{ onPick: (c: WriteChoice) => void }> = ({ onPick })
   useBackClose(open, () => setOpen(false));
   return (
     <>
-      <button
-        type="button"
-        aria-label="書く"
-        className="hide-on-kb"
-        onClick={() => setOpen(true)}
-        style={{
-          position: "fixed",
-          right: 18,
-          bottom: `calc(${NAV_HEIGHT + 18}px + env(safe-area-inset-bottom))`,
-          width: 58,
-          height: 58,
-          borderRadius: 999,
-          border: "none",
-          background: ACCENT,
-          color: "#1a160f",
-          fontSize: "1.9rem",
-          fontWeight: 400,
-          lineHeight: 1,
-          boxShadow: "0 6px 18px rgba(0,0,0,0.5)",
-          zIndex: 150,
-        }}
-      >
-        ＋
-      </button>
+      <Fab label="書く" onClick={() => setOpen(true)} />
       {open && (
         <div style={modalOverlayStyle} onClick={() => setOpen(false)}>
           <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>

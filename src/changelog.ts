@@ -9,6 +9,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.58",
+    date: "2026-12-22",
+    title: "入力ボタンを丸い＋にそろえた",
+    changes: [
+      "ToDo・日記・年表・VISION・COREの入力ボタンを、右下の少し小さい丸い＋にそろえた（日記の鉛筆も＋に）",
+      "ToDoの上の入力欄は＋を押したときだけ開くように（閉じるか戻るでしまう）",
+      "VISIONの年ごとの＋はやめて、右下の＋から足すように",
+    ],
+  },
+  {
     version: "2.57",
     date: "2026-12-22",
     title: "VISIONを時間の流れで",

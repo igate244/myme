@@ -18,6 +18,7 @@ import { onHibiJump, takeHibiDate, takeNewIntent, type OpenFn } from "../navigat
 import { addDays, dueLabel } from "../domain/todos";
 import { newId } from "../utils/id";
 import ToTimelineSheet from "./hibi/ToTimelineSheet";
+import Fab from "./Fab";
 import { todoCandidates, type TodoCandidate } from "../domain/aiDiary";
 import { askGemini } from "../infrastructure/gemini";
 import { useGeminiKey } from "./ai/useGeminiKey";
@@ -62,7 +63,6 @@ import {
   TEXT_MUTED,
   ACCENT,
   DANGER_COLOR,
-  NAV_HEIGHT,
   SECTION_COLORS,
 } from "./uiStyles";
 
@@ -591,28 +591,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         </div>
       </div>
 
-      <button
-        type="button"
-        aria-label="日記を書く"
-        className="hide-on-kb"
-        onClick={() => setEditing({ entry: todays[0] ?? null, date })}
-        style={{
-          position: "fixed",
-          right: 18,
-          bottom: `calc(${NAV_HEIGHT + 18}px + env(safe-area-inset-bottom))`,
-          width: 58,
-          height: 58,
-          borderRadius: 999,
-          border: "none",
-          background: ACCENT,
-          color: "#1a160f",
-          fontSize: "1.4rem",
-          boxShadow: "0 6px 18px rgba(0,0,0,0.5)",
-          zIndex: 150,
-        }}
-      >
-        ✎
-      </button>
+      <Fab label="日記を書く" onClick={() => setEditing({ entry: todays[0] ?? null, date })} />
 
       {toTimeline && <ToTimelineSheet entry={toTimeline} geminiKey={geminiKey} onClose={() => setToTimeline(null)} />}
 
