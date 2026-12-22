@@ -8,6 +8,25 @@ import AskPanel from "../ai/AskPanel";
 import EntryView from "./EntryView";
 import { BG_COLOR, LINE, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, inputStyle, chipStyle, secondaryButtonStyle } from "../uiStyles";
 
+/** 探した言葉に色をつける（大文字小文字は区別しない） */
+const Highlight: React.FC<{ text: string; words: string[] }> = ({ text, words }) => {
+  if (words.length === 0) return <>{text}</>;
+  const re = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
+  return (
+    <>
+      {text.split(re).map((part, i) =>
+        i % 2 === 1 ? (
+          <mark key={i} style={{ background: `${ACCENT}44`, color: TEXT_MAIN, borderRadius: 3, padding: "0 1px" }}>
+            {part}
+          </mark>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+};
+
 const SearchSheet: React.FC<{ entries: DiaryEntry[]; onPick: (e: DiaryEntry) => void; onClose: () => void }> = ({ entries, onPick, onClose }) => {
   const [mode, setMode] = useState<"search" | "ask">("search");
   // 選んだ日記はこの上に重ねて出す（検索は下に残るので、戻ると言葉・しぼり込み・スクロールの位置もそのまま：2026-12-22）
@@ -18,6 +37,7 @@ const SearchSheet: React.FC<{ entries: DiaryEntry[]; onPick: (e: DiaryEntry) => 
   const [cat, setCat] = useState<PersonCategory | null>(null);
   const { book } = usePeople();
   const tags = useMemo(() => tagCounts(entries), [entries]);
+  const hitWords = useMemo(() => words.trim().split(/\s+/).filter(Boolean), [words]);
   const results = useMemo(() => {
     if (!words.trim() && !tag && !cat) return [];
     const base = words.trim() || tag ? searchDiary(entries, words, tag) : entries;
@@ -73,7 +93,10 @@ const SearchSheet: React.FC<{ entries: DiaryEntry[]; onPick: (e: DiaryEntry) => 
         {mode === "search" && results.slice(0, 200).map((e) => (
           <button key={e.id} type="button" onClick={() => setViewing(e)} style={{ display: "block", width: "100%", textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "10px 12px", marginBottom: 8, color: TEXT_MAIN }}>
             <span style={{ fontSize: "0.75rem", color: ACCENT, fontWeight: 700 }}>{e.date.replaceAll("-", "/")}</span>
-            <span style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: "0.9rem", color: TEXT_SUB, lineHeight: 1.6, marginTop: 2 }}>{e.text}</span>
+            {/* 全文を出して、探した言葉に色をつける（2026-12-22） */}
+            <span style={{ display: "block", fontSize: "0.9rem", color: TEXT_SUB, lineHeight: 1.7, marginTop: 2, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+              <Highlight text={e.text} words={hitWords} />
+            </span>
           </button>
         ))}
         {mode === "search" && results.length > 200 && <p style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>多いので新しい200件だけ出してる。言葉を足して絞ってね。</p>}

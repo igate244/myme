@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.41",
+    date: "2026-12-22",
+    title: "検索の結果を全文で",
+    changes: ["検索の結果を3行で切らずに全文で出し、探した言葉に色をつけた"],
+  },
+  {
     version: "2.40",
     date: "2026-12-22",
     title: "検索から日記をそのまま見る",
