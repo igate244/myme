@@ -184,3 +184,4 @@ npm run dev   # http://localhost:5173/?demo
 ## 手紙をCOREへ・いつかに一本化・白い画面（v2.53）
 - 手紙の一覧（LegacySection）は jibun のサブ画面（#/jibun/legacy、前の #/korekara/legacy も読み替え）。CORE の下に「未来への手紙」ボタン。VISION の下の「一覧でくわしく見る」は削除（やりたいこと一覧＝いつか）。BucketListSection は #/korekara/bucketList でまだ開ける。
 - Google の取り直し（GIS の prompt none でも白いポップアップが一瞬開く）は、driveService.canRefreshNow（開いた・戻った15秒以内 or userAction の中）のときだけ。DriveAutoReconnect は開いた・戻った直後に、切れている／30分以内に切れるなら取り直す。使用中の5分前・触ったときの取り直しは REFRESH_WHILE_USING=false で止めた。手動バックアップ・復元は userAction で包む。
+- VISION 年表（v2.54）：CALM_VISION のとき年齢は左の年の下に1人1行（名前2文字＋歳＋学年、0.62rem灰色）、カードの中はやりたいこと・節目だけ。節目は縦1列で右に leftYM（あと○年○か月）。「次の節目」欄は削除。

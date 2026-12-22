@@ -8,17 +8,16 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import { bucketDate, isFutureFor, targetLabel, type FutureEntry } from "../domain/future";
-import { buildLifeline, type Milestone } from "../domain/lifeline";
+import { buildLifeline } from "../domain/lifeline";
 import type { BucketItem, BucketItemInput, LegacyItem, LegacyItemInput } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
 import { takeNewIntent, type OpenFn } from "../navigation";
 import PersonRow, { ALL } from "./PersonRow";
 import { CALM_VISION } from "./korekara/Lifeline";
-import Lifeline, { lifelineId } from "./korekara/Lifeline";
+import Lifeline from "./korekara/Lifeline";
 import MonthPlanCard from "./korekara/MonthPlanCard";
 import { targetMonth } from "../domain/monthPlan";
 import { useGeminiKey } from "./ai/useGeminiKey";
-import { leftText } from "./korekara/FutureRow";
 import { BucketEditor, LetterEditor } from "./korekara/FutureEditors";
 import { useFuture } from "./korekara/useFuture";
 import { useFamily } from "./kiroku/useFamily";
@@ -28,7 +27,6 @@ import {
   contentMaxWidth,
   fixedHeaderStyle,
   pageTitleStyle,
-  cardLabelStyle,
   modalOverlayStyle,
   modalContentStyle,
   inputStyle,
@@ -119,14 +117,6 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const selfBirthYear = Number(family.people.find((p) => p.id === "self")?.birthDate?.slice(0, 4)) || 0;
   const span = selfBirthYear ? Math.max(20, selfBirthYear + 100 - thisYear) : 20;
   const columns = useMemo(() => buildLifeline(lifePeople, shown, thisYear, span), [lifePeople, shown, thisYear, span]);
-  /** これから来る節目（近い順に3つ） */
-  const next = useMemo(() => {
-    const list: Array<Milestone & { name: string; color: string }> = [];
-    for (const c of columns)
-      for (const r of c.rows)
-        for (const m of r.milestones) if (m.date >= future.today) list.push({ ...m, name: r.person.name, color: family.people.find((p) => p.id === r.person.id)?.color ?? TEXT_SUB });
-    return list.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
-  }, [columns, future.today, family.people]);
   const defaultPeople = who === ALL ? ["self"] : who === "self" ? ["self"] : ["self", who];
 
   const openEntry = (e: FutureEntry): (() => void) | undefined => {
@@ -170,12 +160,6 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       return;
     }
     writeStatus(b, status);
-  };
-
-  /** 「次の節目」を押したら、その年へ流して開く */
-  const jumpTo = (year: string): void => {
-    setOpenKey(year);
-    requestAnimationFrame(() => document.getElementById(lifelineId(year))?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
   const run = async (fn: () => Promise<unknown>): Promise<void> => {
@@ -245,29 +229,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
           ) : (
             <>
-              {next.length > 0 && (
-                <section style={{ marginBottom: 16 }}>
-                  <span style={cardLabelStyle}>次の節目</span>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    {next.map((m) => (
-                      <button
-                        type="button"
-                        key={`${m.name}-${m.label}`}
-                        onClick={() => jumpTo(m.date.slice(0, 4))}
-                        style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.88rem", background: "transparent", border: "none", padding: "2px 0", width: "100%", textAlign: "left" }}
-                      >
-                        {!CALM_VISION && <span style={{ width: 8, height: 8, borderRadius: 999, background: m.color, flexShrink: 0 }} />}
-                        <span style={{ color: TEXT_MAIN, flex: 1, minWidth: 0 }}>
-                          {m.name} {m.label}
-                        </span>
-                        <span style={{ color: TEXT_SUB, fontSize: "0.78rem", whiteSpace: "nowrap" }}>
-                          {Number(m.date.slice(0, 4))}年{Number(m.date.slice(5, 7))}月・{leftText(m.date, future.today)} ›
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
+              {/* 「次の節目」は年表に同じことが出るので外した（2026-12-22 本人の指定） */}
               <div style={{ display: "flex", flexDirection: "column", marginBottom: 14, borderTop: `1px solid ${LINE_2}` }}>
                 {(
                   [

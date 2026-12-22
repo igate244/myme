@@ -27,6 +27,16 @@ export const MilestoneIcon: React.FC<{ color: string; size?: number }> = ({ colo
   </svg>
 );
 
+/** 節目まで「あと○年○か月」（月単位。過ぎていれば空） */
+export const leftYM = (date: string, today: string): string => {
+  const months = (Number(date.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + (Number(date.slice(5, 7)) - Number(today.slice(5, 7)));
+  if (date < today && months <= 0) return "";
+  if (months <= 0) return "今月";
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  return `あと${y > 0 ? `${y}年` : ""}${m > 0 ? `${m}か月` : ""}`;
+};
+
 const yearNote = (year: number, thisYear: number): string => {
   const d = year - thisYear;
   if (d === 0) return "今年";
@@ -130,15 +140,18 @@ const Lifeline: React.FC<{
       }}
     >
       <MilestoneIcon color={CALM_VISION ? ACCENT : colorOf(m.person.id)} size={big ? 14 : 12} />
-      {m.person.name}の{m.label}
-      {big && <span style={{ fontWeight: 400, fontSize: "0.74rem", color: TEXT_MUTED }}>{Number(m.date.slice(5, 7))}月</span>}
+      <span style={{ flex: 1, minWidth: 0 }}>
+        {m.person.name}の{m.label}
+        {big && <span style={{ fontWeight: 400, fontSize: "0.74rem", color: TEXT_MUTED, marginLeft: 6 }}>{Number(m.date.slice(5, 7))}月</span>}
+      </span>
+      {leftYM(m.date, today) && <span style={{ fontWeight: 400, fontSize: "0.7rem", color: TEXT_MUTED, whiteSpace: "nowrap", flexShrink: 0 }}>{leftYM(m.date, today)}</span>}
     </span>
   );
 
   return (
     <div style={{ position: "relative" }}>
       {/* 縦の線 */}
-      <div style={{ position: "absolute", left: 56, top: 6, bottom: 6, width: 1, background: "rgba(226,195,155,0.25)" }} />
+      <div style={{ position: "absolute", left: CALM_VISION ? 70 : 56, top: 6, bottom: 6, width: 1, background: CALM_VISION ? "rgba(226,195,155,0.15)" : "rgba(226,195,155,0.25)" }} />
       {columns.map((col, idx) => {
         const someday = col.year === null;
         const isOpen = openKey === col.key;
@@ -150,10 +163,21 @@ const Lifeline: React.FC<{
             <button
               type="button"
               onClick={toggle}
-              style={{ width: 50, flexShrink: 0, background: "transparent", border: "none", padding: "10px 0 0", textAlign: "right", color: TEXT_MAIN, lineHeight: 1 }}
+              style={{ width: CALM_VISION ? 64 : 50, flexShrink: 0, background: "transparent", border: "none", padding: "10px 0 0", textAlign: "right", color: TEXT_MAIN, lineHeight: 1 }}
             >
-              <span style={{ display: "block", fontSize: someday ? "0.95rem" : "1.1rem", fontWeight: 300, fontVariantNumeric: "tabular-nums" }}>{someday ? "いつか" : col.year}</span>
-              {!someday && <span style={{ display: "block", fontSize: "0.64rem", color: idx === 0 ? ACCENT : TEXT_MUTED, marginTop: 4 }}>{yearNote(col.year!, thisYear)}</span>}
+              <span style={{ display: "block", fontSize: someday ? "0.95rem" : CALM_VISION ? "0.95rem" : "1.1rem", fontWeight: 300, fontVariantNumeric: "tabular-nums", color: CALM_VISION ? TEXT_SUB : undefined }}>{someday ? "いつか" : col.year}</span>
+              {!someday && <span style={{ display: "block", fontSize: "0.62rem", color: idx === 0 ? ACCENT : TEXT_MUTED, marginTop: 3 }}>{yearNote(col.year!, thisYear)}</span>}
+              {/* 年齢は年の下に1人1行、小さく灰色で（2026-12-22 本人の選択。カードの中はやりたいことと節目だけ） */}
+              {CALM_VISION && col.rows.length > 0 && (
+                <span style={{ display: "flex", flexDirection: "column", gap: 1, marginTop: 6, fontSize: "0.62rem", color: TEXT_MUTED, lineHeight: 1.35, fontVariantNumeric: "tabular-nums" }}>
+                  {col.rows.map((r) => (
+                    <span key={r.person.id} style={{ whiteSpace: "nowrap" }}>
+                      {Array.from(r.person.name).slice(0, 2).join("")} {r.age === null ? "－" : r.age}
+                      {r.grade && <span style={{ marginLeft: 2 }}>{r.grade}</span>}
+                    </span>
+                  ))}
+                </span>
+              )}
             </button>
 
             <div
@@ -183,7 +207,7 @@ const Lifeline: React.FC<{
                   width: 7,
                   height: 7,
                   borderRadius: 999,
-                  background: milestones.length || col.items.length ? ACCENT : "rgba(226,195,155,0.35)",
+                  background: milestones.length || col.items.length ? (CALM_VISION ? "rgba(226,195,155,0.7)" : ACCENT) : "rgba(226,195,155,0.3)",
                 }}
               />
               {/* その年に足す（閉じていても押せる） */}
@@ -199,13 +223,14 @@ const Lifeline: React.FC<{
                 ＋
               </button>
 
-              {agesLine(col)}
+              {!CALM_VISION && agesLine(col)}
+              {CALM_VISION && !isOpen && milestones.length === 0 && col.items.length === 0 && <span style={{ minHeight: 14 }} />}
 
               {!isOpen ? (
                 <>
-                  {milestones.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{milestones.map((m) => milestoneRow(m, false))}</div>}
+                  {milestones.length > 0 && <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingRight: 24 }}>{milestones.map((m) => milestoneRow(m, false))}</div>}
                   {col.items.length > 0 && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 2, paddingRight: someday && col.rows.length === 0 ? 22 : 0 }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 2, paddingRight: CALM_VISION || (someday && col.rows.length === 0) ? 24 : 0 }}>
                       {col.items.map((e) => {
                         const st = statusOf(e);
                         return (
