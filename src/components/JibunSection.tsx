@@ -7,7 +7,7 @@
 //   * 好きなもの：コレクション（音楽・本漫画など種類ごとに名前を足すだけ、全部が一覧で見える）＋質問カード
 //   * 考え方：価値観カード（大事な順に5つ）＋質問カード
 //   * 強みと弱み・取扱説明書：質問カード
-// 質問は1枚ずつ答える（保存して次へ）。空欄はAIが日記から下書き（押したときだけ）。中身は domain/selfQA.ts、保存は設定 selfQA。
+// 質問は1枚ずつ答える（保存して次へ）。中身は domain/selfQA.ts、保存は設定 selfQA。
 // 前の形（自己分析・好きなもの・真理図鑑・名言、12-20 昼の selfBook）は消さずに残し、下の「前の記録」からだけ開く。
 // 戻し先：keep/before-jibun-qa（昼の版）、keep/before-korekara-jibun（12-19 の版）
 import React, { useEffect, useState } from "react";
@@ -20,7 +20,6 @@ import {
   VALUE_MAX,
   VALUE_WORDS,
   boxProgress,
-  draftAnswers,
   emptySelfQA,
   favoritesToCollection,
   lowerValue,
@@ -54,7 +53,6 @@ import {
   pageTitleStyle,
   cardStyle,
   cardLabelStyle,
-  primaryButtonStyle,
   secondaryButtonStyle,
   backButtonStyle,
   errorTextStyle,
@@ -145,7 +143,6 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       setBusy(null);
     }
   };
-  const runDraft = (): Promise<void> => runAi("日記を読んで下書きしています…（1分くらい）", async () => draftAnswers(ask, await store.getDiary(), qa, today, 80000, statsText));
   const runSummary = (): Promise<void> => runAi("まとめています…", () => summarize(ask, qa, today, statsText));
   const runPrescribe = (): Promise<void> => runAi("考えています…", () => prescribe(ask, qa, statsText, today));
 
@@ -499,17 +496,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         })}
       </div>
 
-      {!noKey && draftsAll + answeredAll < QUESTIONS.length && (
-        <section style={{ ...cardStyle, marginTop: 14, padding: "12px 14px" }}>
-          <span style={{ fontSize: "0.84rem", color: TEXT_SUB, lineHeight: 1.7 }}>
-            空いている質問は、AIが日記から「たぶんこう？」と下書きできる。下書きを見て直すだけで埋まっていく。
-          </span>
-          <button type="button" disabled={!!busy} onClick={() => void runDraft()} style={{ ...primaryButtonStyle, marginTop: 10 }}>
-            日記から下書きしてもらう（20円くらい）
-          </button>
-        </section>
-      )}
-      {noKey && <p style={{ fontSize: "0.8rem", color: TEXT_MUTED, lineHeight: 1.7, marginTop: 14 }}>AIの下書き・まとめを使うには、設定の「Gemini（AI）」でAPIキーを貼ってね。</p>}
+      {noKey && <p style={{ fontSize: "0.8rem", color: TEXT_MUTED, lineHeight: 1.7, marginTop: 14 }}>AIのまとめを使うには、設定の「Gemini（AI）」でAPIキーを貼ってね。</p>}
 
       <button type="button" onClick={() => onOpen("jibun", "legacy")} style={{ ...menuRow, marginTop: 18 }}>
         <span>未来への手紙</span>

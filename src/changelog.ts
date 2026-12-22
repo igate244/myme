@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.60",
+    date: "2026-12-23",
+    title: "COREの日記から下書きボタンを削除",
+    changes: ["COREの入口にあった「日記から下書きしてもらう」の欄とボタンを外した（すでに保存されている下書きの表示はそのまま）"],
+  },
+  {
     version: "2.59",
     date: "2026-12-23",
     title: "年表の項目をVISIONと同じ見た目に",
