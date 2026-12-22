@@ -5,10 +5,13 @@ import { findPeople, namesOf, PERSON_CATEGORY_LABEL, type PersonCategory } from 
 import { usePeople } from "../people/usePeople";
 import type { DiaryEntry } from "../../domain/models";
 import AskPanel from "../ai/AskPanel";
+import EntryView from "./EntryView";
 import { BG_COLOR, LINE, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, inputStyle, chipStyle, secondaryButtonStyle } from "../uiStyles";
 
 const SearchSheet: React.FC<{ entries: DiaryEntry[]; onPick: (e: DiaryEntry) => void; onClose: () => void }> = ({ entries, onPick, onClose }) => {
   const [mode, setMode] = useState<"search" | "ask">("search");
+  // 選んだ日記はこの上に重ねて出す（検索は下に残るので、戻ると言葉・しぼり込み・スクロールの位置もそのまま：2026-12-22）
+  const [viewing, setViewing] = useState<DiaryEntry | null>(null);
   const [words, setWords] = useState("");
   const [tag, setTag] = useState<string | null>(null);
   // 出てくる人の区分でしぼる（人間図鑑から取り込んだ人。2026-12-21）
@@ -62,19 +65,20 @@ const SearchSheet: React.FC<{ entries: DiaryEntry[]; onPick: (e: DiaryEntry) => 
             entries={entries}
             onPickDate={(d) => {
               const hit = entries.find((x) => x.date === d);
-              if (hit) onPick(hit);
+              if (hit) setViewing(hit);
             }}
           />
         )}
         {mode === "search" && (words.trim() || tag || cat) && <p style={{ fontSize: "0.78rem", color: TEXT_MUTED, margin: "0 0 10px" }}>{results.length}件</p>}
         {mode === "search" && results.slice(0, 200).map((e) => (
-          <button key={e.id} type="button" onClick={() => onPick(e)} style={{ display: "block", width: "100%", textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "10px 12px", marginBottom: 8, color: TEXT_MAIN }}>
+          <button key={e.id} type="button" onClick={() => setViewing(e)} style={{ display: "block", width: "100%", textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "10px 12px", marginBottom: 8, color: TEXT_MAIN }}>
             <span style={{ fontSize: "0.75rem", color: ACCENT, fontWeight: 700 }}>{e.date.replaceAll("-", "/")}</span>
             <span style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: "0.9rem", color: TEXT_SUB, lineHeight: 1.6, marginTop: 2 }}>{e.text}</span>
           </button>
         ))}
         {mode === "search" && results.length > 200 && <p style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>多いので新しい200件だけ出してる。言葉を足して絞ってね。</p>}
       </div>
+      {viewing && <EntryView entry={viewing} onClose={() => setViewing(null)} onOpenDay={() => onPick(viewing)} />}
     </div>
   );
 };
