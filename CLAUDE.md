@@ -158,5 +158,5 @@ npm run dev   # http://localhost:5173/?demo
 
 ## バックアップの世代（v2.43）
 - 残し方は src/domain/backupRetention.ts の staleBackups：直近24時間は全部、7日までは1日1つ（その日の最新）、それより前は1か月に1つ（その月の最新、上限なし）、名前に Manual が付く手動分は新しい10個を必ず残す。
-- GoogleDriveService.pruneBackups はアップロード後にこれで消す。一覧が100件以上（取りきれていない可能性）のときは消さない。
+- GoogleDriveService.pruneBackups はアップロード後にこれで消す。一覧はページをたどって全部取る（取りきれないときは例外になり、消さない）。
 - 戻すのは useDriveSync.restoreFrom(file)。設定の「前のバックアップを選んで戻す」で日付を選ぶ。バックアップは文字のデータだけ（写真・動画はドライブに元からある）。

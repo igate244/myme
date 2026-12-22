@@ -616,18 +616,24 @@ export class GoogleDriveService {
   async listBackups(): Promise<DriveBackupFile[]> {
     const folderId = await this.getFolderId();
     const query = `'${folderId}' in parents and trashed=false`;
-    const url =
-      `${DRIVE_FILES_URL}?q=${encodeURIComponent(query)}` +
-      `&fields=${encodeURIComponent("files(id,name,createdTime)")}` +
-      "&orderBy=createdTime desc&pageSize=100&spaces=drive";
-
-    const response = await this.authorizedFetch(url);
-    const result = (await response.json()) as { files?: Array<Partial<DriveBackupFile>> };
-
-    return (result.files ?? [])
-      .filter((file): file is DriveBackupFile =>
-        typeof file.id === "string" && typeof file.name === "string" && typeof file.createdTime === "string")
-      .map((file) => ({ id: file.id, name: file.name, createdTime: file.createdTime }));
+    const out: DriveBackupFile[] = [];
+    let pageToken: string | undefined;
+    // 月ごとの分がたまって100件を超えても全部取れるように、ページを順にたどる
+    for (let i = 0; i < 20; i++) {
+      const url =
+        `${DRIVE_FILES_URL}?q=${encodeURIComponent(query)}` +
+        `&fields=${encodeURIComponent("nextPageToken,files(id,name,createdTime)")}` +
+        "&orderBy=createdTime desc&pageSize=100&spaces=drive" +
+        (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "");
+      const response = await this.authorizedFetch(url);
+      const result = (await response.json()) as { nextPageToken?: string; files?: Array<Partial<DriveBackupFile>> };
+      for (const file of result.files ?? []) {
+        if (typeof file.id === "string" && typeof file.name === "string" && typeof file.createdTime === "string") out.push({ id: file.id, name: file.name, createdTime: file.createdTime });
+      }
+      pageToken = result.nextPageToken;
+      if (!pageToken) return out;
+    }
+    throw new Error("バックアップの一覧を取りきれませんでした");
   }
 
   async downloadBackup(fileId: string): Promise<unknown> {
@@ -639,8 +645,6 @@ export class GoogleDriveService {
   private async pruneBackups(): Promise<void> {
     try {
       const files = await this.listBackups();
-      // 一覧が取りきれていないかもしれないときは消さない（大事な月の分を消さないため）
-      if (files.length >= 100) return;
       const stale = staleBackups(files);
       for (const file of stale) {
         await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(file.id)}`, { method: "DELETE" }, false);
