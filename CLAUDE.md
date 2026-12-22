@@ -187,3 +187,4 @@ npm run dev   # http://localhost:5173/?demo
 - VISION 年表（v2.54）：CALM_VISION のとき年齢は左の年の下に1人1行（名前2文字＋歳＋学年、0.62rem灰色）、カードの中はやりたいこと・節目だけ。節目は縦1列で右に leftYM（あと○年○か月）。「次の節目」欄は削除。
 - 手紙（v2.54）：VISION の「＋未来への手紙」は外した。「何を残す？」の未来への手紙は CORE の手紙一覧（#/jibun/legacy）へ。LegacySection が intent "letter" を受け取って消す。VISION の年表には手紙を出さない（v2.56.1、forWho が bucket だけ）。節目の残りは今年中なら「あと○日」。
 - 見出し型（v2.56）：Lifeline の `LIST_VISION = true` でカード枠なし。年ごとに見出し（年・来年など・年齢1行・＋）、下に節目（旗＋あと○）とやりたいこと（印で状態、名前で編集、右に残り）。前の形は LIST_VISION=false。「できた」の表示名は「達成」。
+- 時間の線（v2.57）：Lifeline の `FLOW_VISION = true`。左に線（今年に光る点）、年は1.6rem細字、年齢は年の下に小さく1行、節目はセージ色の薄いカード、やりたいことは薄いカード（やっているは枠つき）、残りは札（30日以内はACCENT塗り）。予定のない年の連続は「2033 – 2035」1行。戻すときは FLOW_VISION=false（見出し型）。参考：Timepage・Minimal Calendar・カウントダウン系アプリ。

@@ -15,6 +15,11 @@ import { TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, DANGER_COLOR, LINE, OK_COLOR }
 export const CALM_VISION = true;
 /** 見出し型（カード枠なし。年の見出しの右に年齢を1行、下に項目。2026-12-22 本人の選択）。前の左に年・右にカードの形に戻すときは false に */
 export const LIST_VISION = true;
+/** 時間の線つき（左に細い線、今年に光る点。大きく軽い年の数字、項目は柔らかいカード、予定のない年はまとめて1行）。
+ *  2026-12-22 本人「文字だらけでなく余白と色で美しくシンプルに」。参考：Timepage（数字の大きさの強弱・色のカード）、
+ *  Minimal Calendar（要らない要素を削る・文字の大小で順番をつける）、カウントダウン系（残りを小さな札で）。戻すときは false に */
+export const FLOW_VISION = true;
+const SAGE = "#9cb8a4";
 
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
 
@@ -153,6 +158,151 @@ const Lifeline: React.FC<{
       {leftYM(m.date, today) && <span style={{ fontWeight: 400, fontSize: "0.7rem", color: TEXT_MUTED, whiteSpace: "nowrap", flexShrink: 0 }}>{leftYM(m.date, today)}</span>}
     </span>
   );
+
+  if (FLOW_VISION) {
+    // 予定のない年が続くところは1行にまとめる
+    type Block = { kind: "year"; col: LifeColumn; idx: number } | { kind: "gap"; from: number; to: number; key: string };
+    const blocks: Block[] = [];
+    columns.forEach((col, idx) => {
+      const has = col.items.length > 0 || col.rows.some((r) => r.milestones.length > 0);
+      if (has || idx === 0 || col.year === null) {
+        blocks.push({ kind: "year", col, idx });
+        return;
+      }
+      const last = blocks[blocks.length - 1];
+      if (last && last.kind === "gap" && last.to === col.year! - 1) last.to = col.year!;
+      else blocks.push({ kind: "gap", from: col.year!, to: col.year!, key: `gap-${col.year}` });
+    });
+    const LINE_X = 7;
+    const ageText = (col: LifeColumn): string =>
+      col.rows.map((r) => `${Array.from(r.person.name).slice(0, 2).join("")} ${r.age === null ? "－" : r.age}${r.grade ? `・${r.grade}` : ""}`).join("   ");
+    const chip = (text: string, near: boolean): React.ReactNode =>
+      text && (
+        <span
+          style={{
+            flexShrink: 0,
+            fontSize: "0.66rem",
+            padding: "2px 8px",
+            borderRadius: 999,
+            whiteSpace: "nowrap",
+            color: near ? "#1a160f" : TEXT_MUTED,
+            background: near ? ACCENT : "rgba(236,230,218,0.06)",
+            fontWeight: near ? 700 : 500,
+          }}
+        >
+          {text}
+        </span>
+      );
+    const isNear = (date: string): boolean => {
+      const d = (new Date(`${date}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / 86400000;
+      return d >= 0 && d <= 30;
+    };
+    return (
+      <div style={{ position: "relative", paddingLeft: 26 }}>
+        {/* 時間の線：今年から先へ、だんだん淡く */}
+        <div style={{ position: "absolute", left: LINE_X, top: 14, bottom: 0, width: 1.5, background: "linear-gradient(180deg, rgba(226,195,155,0.55) 0%, rgba(226,195,155,0.18) 40%, rgba(226,195,155,0.04) 100%)" }} />
+        {blocks.map((b) => {
+          if (b.kind === "gap")
+            return (
+              <div key={b.key} style={{ position: "relative", padding: "6px 0 14px" }}>
+                <span style={{ position: "absolute", left: LINE_X - 26 - 1.5, top: 12, width: 4, height: 4, borderRadius: 999, background: "rgba(226,195,155,0.25)" }} />
+                <span style={{ fontSize: "0.72rem", color: TEXT_MUTED, letterSpacing: "0.04em", fontVariantNumeric: "tabular-nums" }}>
+                  {b.from === b.to ? b.from : `${b.from} – ${b.to}`}
+                </span>
+              </div>
+            );
+          const { col, idx } = b;
+          const someday = col.year === null;
+          const now = idx === 0;
+          const milestones = col.rows.flatMap((r) => r.milestones.map((m) => ({ ...m, person: people.find((p) => p.id === r.person.id) ?? (r.person as FamilyPerson) })));
+          return (
+            <section id={lifelineId(col.key)} key={col.key} style={{ position: "relative", paddingBottom: 26, scrollMarginTop: 160 }}>
+              {/* 線の上の点。今年は光る */}
+              <span
+                style={{
+                  position: "absolute",
+                  left: LINE_X - 26 - (now ? 4 : 3),
+                  top: now ? 10 : 11,
+                  width: now ? 10 : 7,
+                  height: now ? 10 : 7,
+                  borderRadius: 999,
+                  background: now ? ACCENT : "#14130f",
+                  border: now ? "none" : "1.5px solid rgba(226,195,155,0.55)",
+                  boxShadow: now ? "0 0 0 4px rgba(226,195,155,0.15), 0 0 14px rgba(226,195,155,0.55)" : "none",
+                }}
+              />
+              <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                <span style={{ fontSize: someday ? "1.15rem" : "1.6rem", fontWeight: 200, letterSpacing: "0.02em", color: TEXT_MAIN, lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>{someday ? "いつか" : col.year}</span>
+                {!someday && <span style={{ fontSize: "0.72rem", color: now ? ACCENT : TEXT_MUTED, fontWeight: now ? 600 : 400 }}>{yearNote(col.year!, thisYear)}</span>}
+                <button
+                  type="button"
+                  aria-label={someday ? "いつかやりたいことを足す" : `${col.year}年にやりたいことを足す`}
+                  onClick={() => onAdd(col.year)}
+                  style={{ marginLeft: "auto", width: 26, height: 26, borderRadius: 999, border: `1px solid ${LINE}`, background: "transparent", color: TEXT_MUTED, fontSize: "0.85rem", lineHeight: 1, padding: 0 }}
+                >
+                  ＋
+                </button>
+              </div>
+              {col.rows.length > 0 && (
+                <div style={{ marginTop: 4, fontSize: "0.64rem", color: TEXT_MUTED, opacity: 0.8, letterSpacing: "0.02em", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{ageText(col)}</div>
+              )}
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
+                {milestones.map((m) => (
+                  <div key={`${m.person.id}-${m.label}`} style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", borderRadius: 14, background: "rgba(156,184,164,0.08)" }}>
+                    <MilestoneIcon color={SAGE} size={14} />
+                    <span style={{ flex: 1, minWidth: 0, fontSize: "0.9rem", color: TEXT_MAIN, ...wrap }}>
+                      {m.person.name}の{m.label}
+                    </span>
+                    {chip(leftYM(m.date, today) || `${Number(m.date.slice(5, 7))}月`, isNear(m.date))}
+                  </div>
+                ))}
+                {col.items.map((e) => {
+                  const st = statusOf(e);
+                  const late = st !== "done" && isOverdue(e, today);
+                  const doing = st === "doing";
+                  return (
+                    <div
+                      key={e.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "4px 12px 4px 4px",
+                        borderRadius: 14,
+                        background: doing ? "rgba(226,195,155,0.10)" : "rgba(236,230,218,0.04)",
+                        border: `1px solid ${doing ? "rgba(226,195,155,0.35)" : "transparent"}`,
+                      }}
+                    >
+                      {st !== null ? (
+                        <button
+                          type="button"
+                          onClick={() => onStatus(e)}
+                          aria-label={`状態を切りかえる（今：${st === "done" ? "達成" : doing ? "やっている" : "まだ"}）`}
+                          style={{ width: 32, height: 36, flexShrink: 0, background: "transparent", border: "none", padding: 0, color: markColor(e), fontSize: "0.95rem" }}
+                        >
+                          {MARK[st]}
+                        </button>
+                      ) : (
+                        <span style={{ width: 32, flexShrink: 0, textAlign: "center", color: TEXT_MUTED }}>✉</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={onOpen(e)}
+                        style={{ flex: 1, minWidth: 0, textAlign: "left", background: "transparent", border: "none", padding: "7px 0", color: late ? DANGER_COLOR : TEXT_MAIN, fontSize: "0.9rem", lineHeight: 1.45, ...wrap }}
+                      >
+                        {e.title}
+                      </button>
+                      {late ? chip("期限すぎ", false) : e.date ? chip(leftYM(e.date, today), isNear(e.date)) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    );
+  }
 
   if (LIST_VISION)
     return (

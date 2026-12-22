@@ -9,6 +9,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.57",
+    date: "2026-12-22",
+    title: "VISIONを時間の流れで",
+    changes: [
+      "左に細い時間の線を通し、今年に光る点。先の年ほど線が淡くなる",
+      "年の数字を大きく細い字に。節目とやりたいことは柔らかい色のカードで、残りは小さな札に（30日以内は目立つ色）",
+      "予定のない年が続くところは「2033 – 2035」のように1行にまとめた",
+    ],
+  },
+  {
     version: "2.56",
     date: "2026-12-22",
     title: "VISIONを見出し型に",
