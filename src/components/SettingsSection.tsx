@@ -8,6 +8,7 @@ import { useDriveSync } from "../hooks/useDriveSync";
 import { useBackClose } from "../hooks/useBackClose";
 import { getMigratedAt, getStorageMode, setStorageMode } from "../infrastructure/storageMode";
 import { toFileTimestamp } from "../utils/dateUtils";
+import type { DriveBackupFile } from "../infrastructure/GoogleDriveService";
 import { downloadJson } from "../utils/download";
 import SectionHeader from "./SectionHeader";
 import CloudMigration from "./CloudMigration";
@@ -150,6 +151,7 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                   >
                     ドライブの最新バックアップから戻す
                   </button>
+                  <PastBackups drive={drive} busy={busy} />
                   <button
                     type="button"
                     onClick={drive.disconnect}
@@ -207,3 +209,55 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
 };
 
 export default SettingsSection;
+
+/** 前のバックアップを日付で選んで戻す（直近は毎日、それより前は月ごとに残っている） */
+function PastBackups({ drive, busy }: { drive: ReturnType<typeof useDriveSync>; busy: boolean }) {
+  const [list, setList] = useState<DriveBackupFile[] | null>(null);
+  const [pick, setPick] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const open = async () => {
+    setLoading(true);
+    try {
+      const files = await drive.listBackups();
+      setList(files);
+      setPick(files[1]?.id ?? files[0]?.id ?? "");
+    } catch {
+      setList([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!list) {
+    return (
+      <button type="button" onClick={() => void open()} disabled={busy || loading} style={secondaryButtonStyle}>
+        {loading ? "読み込み中..." : "前のバックアップを選んで戻す"}
+      </button>
+    );
+  }
+  if (list.length === 0) return <p style={{ fontSize: "0.8rem", color: "#8f877a", margin: 0 }}>バックアップが見つかりませんでした</p>;
+
+  const label = (f: DriveBackupFile) => {
+    const d = new Date(f.createdTime);
+    const when = Number.isNaN(d.getTime()) ? f.createdTime : d.toLocaleString("ja-JP", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    return `${when}${/Manual/.test(f.name) ? "（手動）" : ""}`;
+  };
+  const target = list.find((f) => f.id === pick);
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <select value={pick} onChange={(e) => setPick(e.target.value)} style={{ padding: 8, borderRadius: 8, background: "transparent", color: TEXT_MAIN, border: "1px solid #3a3530" }}>
+        {list.map((f) => (
+          <option key={f.id} value={f.id}>
+            {label(f)}
+          </option>
+        ))}
+      </select>
+      <button type="button" onClick={() => target && void drive.restoreFrom(target)} disabled={busy || !target} style={secondaryButtonStyle}>
+        この日のバックアップで戻す
+      </button>
+      <p style={{ fontSize: "0.72rem", color: "#8f877a", margin: 0 }}>直近1日は全部、7日までは1日1つ、それより前は1か月に1つ残しています。写真と動画は元々ドライブにあるので、バックアップは文字のデータだけです。</p>
+    </div>
+  );
+}

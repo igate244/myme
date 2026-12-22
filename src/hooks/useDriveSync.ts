@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
-import { driveService, DriveAuthError } from "../infrastructure/GoogleDriveService";
+import { driveService, DriveAuthError, type DriveBackupFile } from "../infrastructure/GoogleDriveService";
 import { toFileTimestamp } from "../utils/dateUtils";
 
 /** 直前にアップロードした内容。変化がなければ自動バックアップを送らないために使う。 */
@@ -61,6 +61,8 @@ export interface DriveSync {
   disconnect: () => void;
   backupNow: (options?: BackupOptions) => Promise<boolean>;
   restoreLatest: () => Promise<boolean>;
+  restoreFrom: (file?: DriveBackupFile) => Promise<boolean>;
+  listBackups: () => Promise<DriveBackupFile[]>;
   /** 一度でも連携したことがあるか（今つながっているかは signedIn） */
   linked: boolean;
   /** 最後にバックアップできた時刻（ミリ秒）。分からなければ null */
@@ -198,47 +200,56 @@ export const useDriveSync = (): DriveSync => {
     await backupNow({ label: "Auto" });
   }, [notify, backupNow]);
 
-  const restoreLatest = useCallback(async (): Promise<boolean> => {
-    if (!user) return false;
+  /** 指定したバックアップ（なければ最新）の内容で置き換える */
+  const restoreFrom = useCallback(
+    async (target?: DriveBackupFile): Promise<boolean> => {
+      if (!user) return false;
 
-    try {
-      setBusy(true);
-      notify("バックアップを探しています...", 0);
+      try {
+        setBusy(true);
+        let file = target;
+        if (!file) {
+          notify("バックアップを探しています...", 0);
+          const files = await driveService.listBackups();
+          if (files.length === 0) {
+            notify("バックアップが見つかりませんでした");
+            return false;
+          }
+          file = files[0];
+        }
 
-      const files = await driveService.listBackups();
-      if (files.length === 0) {
-        notify("バックアップが見つかりませんでした");
+        const createdAt = new Date(file.createdTime);
+        const createdLabel = Number.isNaN(createdAt.getTime()) ? file.createdTime : createdAt.toLocaleString();
+        const confirmed = window.confirm(
+          `${target ? "選んだ" : "最新の"}バックアップで戻します。\n\nファイル名: ${file.name}\n作成日時: ${createdLabel}\n\n` +
+            "今のデータは、このバックアップの内容で置き換わります。よろしいですか？",
+        );
+        if (!confirmed) {
+          notify("復元を中止しました");
+          return false;
+        }
+
+        notify("ダウンロード中...", 0);
+        const data = await driveService.downloadBackup(file.id);
+
+        notify("復元中...", 0);
+        await store.importData(user.uid, data);
+
+        notify("復元しました。読み込み直します...", 0);
+        setTimeout(() => window.location.reload(), 1200);
+        return true;
+      } catch (error) {
+        notify(error instanceof Error ? `復元失敗: ${error.message}` : "復元に失敗しました");
         return false;
+      } finally {
+        if (mountedRef.current) setBusy(false);
       }
+    },
+    [user, store, notify],
+  );
 
-      const latest = files[0];
-      const createdAt = new Date(latest.createdTime);
-      const createdLabel = Number.isNaN(createdAt.getTime()) ? latest.createdTime : createdAt.toLocaleString();
-      const confirmed = window.confirm(
-        `最新のバックアップが見つかりました。\n\nファイル名: ${latest.name}\n作成日時: ${createdLabel}\n\n` +
-          "現在この端末に入っているデータは、このバックアップの内容で置き換わります。よろしいですか？",
-      );
-      if (!confirmed) {
-        notify("復元を中止しました");
-        return false;
-      }
-
-      notify("ダウンロード中...", 0);
-      const data = await driveService.downloadBackup(latest.id);
-
-      notify("復元中...", 0);
-      await store.importData(user.uid, data);
-
-      notify("復元しました。読み込み直します...", 0);
-      setTimeout(() => window.location.reload(), 1200);
-      return true;
-    } catch (error) {
-      notify(error instanceof Error ? `復元失敗: ${error.message}` : "復元に失敗しました");
-      return false;
-    } finally {
-      if (mountedRef.current) setBusy(false);
-    }
-  }, [user, store, notify]);
+  const restoreLatest = useCallback(() => restoreFrom(), [restoreFrom]);
+  const listBackups = useCallback(() => driveService.listBackups(), []);
 
   return {
     configured: driveService.isConfigured,
@@ -250,6 +261,8 @@ export const useDriveSync = (): DriveSync => {
     disconnect,
     backupNow,
     restoreLatest,
+    restoreFrom,
+    listBackups,
     linked,
     lastBackupAt,
   };

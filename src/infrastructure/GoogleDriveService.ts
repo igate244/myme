@@ -14,6 +14,7 @@
 //  * 古いバックアップを自動で間引く（以前は 15 分ごとに増え続けていた）
 
 import { GOOGLE_CLIENT_ID } from "../config";
+import { staleBackups } from "../domain/backupRetention";
 
 const CLIENT_ID: string | undefined = GOOGLE_CLIENT_ID;
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -29,8 +30,7 @@ const TOKEN_STORAGE_KEY = "myme.driveToken";
 const DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files";
 const DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
 
-/** 保持するバックアップの世代数。これを超えた古いものは自動で削除する。 */
-export const BACKUP_KEEP_COUNT = 30;
+// 何を残すかは domain/backupRetention.ts（直近は毎日、それより前は月ごと）
 
 export interface DriveBackupFile {
   id: string;
@@ -610,7 +610,7 @@ export class GoogleDriveService {
       body,
     });
 
-    await this.pruneBackups(BACKUP_KEEP_COUNT);
+    await this.pruneBackups();
   }
 
   async listBackups(): Promise<DriveBackupFile[]> {
@@ -635,11 +635,13 @@ export class GoogleDriveService {
     return response.json();
   }
 
-  /** 新しい keep 件だけ残して、それより古いバックアップを削除する */
-  private async pruneBackups(keep: number): Promise<void> {
+  /** 世代の残し方（直近は毎日、それより前は月ごと）に合わないものを削除する */
+  private async pruneBackups(): Promise<void> {
     try {
       const files = await this.listBackups();
-      const stale = files.slice(keep);
+      // 一覧が取りきれていないかもしれないときは消さない（大事な月の分を消さないため）
+      if (files.length >= 100) return;
+      const stale = staleBackups(files);
       for (const file of stale) {
         await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(file.id)}`, { method: "DELETE" }, false);
       }
