@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.50",
+    date: "2026-12-22",
+    title: "作戦会議を右上に、年表を100歳まで",
+    changes: [
+      "作戦会議をVISIONの見出しの右端のボタンに移した。押すと開く。月初め（1〜10日）と月末（25日〜）にまだやっていない月だけ目立つ色になり、やったら控えめに戻る",
+      "VISIONの年表を自分が100歳になる年まで並べるように",
+    ],
+  },
+  {
     version: "2.49",
     date: "2026-12-22",
     title: "家族の丸に名前2文字",

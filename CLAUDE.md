@@ -173,3 +173,7 @@ npm run dev   # http://localhost:5173/?demo
 
 ## VISION の落ち着いた見た目（v2.48）
 - korekara/Lifeline.tsx の `CALM_VISION = true` で、年齢行の色の点なし・人の色を使わない・節目は旗＋細い線・年の帯のグラデーションなし。PersonRow は丸40pxの中に名前2文字（下のラベルなし、年表・VISION共通）。VISION は calm（人の色を使わない）。前の見た目に戻すときは CALM_VISION を false に（calm も連動）。
+
+## 作戦会議の場所・年表100歳（v2.50）
+- 作戦会議は KorekaraSection の見出し右端のボタン → モーダルで MonthPlanCard。目立つ（ACCENT塗り）のは targetMonth の分をまだ回していない かつ 1〜10日 or 25日〜。Gemini キーがないときはボタンを出さない。
+- VISION の年表は自分（self）の生年＋100年まで（生年がなければ20年）。buildLifeline の span に渡す。

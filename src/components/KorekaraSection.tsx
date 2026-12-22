@@ -4,7 +4,7 @@
 // やりたいこと・未来への手紙はその年の列に置く。日付のないやりたいことは最後の「いつか」列。
 // 家族の丸いアイコンで、その人だけにできる（だれとも決めていないものは全員に出る）。
 // データは今までの表（bucketList / legacies）のまま。前の縦1本の並び（12-19版）は keep/before-korekara-jibun ブランチ。
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import { bucketDate, isFutureFor, targetLabel, type FutureEntry } from "../domain/future";
@@ -16,6 +16,8 @@ import PersonRow, { ALL } from "./PersonRow";
 import { CALM_VISION } from "./korekara/Lifeline";
 import Lifeline, { lifelineId } from "./korekara/Lifeline";
 import MonthPlanCard from "./korekara/MonthPlanCard";
+import { targetMonth } from "../domain/monthPlan";
+import { useGeminiKey } from "./ai/useGeminiKey";
 import { leftText } from "./korekara/FutureRow";
 import { BucketEditor, LetterEditor } from "./korekara/FutureEditors";
 import { useFuture } from "./korekara/useFuture";
@@ -28,6 +30,10 @@ import {
   pageTitleStyle,
   cardLabelStyle,
   menuButtonStyle,
+  modalOverlayStyle,
+  modalContentStyle,
+  ACCENT,
+  LINE_2,
   errorTextStyle,
   secondaryButtonStyle,
   TEXT_MAIN,
@@ -50,6 +56,18 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   );
   useBackClose(editing !== null, () => setEditing(null));
   const [openKey, setOpenKey] = useState<string | null>(null);
+  // 作戦会議は見出しの右端のボタンから開く（2026-12-22 本人の指定：目立ちすぎ・最初から開いているのをやめる）。
+  // 月初め（1〜10日）と月末（25日〜、次の月の分）にまだ回していなければ目立たせ、回したら控えめに。
+  const { key: geminiKey } = useGeminiKey();
+  const [planOpen, setPlanOpen] = useState(false);
+  const [planMonth, setPlanMonth] = useState<string | null>(null);
+  useBackClose(planOpen, () => setPlanOpen(false));
+  useEffect(() => {
+    if (planOpen) return;
+    store.getMonthPlan().then((p) => setPlanMonth(p?.month ?? null), (e: unknown) => console.error(e));
+  }, [store, planOpen]);
+  const dayOfMonth = Number(future.today.slice(8, 10));
+  const planDue = planMonth !== targetMonth(future.today) && (dayOfMonth <= 10 || dayOfMonth >= 25);
 
   const thisYear = Number(future.today.slice(0, 4));
   // できたやりたいことも年表に残す（✓で薄く）。印を押して「できた」にしても消えないように
@@ -73,7 +91,10 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     [future.entries, doneEntries, who],
   );
   const lifePeople = useMemo(() => (who === ALL ? family.people : family.people.filter((p) => p.id === who)), [family.people, who]);
-  const columns = useMemo(() => buildLifeline(lifePeople, shown, thisYear), [lifePeople, shown, thisYear]);
+  // 自分が100歳になる年まで並べる（2026-12-22 本人の指定）。生年がなければ20年先まで
+  const selfBirthYear = Number(family.people.find((p) => p.id === "self")?.birthDate?.slice(0, 4)) || 0;
+  const span = selfBirthYear ? Math.max(20, selfBirthYear + 100 - thisYear) : 20;
+  const columns = useMemo(() => buildLifeline(lifePeople, shown, thisYear, span), [lifePeople, shown, thisYear, span]);
   /** これから来る節目（近い順に3つ） */
   const next = useMemo(() => {
     const list: Array<Milestone & { name: string; color: string }> = [];
@@ -151,6 +172,26 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
             <h1 style={pageTitleStyle}>VISION</h1>
             <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>家族の未来年表</span>
+            {geminiKey && (
+              <button
+                type="button"
+                onClick={() => setPlanOpen(true)}
+                style={{
+                  marginLeft: "auto",
+                  alignSelf: "center",
+                  flexShrink: 0,
+                  padding: "5px 12px",
+                  borderRadius: 999,
+                  fontSize: "0.78rem",
+                  fontWeight: planDue ? 700 : 500,
+                  border: `1px solid ${planDue ? ACCENT : LINE_2}`,
+                  background: planDue ? ACCENT : "transparent",
+                  color: planDue ? "#1a160f" : TEXT_SUB,
+                }}
+              >
+                {planDue ? `${Number(targetMonth(future.today).slice(5, 7))}月の作戦会議` : "作戦会議"}
+              </button>
+            )}
           </div>
           <PersonRow people={family.people} value={who} onChange={setWho} calm={CALM_VISION} />
         </div>
@@ -172,7 +213,6 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
           ) : (
             <>
-              <MonthPlanCard today={future.today} columns={buildLifeline(family.people, future.entries.filter((e) => e.kind === "bucket" || e.kind === "letter"), thisYear)} onAdded={() => void future.reload()} />
               {next.length > 0 && (
                 <section style={{ marginBottom: 16 }}>
                   <span style={cardLabelStyle}>次の節目</span>
@@ -224,6 +264,17 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           </div>
         </div>
       </div>
+
+      {planOpen && (
+        <div style={modalOverlayStyle} onClick={() => setPlanOpen(false)}>
+          <div style={{ ...modalContentStyle, padding: 12 }} onClick={(e) => e.stopPropagation()}>
+            <MonthPlanCard today={future.today} columns={buildLifeline(family.people, future.entries.filter((e) => e.kind === "bucket" || e.kind === "letter"), thisYear)} onAdded={() => void future.reload()} />
+            <button type="button" onClick={() => setPlanOpen(false)} style={{ ...secondaryButtonStyle, width: "100%" }}>
+              閉じる
+            </button>
+          </div>
+        </div>
+      )}
 
       {editing?.kind === "bucket" && (
         <BucketEditor
