@@ -169,3 +169,4 @@ npm run dev   # http://localhost:5173/?demo
 - 日記のカード（今日の分・この日の過去）の「年表に残す ›」→ hibi/ToTimelineSheet.tsx。Gemini キーがあるときだけ出る。
 - aiDiary.timelineCandidates が日記1件から最大5件の候補（kind life/growth、date、title、detail、people、childId、tags）を出す。家族の id と役割を渡し、家族にない id・子どもでない成長・知らない印ははじく。
 - 流れ：候補を選ぶ（1件だけなら最初から選択）→ 確認画面で直す → 「年表に登録」。出来事は addLifeLog、成長は saveGrowthLog（content = 見出し＋改行＋くわしく）。
+- 年表の印で絞る（v2.46）：KirokuSection の TAG_FILTERS（出来事の印＋成長の印、その他は最後）を家族の列の下に横並び。tagFilter は1つだけ、もう一度押すと外れる。家族の絞り込みと掛け合わせ。前の「分岐点」ボタン（探すの中）はこれに置き換え。

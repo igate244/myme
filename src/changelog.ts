@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.46",
+    date: "2026-12-22",
+    title: "年表を印で絞る",
+    changes: ["年表を印（分岐点・家族・仕事・趣味・日常・行事・能力・言動・その他）でも絞れるように。家族の絞り込みと一緒に使える"],
+  },
+  {
     version: "2.45",
     date: "2026-12-22",
     title: "日記から年表へ",

@@ -25,7 +25,7 @@ import { useTodos } from "./todo/useTodos";
 import { addDays, dueNow } from "../domain/todos";
 import EntryEditor, { type EntryDraft, type EntrySave } from "./kiroku/EntryEditor";
 import MembersSheet from "./kiroku/MembersSheet";
-import { growthTag, lifeTag } from "./kiroku/common";
+import { GROWTH_TAGS, LIFE_TAGS, growthTag, lifeTag } from "./kiroku/common";
 import { useFamily } from "./kiroku/useFamily";
 import {
   outerStyle,
@@ -36,7 +36,6 @@ import {
   cardLabelStyle,
   secondaryButtonStyle,
   inputStyle,
-  chipStyle,
   errorTextStyle,
   emptyStateStyle,
   SURFACE,
@@ -50,7 +49,11 @@ import {
 type Props = { onOpen: OpenFn };
 
 /** 上の「今日のToDo」「VISION の近いもの」「この日の過去」を出すか。日記の画面で見られるので外した（2026-12-21 本人の指定）。戻すときは true に */
+
 const SHOW_TOP_CARDS = false;
+
+/** 年表を絞る印（出来事の印＋子どもの成長の印。「その他」は両方に当たる） */
+const TAG_FILTERS = [...LIFE_TAGS.filter((t) => t.id !== "other"), ...GROWTH_TAGS.filter((t) => t.id !== "other"), LIFE_TAGS.find((t) => t.id === "other")!];
 
 const smallButton: React.CSSProperties = { ...secondaryButtonStyle, padding: "6px 12px", fontSize: "0.8rem" };
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
@@ -68,7 +71,9 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
 
   const [who, setWho] = useState<string>(ALL);
   const [query, setQuery] = useState("");
-  const [turningOnly, setTurningOnly] = useState(false);
+  // 印で絞る（分岐点・家族・仕事・趣味・成長の印など。もう一度押すと外れる）
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const turningOnly = tagFilter !== null;
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState<EntryDraft | null>(() =>
     takeNewIntent("life") ? { kind: "life", item: null } : takeNewIntent("growth") ? { kind: "growth", item: null } : null,
@@ -114,9 +119,9 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
     const q = query.trim().toLowerCase();
     return timeline
       .filter((e) => who === ALL || isRelated(e, who, people))
-      .filter((e) => !turningOnly || e.tags.includes("turning_point"))
+      .filter((e) => !tagFilter || e.tags.includes(tagFilter))
       .filter((e) => !q || [e.title, e.body].some((v) => v?.toLowerCase().includes(q)));
-  }, [timeline, who, query, turningOnly, people]);
+  }, [timeline, who, query, tagFilter, people]);
 
   const years = useMemo(() => groupByYear(shown), [shown]);
 
@@ -220,11 +225,23 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
               </button>
             }
           />
+          <div style={{ display: "flex", gap: 5, overflowX: "auto", margin: "-4px -2px 0", padding: "0 2px 2px", scrollbarWidth: "none" }}>
+            {TAG_FILTERS.map((t) => {
+              const on = tagFilter === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTagFilter(on ? null : t.id)}
+                  style={{ flexShrink: 0, fontSize: "0.72rem", padding: "3px 10px", borderRadius: 999, border: `1px solid ${on ? t.color : `${t.color}55`}`, background: on ? `${t.color}33` : "transparent", color: on ? t.color : TEXT_SUB, whiteSpace: "nowrap" }}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
           {searching && (
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <button type="button" onClick={() => setTurningOnly((v) => !v)} style={{ ...chipStyle(turningOnly, lifeTag("turning_point").color), flexShrink: 0 }}>
-                分岐点
-              </button>
               <input
                 type="search"
                 value={query}
