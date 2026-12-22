@@ -11,6 +11,9 @@ import type { BucketItem } from "../../domain/models";
 import type { FamilyPerson } from "../kiroku/useFamily";
 import { TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, DANGER_COLOR, LINE, OK_COLOR } from "../uiStyles";
 
+/** 落ち着いた見た目（色の点なし・人の色を使わない・帯を薄く）。2026-12-22 本人の指定「カラフルすぎ・ごちゃごちゃ」。前の見た目に戻すときは false に */
+export const CALM_VISION = true;
+
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
 
 /** 名前の頭文字（「自分」は「自」） */
@@ -91,16 +94,17 @@ const Lifeline: React.FC<{
   onStatus: (e: FutureEntry) => void;
   onAdd: (year: number | null) => void;
 }> = ({ columns, people, thisYear, today, openKey, onOpenKey, onOpen, onStatus, onAdd }) => {
-  const colorOf = (id: string): string => people.find((p) => p.id === id)?.color ?? TEXT_SUB;
+  const personColor = (id: string): string => people.find((p) => p.id === id)?.color ?? TEXT_SUB;
+  const colorOf = (id: string): string => (CALM_VISION ? TEXT_MUTED : personColor(id));
 
   /** 年齢の1行（閉じても開いても同じ）：色の点＋頭文字＋歳＋学年 */
   const agesLine = (col: LifeColumn): React.ReactNode =>
     col.rows.length > 0 && (
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 12px", fontSize: "0.8rem", color: TEXT_SUB, fontVariantNumeric: "tabular-nums", paddingRight: 22 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: CALM_VISION ? "0 10px" : "2px 12px", fontSize: CALM_VISION ? "0.76rem" : "0.8rem", color: TEXT_SUB, fontVariantNumeric: "tabular-nums", paddingRight: 22 }}>
         {col.rows.map((r) => (
           <span key={r.person.id} style={{ display: "inline-flex", alignItems: "baseline", gap: 3 }}>
-            <span style={{ width: 6, height: 6, borderRadius: 999, background: colorOf(r.person.id), alignSelf: "center" }} />
-            <span style={{ color: colorOf(r.person.id), fontSize: "0.72rem", fontWeight: 700 }}>{initial(r.person.name)}</span>
+            {!CALM_VISION && <span style={{ width: 6, height: 6, borderRadius: 999, background: colorOf(r.person.id), alignSelf: "center" }} />}
+            <span style={{ color: colorOf(r.person.id), fontSize: "0.72rem", fontWeight: CALM_VISION ? 500 : 700 }}>{initial(r.person.name)}</span>
             <span style={{ color: r.age === null ? TEXT_MUTED : TEXT_MAIN }}>{r.age === null ? "－" : r.age}</span>
             {r.grade && <span style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>{r.grade}</span>}
           </span>
@@ -119,13 +123,13 @@ const Lifeline: React.FC<{
         fontSize: big ? "0.9rem" : "0.78rem",
         fontWeight: big ? 700 : 500,
         color: TEXT_MAIN,
-        background: `${colorOf(m.person.id)}1f`,
-        borderLeft: `2px solid ${colorOf(m.person.id)}`,
+        background: CALM_VISION ? "transparent" : `${colorOf(m.person.id)}1f`,
+        borderLeft: `2px solid ${CALM_VISION ? "rgba(226,195,155,0.45)" : colorOf(m.person.id)}`,
         borderRadius: "0 8px 8px 0",
         padding: big ? "6px 10px" : "2px 8px",
       }}
     >
-      <MilestoneIcon color={colorOf(m.person.id)} size={big ? 14 : 12} />
+      <MilestoneIcon color={CALM_VISION ? ACCENT : colorOf(m.person.id)} size={big ? 14 : 12} />
       {m.person.name}の{m.label}
       {big && <span style={{ fontWeight: 400, fontSize: "0.74rem", color: TEXT_MUTED }}>{Number(m.date.slice(5, 7))}月</span>}
     </span>
@@ -142,7 +146,7 @@ const Lifeline: React.FC<{
         const milestones = col.rows.flatMap((r) => r.milestones.map((m) => ({ ...m, person: people.find((p) => p.id === r.person.id) ?? (r.person as FamilyPerson) })));
         const toggle = (): void => onOpenKey(isOpen ? null : col.key);
         return (
-          <section id={lifelineId(col.key)} key={col.key} style={{ display: "flex", gap: 14, alignItems: "flex-start", marginBottom: 6, scrollMarginTop: 160 }}>
+          <section id={lifelineId(col.key)} key={col.key} style={{ display: "flex", gap: 14, alignItems: "flex-start", marginBottom: CALM_VISION ? 4 : 6, scrollMarginTop: 160 }}>
             <button
               type="button"
               onClick={toggle}
@@ -161,9 +165,9 @@ const Lifeline: React.FC<{
                 minWidth: 0,
                 position: "relative",
                 borderRadius: 14,
-                padding: "10px 12px",
-                background: someday ? "transparent" : `linear-gradient(90deg, rgba(226,195,155,${fade}) 0%, rgba(226,195,155,0.015) 100%)`,
-                border: someday ? `1px dashed ${LINE}` : `1px solid rgba(226,195,155,${isOpen ? 0.4 : fade + 0.04})`,
+                padding: CALM_VISION ? "8px 12px" : "10px 12px",
+                background: someday || CALM_VISION ? "transparent" : `linear-gradient(90deg, rgba(226,195,155,${fade}) 0%, rgba(226,195,155,0.015) 100%)`,
+                border: someday ? `1px dashed ${LINE}` : CALM_VISION ? `1px solid ${isOpen ? "rgba(226,195,155,0.4)" : LINE}` : `1px solid rgba(226,195,155,${isOpen ? 0.4 : fade + 0.04})`,
                 display: "flex",
                 flexDirection: "column",
                 gap: 6,

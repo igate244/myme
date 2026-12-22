@@ -170,3 +170,6 @@ npm run dev   # http://localhost:5173/?demo
 - aiDiary.timelineCandidates が日記1件から話題ごとに広めに最大10件の候補（kind life/growth、date、title、detail、people、childId、tags）を出す。家族の id と役割を渡し、家族にない id・子どもでない成長・知らない印ははじく。
 - 流れ：候補を選ぶ（1件だけなら最初から選択）→ 確認画面で直す → 「年表に登録」。出来事は addLifeLog、成長は saveGrowthLog（content = 見出し＋改行＋くわしく）。
 - 年表の印で絞る（v2.46）：KirokuSection の TAG_FILTERS（出来事の印＋成長の印、その他は最後）を家族の列の下に横並び。tagFilter は1つだけ、もう一度押すと外れる。家族の絞り込みと掛け合わせ。前の「分岐点」ボタン（探すの中）はこれに置き換え。
+
+## VISION の落ち着いた見た目（v2.48）
+- korekara/Lifeline.tsx の `CALM_VISION = true` で、年齢行の色の点なし・人の色を使わない・節目は旗＋細い線・年の帯のグラデーションなし。PersonRow は VISION だけ compact（小さい文字の並び）。前の見た目に戻すときは CALM_VISION を false に（PersonRow の compact もこれに連動）。年表タブの PersonRow は丸いまま。

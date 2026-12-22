@@ -13,6 +13,7 @@ import type { BucketItem, BucketItemInput, LegacyItem, LegacyItemInput } from ".
 import { useBackClose } from "../hooks/useBackClose";
 import { takeNewIntent, type OpenFn } from "../navigation";
 import PersonRow, { ALL } from "./PersonRow";
+import { CALM_VISION } from "./korekara/Lifeline";
 import Lifeline, { lifelineId } from "./korekara/Lifeline";
 import MonthPlanCard from "./korekara/MonthPlanCard";
 import { leftText } from "./korekara/FutureRow";
@@ -146,12 +147,12 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   return (
     <div style={outerStyle}>
       <div style={fixedHeaderStyle}>
-        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: CALM_VISION ? 8 : 12 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
             <h1 style={pageTitleStyle}>VISION</h1>
             <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>家族の未来年表</span>
           </div>
-          <PersonRow people={family.people} value={who} onChange={setWho} />
+          <PersonRow people={family.people} value={who} onChange={setWho} compact={CALM_VISION} />
         </div>
       </div>
 
@@ -183,7 +184,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                         onClick={() => jumpTo(m.date.slice(0, 4))}
                         style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.88rem", background: "transparent", border: "none", padding: "2px 0", width: "100%", textAlign: "left" }}
                       >
-                        <span style={{ width: 8, height: 8, borderRadius: 999, background: m.color, flexShrink: 0 }} />
+                        {!CALM_VISION && <span style={{ width: 8, height: 8, borderRadius: 999, background: m.color, flexShrink: 0 }} />}
                         <span style={{ color: TEXT_MAIN, flex: 1, minWidth: 0 }}>
                           {m.name} {m.label}
                         </span>
