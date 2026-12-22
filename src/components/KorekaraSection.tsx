@@ -152,7 +152,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             <h1 style={pageTitleStyle}>VISION</h1>
             <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>家族の未来年表</span>
           </div>
-          <PersonRow people={family.people} value={who} onChange={setWho} compact={CALM_VISION} />
+          <PersonRow people={family.people} value={who} onChange={setWho} calm={CALM_VISION} />
         </div>
       </div>
 

@@ -1,11 +1,13 @@
-// src/components/PersonRow.tsx — 年表・これからの上に並ぶ家族の丸いアイコン（目線の切り替え）
+// src/components/PersonRow.tsx — 年表・VISION の上に並ぶ家族の丸（目線の切り替え）
+// 丸の中に名前を2文字まで入れる（下のラベルはなし。2026-12-22 本人の指定「自と自分が二重なのがイマイチ」）。
+// calm（VISION）は人ごとの色を使わない落ち着いた色。
 import React from "react";
 import type { FamilyPerson } from "./kiroku/useFamily";
-import { ACCENT, TEXT_MAIN, TEXT_MUTED } from "./uiStyles";
+import { ACCENT, TEXT_SUB } from "./uiStyles";
 
 export const ALL = "__all";
 
-const initial = (name: string): string => (name === "自分" ? "自" : (Array.from(name)[0] ?? "?"));
+const short = (name: string): string => Array.from(name.trim()).slice(0, 2).join("") || "?";
 
 const PersonRow: React.FC<{
   people: FamilyPerson[];
@@ -13,70 +15,45 @@ const PersonRow: React.FC<{
   onChange: (id: string) => void;
   /** 右端に置くもの（「家族と毎年の日」など） */
   trailing?: React.ReactNode;
-  /** 小さい文字の並び（VISION で使う。2026-12-22 本人の指定「上のフィルターでかい・カラフルすぎ」） */
-  compact?: boolean;
-}> = ({ people, value, onChange, trailing, compact }) =>
-  compact ? (
-    <div style={{ display: "flex", gap: 6, overflowX: "auto", width: "100%", scrollbarWidth: "none" }}>
-      {[{ id: ALL, name: "みんな" }, ...people].map((p) => {
-        const on = value === p.id;
-        return (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => onChange(p.id)}
-            style={{
-              flexShrink: 0,
-              padding: "4px 12px",
-              borderRadius: 999,
-              border: `1px solid ${on ? ACCENT : "#3b362d"}`,
-              background: on ? `${ACCENT}22` : "transparent",
-              color: on ? ACCENT : TEXT_MUTED,
-              fontSize: "0.78rem",
-              fontWeight: on ? 700 : 500,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {p.name}
-          </button>
-        );
-      })}
-      {trailing}
-    </div>
-  ) : (
-    <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 2, width: "100%" }}>
-      {[{ id: ALL, name: "みんな", color: ACCENT }, ...people].map((p) => {
-        const on = value === p.id;
-        return (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => onChange(p.id)}
-            style={{ background: "transparent", border: "none", padding: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, flexShrink: 0, minWidth: 48 }}
-          >
-            <span
-              style={{
-                width: 46,
-                height: 46,
-                borderRadius: 999,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 800,
-                fontSize: p.id === ALL ? "0.78rem" : "1rem",
-                background: on ? p.color : `${p.color}22`,
-                color: on ? "#1a160f" : p.color,
-                border: `2px solid ${on ? p.color : `${p.color}88`}`,
-              }}
-            >
-              {p.id === ALL ? "全員" : initial(p.name)}
-            </span>
-            <span style={{ fontSize: "0.7rem", color: on ? TEXT_MAIN : p.id === ALL ? TEXT_MUTED : `${p.color}cc`, fontWeight: on ? 700 : 500, whiteSpace: "nowrap" }}>{p.name}</span>
-          </button>
-        );
-      })}
-      {trailing}
-    </div>
-  );
+  /** 人ごとの色を使わない（VISION） */
+  calm?: boolean;
+}> = ({ people, value, onChange, trailing, calm }) => (
+  <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2, width: "100%", alignItems: "center", scrollbarWidth: "none" }}>
+    {[{ id: ALL, name: "全員", color: ACCENT }, ...people].map((p) => {
+      const on = value === p.id;
+      const color = calm ? ACCENT : p.color;
+      const label = p.id === ALL ? "全員" : short(p.name);
+      return (
+        <button
+          key={p.id}
+          type="button"
+          aria-label={p.id === ALL ? "みんな" : p.name}
+          aria-pressed={on}
+          onClick={() => onChange(p.id)}
+          style={{
+            flexShrink: 0,
+            width: 40,
+            height: 40,
+            borderRadius: 999,
+            padding: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontWeight: on ? 800 : 600,
+            fontSize: label.length >= 2 ? "0.74rem" : "0.9rem",
+            letterSpacing: "-0.02em",
+            background: on ? color : calm ? "transparent" : `${color}1a`,
+            color: on ? "#1a160f" : calm ? TEXT_SUB : color,
+            border: `1.5px solid ${on ? color : calm ? "#3b362d" : `${color}77`}`,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {label}
+        </button>
+      );
+    })}
+    {trailing}
+  </div>
+);
 
 export default PersonRow;

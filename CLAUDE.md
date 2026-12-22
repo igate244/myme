@@ -172,4 +172,4 @@ npm run dev   # http://localhost:5173/?demo
 - 年表の印で絞る（v2.46）：KirokuSection の TAG_FILTERS（出来事の印＋成長の印、その他は最後）を家族の列の下に横並び。tagFilter は1つだけ、もう一度押すと外れる。家族の絞り込みと掛け合わせ。前の「分岐点」ボタン（探すの中）はこれに置き換え。
 
 ## VISION の落ち着いた見た目（v2.48）
-- korekara/Lifeline.tsx の `CALM_VISION = true` で、年齢行の色の点なし・人の色を使わない・節目は旗＋細い線・年の帯のグラデーションなし。PersonRow は VISION だけ compact（小さい文字の並び）。前の見た目に戻すときは CALM_VISION を false に（PersonRow の compact もこれに連動）。年表タブの PersonRow は丸いまま。
+- korekara/Lifeline.tsx の `CALM_VISION = true` で、年齢行の色の点なし・人の色を使わない・節目は旗＋細い線・年の帯のグラデーションなし。PersonRow は丸40pxの中に名前2文字（下のラベルなし、年表・VISION共通）。VISION は calm（人の色を使わない）。前の見た目に戻すときは CALM_VISION を false に（calm も連動）。

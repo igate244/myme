@@ -219,7 +219,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
               <button
                 type="button"
                 onClick={() => setShowMembers(true)}
-                style={{ ...smallButton, borderStyle: "dashed", alignSelf: "flex-start", marginTop: 8, flexShrink: 0, whiteSpace: "nowrap" }}
+                style={{ ...smallButton, borderStyle: "dashed", flexShrink: 0, whiteSpace: "nowrap" }}
               >
                 家族と毎年の日
               </button>

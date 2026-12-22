@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.49",
+    date: "2026-12-22",
+    title: "家族の丸に名前2文字",
+    changes: ["年表とVISIONの上の家族の丸を小さくして、丸の中に名前を2文字（自分・全員など）。下の名前は出さない。VISIONは色を使わない落ち着いた丸に"],
+  },
+  {
     version: "2.48",
     date: "2026-12-22",
     title: "VISIONをすっきり",
