@@ -177,3 +177,4 @@ npm run dev   # http://localhost:5173/?demo
 ## 作戦会議の場所・年表100歳（v2.50）
 - 作戦会議は KorekaraSection の見出し右端のボタン → モーダルで MonthPlanCard。目立つ（ACCENT塗り）のは targetMonth の分をまだ回していない かつ 1〜10日 or 25日〜。Gemini キーがないときはボタンを出さない。
 - VISION の年表は自分（self）の生年＋100年まで（生年がなければ20年）。buildLifeline の span に渡す。
+- いつか・できた（v2.51）：VISION の年表（shown）は日付のある「まだ」だけ。日付のないやりたいこと（somedayList）とできたもの（doneList、doneDate の新しい順）は、次の節目の下の入口2行 → listOpen のシートで一覧。印で状態切り替え、名前で編集。

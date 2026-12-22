@@ -51,9 +51,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [who, setWho] = useState(ALL);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<Editing>(() =>
-    takeNewIntent("bucket") ? { kind: "bucket", item: null } : takeNewIntent("letter") ? { kind: "letter", item: null } : null,
-  );
+  const [editing, setEditing] = useState<Editing>(() => (takeNewIntent("bucket") ? { kind: "bucket", item: null } : takeNewIntent("letter") ? { kind: "letter", item: null } : null));
   useBackClose(editing !== null, () => setEditing(null));
   const [openKey, setOpenKey] = useState<string | null>(null);
   // 作戦会議は見出しの右端のボタンから開く（2026-12-22 本人の指定：目立ちすぎ・最初から開いているのをやめる）。
@@ -64,7 +62,10 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   useBackClose(planOpen, () => setPlanOpen(false));
   useEffect(() => {
     if (planOpen) return;
-    store.getMonthPlan().then((p) => setPlanMonth(p?.month ?? null), (e: unknown) => console.error(e));
+    store.getMonthPlan().then(
+      (p) => setPlanMonth(p?.month ?? null),
+      (e: unknown) => console.error(e),
+    );
   }, [store, planOpen]);
   const dayOfMonth = Number(future.today.slice(8, 10));
   const planDue = planMonth !== targetMonth(future.today) && (dayOfMonth <= 10 || dayOfMonth >= 25);
@@ -86,10 +87,16 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         })),
     [future.buckets, family.people],
   );
-  const shown = useMemo(
-    () => [...future.entries, ...doneEntries].filter((e) => (e.kind === "bucket" || e.kind === "letter") && (who === ALL || isFutureFor(e, who))),
-    [future.entries, doneEntries, who],
+  // 年表には日付のある「まだ」のものだけ。できたもの・日付のないもの（いつか）は上の入口2行から開く（2026-12-22 本人の選択）
+  const forWho = (e: FutureEntry): boolean => (e.kind === "bucket" || e.kind === "letter") && (who === ALL || isFutureFor(e, who));
+  const shown = useMemo(() => future.entries.filter((e) => forWho(e) && !(e.kind === "bucket" && !e.date)), [future.entries, who]); // eslint-disable-line react-hooks/exhaustive-deps
+  const somedayList = useMemo(() => future.entries.filter((e) => forWho(e) && e.kind === "bucket" && !e.date), [future.entries, who]); // eslint-disable-line react-hooks/exhaustive-deps
+  const doneList = useMemo(
+    () => doneEntries.filter(forWho).sort((a, b) => ((b.item as BucketItem | undefined)?.doneDate ?? b.date ?? "").localeCompare((a.item as BucketItem | undefined)?.doneDate ?? a.date ?? "")),
+    [doneEntries, who], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  const [listOpen, setListOpen] = useState<"someday" | "done" | null>(null);
+  useBackClose(listOpen !== null, () => setListOpen(null));
   const lifePeople = useMemo(() => (who === ALL ? family.people : family.people.filter((p) => p.id === who)), [family.people, who]);
   // 自分が100歳になる年まで並べる（2026-12-22 本人の指定）。生年がなければ20年先まで
   const selfBirthYear = Number(family.people.find((p) => p.id === "self")?.birthDate?.slice(0, 4)) || 0;
@@ -99,7 +106,8 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const next = useMemo(() => {
     const list: Array<Milestone & { name: string; color: string }> = [];
     for (const c of columns)
-      for (const r of c.rows) for (const m of r.milestones) if (m.date >= future.today) list.push({ ...m, name: r.person.name, color: family.people.find((p) => p.id === r.person.id)?.color ?? TEXT_SUB });
+      for (const r of c.rows)
+        for (const m of r.milestones) if (m.date >= future.today) list.push({ ...m, name: r.person.name, color: family.people.find((p) => p.id === r.person.id)?.color ?? TEXT_SUB });
     return list.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   }, [columns, future.today, family.people]);
   const doneCount = future.buckets.filter((b) => b.status === "done").length;
@@ -160,10 +168,8 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     }
   };
 
-  const saveBucket = (input: BucketItemInput, item: BucketItem | null): void =>
-    void run(() => (item ? store.updateBucketItem(user!.uid, item.id, input) : store.addBucketItem(user!.uid, input)));
-  const saveLetter = (input: LegacyItemInput, item: LegacyItem | null): void =>
-    void run(() => (item ? store.updateLegacyItem(user!.uid, item.id, input) : store.addLegacyItem(user!.uid, input)));
+  const saveBucket = (input: BucketItemInput, item: BucketItem | null): void => void run(() => (item ? store.updateBucketItem(user!.uid, item.id, input) : store.addBucketItem(user!.uid, input)));
+  const saveLetter = (input: LegacyItemInput, item: LegacyItem | null): void => void run(() => (item ? store.updateLegacyItem(user!.uid, item.id, input) : store.addLegacyItem(user!.uid, input)));
 
   return (
     <div style={outerStyle}>
@@ -236,6 +242,35 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                   </div>
                 </section>
               )}
+              <div style={{ display: "flex", flexDirection: "column", marginBottom: 14, borderTop: `1px solid ${LINE_2}` }}>
+                {(
+                  [
+                    ["someday", "いつか", somedayList.length],
+                    ["done", "できた", doneList.length],
+                  ] as const
+                ).map(([k, label, n]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setListOpen(k)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      background: "transparent",
+                      border: "none",
+                      borderBottom: `1px solid ${LINE_2}`,
+                      padding: "9px 2px",
+                      color: TEXT_MAIN,
+                      fontSize: "0.88rem",
+                      textAlign: "left",
+                    }}
+                  >
+                    <span style={{ flex: 1 }}>{label}</span>
+                    <span style={{ color: TEXT_SUB, fontSize: "0.8rem" }}>{n}件 ›</span>
+                  </button>
+                ))}
+              </div>
               <Lifeline
                 columns={columns}
                 people={family.people}
@@ -265,10 +300,74 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         </div>
       </div>
 
+      {listOpen && (
+        <div style={modalOverlayStyle} onClick={() => setListOpen(null)}>
+          <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: "0 0 10px", fontSize: "1rem", color: TEXT_MAIN }}>{listOpen === "someday" ? `いつか（${somedayList.length}件）` : `できた（${doneList.length}件）`}</h3>
+            {(listOpen === "someday" ? somedayList : doneList).length === 0 ? (
+              <p style={{ fontSize: "0.84rem", color: TEXT_MUTED }}>{listOpen === "someday" ? "日付を決めていないやりたいことはまだない" : "できたことはまだない"}</p>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column" }}>
+                {(listOpen === "someday" ? somedayList : doneList).map((e) => {
+                  const b = e.item as BucketItem | undefined;
+                  const st = b?.status ?? "want";
+                  return (
+                    <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 6, borderBottom: `1px solid ${LINE_2}` }}>
+                      <button
+                        type="button"
+                        onClick={() => cycleStatus(e)}
+                        aria-label="状態を切りかえる"
+                        style={{ background: "transparent", border: "none", width: 30, padding: "8px 0", color: st === "done" ? TEXT_MUTED : st === "doing" ? ACCENT : TEXT_SUB, fontSize: "0.95rem" }}
+                      >
+                        {st === "done" ? "✓" : st === "doing" ? "✦" : "✧"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const fn = openEntry(e);
+                          setListOpen(null);
+                          if (fn) setTimeout(fn, 60);
+                        }}
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          textAlign: "left",
+                          background: "transparent",
+                          border: "none",
+                          padding: "9px 0",
+                          color: TEXT_MAIN,
+                          fontSize: "0.88rem",
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {e.title}
+                        {listOpen === "done" && b?.doneDate && <span style={{ marginLeft: 8, fontSize: "0.72rem", color: TEXT_MUTED }}>{b.doneDate.replaceAll("-", "/")}</span>}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <p style={{ fontSize: "0.68rem", color: TEXT_MUTED, margin: "8px 0 0" }}>印を押すと ✧まだ → ✦やっている → ✓できた。名前を押すと直せる。</p>
+            <button type="button" onClick={() => setListOpen(null)} style={{ ...secondaryButtonStyle, width: "100%", marginTop: 10 }}>
+              閉じる
+            </button>
+          </div>
+        </div>
+      )}
+
       {planOpen && (
         <div style={modalOverlayStyle} onClick={() => setPlanOpen(false)}>
           <div style={{ ...modalContentStyle, padding: 12 }} onClick={(e) => e.stopPropagation()}>
-            <MonthPlanCard today={future.today} columns={buildLifeline(family.people, future.entries.filter((e) => e.kind === "bucket" || e.kind === "letter"), thisYear)} onAdded={() => void future.reload()} />
+            <MonthPlanCard
+              today={future.today}
+              columns={buildLifeline(
+                family.people,
+                future.entries.filter((e) => e.kind === "bucket" || e.kind === "letter"),
+                thisYear,
+              )}
+              onAdded={() => void future.reload()}
+            />
             <button type="button" onClick={() => setPlanOpen(false)} style={{ ...secondaryButtonStyle, width: "100%" }}>
               閉じる
             </button>
