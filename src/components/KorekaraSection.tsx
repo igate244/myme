@@ -216,18 +216,14 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       <div style={scrollAreaStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 150, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
-          <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-            <button type="button" onClick={() => setEditing({ kind: "bucket", item: null })} style={{ ...secondaryButtonStyle, flex: 1 }}>
-              ＋ やりたいこと
-            </button>
-          </div>
+          {/* 上の「＋やりたいこと」は年ごとの＋や右下からも足せるので外した（2026-12-22 本人の指定） */}
 
           {!future.loaded || !family.loaded ? (
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
           ) : (
             <>
               {/* 「次の節目」は年表に同じことが出るので外した（2026-12-22 本人の指定） */}
-              <div style={{ display: "flex", flexDirection: "column", marginBottom: 14, borderTop: `1px solid ${LINE_2}` }}>
+              <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
                 {(
                   [
                     ["someday", "いつか", somedayList.length],
@@ -238,21 +234,10 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                     key={k}
                     type="button"
                     onClick={() => setListOpen(k)}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      background: "transparent",
-                      border: "none",
-                      borderBottom: `1px solid ${LINE_2}`,
-                      padding: "9px 2px",
-                      color: TEXT_MAIN,
-                      fontSize: "0.88rem",
-                      textAlign: "left",
-                    }}
+                    style={{ flex: 1, display: "flex", alignItems: "center", gap: 6, background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 10, padding: "8px 12px", color: TEXT_MAIN, fontSize: "0.86rem", textAlign: "left" }}
                   >
                     <span style={{ flex: 1 }}>{label}</span>
-                    <span style={{ color: TEXT_SUB, fontSize: "0.8rem" }}>{n}件 ›</span>
+                    <span style={{ color: TEXT_SUB, fontSize: "0.78rem" }}>{n}件 ›</span>
                   </button>
                 ))}
               </div>
@@ -321,6 +306,18 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                   );
                 })}
               </div>
+            )}
+            {listOpen === "someday" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setListOpen(null);
+                  setTimeout(() => setEditing({ kind: "bucket", item: null }), 60);
+                }}
+                style={{ background: "transparent", border: "none", color: ACCENT, fontSize: "0.84rem", padding: "10px 0 0", textAlign: "left" }}
+              >
+                ＋ いつかやりたいことを足す
+              </button>
             )}
             <p style={{ fontSize: "0.68rem", color: TEXT_MUTED, margin: "8px 0 0" }}>印を押すと ✧まだ → ✦やっている → ✓できた。名前を押すと直せる。</p>
             <button type="button" onClick={() => setListOpen(null)} style={{ ...secondaryButtonStyle, width: "100%", marginTop: 10 }}>

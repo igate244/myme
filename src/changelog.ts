@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.55",
+    date: "2026-12-22",
+    title: "VISIONの上をさらに整理",
+    changes: ["上の「＋やりたいこと」をやめた（年ごとの＋と「いつか」の中から足せる）", "「いつか」と「できた」を1行に左右で並べた"],
+  },
+  {
     version: "2.54",
     date: "2026-12-22",
     title: "VISIONの年表をもっと静かに",
