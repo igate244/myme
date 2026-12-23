@@ -17,7 +17,7 @@ import { normalizeStyle, type DiaryStyle } from "../domain/aiDiary";
 import { newId as uuidv4 } from "../utils/id";
 import { db } from "./db";
 import { parseBackup } from "../domain/backup";
-import type { DriveLink, LifeStore } from "../domain/LifeStore";
+import type { DriveLink, LifeStore, ServerBackupConfig, ServerBackupLast } from "../domain/LifeStore";
 import type {
   UserProfile, UserProfileInput,
   LifeLog, LifeLogInput,
@@ -545,6 +545,15 @@ export class DexieLifeStore implements LifeStore {
 
   async saveDriveLink(kind: "reading" | "zukan", link: DriveLink | null): Promise<void> {
     await db.appSettings.put({ id: `driveLink_${kind}`, value: link });
+  }
+
+  // サーバーのバックアップはクラウド（Firestore）のときだけ使える
+  async getServerBackup(): Promise<{ config: ServerBackupConfig | null; last: ServerBackupLast | null }> {
+    return { config: null, last: null };
+  }
+
+  async saveServerBackup(): Promise<void> {
+    throw new Error("毎朝のバックアップはクラウドに保存しているときだけ使える");
   }
 
   async getPeople(): Promise<PeopleBook> {

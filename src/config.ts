@@ -19,6 +19,11 @@ export const FIREBASE_SDK = "https://www.gstatic.com/firebasejs/10.12.5";
 /** Google ドライブのバックアップに使う OAuth クライアント ID（旧 MYME と同じもの。drive.file の都合で変えないこと） */
 export const GOOGLE_CLIENT_ID = "690520791633-brjnp80la1su0qruf3jt1jrupva4tbou.apps.googleusercontent.com";
 
+/** 毎朝4時のサーバーのバックアップが動くアカウント（Cloud Functions の既定のサービスアカウント）。ドライブのファイルをここに共有する */
+export const SERVER_BACKUP_ACCOUNT = "686005856848-compute@developer.gserviceaccount.com";
+/** 「今すぐ試す」で呼ぶサーバーの入口 */
+export const SERVER_BACKUP_NOW_URL = "https://asia-northeast1-myme-c829c.cloudfunctions.net/serverBackupNow";
+
 declare global {
   /** build.mjs が埋め込むビルド日時（JST） */
   const __BUILD_TIME__: string;

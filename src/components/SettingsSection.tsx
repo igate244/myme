@@ -15,6 +15,7 @@ import CloudMigration from "./CloudMigration";
 import GeminiSettings from "./ai/GeminiSettings";
 import ReadingImportCard from "./ReadingImportCard";
 import PeopleImportCard from "./people/PeopleImportCard";
+import ServerBackupCard from "./ServerBackupCard";
 import ChangelogPage from "./ChangelogPage";
 import { CURRENT_VERSION } from "../changelog";
 import {
@@ -162,6 +163,7 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                 </div>
               )}
             </div>
+            {getStorageMode() === "cloud" && <ServerBackupCard driveReady={drive.signedIn} />}
 
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
               <button type="button" onClick={() => void handleLocalExport()} style={{ ...secondaryButtonStyle, flex: 1, fontSize: "0.8rem" }}>

@@ -27,6 +27,8 @@ export const PHOTO_FOLDER_NAME = "MYME 日記写真";
 const LINKED_KEY = "myme.driveLinked";
 const PHOTO_CACHE = "myme-photo-thumbs";
 const TOKEN_STORAGE_KEY = "myme.driveToken";
+/** 毎朝4時のサーバーのバックアップの置き場所（アプリのバックアップとは別のフォルダ。アプリの「戻す」の一覧には出ない） */
+const SERVER_FOLDER_NAME = "MYME 毎朝";
 const DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files";
 const DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
 
@@ -383,6 +385,39 @@ export class GoogleDriveService {
 
     this.folderId = created.id;
     return created.id;
+  }
+
+  /* ------------------------------------------------ 毎朝4時のサーバーのバックアップ用のファイル */
+
+  /** フォルダ「MYME 毎朝」と2つのファイルを作り、サーバーのサービスアカウントに編集者で共有する（押した操作の中で呼ぶ） */
+  async setupServerBackupFiles(shareWith: string): Promise<{ folderId: string; backupFileId: string; todoFileId: string }> {
+    const make = async (meta: Record<string, unknown>, content?: string, mime = "application/json"): Promise<string> => {
+      if (content === undefined) {
+        const r = await this.authorizedFetch(`${DRIVE_FILES_URL}?fields=id`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(meta) });
+        const id = ((await r.json()) as { id?: string }).id;
+        if (!id) throw new Error("ドライブにフォルダを作れなかった");
+        return id;
+      }
+      const boundary = `myme-${Date.now().toString(36)}`;
+      const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ ...meta, mimeType: mime.split(";")[0] })}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n${content}\r\n--${boundary}--`;
+      const r = await this.authorizedFetch(`${DRIVE_UPLOAD_URL}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body });
+      const id = ((await r.json()) as { id?: string }).id;
+      if (!id) throw new Error("ドライブにファイルを作れなかった");
+      return id;
+    };
+    const share = async (id: string): Promise<void> => {
+      await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(id)}/permissions?sendNotificationEmail=false&fields=id`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: "writer", type: "user", emailAddress: shareWith }),
+      });
+    };
+    const folderId = await make({ name: SERVER_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" });
+    const backupFileId = await make({ name: "MYME_毎朝バックアップ.json", parents: [folderId] }, "{}", "application/json");
+    const todoFileId = await make({ name: "MYME_ToDo.txt", parents: [folderId] }, "まだ書き出していない\n", "text/plain; charset=UTF-8");
+    await share(backupFileId);
+    await share(todoFileId);
+    return { folderId, backupFileId, todoFileId };
   }
 
   /* ------------------------------------------------------------ 日記の写真 */

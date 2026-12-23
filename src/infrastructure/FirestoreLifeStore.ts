@@ -20,7 +20,7 @@ import { normalizeStyle, type DiaryStyle } from "../domain/aiDiary";
 import { newId as uuidv4 } from "../utils/id";
 import { loadAuth, loadFirestore } from "./firebaseClient";
 import { parseBackup, type ParsedBackup } from "../domain/backup";
-import type { DriveLink, LifeStore } from "../domain/LifeStore";
+import type { DriveLink, LifeStore, ServerBackupConfig, ServerBackupLast } from "../domain/LifeStore";
 import type {
   UserProfile, UserProfileInput,
   LifeLog, LifeLogInput,
@@ -665,6 +665,17 @@ export class FirestoreLifeStore implements LifeStore {
 
   async saveDriveLink(kind: "reading" | "zukan", link: DriveLink | null): Promise<void> {
     await this.putSetting(`driveLink_${kind}`, link ? JSON.parse(JSON.stringify(link)) : null);
+  }
+
+  async getServerBackup(): Promise<{ config: ServerBackupConfig | null; last: ServerBackupLast | null }> {
+    const [c, l] = await Promise.all([this.getSetting("serverBackup"), this.getSetting("serverBackupLast")]);
+    const config = c && typeof c === "object" && typeof (c as ServerBackupConfig).backupFileId === "string" ? (c as ServerBackupConfig) : null;
+    const last = l && typeof l === "object" && typeof (l as ServerBackupLast).at === "string" ? (l as ServerBackupLast) : null;
+    return { config, last };
+  }
+
+  async saveServerBackup(config: ServerBackupConfig | null): Promise<void> {
+    await this.putSetting("serverBackup", config ? JSON.parse(JSON.stringify(config)) : null);
   }
 
   async getPeople(): Promise<PeopleBook> {

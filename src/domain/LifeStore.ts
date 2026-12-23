@@ -13,6 +13,23 @@ import type { ReadBook } from "./readingLog";
 import type { SelfAskRecord } from "./selfAsk";
 import type { PeopleBook } from "./people";
 
+/** 毎朝4時のサーバーのバックアップ（2026-12-23）。MYME がドライブに作って、サーバーのサービスアカウントに共有したファイル */
+export interface ServerBackupConfig {
+  folderId: string;
+  backupFileId: string;
+  todoFileId: string;
+  sharedWith: string;
+  startedAt: string;
+}
+/** サーバーが書く「前回の結果」 */
+export interface ServerBackupLast {
+  ok: boolean;
+  at: string;
+  date?: string;
+  bytes?: number;
+  error?: string;
+}
+
 export interface DriveLink {
   id: string;
   name: string;
@@ -172,6 +189,9 @@ export interface LifeStore {
   /** ドライブで選んだ、ほかのアプリのファイル（読書記録・人間図鑑）。一度選ぶと「最新を取り込む」と自動取り込みに使う */
   getDriveLink(kind: "reading" | "zukan"): Promise<DriveLink | null>;
   saveDriveLink(kind: "reading" | "zukan", link: DriveLink | null): Promise<void>;
+  /** 毎朝4時のサーバーのバックアップの設定と前回の結果（クラウドのときだけ。この端末だけのときは null） */
+  getServerBackup(): Promise<{ config: ServerBackupConfig | null; last: ServerBackupLast | null }>;
+  saveServerBackup(config: ServerBackupConfig | null): Promise<void>;
   savePeople(book: PeopleBook): Promise<void>;
   getMonthPlan(): Promise<MonthPlan | null>;
   saveMonthPlan(plan: MonthPlan): Promise<void>;

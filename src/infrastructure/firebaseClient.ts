@@ -68,3 +68,10 @@ export const loadFirestore = (): Promise<FirestoreSdk> => {
   }
   return firestorePromise;
 };
+
+/** ログイン中の ID トークン（サーバーの入口に「本人です」と伝えるため。2026-12-23） */
+export const getIdToken = async (): Promise<string | null> => {
+  const { auth } = await loadAuth();
+  const u = auth.currentUser;
+  return u ? String(await u.getIdToken()) : null;
+};
