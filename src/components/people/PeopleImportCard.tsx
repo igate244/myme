@@ -4,13 +4,13 @@
 // もう一度取り込むと、同じ名前の人はまとめ、MYMEで直した項目は残す。
 import React, { useRef, useState } from "react";
 import { mergePeople, parseZukanBackup, PeopleImportError } from "../../domain/people";
-import { todayString } from "../strategy/common";
+import { getTodayString } from "../../utils/dateUtils";
 import DriveLinkRow from "../linked/DriveLinkRow";
 import { cardStyle, secondaryButtonStyle, errorTextStyle, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT } from "../uiStyles";
 import { openPerson, usePeople } from "./usePeople";
 
 const PeopleImportCard: React.FC = () => {
-  const { book, save } = usePeople();
+  const { book, change } = usePeople();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -23,8 +23,8 @@ const PeopleImportCard: React.FC = () => {
     try {
       const add = parseZukanBackup(await file.text());
       if (add.people.length === 0) throw new PeopleImportError("人が見つからなかった");
-      const merged = mergePeople(book, add);
-      await save({ ...merged, picks: book.picks, importedAt: todayString() });
+      const today = getTodayString();
+      await change((cur) => ({ ...mergePeople(cur, add), picks: cur.picks, importedAt: today }));
       const n = (c: string): number => add.people.filter((p) => p.category === c).length;
       setMsg(`${add.people.length}人（家族・親族 ${n("family")}・仕事 ${n("work")}・友人・知人 ${n("friend")}）と、つながり ${add.relations.length}件を取り込んだ`);
     } catch (e) {

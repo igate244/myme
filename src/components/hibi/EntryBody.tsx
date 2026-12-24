@@ -1,0 +1,63 @@
+// src/components/hibi/EntryBody.tsx — 日記1件の中身（本文・写真・タグ・場所）と、ダブルタップ
+import React from "react";
+import type { DiaryEntry } from "../../domain/models";
+import { isVideo } from "../../domain/photos";
+import PeopleText from "../people/PeopleText";
+import { LINE_2, TEXT_MAIN, TEXT_MUTED } from "../uiStyles";
+import DiaryPhoto from "./DiaryPhoto";
+import { isPending, resolveRef } from "./uploadQueue";
+
+const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "pre-wrap" };
+
+/** ダブルタップのときだけ呼ぶ（1回押しはスクロールやスワイプの途中でも起きるので開かない）。2026-12-20 本人の指定 */
+const lastTap = { id: "", at: 0 };
+/** 日記の枠のどこをダブルタップしても開く。写真などのボタンを押したときは数えない */
+export const onDoubleTap = (id: string, run: () => void) => (ev: React.MouseEvent): void => {
+  if ((ev.target as HTMLElement).closest("button")) return;
+  const now = Date.now();
+  if (lastTap.id === id && now - lastTap.at < 450) {
+    lastTap.id = "";
+    run();
+    return;
+  }
+  lastTap.id = id;
+  lastTap.at = now;
+};
+
+/** 写真を押したとき：その日記の写真（動画と、まだ上がっていないものは除く）の中の何枚目か */
+export type OpenPhotos = (refs: string[], index: number) => void;
+const viewable = (e: DiaryEntry): string[] => (e.photos ?? []).filter((p) => !isVideo(resolveRef(p)) && !isPending(resolveRef(p)));
+
+export const EntryBody: React.FC<{ e: DiaryEntry; onPhoto: OpenPhotos; big?: boolean }> = ({ e, onPhoto, big }) => (
+  <div>
+    <div style={{ color: TEXT_MAIN }}>
+      {e.text ? (
+        <span style={{ display: "block", fontSize: big ? "1rem" : "0.93rem", lineHeight: 1.85, ...wrap }}>
+          <PeopleText text={e.text} entryId={e.id} />
+        </span>
+      ) : (
+        <span style={{ color: TEXT_MUTED, fontSize: "0.85rem" }}>（文章なし）</span>
+      )}
+    </div>
+    {e.photos && e.photos.length > 0 && (
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+        {e.photos.map((p) => (
+          <DiaryPhoto
+            key={p}
+            fileId={p}
+            size={big ? 110 : 84}
+            onTap={viewable(e).includes(p) ? () => onPhoto(viewable(e), viewable(e).indexOf(p)) : undefined}
+          />
+        ))}
+      </div>
+    )}
+    {(e.tags.length > 0 || e.place) && (
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 10, fontSize: "0.72rem", color: TEXT_MUTED }}>
+        {e.tags.map((t) => (
+          <span key={t} style={{ border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "0 8px" }}>#{t}</span>
+        ))}
+        {e.place && <span>📍 {e.place}{e.temp !== undefined ? `  ${e.temp}℃` : ""}</span>}
+      </div>
+    )}
+  </div>
+);

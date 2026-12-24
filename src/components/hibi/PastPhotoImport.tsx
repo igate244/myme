@@ -57,9 +57,8 @@ const SAVE_EVERY = 40;
 const PastPhotoImport: React.FC<{
   entries: DiaryEntry[];
   attach: (byDate: Map<string, string[]>) => Promise<number>;
-  onFinished: () => void;
   onClose: () => void;
-}> = ({ entries, attach, onFinished, onClose }) => {
+}> = ({ entries, attach, onClose }) => {
   const [phase, setPhase] = useState<Phase>({ kind: "pick" });
   const fileRef = useRef<HTMLInputElement>(null);
   const stopRef = useRef(false);
@@ -233,7 +232,6 @@ const PastPhotoImport: React.FC<{
         if ((left.get(date) ?? 0) > 0 && day.size > 0) pending.set(date, [...day.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r));
       }
       await flush();
-      onFinished();
       if (authLost) {
         setPhase({ kind: "auth", items: items.filter((it) => (left.get(it.date) ?? 0) > 0), done, failed, read: readLost });
         return;
@@ -242,7 +240,6 @@ const PastPhotoImport: React.FC<{
       await dropReadAccess();
     } catch (e) {
       console.error(e);
-      onFinished();
       if (e instanceof DriveAuthError) {
         setPhase({ kind: "auth", items, done, failed, read: false });
         return;

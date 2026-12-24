@@ -8,8 +8,8 @@ const backup = JSON.stringify({
   persons: [
     { id: "me", name: "自分", isSelf: true, category: "family" },
     { id: "p1", name: "山田 花子", familyName: "山田", givenName: "花子", kana: "やまだ はなこ", category: "work", org: "A社", groups: ["g1"], phone: "000", note: "秘密" },
-    { id: "p2", name: "鈴木 楓", givenName: "楓", nickname: "楓ちゃん", category: "friend" },
-    { id: "p3", name: "田中 楓", givenName: "楓", category: "work" },
+    { id: "p2", name: "鈴木 桜", givenName: "桜", nickname: "桜ちゃん", category: "friend" },
+    { id: "p3", name: "田中 桜", givenName: "桜", category: "work" },
     { id: "p4", name: "消した人", category: "friend", deleted: true },
   ],
   relations: [
@@ -34,16 +34,16 @@ test("人間図鑑のバックアップ：人と関係だけ。自分・消し�
 
 test("日記の名前：呼び方で見つける。同じ呼び方が2人なら両方、選んだらその人", () => {
   const b = parseZukanBackup(backup);
-  const hits = findPeople("今日は山田花子さんと楓ちゃんと楓さんに会った。紅葉の楓", b.people);
-  assert.deepEqual(hits.map((h) => h.name), ["山田花子", "楓ちゃん", "楓さん"]);
-  assert.equal(hits[1].persons.length, 2); // 楓ちゃん：呼び名の鈴木さんと、下の名前の田中さん
+  const hits = findPeople("今日は山田花子さんと桜ちゃんと桜さんに会った。満開の桜", b.people);
+  assert.deepEqual(hits.map((h) => h.name), ["山田花子", "桜ちゃん", "桜さん"]);
+  assert.equal(hits[1].persons.length, 2); // 桜ちゃん：呼び名の鈴木さんと、下の名前の田中さん
   assert.equal(hits[2].persons.length, 2);
-  const picked = findPeople("楓さんに会った", b.people, "e1", { "e1|楓さん": "p3" });
+  const picked = findPeople("桜さんに会った", b.people, "e1", { "e1|桜さん": "p3" });
   assert.deepEqual(picked[0].persons.map((p) => p.id), ["p3"]);
-  const entries = [{ id: "e1", date: "2026-01-01", text: "楓さんに会った" }, { id: "e2", date: "2026-02-01", text: "鈴木楓" }];
-  assert.deepEqual(entriesWith(b.people[1], entries, b.people, { "e1|楓さん": "p3" }).map((e) => e.id), ["e2"]);
+  const entries = [{ id: "e1", date: "2026-01-01", text: "桜さんに会った" }, { id: "e2", date: "2026-02-01", text: "鈴木桜" }];
+  assert.deepEqual(entriesWith(b.people[1], entries, b.people, { "e1|桜さん": "p3" }).map((e) => e.id), ["e2"]);
   // 自分で足した別の呼び方は1文字でも
-  assert.equal(findPeople("楓と", [{ ...b.people[1], aliases: ["楓"] }]).length, 1);
+  assert.equal(findPeople("桜と", [{ ...b.people[1], aliases: ["桜"] }]).length, 1);
 });
 
 test("取り込み直し：同じ名前はまとめ、自分で書いた関係は残す。単語帳の形", () => {

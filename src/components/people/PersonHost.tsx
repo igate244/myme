@@ -15,6 +15,13 @@ const head: React.CSSProperties = { display: "flex", alignItems: "center", gap: 
 const body: React.CSSProperties = { flex: 1, minHeight: 0, overflowY: "auto", padding: "14px 14px 32px", maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 12 };
 const label: React.CSSProperties = { fontSize: "0.72rem", color: TEXT_MUTED };
 
+/** 画面はその場で変わる。保存できなかったときだけ知らせる（中身は元に戻る） */
+const report = (work: Promise<void>): void =>
+  void work.catch((e: unknown) => {
+    console.error(e);
+    window.alert("保存できなかった。電波のいい所でもう一度やってみて");
+  });
+
 const age = (birth: string, today: Date): number => {
   const [y, m, d] = birth.split("-").map(Number);
   return today.getFullYear() - y - (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d) ? 1 : 0);
@@ -23,7 +30,7 @@ const age = (birth: string, today: Date): number => {
 /** 人のページ：関係・誕生日・その人が出てくる日記。項目は押して直せる */
 const PersonPage: React.FC<{ id: string; onClose: () => void; onJump: (date: string) => void }> = ({ id, onClose, onJump }) => {
   useBackClose(true, onClose);
-  const { book, save } = usePeople();
+  const { book, change } = usePeople();
   const diary = useDiary();
   const person = book.people.find((p) => p.id === id);
   const [edit, setEdit] = useState<Person | null>(null);
@@ -42,12 +49,12 @@ const PersonPage: React.FC<{ id: string; onClose: () => void; onJump: (date: str
       .map((x) => x.trim())
       .filter(Boolean);
     const next: Person = { ...edit, name: edit.name.trim(), ...(a.length ? { aliases: a } : { aliases: undefined }) };
-    void save({ ...book, people: book.people.map((p) => (p.id === next.id ? next : p)) });
+    report(change((cur) => ({ ...cur, people: cur.people.map((p) => (p.id === next.id ? next : p)) })));
     setEdit(null);
   };
   const remove = (): void => {
     if (!window.confirm(`${person.name}を消す？（日記はそのまま）`)) return;
-    void save({ ...book, people: book.people.filter((p) => p.id !== id), relations: book.relations.filter((r) => r.a !== id && r.b !== id) });
+    report(change((cur) => ({ ...cur, people: cur.people.filter((p) => p.id !== id), relations: cur.relations.filter((r) => r.a !== id && r.b !== id) })));
     onClose();
   };
   const field = (k: "kana" | "relToMe" | "org" | "dept" | "nickname" | "birthDate", ph: string, type = "text") => (
@@ -90,7 +97,7 @@ const PersonPage: React.FC<{ id: string; onClose: () => void; onJump: (date: str
             {field("nickname", "呼び名")}
             <label style={{ display: "flex", flexDirection: "column", gap: 3 }}>
               <span style={label}>日記での別の呼び方（「、」で区切る。1文字でもいい）</span>
-              <input value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="例：楓ちゃん、楓" style={{ ...inputStyle, fontSize: "0.9rem" }} />
+              <input value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="例：さくらちゃん、桜" style={{ ...inputStyle, fontSize: "0.9rem" }} />
             </label>
             {field("birthDate", "誕生日", "date")}
             <label style={{ display: "flex", flexDirection: "column", gap: 3 }}>
@@ -162,7 +169,7 @@ const PersonPage: React.FC<{ id: string; onClose: () => void; onJump: (date: str
 /** 同じ呼び方の人が何人かいるとき：選ぶとその日記はその人で覚える */
 const ChooseSheet: React.FC<{ ids: string[]; name: string; entryId: string; onClose: () => void; onPicked: (id: string) => void }> = ({ ids, name, entryId, onClose, onPicked }) => {
   useBackClose(true, onClose);
-  const { book, save } = usePeople();
+  const { book, change } = usePeople();
   return (
     <div style={{ ...modalOverlayStyle, zIndex: 1100 }} onClick={onClose}>
       <div style={{ ...modalContentStyle, display: "flex", flexDirection: "column", gap: 10 }} onClick={(e) => e.stopPropagation()}>
@@ -176,7 +183,7 @@ const ChooseSheet: React.FC<{ ids: string[]; name: string; entryId: string; onCl
               key={id}
               type="button"
               onClick={() => {
-                void save({ ...book, picks: { ...(book.picks ?? {}), [`${entryId}|${name}`]: id } });
+                report(change((cur) => ({ ...cur, picks: { ...(cur.picks ?? {}), [`${entryId}|${name}`]: id } })));
                 onPicked(id);
               }}
               style={{ ...secondaryButtonStyle, textAlign: "left", display: "flex", flexDirection: "column", gap: 2 }}
@@ -194,7 +201,7 @@ const ChooseSheet: React.FC<{ ids: string[]; name: string; entryId: string; onCl
 /** 人の一覧（日記の「人」から） */
 const PeopleList: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   useBackClose(true, onClose);
-  const { book, loaded, save } = usePeople();
+  const { book, loaded, change } = usePeople();
   const [cat, setCat] = useState<PersonCategory | null>(null);
   const [q, setQ] = useState("");
   const list = book.people
@@ -205,7 +212,8 @@ const PeopleList: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     const name = window.prompt("名前");
     if (!name?.trim()) return;
     const p: Person = { id: newId(), name: name.trim(), category: cat ?? "friend" };
-    void save({ ...book, people: [...book.people, p] }).then(() => openPerson({ kind: "person", id: p.id }));
+    report(change((cur) => ({ ...cur, people: [...cur.people, p] })));
+    openPerson({ kind: "person", id: p.id });
   };
   return (
     <div style={page}>

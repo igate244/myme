@@ -1,45 +1,17 @@
-// src/components/people/usePeople.ts — 人と関係性（設定の people）。どの画面からも同じものを読む（2026-12-21）
-import { useCallback, useEffect, useState } from "react";
+// src/components/people/usePeople.ts — 人と関係性。どの画面からも同じものを読む（2026-12-21）
+import { useCallback } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import type { PeopleBook } from "../../domain/people";
+import { peopleQ } from "../../store/queries";
+import { useLive } from "../../store/useLive";
 
-let cached: PeopleBook | null = null;
-const listeners = new Set<() => void>();
+const EMPTY: PeopleBook = { people: [], relations: [] };
 
-export const usePeople = (): { book: PeopleBook; loaded: boolean; save: (next: PeopleBook) => Promise<void> } => {
+export const usePeople = (): { book: PeopleBook; loaded: boolean; change: (fn: (book: PeopleBook) => PeopleBook) => Promise<void> } => {
   const store = useLifeStore();
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const on = (): void => setTick((t) => t + 1);
-    listeners.add(on);
-    if (cached === null) {
-      store.getPeople().then(
-        (b) => {
-          cached = b;
-          listeners.forEach((fn) => fn());
-        },
-        (e: unknown) => console.error(e),
-      );
-    }
-    return () => {
-      listeners.delete(on);
-    };
-  }, [store]);
-  const save = useCallback(
-    async (next: PeopleBook) => {
-      cached = next;
-      listeners.forEach((fn) => fn());
-      await store.savePeople(next);
-    },
-    [store],
-  );
-  return { book: cached ?? { people: [], relations: [] }, loaded: cached !== null, save };
-};
-
-/** ほかの所（自動取り込みなど）で保存したあと、開いている画面にも知らせる */
-export const setPeopleCache = (book: PeopleBook): void => {
-  cached = book;
-  listeners.forEach((fn) => fn());
+  const live = useLive(peopleQ);
+  const change = useCallback((fn: (book: PeopleBook) => PeopleBook) => store.changePeople(fn), [store]);
+  return { book: live.data ?? EMPTY, loaded: live.data !== undefined, change };
 };
 
 /* ---- どの画面からでも人のページ・人の一覧を開く（App の PersonHost が受け取る） ---- */

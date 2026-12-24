@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { askGemini, blobToBase64, GeminiError } from "../../infrastructure/gemini";
 import { voiceToDiaryAndTodos, type VoiceTodo } from "../../domain/aiDiary";
-import { todayString } from "../strategy/common";
+import { getTodayString } from "../../utils/dateUtils";
 import { useGeminiKey } from "./useGeminiKey";
 import { useGeminiWords } from "./useGeminiWords";
 import { useGeminiStyle } from "./useGeminiStyle";
@@ -69,7 +69,7 @@ const VoiceButton: React.FC<{
         const blob = new Blob(chunks.current, { type });
         setPhase("busy");
         void blobToBase64(blob)
-          .then((b64) => voiceToDiaryAndTodos((parts, opts) => askGemini(key, parts, opts), b64, type, todayString(), words, diaryStyle))
+          .then((b64) => voiceToDiaryAndTodos((parts, opts) => askGemini(key, parts, opts), b64, type, getTodayString(), words, diaryStyle))
           .then(({ diary, todos }) => {
             if (diary) onText(diary);
             if (todos.length > 0) onTodos?.(todos);

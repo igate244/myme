@@ -4,12 +4,14 @@
 // やりたいこと・未来への手紙はその年の列に置く。日付のないやりたいことは最後の「いつか」列。
 // 家族の丸いアイコンで、その人だけにできる（だれとも決めていないものは全員に出る）。
 // データは今までの表（bucketList / legacies）のまま。前の縦1本の並び（12-19版）は keep/before-korekara-jibun ブランチ。
-import React, { useEffect, useMemo, useState } from "react";
-import { useAuth } from "../auth/AuthContext";
+import React, { useMemo, useState } from "react";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import { bucketDate, isFutureFor, targetLabel, type FutureEntry } from "../domain/future";
 import { buildLifeline } from "../domain/lifeline";
 import type { BucketItem, BucketItemInput, LegacyItem, LegacyItemInput } from "../domain/models";
+import { monthPlanQ } from "../store/queries";
+import { useLiveOr } from "../store/useLive";
+import { useSaving } from "../store/useSaving";
 import { useBackClose } from "../hooks/useBackClose";
 import { takeNewIntent, type OpenFn } from "../navigation";
 import PersonRow, { ALL } from "./PersonRow";
@@ -60,13 +62,11 @@ const PlanVsActual: React.FC<{ target?: string; done?: string }> = ({ target, do
 type Editing = { kind: "bucket"; item: BucketItem | null; deadline?: string } | { kind: "letter"; item: LegacyItem | null } | null;
 
 const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
-  const { user } = useAuth();
   const store = useLifeStore();
   const family = useFamily();
   const future = useFuture(family);
   const [who, setWho] = useState(ALL);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { saving, error, run } = useSaving();
   const [editing, setEditing] = useState<Editing>(() => (takeNewIntent("bucket") ? { kind: "bucket", item: null } : takeNewIntent("letter") ? { kind: "letter", item: null } : null));
   useBackClose(editing !== null, () => setEditing(null));
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -74,15 +74,8 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   // 月初め（1〜10日）と月末（25日〜、次の月の分）にまだ回していなければ目立たせ、回したら控えめに。
   const { key: geminiKey } = useGeminiKey();
   const [planOpen, setPlanOpen] = useState(false);
-  const [planMonth, setPlanMonth] = useState<string | null>(null);
+  const planMonth = useLiveOr(monthPlanQ, null)?.month ?? null;
   useBackClose(planOpen, () => setPlanOpen(false));
-  useEffect(() => {
-    if (planOpen) return;
-    store.getMonthPlan().then(
-      (p) => setPlanMonth(p?.month ?? null),
-      (e: unknown) => console.error(e),
-    );
-  }, [store, planOpen]);
   const dayOfMonth = Number(future.today.slice(8, 10));
   const planDue = planMonth !== targetMonth(future.today) && (dayOfMonth <= 10 || dayOfMonth >= 25);
 
@@ -133,7 +126,6 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [donePrompt, setDonePrompt] = useState<{ item: BucketItem; date: string } | null>(null);
   useBackClose(donePrompt !== null, () => setDonePrompt(null));
   const writeStatus = (b: BucketItem, status: BucketItem["status"], doneDate?: string): void => {
-    if (!user) return;
     const input: BucketItemInput = {
       title: b.title,
       status,
@@ -145,17 +137,11 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       people: b.people,
       target: b.target,
     };
-    store
-      .updateBucketItem(user.uid, b.id, input)
-      .then(() => future.reload())
-      .catch((err: unknown) => {
-        console.error(err);
-        setError("状態を変えられなかった");
-      });
+    void run(() => store.updateBucketItem(b.id, input), "状態を変えられなかった");
   };
   const cycleStatus = (e: FutureEntry): void => {
     const b = e.item as BucketItem | undefined;
-    if (!user || e.kind !== "bucket" || !b) return;
+    if (e.kind !== "bucket" || !b) return;
     const status = b.status === "want" ? "doing" : b.status === "doing" ? "done" : "want";
     if (status === "done") {
       setDonePrompt({ item: b, date: future.today });
@@ -164,24 +150,11 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     writeStatus(b, status);
   };
 
-  const run = async (fn: () => Promise<unknown>): Promise<void> => {
-    if (!user) return;
-    setSaving(true);
-    try {
-      await fn();
-      setEditing(null);
-      await future.reload();
-      setError(null);
-    } catch (e) {
-      console.error(e);
-      setError("保存に失敗しました");
-    } finally {
-      setSaving(false);
-    }
+  const saveAndClose = async (work: () => Promise<unknown>): Promise<void> => {
+    if (await run(work)) setEditing(null);
   };
-
-  const saveBucket = (input: BucketItemInput, item: BucketItem | null): void => void run(() => (item ? store.updateBucketItem(user!.uid, item.id, input) : store.addBucketItem(user!.uid, input)));
-  const saveLetter = (input: LegacyItemInput, item: LegacyItem | null): void => void run(() => (item ? store.updateLegacyItem(user!.uid, item.id, input) : store.addLegacyItem(user!.uid, input)));
+  const saveBucket = (input: BucketItemInput, item: BucketItem | null): void => void saveAndClose(() => (item ? store.updateBucketItem(item.id, input) : store.addBucketItem(input)));
+  const saveLetter = (input: LegacyItemInput, item: LegacyItem | null): void => void saveAndClose(() => (item ? store.updateLegacyItem(item.id, input) : store.addLegacyItem(input)));
 
   return (
     <div style={outerStyle}>
@@ -341,7 +314,6 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 future.entries.filter((e) => e.kind === "bucket" || e.kind === "letter"),
                 thisYear,
               )}
-              onAdded={() => void future.reload()}
             />
             <button type="button" onClick={() => setPlanOpen(false)} style={{ ...secondaryButtonStyle, width: "100%" }}>
               閉じる
@@ -387,11 +359,10 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           today={future.today}
           saving={saving}
           onSave={(input) => saveBucket(input, editing.item)}
-          onDelete={editing.item ? () => void run(() => store.deleteBucketItem(user!.uid, editing.item!.id)) : undefined}
+          onDelete={editing.item ? () => void saveAndClose(() => store.deleteBucketItem(editing.item!.id)) : undefined}
           onClose={() => setEditing(null)}
           onAddToTimeline={async (v) => {
-            if (!user) throw new Error("not signed in");
-            await store.addLifeLog(user.uid, { date: v.date, title: v.title, detail: v.detail, tags: [], people: v.people });
+            await store.addLifeLog({ date: v.date, title: v.title, detail: v.detail, tags: [], people: v.people });
           }}
         />
       )}
@@ -403,7 +374,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           today={future.today}
           saving={saving}
           onSave={(input) => saveLetter(input, editing.item)}
-          onDelete={editing.item ? () => void run(() => store.deleteLegacyItem(user!.uid, editing.item!.id)) : undefined}
+          onDelete={editing.item ? () => void saveAndClose(() => store.deleteLegacyItem(editing.item!.id)) : undefined}
           onClose={() => setEditing(null)}
         />
       )}

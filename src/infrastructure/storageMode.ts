@@ -2,9 +2,9 @@
 //
 // 2026-12-19〜：記録を Firestore（クラウド）に移せるようにした。
 // 移したかどうかは端末ごとに localStorage（myme.storage）で覚える。移したあとも端末内 DB は消さずに残す。
-import type { LifeStore } from "../domain/LifeStore";
-import { DexieLifeStore } from "./DexieLifeStore";
-import { FirestoreLifeStore } from "./FirestoreLifeStore";
+import { CloudBackend } from "../store/cloudBackend";
+import { LocalBackend } from "../store/localBackend";
+import { RecordStore } from "../store/recordStore";
 
 export type StorageMode = "local" | "cloud";
 
@@ -33,11 +33,24 @@ export const getMigratedAt = (): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
-export const localStore = new DexieLifeStore();
-export const cloudStore = new FirestoreLifeStore();
+const cloudBackend = new CloudBackend();
+export const localStore = new RecordStore(new LocalBackend());
+export const cloudStore = new RecordStore(cloudBackend);
 
-/** 画面からは 1 つの窓口に見せて、中身は保存先に応じて振り分ける（切り替えたら開き直す） */
-export const createAppStore = (): LifeStore => {
-  const target: LifeStore = getStorageMode() === "cloud" ? cloudStore : localStore;
-  return target;
+/** 今使っている方（切り替えたら開き直す） */
+export const appStore = (): RecordStore => (getStorageMode() === "cloud" ? cloudStore : localStore);
+
+/** 少し待っても届かず、あとで失敗した書き込みを画面に知らせる */
+export const onLateWriteFailure = (fn: (error: unknown) => void): void => {
+  cloudBackend.onLateFailure = fn;
 };
+
+/** これより長く裏にいたら、ほかの端末で変わっているかもしれないとみなす */
+const AWAY_MS = 30_000;
+let hiddenAt = 0;
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > AWAY_MS) cloudBackend.distrust();
+  });
+}

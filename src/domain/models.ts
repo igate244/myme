@@ -1017,32 +1017,8 @@ export const normalizeFavoriteInsights = (raw: unknown): FavoriteInsight[] =>
     })
     .filter((x): x is FavoriteInsight => x !== null);
 
-export interface ExportedData {
-  profile: UserProfile | null;
-  lifeLog: LifeLog[];
-  bucketList: BucketItem[];
-  strategies: StrategyItem[];
-  companions: Companion[];
-  experiments: Experiment[];
-  legacies: LegacyItem[];
-  counterItems: CounterItem[];
-  counterLogs: CounterLog[];
-  growthLogs: GrowthLog[];
-  familyMembers: FamilyMember[];
-  /** 2026年10月に追加。古いバックアップには無い */
-  moodLogs?: MoodLog[];
-  customEmotions?: Emotion[];
-  /** 2026-10-21 に追加。自分で編集した真理図鑑の分野 */
-  truthFields?: TruthField[];
-  /** 2026-12-19 に追加。好きなもの・嫌いなもの */
-  favorites?: FavoriteItem[];
-  favoriteGenres?: FavoriteGenre[];
-  favoriteInsights?: FavoriteInsight[];
-  /** 2026-12-19 に追加。毎年くる日 */
-  annualEvents?: AnnualEvent[];
-  todos?: TodoItem[];
-  diary?: DiaryEntry[];
-}
+/** 書き出したバックアップ（JSON）。何が入るかは domain/backup.ts の一覧（SECTIONS）で決まる */
+export type ExportedData = Record<string, unknown>;
 
 /** バックアップ JSON から配列を安全に取り出す */
 export const rawArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);

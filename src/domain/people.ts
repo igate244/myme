@@ -13,7 +13,7 @@ export interface Person {
   nickname?: string;
   /** 下の名前（日記で「〇〇ちゃん」と書くとき用） */
   givenName?: string;
-  /** 日記での別の呼び方（「楓ちゃん」「楓」など、自分で足す） */
+  /** 日記での別の呼び方（「桜ちゃん」「桜」など、自分で足す） */
   aliases?: string[];
   birthDate?: string;
   deathDate?: string;
@@ -177,7 +177,7 @@ export const parseZukanBackup = (text: string): PeopleBook => {
 
 /** 日記で探すときの呼び方（名前・呼び名・下の名前・別の呼び方。2文字以上） */
 export const namesOf = (p: Person): string[] => {
-  // 1文字の下の名前（「楓」）は、ふつうの言葉とまちがえやすいので「楓ちゃん・楓くん・楓さん」だけ拾う。自分で足した別の呼び方は1文字でも拾う
+  // 1文字の下の名前（「桜」）は、ふつうの言葉とまちがえやすいので「桜ちゃん・桜くん・桜さん」だけ拾う。自分で足した別の呼び方は1文字でも拾う
   const given = p.givenName && p.givenName.length === 1 ? ["ちゃん", "くん", "さん"].map((x) => p.givenName + x) : [p.givenName];
   return [
     ...new Set([
@@ -226,8 +226,11 @@ export const entriesWith = <E extends { id: string; date: string; text: string }
     .sort((a, b) => b.date.localeCompare(a.date));
 
 /** その人のひと言の説明（「仕事・上司・〇〇株式会社」など） */
-export const personLine = (p: Person): string =>
-  [PERSON_CATEGORY_LABEL[p.category], p.relToMe, [p.org, p.dept].filter(Boolean).join(" ") || undefined].filter(Boolean).join("・");
+export const personLine = (p: Person): string => {
+  const label = PERSON_CATEGORY_LABEL[p.category];
+  const rel = p.relToMe && label.split("・").includes(p.relToMe) ? undefined : p.relToMe; // 「友人・知人・友人」とならないように
+  return [label, rel, [p.org, p.dept].filter(Boolean).join(" ") || undefined].filter(Boolean).join("・");
+};
 
 /** 単語帳に渡す形（「名前（かな）：説明」） */
 export const peopleWords = (people: Person[]): string[] =>

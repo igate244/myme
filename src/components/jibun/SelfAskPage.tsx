@@ -4,6 +4,10 @@
 // 質問と答えは全部 Firestore（users/{uid}/selfAsk）に残し、日付と質問で畳んで並べる（v2.25）。
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
+import {
+  bucketListQ, dailyInputsQ, diaryIndexQ, diaryQ, familyMembersQ, legaciesQ, lifeLogsQ, peopleQ, profileQ, readingLogQ, selfAskQ, selfQAQ, strategiesQ, todosQ,
+} from "../../store/queries";
+import { useLiveOr } from "../../store/useLive";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { dayNote } from "../../domain/dailyInput";
 import type { DiaryIndex } from "../../domain/diaryIndex";
@@ -17,7 +21,7 @@ import { useKeyboardViewport } from "../../hooks/useKeyboardViewport";
 import { useGeminiKey } from "../ai/useGeminiKey";
 import { useGeminiWords } from "../ai/useGeminiWords";
 import RichText from "../ai/RichText";
-import { todayString } from "../strategy/common";
+import { getTodayString } from "../../utils/dateUtils";
 import { BG_COLOR, textareaStyle, primaryButtonStyle, errorTextStyle, LINE, LINE_2, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT } from "../uiStyles";
 
 /** v2.24 までは端末に最近5問だけ控えていた（新しい順）。初回にFirestoreへ移す */
@@ -59,6 +63,8 @@ const AiIcon: React.FC = () => (
     ✦
   </span>
 );
+
+const NO_HISTORY: SelfAskRecord[] = [];
 
 const UserBubble: React.FC<{ text: string }> = ({ text }) => (
   <div style={{ display: "flex", justifyContent: "flex-end", flexShrink: 0 }}>
@@ -102,7 +108,10 @@ const SelfAskPage: React.FC<{
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [history, setHistory] = useState<SelfAskRecord[]>([]);
+  const saved = useLiveOr(selfAskQ, NO_HISTORY);
+  // 保存できなかった答え（お金をかけて出したものなので、閉じるまでは見えるように残す）
+  const [unsaved, setUnsaved] = useState<SelfAskRecord[]>([]);
+  const history = useMemo(() => [...saved, ...unsaved], [saved, unsaved]);
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
   const toggleOpen = (id: string): void =>
     setOpenIds((cur) => {
@@ -125,7 +134,7 @@ const SelfAskPage: React.FC<{
   useEffect(() => {
     let alive = true;
     void (async () => {
-      let list = await store.getSelfAskLog();
+      const list = await store.get(selfAskQ);
       const old = (() => {
         try {
           return (JSON.parse(localStorage.getItem(OLD_HISTORY_KEY) ?? "[]") as unknown[]).reverse();
@@ -146,17 +155,15 @@ const SelfAskPage: React.FC<{
           .filter((r): r is SelfAskRecord => r !== null && !have.has(`${r.at}|${r.q}`));
         for (const r of moved) await store.saveSelfAskRecord(r);
         localStorage.removeItem(OLD_HISTORY_KEY);
-        list = await store.getSelfAskLog();
       }
       if (!alive) return;
-      setHistory(list);
       toBottom();
     })().catch((e: unknown) => console.error(e));
     return () => {
       alive = false;
     };
   }, [store]);
-  const today = todayString();
+  const today = getTodayString();
 
   useEffect(() => {
     if (!user) return;
@@ -164,21 +171,21 @@ const SelfAskPage: React.FC<{
     void (async () => {
       const safe = <T,>(p: Promise<T>, fallback: T): Promise<T> => p.catch(() => fallback);
       const [profile, qa, rl, inputs, ratings, body, todos, buckets, letters, lifeLogs, strategies, family, entries, idx, pb] = await Promise.all([
-        safe(store.getUserProfile(user.uid), null),
-        store.getSelfQA(),
-        safe(store.getReadingLog(), { books: [] }),
-        safe(store.getDailyInputs(), {}),
+        safe(store.get(profileQ), null),
+        store.get(selfQAQ),
+        safe(store.get(readingLogQ), { books: [] }),
+        safe(store.get(dailyInputsQ), {}),
         safe(fetchRatings(user.uid), loadCachedRatings()),
         safe(fetchBodyDays(user.uid, 120), []),
-        safe(store.getTodos(), []),
-        safe(store.getBucketList(user.uid), []),
-        safe(store.getLegacies(user.uid), []),
-        safe(store.getLifeLogs(user.uid), []),
-        safe(store.getStrategies(user.uid), []),
-        safe(store.getFamilyMembers(), []),
-        safe(store.getDiary(), []),
-        safe(store.getDiaryIndex(), {}),
-        safe(store.getPeople(), { people: [], relations: [] }),
+        safe(store.get(todosQ), []),
+        safe(store.get(bucketListQ), []),
+        safe(store.get(legaciesQ), []),
+        safe(store.get(lifeLogsQ), []),
+        safe(store.get(strategiesQ), []),
+        safe(store.get(familyMembersQ), []),
+        safe(store.get(diaryQ), []),
+        safe(store.get(diaryIndexQ), {}),
+        safe(store.get(peopleQ), { people: [], relations: [] }),
       ]);
       if (!alive) return;
       setData({
@@ -254,12 +261,12 @@ const SelfAskPage: React.FC<{
         ...(est ? { estimate: est.yen } : {}),
         ...res,
       };
-      setHistory((cur) => [...cur, rec]);
       setOpenIds((cur) => new Set(cur).add(rec.id));
       toBottom();
       // 全部残す（保存に失敗しても答えは見える）
       void store.saveSelfAskRecord(rec).catch((e: unknown) => {
         console.error(e);
+        setUnsaved((cur) => [...cur, rec]);
         setError("答えは出たけど、控えを保存できなかった");
       });
     } catch (e) {
@@ -515,7 +522,6 @@ const SelfAskPage: React.FC<{
                       type="button"
                       onClick={() => {
                         if (!window.confirm("この質問と答えを消す？")) return;
-                        setHistory((cur) => cur.filter((x) => x.id !== h.id));
                         void store.deleteSelfAskRecord(h.id).catch((e: unknown) => console.error(e));
                       }}
                       style={{

@@ -2,9 +2,10 @@
 // 設定には入口（WordBookRow）だけ置き、押すと1ページで開く。表（書き方｜よみ）で、足す・消す・過去の日記から作る。
 // 家族の名前は家族の一覧から自動で入る（消せない）。保存は settings/geminiWords に「書き方（よみ）：意味」の文字で（読み・意味はなくてもいい）。
 // 意味は声で日記のときに聞き分けの手がかりとして Gemini に渡す。「意味をAIで埋める」で空のところだけ日記から推測して入れる（2026-12-21）。
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { buildWordBook, formatWord, guessWordMeanings, parseWord, wordOf } from "../../domain/aiDiary";
-import { useLifeStore } from "../../domain/LifeStoreContext";
+import { familyMembersQ } from "../../store/queries";
+import { useLive } from "../../store/useLive";
 import { askGemini, GeminiError } from "../../infrastructure/gemini";
 import { useBackClose } from "../../hooks/useBackClose";
 import { useKeyboardViewport } from "../../hooks/useKeyboardViewport";
@@ -46,15 +47,11 @@ const WordBookPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [word, setWord] = useState("");
   const [reading, setReading] = useState("");
   const [meaning, setMeaning] = useState("");
-  const store = useLifeStore();
-  const [familyNote, setFamilyNote] = useState("");
-  useEffect(() => {
-    // 家族の続柄を意味の推測の手がかりにする（名前はその場で読むだけ。どこにも書かない）
-    store
-      .getFamilyMembers()
-      .then((m) => setFamilyNote(m.map((x) => `${x.name}（${x.role === "partner" ? "配偶者" : x.role === "other" ? "家族" : "子ども"}${x.birthDate ? `・${x.birthDate.slice(0, 4)}年生まれ` : ""}）`).join("、")))
-      .catch(() => {});
-  }, [store]);
+  // 家族の続柄を意味の推測の手がかりにする（名前はその場で読むだけ。どこにも書かない）
+  const members = useLive(familyMembersQ).data;
+  const familyNote = (members ?? [])
+    .map((x) => `${x.name}（${x.role === "partner" ? "配偶者" : x.role === "other" ? "家族" : "子ども"}${x.birthDate ? `・${x.birthDate.slice(0, 4)}年生まれ` : ""}）`)
+    .join("、");
   const [filter, setFilter] = useState("");
   const keyboardBox = useKeyboardViewport();
   const [building, setBuilding] = useState<string | null>(null);

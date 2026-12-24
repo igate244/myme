@@ -7,19 +7,13 @@
 //   * 右下の「＋」で今日の日記を書く。写真は Google ドライブの「MYME 日記写真」に置く
 //   * 下の「10年日記から取り込む」で書き出しファイルを読み込む（何度でも。二重にはならない）
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useAuth } from "../auth/AuthContext";
-import { parseTenNikki, sameDay, tagCounts } from "../domain/diary";
-import type { BodyDay } from "../domain/body";
-import type { DiaryEntry, TodoItem } from "../domain/models";
-import { cacheRating, fetchBodyDays, fetchRatings, loadCachedBodyDays, loadCachedRatings, saveRating, type RatingMap } from "../infrastructure/bodyRemote";
-import { RATING_LABELS } from "../domain/body";
+import { mergeIntoDay, parseTenNikki, sameDay, tagCounts } from "../domain/diary";
+import type { DiaryEntry } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
 import { onHibiJump, takeHibiDate, takeNewIntent, type OpenFn } from "../navigation";
-import { addDays, dueLabel } from "../domain/todos";
-import { newId } from "../utils/id";
+import { addDays } from "../domain/todos";
 import ToTimelineSheet from "./hibi/ToTimelineSheet";
 import Fab from "./Fab";
-import { todoCandidates, type TodoCandidate } from "../domain/aiDiary";
 import { askGemini } from "../infrastructure/gemini";
 import { useGeminiKey } from "./ai/useGeminiKey";
 import InputLine from "./hibi/InputLine";
@@ -27,24 +21,24 @@ import { indexEntries } from "../domain/diaryIndex";
 import { finishedByDate } from "../domain/readingLog";
 import type { DailyInputs } from "../domain/dailyInput";
 import type { CollectionItem } from "../domain/selfQA";
-import { todayString } from "./strategy/common";
-import { mergeIntoDay } from "../domain/diary";
+import { getTodayString } from "../utils/dateUtils";
 import { useToday } from "../hooks/useToday";
-import PeopleText from "./people/PeopleText";
 import PhotoViewer from "./hibi/PhotoViewer";
-import { isVideo } from "../domain/photos";
-import { isPending, resolveRef } from "./hibi/uploadQueue";
 import { personLine } from "../domain/people";
 import { openPerson, usePeople } from "./people/usePeople";
+import { dailyInputsQ, readingLogQ, selfQAQ } from "../store/queries";
+import { useLive, useLiveOr } from "../store/useLive";
+import LoadError from "./LoadError";
+import BodyRow, { useDayBody } from "./hibi/BodyRow";
+import { EntryBody, onDoubleTap } from "./hibi/EntryBody";
+import { TodoSuggest, useTodoSuggest } from "./hibi/TodoSuggest";
+import UploadBar from "./hibi/UploadBar";
 import { useDiary } from "./hibi/useDiary";
 import DiaryEditor from "./hibi/DiaryEditor";
-import DiaryPhoto from "./hibi/DiaryPhoto";
 import CalendarSheet from "./hibi/CalendarSheet";
 import SearchSheet from "./hibi/SearchSheet";
 import PastPhotoImport from "./hibi/PastPhotoImport";
-import { backfillThumbs } from "./hibi/photoThumbs";
-import { processQueue, queueCounts, subscribeQueue } from "./hibi/uploadQueue";
-import { driveService } from "../infrastructure/GoogleDriveService";
+import { processQueue } from "./hibi/uploadQueue";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import {
   outerStyle,
@@ -54,7 +48,6 @@ import {
   pageTitleStyle,
   cardLabelStyle,
   secondaryButtonStyle,
-  errorTextStyle,
   SURFACE,
   LINE,
   LINE_2,
@@ -63,74 +56,24 @@ import {
   TEXT_MUTED,
   ACCENT,
   DANGER_COLOR,
-  SECTION_COLORS,
 } from "./uiStyles";
 
 const WEEK = "日月火水木金土";
 const wd = (date: string): string => WEEK[new Date(`${date}T00:00:00`).getDay()];
-const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
-const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "pre-wrap" };
-
 type Editing = { entry: DiaryEntry | null; date: string } | null;
 
-/** ダブルタップのときだけ呼ぶ（1回押しはスクロールやスワイプの途中でも起きるので開かない）。2026-12-20 本人の指定 */
-const lastTap = { id: "", at: 0 };
-/** 日記の枠のどこをダブルタップしても開く。写真などのボタンを押したときは数えない */
-const onDoubleTap = (id: string, run: () => void) => (ev: React.MouseEvent): void => {
-  if ((ev.target as HTMLElement).closest("button")) return;
-  const now = Date.now();
-  if (lastTap.id === id && now - lastTap.at < 450) {
-    lastTap.id = "";
-    run();
-    return;
-  }
-  lastTap.id = id;
-  lastTap.at = now;
-};
+/** 今日の日記（いくつかあれば最初に書いたもの） */
+const firstOf = (entries: DiaryEntry[], date: string): DiaryEntry | undefined =>
+  entries.filter((e) => e.date === date).sort((a, b) => a.createdAt - b.createdAt)[0];
 
-/** 写真を押したとき：その日記の写真（動画と、まだ上がっていないものは除く）の中の何枚目か */
-export type OpenPhotos = (refs: string[], index: number) => void;
-const viewable = (e: DiaryEntry): string[] => (e.photos ?? []).filter((p) => !isVideo(resolveRef(p)) && !isPending(resolveRef(p)));
-
-const EntryBody: React.FC<{ e: DiaryEntry; onPhoto: OpenPhotos; big?: boolean }> = ({ e, onPhoto, big }) => (
-  <div>
-    <div style={{ color: TEXT_MAIN }}>
-      {e.text ? (
-        <span style={{ display: "block", fontSize: big ? "1rem" : "0.93rem", lineHeight: 1.85, ...wrap }}>
-          <PeopleText text={e.text} entryId={e.id} />
-        </span>
-      ) : (
-        <span style={{ color: TEXT_MUTED, fontSize: "0.85rem" }}>（文章なし）</span>
-      )}
-    </div>
-    {e.photos && e.photos.length > 0 && (
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
-        {e.photos.map((p) => (
-          <DiaryPhoto
-            key={p}
-            fileId={p}
-            size={big ? 110 : 84}
-            onTap={viewable(e).includes(p) ? () => onPhoto(viewable(e), viewable(e).indexOf(p)) : undefined}
-          />
-        ))}
-      </div>
-    )}
-    {(e.tags.length > 0 || e.place) && (
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 10, fontSize: "0.72rem", color: TEXT_MUTED }}>
-        {e.tags.map((t) => (
-          <span key={t} style={{ border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "0 8px" }}>#{t}</span>
-        ))}
-        {e.place && <span>📍 {e.place}{e.temp !== undefined ? `  ${e.temp}℃` : ""}</span>}
-      </div>
-    )}
-  </div>
-);
+const NO_INPUTS: DailyInputs = {};
+const NO_COLLECTION: CollectionItem[] = [];
 
 const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
-  const { user } = useAuth();
+  const store = useLifeStore();
   const diary = useDiary();
   const people = usePeople();
-  const [date, setDate] = useState(() => takeHibiDate() ?? todayString());
+  const [date, setDate] = useState(() => takeHibiDate() ?? getTodayString());
   // 日をまたいだら・しばらく裏に置いてから戻ってきたら、今日の日付に戻す（朝に開くと昨日のままだった：2026-12-21）
   const editingRef = useRef(false);
   const today = useToday((now, awayMs) => {
@@ -153,8 +96,6 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [calendar, setCalendar] = useState(false);
   const [searching, setSearching] = useState(false);
   const [photo, setPhoto] = useState<{ refs: string[]; index: number } | null>(null);
-  const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
-  const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
   const [importing, setImporting] = useState<string | null>(null);
   const [photoImport, setPhotoImport] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -164,60 +105,15 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   useEffect(() => {
     if (!pendingOpen || !diary.loaded) return;
     setPendingOpen(false);
-    const d = todayString();
-    const mine = diary.entries.filter((e) => e.date === d).sort((a, b) => a.createdAt - b.createdAt);
+    const d = getTodayString();
     setDate(d);
-    setEditing({ entry: mine[0] ?? null, date: d });
+    setEditing({ entry: firstOf(diary.entries, d) ?? null, date: d });
   }, [pendingOpen, diary.loaded, diary.entries]);
   useBackClose(calendar, () => setCalendar(false));
   useBackClose(searching, () => setSearching(false));
   useBackClose(photo !== null, () => setPhoto(null));
   useBackClose(photoImport, () => setPhotoImport(false));
 
-  // ドライブにつながっている間に、前の写真の小さい版をクラウドへ（次から連携が切れていても一覧に出る）
-  const store = useLifeStore();
-  useEffect(() => {
-    if (!diary.loaded) return;
-    const run = (): void => void backfillThumbs(store, diary.entries);
-    run();
-    return driveService.subscribe(run);
-  }, [store, diary.loaded, diary.entries]);
-
-  // 写真・動画のアップ待ち（uploadQueue）。ドライブにつながっていれば、写真はすぐ・動画は Wi-Fi のときに裏で上げる
-  const [waiting, setWaiting] = useState({ photos: 0, videos: 0 });
-  const [pushing, setPushing] = useState(false);
-  const reloadRef = useRef(diary.reload);
-  reloadRef.current = diary.reload;
-  useEffect(() => {
-    let alive = true;
-    let last = -1;
-    const refresh = (): void => {
-      void queueCounts().then((c) => {
-        if (!alive) return;
-        setWaiting(c);
-        const n = c.photos + c.videos;
-        if (last !== -1 && n < last) void reloadRef.current(); // 上がった分を日記に出す
-        last = n;
-      });
-    };
-    const kick = (): void => void processQueue(store);
-    refresh();
-    kick();
-    const offQ = subscribeQueue(refresh);
-    const offD = driveService.subscribe(kick);
-    const conn = (navigator as Navigator & { connection?: EventTarget }).connection;
-    window.addEventListener("online", kick);
-    conn?.addEventListener?.("change", kick);
-    return () => {
-      alive = false;
-      offQ();
-      offD();
-      window.removeEventListener("online", kick);
-      conn?.removeEventListener?.("change", kick);
-    };
-  }, [store]);
-
-  // 日記から「やること」候補（Gemini）。保存した日記に、これからやることが書いてあれば出す。端末に控えて、足すか閉じるまで残す
   const { key: geminiKey } = useGeminiKey();
   // 日記から年表へ（AIが候補を出す → 選ぶ → 直す → 登録）
   const [toTimeline, setToTimeline] = useState<DiaryEntry | null>(null);
@@ -236,25 +132,18 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       </button>
     ) : null;
 
-  // その日のインプット（本・曲・映画・言葉）。好きなもの一覧と照らして ★ を付ける
-  const [inputs, setInputs] = useState<DailyInputs>({});
-  const [collection, setCollection] = useState<CollectionItem[]>([]);
-  const [reading, setReading] = useState<Record<string, string>>({});
-  useEffect(() => {
-    store.getDailyInputs().then(setInputs, (e: unknown) => console.error(e));
-    store.getReadingLog().then((r) => setReading(finishedByDate(r.books)), (e: unknown) => console.error(e));
-    store.getSelfQA().then((q) => setCollection(q.collection), (e: unknown) => console.error(e));
-  }, [store]);
+  const suggest = useTodoSuggest(geminiKey, today);
+  const dayBody = useDayBody();
+
+  // その日のインプット（本・曲・映画・言葉）。好きなもの一覧と照らして ★ を付ける。読書記録の「読了」も並べる
+  const inputs = useLiveOr(dailyInputsQ, NO_INPUTS);
+  const collection = useLive(selfQAQ).data?.collection ?? NO_COLLECTION;
+  const books = useLive(readingLogQ).data?.books;
+  const reading = useMemo(() => finishedByDate(books ?? []), [books]);
   const saveInput = (d: string, text: string | null): void => {
-    const before = inputs;
-    const next = { ...inputs };
-    if (text) next[d] = text;
-    else delete next[d];
-    setInputs(next);
     store.saveDailyInput(d, text).catch((e: unknown) => {
       console.error(e);
-      setInputs(before);
-      window.alert("インプットを保存できなかった");
+      window.alert("インプットを保存できなかった。電波のいい所でもう一度やってみて");
     });
   };
 
@@ -273,71 +162,10 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       })
       .catch((err: unknown) => console.error("日記の要約を作れなかった", err));
   };
-  const SUGGEST_KEY = "myme.todoSuggest";
-  const [suggest, setSuggest] = useState<{ date: string; items: TodoCandidate[] } | null>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(SUGGEST_KEY) ?? "null") as { date: string; items: TodoCandidate[] } | null;
-    } catch {
-      return null;
-    }
-  });
-  const keepSuggest = (v: { date: string; items: TodoCandidate[] } | null): void => {
-    setSuggest(v && v.items.length > 0 ? v : null);
-    try {
-      if (v && v.items.length > 0) localStorage.setItem(SUGGEST_KEY, JSON.stringify(v));
-      else localStorage.removeItem(SUGGEST_KEY);
-    } catch {
-      /* 控えられなくても出せる */
-    }
-  };
-  const findTodos = (e: DiaryEntry, beforeText: string | undefined): void => {
-    if (!geminiKey || !e.text.trim() || e.text === beforeText || e.date < addDays(today, -3)) return;
-    void store
-      .getTodos()
-      .then((todos) => todoCandidates((parts, opts) => askGemini(geminiKey, parts, opts), e, today, todos))
-      .then((items) => items.length > 0 && keepSuggest({ date: e.date, items }))
-      .catch((err: unknown) => console.error(err));
-  };
-  const addSuggested = async (c: TodoCandidate): Promise<void> => {
-    const todos = await store.getTodos();
-    const item: TodoItem = { id: newId(), title: c.title, createdAt: Date.now() };
-    if (c.due) item.due = c.due;
-    await store.saveTodos([...todos, item]);
-    keepSuggest(suggest ? { ...suggest, items: suggest.items.filter((x) => x !== c) } : null);
-  };
-
-  /** 「今すぐ上げる」：押した流れでドライブにつないでから、動画も含めて全部上げる */
-  const pushNow = (): void => {
-    setPushing(true);
-    (driveService.isSignedIn ? Promise.resolve() : driveService.signIn())
-      .then(() => processQueue(store, { force: true }))
-      .then(() => diary.reload())
-      .catch((e: unknown) => console.error(e))
-      .finally(() => setPushing(false));
-  };
-
-  useEffect(() => {
-    if (!user) return;
-    fetchBodyDays(user.uid).then(setBody, (e: unknown) => console.error(e));
-    fetchRatings(user.uid).then(setRatings, (e: unknown) => console.error(e));
-  }, [user]);
-
-  /** その日の調子（3段階）。からだと同じ記録（bodyRatings）。押した段階をもう一度押すと消える */
-  const changeRating = (value: number | null): void => {
-    if (!user) return;
-    const before = ratings;
-    setRatings(cacheRating(ratings, date, value));
-    saveRating(user.uid, date, value).catch((e: unknown) => {
-      console.error(e);
-      setRatings(cacheRating(before, date, before[date] ?? null));
-    });
-  };
-
   const todays = useMemo(() => diary.entries.filter((e) => e.date === date).sort((a, b) => a.createdAt - b.createdAt), [diary.entries, date]);
   const past = useMemo(() => sameDay(diary.entries, date).filter((e) => e.date !== date), [diary.entries, date]);
   const written = useMemo(() => new Set(diary.entries.map((e) => e.date)), [diary.entries]);
   const allTags = useMemo(() => tagCounts(diary.entries).map((t) => t.tag), [diary.entries]);
-  const bd = body.find((b) => b.date === date);
   const first = diary.entries.length > 0 ? diary.entries[diary.entries.length - 1].date.slice(0, 4) : null;
   const d = new Date(`${date}T00:00:00`);
 
@@ -429,23 +257,14 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       </div>
 
       <div style={{ ...scrollAreaStyle, minHeight: "70dvh", touchAction: "pan-y" }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, minWidth: 0 }}>
+          {diary.error && <LoadError message={diary.error} onRetry={diary.retry} />}
+          <UploadBar entries={diary.entries} loaded={diary.loaded} />
+        </div>
         <div
           key={date}
           style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 90, minWidth: 0, animation: slide === 0 ? undefined : `${slide > 0 ? "hibiFromRight" : "hibiFromLeft"} 0.22s ease-out` }}
         >
-          {diary.error && <p style={errorTextStyle}>{diary.error}</p>}
-
-          {waiting.photos + waiting.videos > 0 && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, border: `1px solid ${LINE}`, borderRadius: 12, padding: "8px 10px", marginBottom: 12, fontSize: "0.8rem", color: TEXT_SUB }}>
-              <span style={{ flex: 1 }}>
-                アップ待ち：{[waiting.photos ? `写真${waiting.photos}` : "", waiting.videos ? `動画${waiting.videos}` : ""].filter(Boolean).join("・")}
-                {waiting.videos > 0 && <span style={{ color: TEXT_MUTED }}>（動画はWi-Fiのときに上げる）</span>}
-              </span>
-              <button type="button" onClick={pushNow} disabled={pushing} style={{ ...secondaryButtonStyle, padding: "5px 10px", fontSize: "0.78rem", flexShrink: 0 }}>
-                {pushing ? "上げ中…" : "今すぐ上げる"}
-              </button>
-            </div>
-          )}
 
           {!diary.loaded ? (
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
@@ -466,47 +285,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </button>
           )}
 
-          {/* からだ（押すとくわしく）と、その日の調子（3段階）を1行に */}
-          {(date <= today || (bd && (bd.sleepMin !== null || bd.steps !== null))) && (
-            <div style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${LINE}`, borderRadius: 14, padding: "6px 6px 6px 12px", marginBottom: 18 }}>
-              <button
-                type="button"
-                onClick={() => onOpen("body")}
-                style={{ flex: 1, minWidth: 0, textAlign: "left", display: "flex", gap: 10, alignItems: "center", background: "transparent", border: "none", padding: "6px 0", color: TEXT_MAIN, overflow: "hidden", whiteSpace: "nowrap" }}
-              >
-                <span style={{ ...cardLabelStyle, marginBottom: 0, color: SECTION_COLORS.body, flexShrink: 0 }}>からだ</span>
-                {bd?.sleepMin != null && (
-                  <span style={{ fontSize: "0.85rem", flexShrink: 0 }}>
-                    <span style={{ color: TEXT_MUTED, fontSize: "0.72rem" }}>睡眠 </span>
-                    {hm(bd.sleepMin)}
-                  </span>
-                )}
-                {bd?.steps != null && (
-                  <span style={{ fontSize: "0.85rem", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    <span style={{ color: TEXT_MUTED, fontSize: "0.72rem" }}>歩数 </span>
-                    {bd.steps.toLocaleString()}
-                  </span>
-                )}
-                <span style={{ color: TEXT_MUTED, flexShrink: 0 }}>›</span>
-              </button>
-              {date <= today &&
-                [1, 2, 3].map((n) => {
-                  const on = ratings[date] === n;
-                  return (
-                    <button
-                      key={n}
-                      type="button"
-                      aria-pressed={on}
-                      aria-label={`調子：${RATING_LABELS[n]}`}
-                      onClick={() => changeRating(on ? null : n)}
-                      style={{ flexShrink: 0, padding: "7px 9px", borderRadius: 9, border: `1px solid ${on ? ACCENT : LINE_2}`, background: on ? ACCENT : "transparent", color: on ? "#14130f" : TEXT_SUB, fontSize: "0.78rem", fontWeight: 600 }}
-                    >
-                      {RATING_LABELS[n]}
-                    </button>
-                  );
-                })}
-            </div>
-          )}
+          <BodyRow date={date} today={today} data={dayBody} onOpen={() => onOpen("body")} />
 
           {/* その日が誕生日の人（人間図鑑から取り込んだ人） */}
           {people.book.people
@@ -516,34 +295,14 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 key={`bd-${p.id}`}
                 type="button"
                 onClick={() => openPerson({ kind: "person", id: p.id })}
-                style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "6px 2px", color: TEXT_SUB, fontSize: "0.84rem" }}
+                style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "0 2px", margin: "-6px 0 18px", color: TEXT_SUB, fontSize: "0.84rem" }}
               >
                 🎂 {p.name}の誕生日（{Number(date.slice(0, 4)) - Number(p.birthDate!.slice(0, 4))}歳）<span style={{ color: TEXT_MUTED, fontSize: "0.74rem" }}>　{personLine(p)}</span>
               </button>
             ))}
           {date <= today && <InputLine value={inputs[date]} collection={collection} finished={reading[date]} onSave={(text) => saveInput(date, text)} />}
 
-          {suggest && suggest.date === date && (
-            <div style={{ border: `1px solid ${ACCENT}55`, borderRadius: 14, padding: "10px 12px", marginBottom: 18 }}>
-              <div style={{ display: "flex", alignItems: "center", marginBottom: 6 }}>
-                <span style={{ ...cardLabelStyle, marginBottom: 0, color: ACCENT }}>日記から「ToDo」候補</span>
-                <button type="button" onClick={() => keepSuggest(null)} style={{ marginLeft: "auto", background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.78rem" }}>
-                  閉じる
-                </button>
-              </div>
-              {suggest.items.map((c) => (
-                <div key={c.title} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderTop: `1px solid ${LINE}` }}>
-                  <span style={{ flex: 1, fontSize: "0.9rem", color: TEXT_MAIN }}>
-                    {c.title}
-                    {c.due && <span style={{ fontSize: "0.72rem", color: TEXT_MUTED, marginLeft: 6 }}>{dueLabel(c.due, today)}</span>}
-                  </span>
-                  <button type="button" onClick={() => void addSuggested(c)} style={{ ...secondaryButtonStyle, padding: "4px 12px", fontSize: "0.8rem" }}>
-                    足す
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          {suggest.suggest?.date === date && <TodoSuggest items={suggest.suggest.items} today={today} onAdd={suggest.add} onClose={suggest.close} />}
 
           {past.length > 0 && (
             <section>
@@ -605,18 +364,18 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             const beforeDate = editing.entry?.date;
             // 同じ日に日記が2つできないように：新しく書いた日記・日付を動かした日記は、その日にもうある日記に足す（2026-12-21）
             const moved = Boolean(editing.entry && prev && prev !== e0.date);
-            const target = !editing.entry || moved ? diary.entries.filter((x) => x.date === e0.date && x.id !== e0.id).sort((a, b) => a.createdAt - b.createdAt)[0] : undefined;
+            const target = firstOf(!editing.entry || moved ? diary.entries.filter((x) => x.id !== e0.id) : [], e0.date);
             const e = target ? mergeIntoDay(e0, target) : e0;
             await diary.save(e, target ? undefined : prev);
             if (target && moved && editing.entry) {
               await diary.remove(editing.entry);
               void store.removeDiaryIndex(editing.entry.id, editing.entry.date).catch(() => undefined);
             }
-            findTodos(e, before);
+            suggest.find(e, before);
             indexOne(e, before, beforeDate);
             setSlide(0);
             setDate(e.date);
-            void processQueue(store).then(() => diary.reload());
+            void processQueue(store).catch((err: unknown) => console.error(err));
           }}
           onDelete={editing.entry ? () => diary.remove(editing.entry!) : undefined}
           autoVoice={autoVoice}
@@ -651,7 +410,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         />
       )}
       {photoImport && (
-        <PastPhotoImport entries={diary.entries} attach={diary.attachPhotos} onFinished={() => void diary.reload()} onClose={() => setPhotoImport(false)} />
+        <PastPhotoImport entries={diary.entries} attach={diary.attachPhotos} onClose={() => setPhotoImport(false)} />
       )}
       {photo && <PhotoViewer refs={photo.refs} start={photo.index} onClose={() => setPhoto(null)} />}
     </div>

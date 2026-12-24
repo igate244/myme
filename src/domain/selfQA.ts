@@ -204,9 +204,9 @@ export const boxProgress = (qa: SelfQA, box: BoxId): { answered: number; drafts:
   };
 };
 
-/** 価値観カード：押すと足す（VALUE_MAX まで）、もう一度押すと外す */
-export const toggleValue = (values: string[], word: string): string[] =>
-  values.includes(word) ? values.filter((v) => v !== word) : values.length >= VALUE_MAX ? values : [...values, word];
+/** 価値観カード：足す（VALUE_MAX まで。もうあれば何もしない） */
+export const addValue = (values: string[], word: string): string[] =>
+  values.includes(word) || values.length >= VALUE_MAX ? values : [...values, word];
 
 /** 価値観の順番を1つ下げる */
 export const lowerValue = (values: string[], word: string): string[] => {
@@ -278,7 +278,7 @@ export const draftAnswers = async (ask: Ask, entries: DiaryEntry[], qa: SelfQA, 
 };
 
 /** 答え・価値観・コレクションから「ひと言でいうと」をまとめる（日記は送らない。1円未満） */
-export const summarize = async (ask: Ask, qa: SelfQA, today: string, extra = ""): Promise<SelfQA> => {
+export const summarize = async (ask: Ask, qa: SelfQA, today: string, extra = ""): Promise<Pick<SelfQA, "summary" | "summaryMine" | "summaryDate">> => {
   const lines: string[] = [];
   for (const q of QUESTIONS) {
     const a = qa.answers[q.id];
@@ -300,14 +300,14 @@ export const summarize = async (ask: Ask, qa: SelfQA, today: string, extra = "")
   const res = parse<{ summary?: unknown }>(await ask([{ text: prompt }], { json: true }));
   const summary = s(res?.summary);
   if (!summary) throw new Error("うまくまとめられなかった");
-  return { ...qa, summary, summaryMine: false, summaryDate: today };
+  return { summary, summaryMine: false, summaryDate: today };
 };
 
 /**
  * 調子が落ちたときの自分専用の処方箋（インプットの記録・好きなもの一覧・価値観から。日記は送らない。1円未満）
  * 本人のアイデア：「疲れているときに無意識に手に取る作品」「価値観が動いたきっかけ」から、今の自分に効くものを出す
  */
-export const prescribe = async (ask: Ask, qa: SelfQA, stats: string, today: string): Promise<SelfQA> => {
+export const prescribe = async (ask: Ask, qa: SelfQA, stats: string, today: string): Promise<Pick<SelfQA, "prescription" | "prescriptionDate">> => {
   if (!stats) throw new Error("日記の画面の「インプット」がもう少したまったら出せる");
   const likes = COLLECTION_CATS.map((c) => {
     const items = qa.collection.filter((x) => x.cat === c.id).map((x) => x.title);
@@ -322,7 +322,7 @@ export const prescribe = async (ask: Ask, qa: SelfQA, stats: string, today: stri
   const res = parse<{ text?: unknown }>(await ask([{ text: prompt }], { json: true }));
   const text = s(res?.text);
   if (!text) throw new Error("うまく出せなかった");
-  return { ...qa, prescription: text, prescriptionDate: today };
+  return { prescription: text, prescriptionDate: today };
 };
 
 /**

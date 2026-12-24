@@ -1,56 +1,23 @@
 // src/components/hibi/useDiary.ts — 日記の読み書き
-import { useCallback, useEffect, useState } from "react";
+import { useMemo } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import type { DiaryEntry } from "../../domain/models";
+import { diaryQ } from "../../store/queries";
+import { useLive } from "../../store/useLive";
+
+const NONE: DiaryEntry[] = [];
 
 export const useDiary = () => {
   const store = useLifeStore();
-  const [entries, setEntries] = useState<DiaryEntry[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const reload = useCallback(async () => {
-    try {
-      setEntries(await store.getDiary());
-      setError(null);
-    } catch (e) {
-      console.error(e);
-      setError("日記を読み込めませんでした");
-    } finally {
-      setLoaded(true);
-    }
-  }, [store]);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-
-  const save = useCallback(
-    async (entry: DiaryEntry, previousDate?: string) => {
-      await store.saveDiaryEntry(entry, previousDate);
-      setEntries((prev) => [entry, ...prev.filter((e) => e.id !== entry.id)].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt));
-    },
+  const live = useLive(diaryQ);
+  const actions = useMemo(
+    () => ({
+      save: (entry: DiaryEntry, previousDate?: string) => store.saveDiaryEntry(entry, previousDate),
+      remove: (entry: DiaryEntry) => store.deleteDiaryEntry(entry),
+      importAll: (list: DiaryEntry[]) => store.importDiary(list),
+      attachPhotos: (byDate: Map<string, string[]>) => store.attachDiaryPhotos(byDate),
+    }),
     [store],
   );
-
-  const remove = useCallback(
-    async (entry: DiaryEntry) => {
-      await store.deleteDiaryEntry(entry);
-      setEntries((prev) => prev.filter((e) => e.id !== entry.id));
-    },
-    [store],
-  );
-
-  const importAll = useCallback(
-    async (list: DiaryEntry[]) => {
-      const result = await store.importDiary(list);
-      await reload();
-      return result;
-    },
-    [store, reload],
-  );
-
-  const attachPhotos = useCallback((byDate: Map<string, string[]>) => store.attachDiaryPhotos(byDate), [store]);
-
-  return { entries, loaded, error, reload, save, remove, importAll, attachPhotos };
+  return { entries: live.data ?? NONE, loaded: !live.loading, error: live.error ? "日記を読み込めませんでした" : null, retry: live.retry, ...actions };
 };

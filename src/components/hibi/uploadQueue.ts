@@ -10,6 +10,7 @@ import Dexie, { type Table } from "dexie";
 import type { LifeStore } from "../../domain/LifeStore";
 import type { DiaryEntry } from "../../domain/models";
 import { joinPhoto, videoRef } from "../../domain/photos";
+import { diaryQ } from "../../store/queries";
 import { driveService } from "../../infrastructure/GoogleDriveService";
 import { saveThumb } from "./photoThumbs";
 
@@ -113,18 +114,15 @@ export const processQueue = async (store: LifeStore, opts: { force?: boolean } =
   try {
     const items = await qdb.items.orderBy("createdAt").toArray();
     if (items.length === 0) return;
-    let entries = await store.getDiary();
     // 前に上がったのに、日記に pending が残っているもの（編集画面が古いまま保存した等）を直す
     const done = readDone();
-    for (const e of entries) {
-      if (!e.photos?.some((r) => isPending(r) && done[pendingId(r)])) continue;
-      await store.saveDiaryEntry({ ...e, photos: resolveRefs(e.photos) });
+    for (const e of await store.get(diaryQ)) {
+      if (e.photos?.some((r) => isPending(r) && done[pendingId(r)])) await store.editDiaryEntry(e.id, (cur) => ({ ...cur, photos: resolveRefs(cur.photos ?? []) }));
     }
-    if (Object.keys(done).length > 0) entries = await store.getDiary();
 
     for (const it of items) {
       if (!driveService.isSignedIn) break;
-      if (!referenced(it.id, entries)) {
+      if (!referenced(it.id, await store.get(diaryQ))) {
         if (Date.now() - it.createdAt > 6 * 60 * 60_000) {
           await qdb.items.delete(it.id);
           emit();
@@ -148,10 +146,10 @@ export const processQueue = async (store: LifeStore, opts: { force?: boolean } =
         }
         markDone(it.id, ref);
         const pref = `${PENDING_PREFIX}${it.id}`;
-        for (const e of entries.filter((x) => x.photos?.includes(pref))) {
-          const next = { ...e, photos: (e.photos ?? []).map((r) => (r === pref ? ref : r)), updatedAt: Date.now() };
-          await store.saveDiaryEntry(next);
-          entries = entries.map((x) => (x.id === next.id ? next : x));
+        // 上げている間に本文を直しているかもしれないので、そのときの日記の写真だけを差し替える
+        const at = Date.now();
+        for (const e of (await store.get(diaryQ)).filter((x) => x.photos?.includes(pref))) {
+          await store.editDiaryEntry(e.id, (cur) => ({ ...cur, photos: (cur.photos ?? []).map((r) => (r === pref ? ref : r)), updatedAt: at }));
         }
         await qdb.items.delete(it.id);
         emit();
@@ -161,7 +159,7 @@ export const processQueue = async (store: LifeStore, opts: { force?: boolean } =
       }
     }
   } finally {
+    // ここでは知らせない。待ちが減ったときだけ知らせる（毎回知らせると、待ちが残っている間ずっと回り続ける）
     running = false;
-    emit();
   }
 };

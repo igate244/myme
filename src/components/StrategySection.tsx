@@ -7,9 +7,9 @@
 // 名言は別セクション（QuoteSection）。気持ちから開く入口はなくした（付けた気持ち・「何があった？」の記録はデータに残してある）。
 // 内部の名前（strategies / StrategySection / view "strategy"）は旧データ・バックアップとの互換のため変えていない。
 import { takeNewIntent } from "../navigation";
-import React, { useEffect, useMemo, useState } from "react";
-import { useAuth } from "../auth/AuthContext";
-import { useLifeStore } from "../domain/LifeStoreContext";
+import React, { useMemo, useState } from "react";
+import { lifeLogsQ } from "../store/queries";
+import { useLiveOr } from "../store/useLive";
 import type { LifeLog, StrategyItem, StrategyKind, TruthField } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
 import SectionHeader from "./SectionHeader";
@@ -36,6 +36,8 @@ import {
   ACCENT,
   SECTION_COLORS,
 } from "./uiStyles";
+
+const NO_LOGS: LifeLog[] = [];
 
 type Props = { onBack: () => void };
 type Order = "certainty" | "new" | "year";
@@ -89,8 +91,6 @@ const TruthCard: React.FC<{ item: StrategyItem; no?: number; fields: TruthField[
 };
 
 const StrategySection: React.FC<Props> = ({ onBack }) => {
-  const { user } = useAuth();
-  const store = useLifeStore();
   const { items, loading, saving, error, save, remove, addReconfirm, removeReconfirm } = useStrategyItems();
 
   const [order, setOrder] = useState<Order>("certainty");
@@ -99,15 +99,7 @@ const StrategySection: React.FC<Props> = ({ onBack }) => {
   const { fields, save: saveFields, fieldsOf } = useTruthFields();
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ item: StrategyItem | null; kind?: StrategyKind } | null>(() => (takeNewIntent("truth") ? { item: null } : null));
-  const [lifeLogs, setLifeLogs] = useState<LifeLog[]>([]);
-
-  useEffect(() => {
-    if (!user) return;
-    void store
-      .getLifeLogs(user.uid)
-      .then(setLifeLogs)
-      .catch((e: unknown) => console.error(e));
-  }, [user, store]);
+  const lifeLogs = useLiveOr(lifeLogsQ, NO_LOGS);
 
   useBackClose(openId !== null, () => setOpenId(null));
   useBackClose(editing !== null, () => setEditing(null));

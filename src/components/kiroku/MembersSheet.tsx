@@ -2,9 +2,9 @@
 //
 // 人を一覧から外しても、その人の記録は消さない（「家族全員」には残る）。
 // 人物名鑑（今は画面なし）に入っている人は、そこから名前と誕生日を持ってこられる。
-import React, { useEffect, useState } from "react";
-import { useAuth } from "../../auth/AuthContext";
-import { useLifeStore } from "../../domain/LifeStoreContext";
+import React, { useState } from "react";
+import { companionsQ } from "../../store/queries";
+import { useLiveOr } from "../../store/useLive";
 import type { AnnualEvent, Companion, FamilyMember, FamilyRole } from "../../domain/models";
 import { newId } from "../../utils/id";
 import { formatExactAge } from "../../utils/dateUtils";
@@ -34,6 +34,8 @@ type Props = {
   onClose: () => void;
 };
 
+const NO_COMPANIONS: Companion[] = [];
+
 const ROLES: Array<{ id: FamilyRole; label: string }> = [
   { id: "partner", label: "パートナー" },
   { id: "child", label: "子ども" },
@@ -57,15 +59,13 @@ const rowStyle: React.CSSProperties = {
 };
 
 const MembersSheet: React.FC<Props> = ({ members, events, people, onSave, onDelete, onSaveEvents, onClose }) => {
-  const { user } = useAuth();
-  const store = useLifeStore();
   const [tab, setTab] = useState<"family" | "annual">("family");
   const [editing, setEditing] = useState<FamilyMember | null>(null);
   const [name, setName] = useState("");
   const [birth, setBirth] = useState("");
   const [role, setRole] = useState<FamilyRole>("child");
   const [busy, setBusy] = useState(false);
-  const [companions, setCompanions] = useState<Companion[]>([]);
+  const companions = useLiveOr(companionsQ, NO_COMPANIONS).filter((c) => c.name);
   const [showCompanions, setShowCompanions] = useState(false);
 
   const [editingEvent, setEditingEvent] = useState<AnnualEvent | null>(null);
@@ -73,14 +73,6 @@ const MembersSheet: React.FC<Props> = ({ members, events, people, onSave, onDele
   const [evDate, setEvDate] = useState("");
   const [evYearKnown, setEvYearKnown] = useState(true);
   const [evPeople, setEvPeople] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (!user) return;
-    void store
-      .getCompanions(user.uid)
-      .then((list) => setCompanions(list.filter((c) => c.name)))
-      .catch(() => setCompanions([]));
-  }, [user, store]);
 
   const startEdit = (m: FamilyMember | null, preset?: { name: string; birthDate?: string; role?: FamilyRole }): void => {
     setEditing(m ?? { id: "", name: "", order: members.length });

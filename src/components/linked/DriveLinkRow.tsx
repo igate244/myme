@@ -1,21 +1,19 @@
 // src/components/linked/DriveLinkRow.tsx — 設定の取り込みカードの中：ドライブのファイルを一度選ぶ／最新を取り込む（2026-12-21）
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import type { DriveLink } from "../../domain/LifeStore";
 import { useLifeStore } from "../../domain/LifeStoreContext";
+import { driveLinkQ } from "../../store/queries";
+import { useLiveOr } from "../../store/useLive";
 import { pickDriveFile } from "../../infrastructure/drivePicker";
 import { primaryButtonStyle, errorTextStyle, TEXT_SUB, TEXT_MUTED, ACCENT } from "../uiStyles";
 import { importLinked, LINK_QUERY, shortTime, type LinkKind } from "./linkedImport";
 
-const DriveLinkRow: React.FC<{ kind: LinkKind; onImported?: () => void }> = ({ kind, onImported }) => {
+const DriveLinkRow: React.FC<{ kind: LinkKind }> = ({ kind }) => {
   const store = useLifeStore();
-  const [link, setLink] = useState<DriveLink | null>(null);
+  const link = useLiveOr(driveLinkQ[kind], null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    store.getDriveLink(kind).then(setLink, () => undefined);
-  }, [store, kind]);
-
   const run = async (l: DriveLink, force: boolean): Promise<void> => {
     setBusy("取り込み中…");
     setError(null);
@@ -23,9 +21,7 @@ const DriveLinkRow: React.FC<{ kind: LinkKind; onImported?: () => void }> = ({ k
     try {
       const r = await importLinked(store, kind, l, force);
       if (r) {
-        setLink(r.link);
         setMsg(`${r.summary}を取り込んだ（ドライブのファイルは ${shortTime(r.link.importedModified)} 更新）`);
-        onImported?.();
       } else setMsg("もう最新を取り込んである");
     } catch (e) {
       console.error(e);
@@ -43,7 +39,6 @@ const DriveLinkRow: React.FC<{ kind: LinkKind; onImported?: () => void }> = ({ k
       if (!f) return;
       const l: DriveLink = { id: f.id, name: f.name };
       await store.saveDriveLink(kind, l);
-      setLink(l);
       await run(l, true);
     } catch (e) {
       console.error(e);

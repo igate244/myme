@@ -43,7 +43,7 @@ test("画面から外した人物名鑑・カウンターのデータも壊さ�
 });
 
 test("プロフィール：空欄は未設定扱い", () => {
-  const p = normalizeUserProfile({ name: "洸", deep: "  " }, "u1");
+  const p = normalizeUserProfile({ name: "たろう", deep: "  " }, "u1");
   assert.equal(p.id, "u1");
   assert.equal(p.deep, undefined);
 });

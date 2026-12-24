@@ -12,11 +12,12 @@ import { buildSelfContext } from "../../domain/selfAsk";
 import { emptySelfQA } from "../../domain/selfQA";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { loadCachedRatings } from "../../infrastructure/bodyRemote";
+import { dailyInputsQ, diaryIndexQ, peopleQ, readingLogQ, selfQAQ } from "../../store/queries";
 import { askGemini, GeminiError } from "../../infrastructure/gemini";
 import { useGeminiKey } from "./useGeminiKey";
 import { useGeminiWords } from "./useGeminiWords";
 import RichText from "./RichText";
-import { todayString } from "../strategy/common";
+import { getTodayString } from "../../utils/dateUtils";
 import { inputStyle, primaryButtonStyle, chipStyle, errorTextStyle, LINE, SURFACE, TEXT_SUB, TEXT_MUTED } from "../uiStyles";
 
 const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => void }> = ({ entries, onPickDate }) => {
@@ -37,17 +38,17 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
       const ask = (parts: Parameters<typeof askGemini>[1], opts?: Parameters<typeof askGemini>[2]): Promise<string> => askGemini(key, parts, opts);
       // その日のインプット・調子も一緒に読ませる。日記の要約（索引）が6割以上あれば、要約で日を選んでから本文を読む2段階で聞く（2026-12-20 夜）
       const [idx, inputs, rl, qa, pb] = await Promise.all([
-        store.getDiaryIndex().catch(() => ({})),
-        store.getDailyInputs().catch(() => ({})),
-        store.getReadingLog().catch(() => ({ books: [] })),
-        store.getSelfQA().catch(() => emptySelfQA()),
-        store.getPeople().catch(() => ({ people: [], relations: [] })),
+        store.get(diaryIndexQ).catch(() => ({})),
+        store.get(dailyInputsQ).catch(() => ({})),
+        store.get(readingLogQ).catch(() => ({ books: [] })),
+        store.get(selfQAQ).catch(() => emptySelfQA()),
+        store.get(peopleQ).catch(() => ({ people: [], relations: [] })),
       ]);
       const ratings = loadCachedRatings();
       const reading = finishedByDate(rl.books);
       // 日記にないこと（好きな本など）は、じぶん・好きなもの・読書記録から答えられるように、軽い資料も渡す
       const context = buildSelfContext({
-        today: todayString(),
+        today: getTodayString(),
         profile: null,
         qa,
         books: rl.books,
@@ -64,7 +65,7 @@ const AskPanel: React.FC<{ entries: DiaryEntry[]; onPickDate: (date: string) => 
         people: pb.people,
       }).slice(0, 15000);
       const plus = withDayNotes(entries, inputs, ratings, reading);
-      const today = todayString();
+      const today = getTodayString();
       if (indexCoverage(entries, idx) >= 0.6) {
         const notes: Record<string, string> = {};
         for (const d of new Set([...Object.keys(inputs), ...Object.keys(ratings), ...Object.keys(reading)])) {

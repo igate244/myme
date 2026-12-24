@@ -5,8 +5,9 @@
 //  * Google ドライブ連携は useDriveSync に集約（1 秒待ってから初期化する暫定処理を削除）
 //  * 復元処理から具体的な実装クラスへの依存（instanceof 判定）をなくした
 
-import React, { useEffect, useState } from "react";
-import { useAuth } from "../auth/AuthContext";
+import React, { useEffect, useRef, useState } from "react";
+import { profileQ } from "../store/queries";
+import { useLive } from "../store/useLive";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import type { UserProfileInput } from "../domain/models";
 import { useDriveSync } from "../hooks/useDriveSync";
@@ -47,48 +48,32 @@ const SpecField: React.FC<{
 );
 
 const ProfileSection: React.FC<Props> = ({ onBack }) => {
-  const { user } = useAuth();
   const store = useLifeStore();
   const drive = useDriveSync();
 
   const [form, setForm] = useState<UserProfileInput>(EMPTY_FORM);
-  const [loading, setLoading] = useState(true);
+  const live = useLive(profileQ);
+  const loading = live.loading;
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("basic");
 
+  // 開いたときの中身を入れる（書いている途中に、裏の更新で上書きしない）
+  const touched = useRef(false);
   useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-
-    void (async () => {
-      try {
-        const profile = await store.getUserProfile(user.uid);
-        if (cancelled) return;
-        if (profile) {
-          const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = profile;
-          setForm(rest);
-        }
-      } catch (loadError) {
-        console.error(loadError);
-        if (!cancelled) setError("読み込みに失敗しました");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, store]);
+    if (touched.current || !live.data) return;
+    const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = live.data;
+    setForm(rest);
+  }, [live.data]);
 
   const update = (key: keyof UserProfileInput) => (value: string) => {
+    touched.current = true;
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
   const handleSave = async (): Promise<void> => {
-    if (!user) return;
+    if (live.data === undefined) return; // 読めていないうちに空で上書きしない
     try {
       setSaving(true);
       setError(null);
@@ -97,7 +82,7 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
         Object.entries(form).map(([key, value]) => [key, typeof value === "string" && value.trim() === "" ? undefined : value]),
       ) as UserProfileInput;
 
-      await store.saveUserProfile(user.uid, { ...cleaned, name: form.name });
+      await store.saveUserProfile({ ...cleaned, name: form.name });
       setMessage("保存しました");
       setTimeout(() => setMessage(null), 3000);
     } catch (saveError) {
@@ -200,7 +185,7 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
                         style={inputStyle}
                         value={form.location ?? ""}
                         onChange={(e) => update("location")(e.target.value)}
-                        placeholder="例: 宮崎県日向市"
+                        placeholder="例: 福岡県福岡市"
                       />
                     </SpecField>
                   </div>

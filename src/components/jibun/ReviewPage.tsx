@@ -6,7 +6,7 @@ import { BOXES, QUESTIONS, applyReview, pastAnswers, type SelfQA } from "../../d
 import { useBackClose } from "../../hooks/useBackClose";
 import { BG_COLOR, inputStyle, textareaStyle, primaryButtonStyle, LINE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT } from "../uiStyles";
 
-const ReviewPage: React.FC<{ qa: SelfQA; today: string; fromTodo: boolean; onSave: (next: SelfQA) => void; onClose: () => void }> = ({ qa, today, fromTodo, onSave, onClose }) => {
+const ReviewPage: React.FC<{ qa: SelfQA; today: string; fromTodo: boolean; onSave: (review: (qa: SelfQA) => SelfQA) => void; onClose: () => void }> = ({ qa, today, fromTodo, onSave, onClose }) => {
   useBackClose(true, onClose);
   const fmt = (d: string): string => d.replaceAll("-", "/");
   const initial = useMemo(() => Object.fromEntries(QUESTIONS.map((q) => [q.id, qa.answers[q.id]?.mine ?? qa.answers[q.id]?.ai ?? ""])), [qa]);
@@ -82,7 +82,7 @@ const ReviewPage: React.FC<{ qa: SelfQA; today: string; fromTodo: boolean; onSav
           placeholder="なぜ見直した？（例：定期更新・転職した・子どもが生まれた）"
           style={{ ...inputStyle, fontSize: "0.88rem" }}
         />
-        <button type="button" disabled={!reason.trim()} onClick={() => onSave(applyReview(qa, texts, today, reason))} style={{ ...primaryButtonStyle, opacity: reason.trim() ? 1 : 0.5 }}>
+        <button type="button" disabled={!reason.trim()} onClick={() => onSave((cur) => applyReview(cur, texts, today, reason))} style={{ ...primaryButtonStyle, opacity: reason.trim() ? 1 : 0.5 }}>
           今日の答えとして残す{changed > 0 ? `（${changed}か所直した）` : "（そのまま）"}
         </button>
       </div>

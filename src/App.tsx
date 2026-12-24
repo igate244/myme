@@ -4,7 +4,7 @@ import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { isProgrammaticBack } from "./hooks/useBackClose";
 import { useKeyboardClass } from "./hooks/useKeyboardClass";
 import { LifeStoreProvider, useLifeStore } from "./domain/LifeStoreContext";
-import { createAppStore } from "./infrastructure/storageMode";
+import { appStore } from "./infrastructure/storageMode";
 import { downloadJson } from "./utils/download";
 import { toFileTimestamp } from "./utils/dateUtils";
 import { parseRoute, routeToHash, type Route } from "./views";
@@ -31,11 +31,12 @@ import AuthScreen from "./components/AuthScreen";
 import { AutoBackupManager } from "./components/AutoBackupManager";
 import { DriveAutoReconnect } from "./components/DriveAutoReconnect";
 import PersonHost from "./components/people/PersonHost";
+import SaveNotice from "./components/SaveNotice";
 import { LinkedAutoImport } from "./components/linked/LinkedAutoImport";
 import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, DANGER_COLOR, NAV_HEIGHT } from "./components/uiStyles";
 
 // 記録の保存先（この端末 / クラウド）は端末ごとに覚えている。切り替えたらアプリを開き直す
-const store = createAppStore();
+const store = appStore();
 
 // 2026-12-19（仕組み3・見た目C）。12-20 からホーム（開いたら最初に出る）は「やること」。下のタブは やること／年表／これから（家族の未来年表）／じぶん（自分の説明書）／からだ。
 // じぶん・これからのページから、今までの各画面（好きなもの・真理図鑑・名言・自己分析・やりたいこと一覧・手紙の一覧）を開く。
@@ -72,7 +73,7 @@ const CrashScreen: React.FC<{ error: Error; onReset: () => void }> = ({ error, o
     if (!user) return;
     try {
       setExporting(true);
-      const data = await lifeStore.exportAllData(user.uid);
+      const data = await lifeStore.exportAllData(true);
       downloadJson(`MYME_Rescue_${toFileTimestamp()}.json`, data);
     } catch (exportError) {
       console.error("書き出しに失敗しました", exportError);
@@ -122,6 +123,12 @@ const AppContent: React.FC = () => {
   const { user, loading } = useAuth();
   const [route, setRoute] = useState<Route>(routeFromHash);
   useKeyboardClass();
+  // 最初の画面を出したあと、ほかのタブの分も裏で読んでおく（開いたときにすぐ出る）
+  useEffect(() => {
+    if (!user) return;
+    const t = setTimeout(() => store.warmUp(), 1500);
+    return () => clearTimeout(t);
+  }, [user]);
   const routeRef = useRef(route);
   routeRef.current = route;
 
@@ -234,6 +241,7 @@ const AppContent: React.FC = () => {
 
   if (loading) return <div style={centeredScreenStyle}>読み込み中…</div>;
   if (!user) return <AuthScreen />;
+  store.start(user.uid);
 
   let body: React.ReactNode;
   let nav: NavKey | null = null;
@@ -282,6 +290,7 @@ const AppContent: React.FC = () => {
       <AutoBackupManager />
       <DriveAutoReconnect />
       <LinkedAutoImport />
+      <SaveNotice />
       {body}
       {/* 人のページ（日記の名前・日記の「人」から開く） */}
       <PersonHost onOpen={open} />

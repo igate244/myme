@@ -1,0 +1,84 @@
+// src/components/hibi/BodyRow.tsx — その日のからだ（押すとくわしく）と調子（3段階）の1行
+import React, { useEffect, useState } from "react";
+import { useAuth } from "../../auth/AuthContext";
+import { RATING_LABELS, type BodyDay } from "../../domain/body";
+import { cacheRating, fetchBodyDays, fetchRatings, loadCachedBodyDays, loadCachedRatings, saveRating, type RatingMap } from "../../infrastructure/bodyRemote";
+import { ACCENT, LINE, LINE_2, SECTION_COLORS, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle } from "../uiStyles";
+
+const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
+
+/** からだの計測と調子。日付を動かしても読み直さないよう、日記の画面が1つだけ持つ */
+export const useDayBody = () => {
+  const { user } = useAuth();
+  const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
+  const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
+
+  useEffect(() => {
+    if (!user) return;
+    fetchBodyDays(user.uid).then(setBody, (e: unknown) => console.error(e));
+    fetchRatings(user.uid).then(setRatings, (e: unknown) => console.error(e));
+  }, [user]);
+
+  /** からだの画面と同じ記録（bodyRatings）。押した段階をもう一度押すと消える */
+  const changeRating = (date: string, value: number | null): void => {
+    if (!user) return;
+    const before = ratings[date] ?? null;
+    setRatings((cur) => cacheRating(cur, date, value));
+    saveRating(user.uid, date, value).catch((e: unknown) => {
+      console.error(e);
+      setRatings((cur) => cacheRating(cur, date, before));
+    });
+  };
+  return { body, ratings, changeRating };
+};
+
+const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof useDayBody>; onOpen: () => void }> = ({ date, today, data, onOpen }) => {
+  const { body, ratings, changeRating } = data;
+  const bd = body.find((b) => b.date === date);
+  if (date > today && !(bd && (bd.sleepMin !== null || bd.steps !== null))) return null;
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${LINE}`, borderRadius: 14, padding: "6px 6px 6px 12px", marginBottom: 18 }}>
+      <button
+        type="button"
+        onClick={onOpen}
+        style={{ flex: 1, minWidth: 0, textAlign: "left", display: "flex", gap: 10, alignItems: "center", background: "transparent", border: "none", padding: "6px 0", color: TEXT_MAIN, overflow: "hidden", whiteSpace: "nowrap" }}
+      >
+        <span style={{ ...cardLabelStyle, marginBottom: 0, color: SECTION_COLORS.body, flexShrink: 0 }}>からだ</span>
+        {/* 2行に重ねる（1行だと調子のボタンに押されて歩数が切れる） */}
+        <span style={{ display: "flex", flexDirection: "column", fontSize: "0.82rem", lineHeight: 1.35, minWidth: 0 }}>
+          {bd?.sleepMin != null && (
+            <span>
+              {hm(bd.sleepMin)}
+              <span style={{ color: TEXT_MUTED, fontSize: "0.68rem" }}> 睡眠</span>
+            </span>
+          )}
+          {bd?.steps != null && (
+            <span>
+              {bd.steps.toLocaleString()}
+              <span style={{ color: TEXT_MUTED, fontSize: "0.68rem" }}> 歩</span>
+            </span>
+          )}
+        </span>
+        <span style={{ color: TEXT_MUTED, flexShrink: 0 }}>›</span>
+      </button>
+      {date <= today &&
+        [1, 2, 3].map((n) => {
+          const on = ratings[date] === n;
+          return (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={on}
+              aria-label={`調子：${RATING_LABELS[n]}`}
+              onClick={() => changeRating(date, on ? null : n)}
+              style={{ flexShrink: 0, padding: "7px 9px", borderRadius: 9, border: `1px solid ${on ? ACCENT : LINE_2}`, background: on ? ACCENT : "transparent", color: on ? "#14130f" : TEXT_SUB, fontSize: "0.78rem", fontWeight: 600 }}
+            >
+              {RATING_LABELS[n]}
+            </button>
+          );
+        })}
+    </div>
+  );
+};
+
+export default BodyRow;

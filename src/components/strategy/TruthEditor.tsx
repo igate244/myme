@@ -28,7 +28,8 @@ import {
   TEXT_MUTED,
   ACCENT,
 } from "../uiStyles";
-import { ORIGIN_LABELS, accentLink, isUnfound, todayString } from "./common";
+import { ORIGIN_LABELS, accentLink, isUnfound } from "./common";
+import { getTodayString } from "../../utils/dateUtils";
 
 type Props = {
   item: StrategyItem | null;
@@ -64,7 +65,7 @@ const TruthEditor: React.FC<Props> = ({ item, defaultKind = "lesson", lifeLogs, 
   const [origin, setOrigin] = useState<TruthOrigin>(item?.origin ?? "experience");
   const [source, setSource] = useState(item?.source ?? "");
   // 「まだ見つけてない真理」に初めて答えを書くときは、今日を見つけた日にする
-  const [foundDate, setFoundDate] = useState(item && !isUnfound(item) && item.foundDate ? item.foundDate : todayString());
+  const [foundDate, setFoundDate] = useState(item && !isUnfound(item) && item.foundDate ? item.foundDate : getTodayString());
   const [lifeLogId, setLifeLogId] = useState(item?.lifeLogId ?? "");
 
   const logOptions = useMemo(() => [...lifeLogs].sort((a, b) => b.date.localeCompare(a.date)), [lifeLogs]);

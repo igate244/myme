@@ -65,7 +65,7 @@ const CloudMigration: React.FC<Props> = ({ onClose }) => {
       }
 
       setPhase({ kind: "running", step: "クラウドの様子を見ています…" });
-      if (await cloudHasData()) {
+      if (await cloudHasData(user.uid)) {
         const again = window.confirm("クラウドにはもう記録が入ってる（前に写したもの）。\nこの端末の記録で上書きしていい？");
         if (!again) {
           setPhase({ kind: "idle" });

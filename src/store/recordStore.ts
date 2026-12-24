@@ -1,0 +1,420 @@
+// src/store/recordStore.ts — 記録の読み書きの窓口（1つだけ）
+//
+// 画面はここだけを使う。保存先がクラウドか端末かは backend が受け持つので、同じ処理を2回書かない。
+// 読む：get（読めるまで待つ）／peek（手元の写しをその場で）／画面では useLive
+// 書く：「今の中身から次の中身をつくる」形で渡す。一覧を丸ごと渡して上書きする口は作らない（記録が消えるもとになる）
+import { backupOps, exportFrom, parseBackup, type ParsedBackup } from "../domain/backup";
+import type { DiaryStyle } from "../domain/aiDiary";
+import { normalizeInputs } from "../domain/dailyInput";
+import { attachPhotos, byMonth, mergeImport } from "../domain/diary";
+import type { DiaryIndex } from "../domain/diaryIndex";
+import type { DriveLink, ServerBackupConfig, ServerBackupLast } from "../domain/LifeStore";
+import type { MonthPlan } from "../domain/monthPlan";
+import { normalizePeopleBook, type PeopleBook } from "../domain/people";
+import type { ReadBook } from "../domain/readingLog";
+import type { SelfAskRecord } from "../domain/selfAsk";
+import { normalizeSelfQA, type SelfQA } from "../domain/selfQA";
+import {
+  normalizeAnnualEvents, normalizeBucketItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeFavoriteItem, normalizeLegacyItem,
+  normalizeLifeLog, normalizeStrategyItem, normalizeTodos, normalizeTruthFields, normalizeUserProfile,
+  type AnnualEvent, type BucketItem, type BucketItemInput, type DiaryEntry, type ExportedData, type FamilyMember,
+  type FavoriteGenre, type FavoriteInsight, type FavoriteItem, type FavoriteItemInput, type GrowthLog, type LegacyItem,
+  type LegacyItemInput, type LifeLog, type LifeLogInput, type StrategyItem, type StrategyItemInput, type TodoItem,
+  type TruthField, type UserProfile, type UserProfileInput,
+} from "../domain/models";
+import { newId } from "../utils/id";
+import type { Backend } from "./backend";
+import { depRefs, diaryQ, entriesOf, serverBackupQ, type Query, type Source } from "./queries";
+import { TABLES, type BatchOp, type Change, type Doc, type Rows, type Table } from "./tables";
+
+type Owned = "lifeLogs" | "bucketList" | "strategies" | "legacies" | "favorites";
+const doc = (v: object): Doc => v as Doc;
+const monthOf = (date: string): string => date.slice(0, 7);
+
+export class RecordStore {
+  readonly backend: Backend;
+  private uid = "";
+  private memo = new Map<Query<unknown>, { refs: unknown[]; value: unknown }>();
+
+  constructor(backend: Backend) {
+    this.backend = backend;
+  }
+
+  start(uid: string): void {
+    if (this.uid === uid) return;
+    this.uid = uid;
+    this.memo.clear();
+    this.backend.start(uid);
+  }
+
+  /* ------------------------------------------------------------ 読む */
+
+  /** よく使う表を先に読み始めておく */
+  warmUp(): void {
+    for (const t of ["settings", "diaryMonths", "lifeLogs", "growthLogs", "familyMembers", "bucketList", "legacies", "readingLog"] as const) this.backend.watch(t);
+  }
+
+  /** 手元の写しからその場で読む。まだ読めていなければ undefined */
+  peek<T>(q: Query<T>): T | undefined {
+    const refs = depRefs(q, (t) => this.backend.rows(t));
+    if (!refs) return undefined;
+    const old = this.memo.get(q);
+    if (old && old.refs.every((r, i) => r === refs[i])) return old.value as T;
+    const src: Source = {
+      uid: this.uid,
+      all: (t) => [...(this.backend.rows(t)?.values() ?? [])],
+      setting: (key) => this.backend.rows("settings")?.get(key)?.value,
+    };
+    const value = q.build(src);
+    this.memo.set(q, { refs, value });
+    return value;
+  }
+
+  /** 読めるまで待って読む */
+  async get<T>(q: Query<T>): Promise<T> {
+    await Promise.all(q.tables.map((t) => this.backend.ready(t)));
+    const v = this.peek(q);
+    if (v === undefined) throw new Error("読み込めませんでした");
+    return v;
+  }
+
+  /** 読み始めて、変わるたびに知らせる */
+  subscribe(q: Query<unknown>, listener: () => void): () => void {
+    for (const t of q.tables) this.backend.watch(t);
+    return this.backend.subscribe((t) => {
+      if (q.tables.includes(t)) listener();
+    });
+  }
+
+  failure(q: Query<unknown>): unknown {
+    for (const t of q.tables) {
+      const e = this.backend.failure(t);
+      if (e) return e;
+    }
+    return undefined;
+  }
+
+  /* ------------------------------------------------------------ 書く（土台） */
+
+  private setting<T>(key: string, read: (raw: unknown) => T, fn: (current: T) => T): Promise<void> {
+    return this.backend.change("settings", key, (d) => {
+      const now = read(d?.value);
+      const next = fn(now);
+      return Object.is(next, now) ? d : { value: next };
+    });
+  }
+
+  private put(table: Table, id: string, value: object): Promise<void> {
+    return this.backend.change(table, id, () => doc(value));
+  }
+
+  private remove(table: Table, id: string): Promise<void> {
+    return this.backend.change(table, id, () => null);
+  }
+
+  /** 持ち主の印つきの1件を直す。無くなっていたらエラー */
+  private async edit<T extends object>(table: Owned, id: string, read: (raw: unknown, uid: string) => T, input: Partial<T>): Promise<T> {
+    let out: T | undefined;
+    const fn: Change = (d) => {
+      if (!d) throw new Error("見つかりませんでした（ほかで消されたかも）");
+      out = { ...read(d, this.uid), ...input };
+      return doc(out);
+    };
+    await this.backend.change(table, id, fn);
+    return out as T;
+  }
+
+  /* ------------------------------------------------------------ 年表 */
+
+  async addLifeLog(input: LifeLogInput): Promise<LifeLog> {
+    const log: LifeLog = { id: newId(), userId: this.uid, date: input.date, title: input.title, detail: input.detail, tags: input.tags, people: input.people, createdAt: Date.now() };
+    await this.put("lifeLogs", log.id, log);
+    return log;
+  }
+  updateLifeLog(id: string, input: LifeLogInput): Promise<LifeLog> {
+    return this.edit("lifeLogs", id, normalizeLifeLog, input);
+  }
+  deleteLifeLog(id: string): Promise<void> {
+    return this.remove("lifeLogs", id);
+  }
+  saveGrowthLog(log: GrowthLog): Promise<void> {
+    return this.put("growthLogs", log.id, log);
+  }
+  deleteGrowthLog(id: string): Promise<void> {
+    return this.remove("growthLogs", id);
+  }
+  saveFamilyMember(member: FamilyMember): Promise<void> {
+    return this.put("familyMembers", member.id, member);
+  }
+  deleteFamilyMember(id: string): Promise<void> {
+    return this.remove("familyMembers", id);
+  }
+  changeAnnualEvents(fn: (list: AnnualEvent[]) => AnnualEvent[]): Promise<void> {
+    return this.setting("annualEvents", normalizeAnnualEvents, fn);
+  }
+
+  /* ------------------------------------------------------------ ToDo・VISION */
+
+  changeTodos(fn: (list: TodoItem[]) => TodoItem[]): Promise<void> {
+    return this.setting("todos", normalizeTodos, fn);
+  }
+  async addBucketItem(input: BucketItemInput): Promise<BucketItem> {
+    const item: BucketItem = { ...input, id: newId(), userId: this.uid, createdAt: Date.now() };
+    await this.put("bucketList", item.id, item);
+    return item;
+  }
+  updateBucketItem(id: string, input: BucketItemInput): Promise<BucketItem> {
+    return this.edit("bucketList", id, normalizeBucketItem, input);
+  }
+  deleteBucketItem(id: string): Promise<void> {
+    return this.remove("bucketList", id);
+  }
+  async addLegacyItem(input: LegacyItemInput): Promise<LegacyItem> {
+    const item: LegacyItem = { ...input, id: newId(), userId: this.uid, createdAt: Date.now() };
+    await this.put("legacies", item.id, item);
+    return item;
+  }
+  updateLegacyItem(id: string, input: LegacyItemInput): Promise<LegacyItem> {
+    return this.edit("legacies", id, normalizeLegacyItem, input);
+  }
+  deleteLegacyItem(id: string): Promise<void> {
+    return this.remove("legacies", id);
+  }
+  saveMonthPlan(plan: MonthPlan): Promise<void> {
+    return this.put("settings", "monthPlan", { value: plan });
+  }
+
+  /* ------------------------------------------------------------ CORE */
+
+  async saveUserProfile(input: UserProfileInput): Promise<UserProfile> {
+    let out: UserProfile | undefined;
+    const now = new Date().toISOString();
+    await this.setting("profile", (v) => v, (v) => {
+      out = { ...input, id: this.uid, createdAt: v ? normalizeUserProfile(v, this.uid).createdAt : now, updatedAt: now };
+      return out;
+    });
+    return out as UserProfile;
+  }
+  changeSelfQA(fn: (qa: SelfQA) => SelfQA): Promise<void> {
+    return this.setting("selfQA", normalizeSelfQA, fn);
+  }
+  async saveSelfAskRecord(r: SelfAskRecord): Promise<void> {
+    await this.put("selfAsk", r.id, r);
+  }
+  deleteSelfAskRecord(id: string): Promise<void> {
+    return this.remove("selfAsk", id);
+  }
+  async addStrategyItem(input: StrategyItemInput): Promise<StrategyItem> {
+    const item: StrategyItem = { ...input, id: newId(), userId: this.uid, createdAt: new Date().toISOString() };
+    await this.put("strategies", item.id, item);
+    return item;
+  }
+  updateStrategyItem(id: string, input: StrategyItemInput): Promise<StrategyItem> {
+    return this.edit("strategies", id, normalizeStrategyItem, input);
+  }
+  deleteStrategyItem(id: string): Promise<void> {
+    return this.remove("strategies", id);
+  }
+  changeTruthFields(fn: (list: TruthField[]) => TruthField[]): Promise<void> {
+    return this.setting("truthFields", normalizeTruthFields, fn);
+  }
+  async addFavorite(input: FavoriteItemInput): Promise<FavoriteItem> {
+    const now = Date.now();
+    const item: FavoriteItem = { ...input, id: newId(), userId: this.uid, createdAt: now, updatedAt: now };
+    await this.put("favorites", item.id, item);
+    return item;
+  }
+  updateFavorite(id: string, input: FavoriteItemInput): Promise<FavoriteItem> {
+    return this.edit("favorites", id, normalizeFavoriteItem, { ...input, updatedAt: Date.now() });
+  }
+  deleteFavorite(id: string): Promise<void> {
+    return this.remove("favorites", id);
+  }
+  changeFavoriteGenres(fn: (list: FavoriteGenre[]) => FavoriteGenre[]): Promise<void> {
+    return this.setting("favoriteGenres", normalizeFavoriteGenres, fn);
+  }
+  changeFavoriteInsights(fn: (list: FavoriteInsight[]) => FavoriteInsight[]): Promise<void> {
+    return this.setting("favoriteInsights", normalizeFavoriteInsights, fn);
+  }
+
+  /* ------------------------------------------------------------ 日記（月ごとに1文書） */
+
+  private changeMonth(month: string, fn: (list: DiaryEntry[]) => DiaryEntry[]): Promise<void> {
+    return this.backend.change("diaryMonths", month, (d) => {
+      const now = entriesOf(d);
+      const next = fn(now);
+      if (next === now) return d;
+      return next.length > 0 ? { entries: next } : null;
+    });
+  }
+
+  /** previousDate：日付を変えたときの前の日付 */
+  async saveDiaryEntry(entry: DiaryEntry, previousDate?: string): Promise<void> {
+    await this.changeMonth(monthOf(entry.date), (list) => [...list.filter((e) => e.id !== entry.id), entry]);
+    // 別の月へ動かしたときは、新しい月に入れてから前の月を消す（逆だと途中で止まったときに消える）
+    if (previousDate && monthOf(previousDate) !== monthOf(entry.date)) {
+      await this.changeMonth(monthOf(previousDate), (list) => list.filter((e) => e.id !== entry.id));
+    }
+  }
+
+  /** 今の中身に対して一部だけ直す（裏で写真を上げ終えたときなど）。もう無ければ何もしない */
+  async editDiaryEntry(id: string, fn: (e: DiaryEntry) => DiaryEntry): Promise<void> {
+    const found = (await this.get(diaryQ)).find((e) => e.id === id);
+    if (!found) return;
+    await this.changeMonth(monthOf(found.date), (list) => {
+      const now = list.find((e) => e.id === id);
+      if (!now) return list;
+      const next = fn(now);
+      return next === now ? list : list.map((e) => (e.id === id ? next : e));
+    });
+  }
+
+  deleteDiaryEntry(entry: DiaryEntry): Promise<void> {
+    return this.changeMonth(monthOf(entry.date), (list) => list.filter((e) => e.id !== entry.id));
+  }
+
+  /** 10年日記の取り込み（同じ id はMYMEで直したもの以外を書きかえる） */
+  async importDiary(entries: DiaryEntry[]): Promise<{ added: number; updated: number; kept: number }> {
+    const current = [...(await this.backend.fetchAll("diaryMonths")).values()].flatMap(entriesOf);
+    const { next, ...result } = mergeImport(current, entries);
+    const touched = new Set(entries.map((e) => monthOf(e.date)));
+    await this.backend.writeAll([...byMonth(next)].filter(([m]) => touched.has(m)).map(([id, es]) => ({ table: "diaryMonths", id, value: { entries: es } })));
+    return result;
+  }
+
+  /** 過去写真をまとめて日記につける（日付→写真の一覧）。つけた日数を返す */
+  async attachDiaryPhotos(byDate: Map<string, string[]>): Promise<number> {
+    const now = Date.now();
+    const months = new Map<string, string[]>();
+    for (const date of byDate.keys()) months.set(monthOf(date), [...(months.get(monthOf(date)) ?? []), date]);
+    let changed = 0;
+    for (const [month, dates] of months) {
+      const count = { n: 0 };
+      await this.changeMonth(month, (list) => {
+        let next = list;
+        count.n = 0;
+        for (const date of dates) {
+          const e = attachPhotos(next, date, byDate.get(date) ?? [], now);
+          if (!e) continue;
+          next = [...next.filter((x) => x.id !== e.id), e];
+          count.n += 1;
+        }
+        return next;
+      });
+      changed += count.n;
+    }
+    return changed;
+  }
+
+  saveDailyInput(date: string, text: string | null): Promise<void> {
+    return this.setting("dailyInputs", normalizeInputs, (cur) => {
+      const next = { ...cur };
+      if (text?.trim()) next[date] = text.trim();
+      else delete next[date];
+      return next;
+    });
+  }
+
+  async saveDiaryIndex(items: DiaryIndex): Promise<void> {
+    const months = new Map<string, DiaryIndex>();
+    for (const [id, it] of Object.entries(items)) months.set(monthOf(it.d), { ...(months.get(monthOf(it.d)) ?? {}), [id]: it });
+    await Promise.all(
+      [...months].map(([m, part]) => this.backend.change("diaryIndex", m, (d) => ({ items: { ...((d?.items ?? {}) as Doc), ...part } }))),
+    );
+  }
+
+  /** 日記を消した・別の月に動かしたとき、前の月の要約を消す */
+  removeDiaryIndex(id: string, date: string): Promise<void> {
+    return this.backend.change("diaryIndex", monthOf(date), (d) => {
+      const items = { ...((d?.items ?? {}) as Doc) };
+      if (!d || !(id in items)) return d;
+      delete items[id];
+      return { items };
+    });
+  }
+
+  /** 日記の写真の小さい版（data: URL）。ドライブの連携が切れていても一覧に出せるように置いておく */
+  getPhotoThumb(id: string): Promise<string | null> {
+    return this.backend.getThumb(id);
+  }
+  savePhotoThumb(id: string, dataUrl: string): Promise<void> {
+    return this.backend.saveThumb(id, dataUrl);
+  }
+
+  /* ------------------------------------------------------------ ほかのアプリから */
+
+  /** 読書記録の取り込み直し（前の分と入れかわる） */
+  async saveReadingLog(books: ReadBook[], importedAt: string): Promise<void> {
+    const old = await this.backend.fetchAll("readingLog");
+    const keep = new Set(books.map((b) => b.id));
+    await this.backend.writeAll([
+      ...books.map((b): BatchOp => ({ table: "readingLog", id: b.id, value: doc(b) })),
+      ...[...old.keys()].filter((id) => !keep.has(id)).map((id): BatchOp => ({ table: "readingLog", id, value: null })),
+      { table: "settings", id: "readingLogMeta", value: { value: { importedAt, count: books.length } } },
+    ]);
+  }
+  changePeople(fn: (book: PeopleBook) => PeopleBook): Promise<void> {
+    return this.setting("people", normalizePeopleBook, fn);
+  }
+  saveDriveLink(kind: "reading" | "zukan", link: DriveLink | null): Promise<void> {
+    return this.put("settings", `driveLink_${kind}`, { value: link });
+  }
+
+  /* ------------------------------------------------------------ AI */
+
+  saveGeminiKey(key: string): Promise<void> {
+    return this.put("settings", "geminiKey", { value: key });
+  }
+  changeGeminiWords(fn: (words: string[]) => string[]): Promise<void> {
+    return this.setting("geminiWords", (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []), fn);
+  }
+  saveGeminiStyle(style: DiaryStyle | null): Promise<void> {
+    return this.put("settings", "geminiStyle", { value: style });
+  }
+
+  /* ------------------------------------------------------------ 毎朝4時のサーバーのバックアップ */
+
+  /** 設定と前回の結果（クラウドのときだけ。この端末だけのときは null）。結果はサーバーが書くので、毎回読み直す */
+  async getServerBackup(): Promise<{ config: ServerBackupConfig | null; last: ServerBackupLast | null }> {
+    if (this.backend.kind === "local") return { config: null, last: null };
+    return this.get(serverBackupQ);
+  }
+  async saveServerBackup(config: ServerBackupConfig | null): Promise<void> {
+    if (this.backend.kind === "local") throw new Error("毎朝のバックアップはクラウドに保存しているときだけ使える");
+    await this.put("settings", "serverBackup", { value: config });
+  }
+
+  /* ------------------------------------------------------------ バックアップ */
+
+  private async fetchTables(): Promise<Map<Table, Rows>> {
+    return new Map(await Promise.all(TABLES.map(async (t) => [t, await this.backend.fetchAll(t)] as const)));
+  }
+
+  /** 全部を書き出す（保存先から読み直す）。rescue：電波が無いときは手元の控えで書き出す（画面が落ちたとき用） */
+  async exportAllData(rescue = false): Promise<ExportedData> {
+    try {
+      return exportFrom(await this.fetchTables());
+    } catch (e) {
+      if (!rescue) throw e;
+      await Promise.allSettled(TABLES.map((t) => this.backend.ready(t)));
+      return exportFrom(new Map(TABLES.map((t) => [t, this.backend.rows(t) ?? new Map<string, Doc>()])));
+    }
+  }
+
+  /** バックアップの中身で今の記録を置き換える（電波が要る） */
+  async importData(data: unknown, onProgress?: (done: number, total: number) => void): Promise<void> {
+    await this.replaceAll(parseBackup(this.uid, data), onProgress);
+  }
+
+  /** 先に全部書いてから、バックアップに無いものを消す（途中で切れても記録が欠けない） */
+  async replaceAll(parsed: ParsedBackup, onProgress?: (done: number, total: number) => void): Promise<void> {
+    const existing = new Map<Table, Rows>();
+    await Promise.all([...parsed.tables.keys()].map(async (t) => existing.set(t, await this.backend.fetchAll(t))));
+    await this.backend.writeAll(backupOps(parsed, existing), onProgress);
+  }
+
+  /** 保存先にある件数（移しかえの確認用） */
+  async countAll(): Promise<Map<Table, Set<string>>> {
+    return new Map([...(await this.fetchTables())].map(([t, rows]) => [t, new Set(rows.keys())]));
+  }
+}

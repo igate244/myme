@@ -33,11 +33,11 @@ test("やること：読み込み時に壊れた行は落とす", () => {
   assert.deepEqual(r, [{ id: "1", title: "おむつ", due: "2026-12-20", createdAt: 5 }, { id: "3", title: "x", createdAt: 0 }]);
 });
 
-test("バックアップ：やることがあれば読み、無い古いファイルなら今のを残す（null）", async () => {
+test("バックアップ：やることがあれば読み、無い古いファイルなら載せない（今のを残す）", async () => {
   const { parseBackup } = await import("../src/domain/backup.ts");
   const base = { lifeLog: [{ id: "l", title: "t", date: "2026-01-01" }] };
-  assert.equal(parseBackup("u", base).todos, null);
-  assert.deepEqual(parseBackup("u", { ...base, todos: [{ id: "1", title: "おむつ", createdAt: 1 }] }).todos, [{ id: "1", title: "おむつ", createdAt: 1 }]);
+  assert.equal(parseBackup("u", base).settings.has("todos"), false);
+  assert.deepEqual(parseBackup("u", { ...base, todos: [{ id: "1", title: "おむつ", createdAt: 1 }] }).settings.get("todos"), [{ id: "1", title: "おむつ", createdAt: 1 }]);
 });
 
 test("くり返し：次の回の日付", async () => {

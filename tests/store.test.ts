@@ -1,0 +1,237 @@
+// 記録の土台（src/store）：記録が消えない・古い中身で上書きしない・写して戻しても同じ、を確かめる
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { CloudBackend } from "../src/store/cloudBackend.ts";
+import { RecordStore } from "../src/store/recordStore.ts";
+import { bucketListQ, dailyInputsQ, diaryQ, favoritesQ, lifeLogsQ, selfQAQ, todosQ } from "../src/store/queries.ts";
+import type { DiaryEntry, TodoItem } from "../src/domain/models.ts";
+import { FakeFirestore } from "./fakeFirestore.ts";
+
+const make = (seed: Record<string, Record<string, unknown>> = {}) => {
+  const fake = new FakeFirestore();
+  for (const [p, d] of Object.entries(seed)) fake.server.set(`users/me/${p}`, d);
+  const synced = new Set<string>();
+  const open = (): RecordStore => {
+    const s = new RecordStore(new CloudBackend({ uid: async () => "me", firestore: async () => ({ db: {}, mod: fake.mod }), syncedBefore: (t) => synced.has(t), markSynced: (t) => void synced.add(t) }));
+    s.start("me");
+    return s;
+  };
+  return { fake, open, synced, store: open(), at: (p: string) => fake.server.get(`users/me/${p}`) as Record<string, never> | undefined };
+};
+const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const todo = (id: string, title = id): TodoItem => ({ id, title, createdAt: 1 });
+const entry = (id: string, date: string, text: string, photos?: string[]): DiaryEntry => ({ id, date, text, tags: [], source: "myme", createdAt: 1, updatedAt: 1, ...(photos ? { photos } : {}) });
+const titles = (v: unknown): string[] => (v as { value: TodoItem[] }).value.map((t) => t.title);
+
+test("ToDo：一覧を読み終わる前に足しても、前からあるものは消えない", async () => {
+  const { fake, store, at } = make({ "settings/todos": { value: [todo("a"), todo("b")] } });
+  fake.latency = 20;
+  await store.changeTodos((l) => [...l, todo("c")]);
+  assert.deepEqual(titles(at("settings/todos")), ["a", "b", "c"]);
+});
+
+test("ToDo：電波が無くて今の中身が分からないときは、書かずにエラーにする", async () => {
+  const { fake, store, at } = make({ "settings/todos": { value: [todo("a")] } });
+  fake.setOnline(false);
+  await assert.rejects(store.changeTodos((l) => [...l, todo("b")]));
+  fake.setOnline(true);
+  await wait(5);
+  assert.deepEqual(titles(at("settings/todos")), ["a"]);
+});
+
+test("ToDo：続けて何回足しても全部残り、画面にはその場で出る", async () => {
+  const { fake, store, at } = make({ "settings/todos": { value: [todo("a")] } });
+  await store.get(todosQ);
+  fake.latency = 15;
+  const all = Promise.all(["b", "c", "d"].map((x) => store.changeTodos((l) => [...l, todo(x)])));
+  assert.deepEqual(store.peek(todosQ)?.map((t) => t.id), ["a", "b", "c", "d"]);
+  await all;
+  assert.deepEqual(titles(at("settings/todos")), ["a", "b", "c", "d"]);
+  assert.deepEqual(store.peek(todosQ)?.map((t) => t.id), ["a", "b", "c", "d"]);
+});
+
+test("ほかの端末で足したものは、手元が古いままでも消さない", async () => {
+  const { fake, store, at } = make({ "settings/todos": { value: [todo("a")] } });
+  await store.get(todosQ);
+  // 裏にいる間（見張りが届かない間）に、ほかの端末が足した
+  fake.server.set("users/me/settings/todos", { value: [todo("a"), todo("pc")] } as never);
+  (store.backend as CloudBackend).distrust();
+  await store.changeTodos((l) => [...l, todo("b")]);
+  assert.deepEqual(titles(at("settings/todos")), ["a", "pc", "b"]);
+});
+
+test("ほかの端末の変更は、開いている画面にも出る", async () => {
+  const { fake, store } = make({ "settings/todos": { value: [todo("a")] } });
+  let told = 0;
+  store.subscribe(todosQ, () => (told += 1));
+  await store.get(todosQ);
+  fake.remote("users/me/settings/todos", { value: [todo("a"), todo("pc")] });
+  await wait(5);
+  assert.deepEqual(store.peek(todosQ)?.map((t) => t.id), ["a", "pc"]);
+  assert.ok(told >= 2);
+});
+
+test("書き込みが断られたら画面も元に戻り、エラーになる", async () => {
+  const { fake, store } = make({ "settings/todos": { value: [todo("a")] } });
+  await store.get(todosQ);
+  fake.reject = () => true;
+  await assert.rejects(store.changeTodos((l) => [...l, todo("x")]));
+  await wait(5);
+  assert.deepEqual(store.peek(todosQ)?.map((t) => t.id), ["a"]);
+});
+
+test("日記：写真を上げている間に本文を直しても、直した本文が残る", async () => {
+  const { fake, store } = make({ "diaryMonths/2026-01": { entries: [entry("d", "2026-01-05", "はじめ", ["pending:1"])] } });
+  await store.get(diaryQ);
+  fake.latency = 10;
+  const edit = store.saveDiaryEntry(entry("d", "2026-01-05", "直した", ["pending:1"]));
+  const swap = store.editDiaryEntry("d", (e) => ({ ...e, photos: e.photos?.map((p) => (p === "pending:1" ? "big|small" : p)) }));
+  await Promise.all([edit, swap]);
+  const e = (await store.get(diaryQ))[0];
+  assert.equal(e.text, "直した");
+  assert.deepEqual(e.photos, ["big|small"]);
+});
+
+test("日記：同じ月に続けて書いても、どちらも残る", async () => {
+  const { fake, store, at } = make({ "diaryMonths/2026-01": { entries: [entry("a", "2026-01-01", "元日")] } });
+  fake.latency = 5;
+  await Promise.all([store.saveDiaryEntry(entry("b", "2026-01-02", "2日")), store.saveDiaryEntry(entry("c", "2026-01-03", "3日"))]);
+  assert.equal((at("diaryMonths/2026-01") as unknown as { entries: unknown[] }).entries.length, 3);
+});
+
+test("日記：別の月へ動かすときは、新しい月に入れてから前の月を消す", async () => {
+  const { fake, store, at } = make({ "diaryMonths/2026-01": { entries: [entry("d", "2026-01-31", "本文")] } });
+  await store.saveDiaryEntry(entry("d", "2026-02-01", "本文"), "2026-01-31");
+  assert.deepEqual(fake.writes, ["users/me/diaryMonths/2026-02", "users/me/diaryMonths/2026-01"]);
+  assert.equal(at("diaryMonths/2026-01"), undefined);
+  assert.deepEqual((await store.get(diaryQ)).map((e) => e.date), ["2026-02-01"]);
+});
+
+test("CORE：読み終わる前に答えても、前の答えは消えない", async () => {
+  const { store, at } = make({ "settings/selfQA": { value: { answers: { l1: { mine: "釣り" } }, values: ["家族"], collection: [] } } });
+  await store.changeSelfQA((qa) => ({ ...qa, answers: { ...qa.answers, l2: { mine: "車" } } }));
+  const v = (at("settings/selfQA") as unknown as { value: { answers: Record<string, { mine: string }>; values: string[] } }).value;
+  assert.equal(v.answers.l1.mine, "釣り");
+  assert.equal(v.answers.l2.mine, "車");
+  assert.deepEqual(v.values, ["家族"]);
+});
+
+test("2回目からは端末の控えですぐ出て、あとからサーバーの中身になる", async () => {
+  const { fake, open, synced } = make({ "settings/todos": { value: [todo("a"), todo("new")] } });
+  synced.add("settings");
+  fake.cache.set("users/me/settings/todos", { value: [todo("a")] } as never);
+  fake.latency = 40;
+  const s = open();
+  assert.deepEqual((await s.get(todosQ)).map((t) => t.id), ["a"]);
+  await wait(60);
+  assert.deepEqual(s.peek(todosQ)?.map((t) => t.id), ["a", "new"]);
+});
+
+test("端末の控えが一部だけかもしれないときは、サーバーの返事を待ってから出す", async () => {
+  const { fake, open } = make({ "settings/todos": { value: [todo("a")] }, "settings/profile": { value: { name: "たろう" } } });
+  fake.cache.set("users/me/settings/profile", { value: { name: "たろう" } } as never);
+  fake.latency = 20;
+  assert.deepEqual((await open().get(todosQ)).map((t) => t.id), ["a"]);
+});
+
+test("追加・編集・削除・インプット・要約", async () => {
+  const { store, at } = make();
+  const added = await store.addFavorite({ genreId: "anime", feeling: "dislike", title: "X", level: 1, points: [] });
+  await store.updateFavorite(added.id, { ...added, title: "Y" });
+  assert.equal((await store.get(favoritesQ))[0].title, "Y");
+  await store.deleteFavorite(added.id);
+  assert.equal((await store.get(favoritesQ)).length, 0);
+  await assert.rejects(store.updateFavorite("none", { ...added }));
+
+  await store.saveDailyInput("2026-01-01", "『本』");
+  await store.saveDailyInput("2026-01-02", "曲");
+  await store.saveDailyInput("2026-01-01", null);
+  assert.deepEqual(await store.get(dailyInputsQ), { "2026-01-02": "曲" });
+
+  await store.saveDiaryIndex({ d1: { d: "2026-01-05", s: "要約" } as never, d2: { d: "2026-01-06", s: "要約2" } as never });
+  await store.removeDiaryIndex("d1", "2026-01-05");
+  assert.deepEqual(Object.keys((at("diaryIndex/2026-01") as unknown as { items: object }).items), ["d2"]);
+});
+
+const sample = {
+  profile: { id: "x", name: "たろう" },
+  lifeLog: [{ id: "a", date: "2020-01-01", title: "転職", tags: [], createdAt: 1 }, { id: "b", date: "2021-01-01", title: "引っ越し", tags: ["family"], createdAt: 2 }],
+  bucketList: [{ id: "q", title: "旅", status: "want", checklist: [{ id: "c", label: "予約", isDone: true }] }],
+  strategies: [{ id: "s", title: "早寝は正義", kind: "lesson", createdAt: "2026-01-01T00:00:00Z" }],
+  counterItems: [{ id: "k", title: "筋トレ" }],
+  counterLogs: [{ id: 1, itemId: "k", date: "2026-01-01" }, { id: 2, itemId: "k", date: "2026-01-02" }],
+  growthLogs: [{ id: "g", childId: "c1", date: "2026-01-01", content: "歩いた" }],
+  familyMembers: [{ id: "c1", name: "長女" }],
+  favorites: [{ id: "f", title: "漫画", genreId: "manga", feeling: "like", level: 3, points: ["仲間"] }],
+  truthFields: [{ id: "work", label: "仕事", color: "#fff" }],
+  todos: [todo("t")],
+  diary: [entry("d1", "2025-12-31", "大晦日"), entry("d2", "2026-01-01", "元日")],
+  people: { people: [{ id: "p", name: "山田花子", category: "friend" }], relations: [] },
+  dailyInputs: { "2026-01-01": "曲" },
+  selfQA: { answers: { l1: { mine: "釣り" } }, values: ["家族"], collection: [] },
+  readingLog: [{ id: "r", title: "本", kind: "book", authors: [], finishes: [{ date: "2026-01-01" }], tags: [], quotes: [] }],
+  selfAsk: [{ id: "q1", q: "強みは？", at: "2026-01-01", createdAt: "2026-01-01T00:00:00Z", answer: "粘り強い" }],
+  geminiWords: ["段取り（だんどり）"],
+  bodyRatings: { "2026-01-01": { rating: 3, scale: 3, updatedAt: 1 } },
+};
+
+test("バックアップを戻して書き出すと、同じ中身になる（CORE・人・インプット・読書記録・AIに聞いたこと・調子も）", async () => {
+  const { store } = make();
+  await store.importData(sample);
+  const out = await store.exportAllData();
+  assert.equal((out.lifeLog as unknown[]).length, 2);
+  assert.equal((out.diary as unknown[]).length, 2);
+  assert.equal((out.selfQA as { answers: Record<string, { mine: string }> }).answers.l1.mine, "釣り");
+  assert.equal((out.people as { people: unknown[] }).people.length, 1);
+  assert.deepEqual(out.dailyInputs, { "2026-01-01": "曲" });
+  assert.equal((out.readingLog as unknown[]).length, 1);
+  assert.deepEqual(out.geminiWords, ["段取り（だんどり）"]);
+  assert.deepEqual(out.bodyRatings, sample.bodyRatings);
+  assert.equal((await store.get(bucketListQ))[0].checklist[0].isDone, true);
+  // もう一度戻しても増えない・変わらない
+  await store.importData(JSON.parse(JSON.stringify(out)));
+  const again = await store.exportAllData();
+  assert.deepEqual(again, out);
+});
+
+test("戻すときは先に全部書いて、バックアップに無いものを最後に消す。APIキーなどは残す", async () => {
+  const { fake, store, at } = make({
+    "lifeLogs/old": { id: "old", userId: "me", date: "2019-01-01", title: "古い" },
+    "settings/geminiKey": { value: "secret" },
+    "settings/serverBackup": { value: { backupFileId: "x" } },
+  });
+  await store.importData({ lifeLog: sample.lifeLog });
+  assert.equal(fake.writes[fake.writes.length - 1], "users/me/lifeLogs/old");
+  assert.deepEqual((await store.get(lifeLogsQ)).map((l) => l.id), ["b", "a"]);
+  assert.equal((at("settings/geminiKey") as unknown as { value: string }).value, "secret");
+  assert.ok(at("settings/serverBackup"));
+});
+
+test("途中で保存に失敗しても、前の記録は消えていない", async () => {
+  const { fake, store } = make({ "lifeLogs/old": { id: "old", userId: "me", date: "2019-01-01", title: "古い" } });
+  fake.reject = (p) => p.includes("lifeLogs");
+  await assert.rejects(store.importData({ lifeLog: sample.lifeLog }));
+  assert.ok(fake.server.has("users/me/lifeLogs/old"));
+});
+
+test("毎朝4時のサーバーのバックアップからも戻せる（APIキー・サーバーの設定は入れない）", async () => {
+  const from = make();
+  await from.store.importData(sample);
+  await from.store.saveGeminiKey("secret");
+  const data: Record<string, Record<string, unknown>> = {};
+  for (const [p, d] of from.fake.server) {
+    const [, , t, id] = p.split("/");
+    (data[t] ??= {})[id] = d;
+  }
+  const to = make();
+  await to.store.importData({ app: "MYME", kind: "serverBackup", date: "2026-01-01", data });
+  assert.deepEqual(await to.store.exportAllData(), await from.store.exportAllData());
+  assert.equal(to.at("settings/geminiKey"), undefined);
+});
+
+test("古いバックアップに入っていないものは、今の記録を残す", async () => {
+  const { store } = make({ "settings/selfQA": { value: { answers: { l1: { mine: "釣り" } }, values: [], collection: [] } }, "settings/todos": { value: [todo("a")] } });
+  await store.importData({ lifeLog: sample.lifeLog });
+  assert.equal((await store.get(selfQAQ)).answers.l1.mine, "釣り");
+  assert.equal((await store.get(todosQ)).length, 1);
+});

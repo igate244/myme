@@ -1,8 +1,10 @@
 // src/components/BucketListSection.tsx — やりたいこと（これから）
 import { takeNewIntent } from "../navigation";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { newId as uuidv4 } from "../utils/id";
-import { useAuth } from "../auth/AuthContext";
+import { bucketListQ } from "../store/queries";
+import { useLive } from "../store/useLive";
+import { useSaving } from "../store/useSaving";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import type { BucketItem, BucketItemInput, BucketStatus, CheckItem } from "../domain/models";
 import Field from "./Field";
@@ -15,6 +17,8 @@ import {
   progressTrackStyle, progressFillStyle, DANGER_COLOR,
 } from "./uiStyles";
 import { daysUntilDate, getTodayString } from "../utils/dateUtils";
+
+const NO_ITEMS: BucketItem[] = [];
 
 type Props = { onBack: () => void };
 
@@ -46,13 +50,13 @@ const getCountdown = (deadline?: string): { text: string; color: string; urgent:
 };
 
 const BucketListSection: React.FC<Props> = ({ onBack }) => {
-  const { user } = useAuth();
   const store = useLifeStore();
 
-  const [items, setItems] = useState<BucketItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const live = useLive(bucketListQ);
+  const items = live.data ?? NO_ITEMS;
+  const loading = live.loading;
+  const { saving, error: saveError, run } = useSaving();
+  const error = saveError ?? (live.error ? "読み込みに失敗しました" : null);
 
   const [filterStatus, setFilterStatus] = useState<BucketStatus | "all">("all");
   const [filterCat, setFilterCat] = useState<string>("all");
@@ -67,24 +71,6 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
   const [deadline, setDeadline] = useState("");
   const [checklist, setChecklist] = useState<CheckItem[]>([]);
   const [newCheckLabel, setNewCheckLabel] = useState("");
-
-  const loadItems = useCallback(async () => {
-    if (!user) return;
-    try {
-      setLoading(true);
-      setItems(await store.getBucketList(user.uid));
-      setError(null);
-    } catch (loadError) {
-      console.error(loadError);
-      setError("読み込みに失敗しました");
-    } finally {
-      setLoading(false);
-    }
-  }, [user, store]);
-
-  useEffect(() => {
-    void loadItems();
-  }, [loadItems]);
 
   const resetForm = (): void => {
     setEditingId(null);
@@ -120,50 +106,22 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
 
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
-    if (!user || !title.trim()) return;
-
-    try {
-      setSaving(true);
-      const input: BucketItemInput = {
-        title: title.trim(),
-        category,
-        detail: detail.trim() || undefined,
-        status,
-        doneDate: status === "done" ? doneDate : undefined,
-        deadline: deadline || undefined,
-        checklist,
-      };
-
-      if (editingId) {
-        const updated = await store.updateBucketItem(user.uid, editingId, input);
-        setItems((prev) => prev.map((item) => (item.id === editingId ? updated : item)));
-      } else {
-        const created = await store.addBucketItem(user.uid, input);
-        setItems((prev) => [created, ...prev]);
-      }
-      resetForm();
-      setError(null);
-    } catch (submitError) {
-      console.error(submitError);
-      setError("保存に失敗しました");
-    } finally {
-      setSaving(false);
-    }
+    if (!title.trim()) return;
+    const input: BucketItemInput = {
+      title: title.trim(),
+      category,
+      detail: detail.trim() || undefined,
+      status,
+      doneDate: status === "done" ? doneDate : undefined,
+      deadline: deadline || undefined,
+      checklist,
+    };
+    if (await run(() => (editingId ? store.updateBucketItem(editingId, input) : store.addBucketItem(input)))) resetForm();
   };
 
   const handleDelete = async (id: string): Promise<void> => {
-    if (!user || !window.confirm("削除しますか？")) return;
-    try {
-      setSaving(true);
-      await store.deleteBucketItem(user.uid, id);
-      setItems((prev) => prev.filter((item) => item.id !== id));
-      resetForm();
-    } catch (deleteError) {
-      console.error(deleteError);
-      setError("削除に失敗しました");
-    } finally {
-      setSaving(false);
-    }
+    if (!window.confirm("削除しますか？")) return;
+    if (await run(() => store.deleteBucketItem(id), "削除に失敗しました")) resetForm();
   };
 
   const sortedItems = useMemo(() => {

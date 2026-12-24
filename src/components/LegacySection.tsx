@@ -5,11 +5,13 @@
 //    以前は編集のたびに ID と作成日時が作り直され、記入日が今日に戻っていた。
 //  * フォームの「記入日」が保存されていなかったのを保存するようにした。
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { takeNewIntent } from "../navigation";
-import { useAuth } from "../auth/AuthContext";
+import { legaciesQ, profileQ } from "../store/queries";
+import { useLive, useLiveOr } from "../store/useLive";
+import { useSaving } from "../store/useSaving";
 import { useLifeStore } from "../domain/LifeStoreContext";
-import type { LegacyItem, LegacyItemInput, UserProfile } from "../domain/models";
+import type { LegacyItem, LegacyItemInput } from "../domain/models";
 import Field from "./Field";
 import SectionHeader from "./SectionHeader";
 import {
@@ -23,16 +25,16 @@ import { calculateAge, getTodayString } from "../utils/dateUtils";
 type Props = { onBack: () => void };
 
 const LegacySection: React.FC<Props> = ({ onBack }) => {
-  const { user } = useAuth();
   const store = useLifeStore();
 
   // 「何を残す？」の「未来への手紙」から来たとき、その印をここで受け取っておく（VISION で手紙の画面が勝手に開かないように）
   useState(() => takeNewIntent("letter"));
-  const [allItems, setAllItems] = useState<LegacyItem[]>([]);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const letters = useLive(legaciesQ);
+  const allItems = useMemo(() => (letters.data ?? []).filter((item) => item.category === "message"), [letters.data]);
+  const profile = useLiveOr(profileQ, null);
+  const loading = letters.loading;
+  const { saving, error: saveError, run } = useSaving();
+  const error = saveError ?? (letters.error ? "読み込みに失敗しました" : null);
 
   const [selectedTarget, setSelectedTarget] = useState<string | null>(null);
   const [showRecipientForm, setShowRecipientForm] = useState(false);
@@ -43,29 +45,6 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
   const [letterTitle, setLetterTitle] = useState("");
   const [letterContent, setLetterContent] = useState("");
   const [letterDate, setLetterDate] = useState(getTodayString());
-
-  const loadData = useCallback(async () => {
-    if (!user) return;
-    try {
-      setLoading(true);
-      const [legacies, loadedProfile] = await Promise.all([
-        store.getLegacies(user.uid),
-        store.getUserProfile(user.uid),
-      ]);
-      setAllItems(legacies.filter((item) => item.category === "message"));
-      setProfile(loadedProfile);
-      setError(null);
-    } catch (loadError) {
-      console.error(loadError);
-      setError("読み込みに失敗しました");
-    } finally {
-      setLoading(false);
-    }
-  }, [user, store]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
 
   const recipientGroups = useMemo(() => {
     const groups = new Map<string, LegacyItem[]>();
@@ -110,73 +89,37 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
     openNewLetter();
   };
 
+  const closeLetter = (): void => {
+    setShowLetterForm(false);
+    setEditingItem(null);
+  };
+
   const handleSaveLetter = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
-    if (!user || !selectedTarget || !letterContent.trim()) return;
-
-    try {
-      setSaving(true);
-      const input: LegacyItemInput = {
-        title: letterTitle.trim() || "無題",
-        content: letterContent.trim(),
-        category: "message",
-        forWho: selectedTarget,
-        date: letterDate,
-      };
-
-      if (editingItem) {
-        const updated = await store.updateLegacyItem(user.uid, editingItem.id, input);
-        setAllItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-      } else {
-        const created = await store.addLegacyItem(user.uid, input);
-        setAllItems((prev) => [created, ...prev]);
-      }
-
-      setShowLetterForm(false);
-      setEditingItem(null);
-      setError(null);
-    } catch (saveError) {
-      console.error(saveError);
-      setError("手紙の保存に失敗しました");
-    } finally {
-      setSaving(false);
-    }
+    if (!selectedTarget || !letterContent.trim()) return;
+    const input: LegacyItemInput = {
+      title: letterTitle.trim() || "無題",
+      content: letterContent.trim(),
+      category: "message",
+      forWho: selectedTarget,
+      date: letterDate,
+    };
+    if (await run(() => (editingItem ? store.updateLegacyItem(editingItem.id, input) : store.addLegacyItem(input)), "手紙の保存に失敗しました")) closeLetter();
   };
 
   const handleDeleteLetter = async (itemId: string): Promise<void> => {
-    if (!user || !window.confirm("この手紙を削除しますか？")) return;
-    try {
-      setSaving(true);
-      await store.deleteLegacyItem(user.uid, itemId);
-      setAllItems((prev) => prev.filter((item) => item.id !== itemId));
-      setShowLetterForm(false);
-      setEditingItem(null);
-    } catch (deleteError) {
-      console.error(deleteError);
-      setError("削除に失敗しました");
-    } finally {
-      setSaving(false);
-    }
+    if (!window.confirm("この手紙を削除しますか？")) return;
+    if (await run(() => store.deleteLegacyItem(itemId), "削除に失敗しました")) closeLetter();
   };
 
   const handleDeleteRecipient = async (): Promise<void> => {
-    if (!user || !selectedTarget) return;
+    if (!selectedTarget) return;
     if (!window.confirm(`「${selectedTarget}」への手紙をすべて削除しますか？\nこの操作は取り消せません。`)) return;
-
-    try {
-      setSaving(true);
-      const targets = allItems.filter((item) => (item.forWho ?? "名称未設定") === selectedTarget);
-      for (const target of targets) {
-        await store.deleteLegacyItem(user.uid, target.id);
-      }
-      setAllItems((prev) => prev.filter((item) => (item.forWho ?? "名称未設定") !== selectedTarget));
-      setSelectedTarget(null);
-    } catch (deleteError) {
-      console.error(deleteError);
-      setError("削除に失敗しました");
-    } finally {
-      setSaving(false);
-    }
+    const targets = allItems.filter((item) => (item.forWho ?? "名称未設定") === selectedTarget);
+    const ok = await run(async () => {
+      for (const t of targets) await store.deleteLegacyItem(t.id);
+    }, "削除に失敗しました");
+    if (ok) setSelectedTarget(null);
   };
 
   const letterFormModal = showLetterForm && (

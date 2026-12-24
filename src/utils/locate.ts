@@ -21,7 +21,7 @@ const position = (): Promise<GeolocationPosition> =>
     }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60_000 });
   });
 
-/** Nominatim の答えから「宮崎県 日向市」の形を作る（名前の終わりの字で県と市町村を見分ける） */
+/** Nominatim の答えから「福岡県 福岡市」の形を作る（名前の終わりの字で県と市町村を見分ける） */
 export const placeFromNominatim = (data: unknown): string => {
   const d = (data ?? {}) as { address?: Record<string, string>; display_name?: string };
   const a = d.address ?? {};

@@ -1,0 +1,156 @@
+// src/store/queries.ts — 画面が読むもの（手元の写しから、並べ方・今の形にそろえて取り出す）
+//
+// どの表・どの設定を見るか（deps）と、取り出し方（build）を1つずつ書く。
+// 見ている所が変わらない限り、前に作った結果をそのまま返す（画面の描き直しと計算を減らす）。
+// 読むときに normalizeXxx() を通すので、古い形で保存された記録もここで今の形になる。
+import { normalizeStyle } from "../domain/aiDiary";
+import { normalizeInputs } from "../domain/dailyInput";
+import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
+import type { DriveLink, ServerBackupConfig, ServerBackupLast } from "../domain/LifeStore";
+import { normalizeMonthPlan } from "../domain/monthPlan";
+import { normalizePeopleBook } from "../domain/people";
+import { normalizeReadBook, type ReadBook } from "../domain/readingLog";
+import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../domain/selfAsk";
+import { normalizeSelfQA } from "../domain/selfQA";
+import {
+  normalizeAnnualEvents, normalizeBucketItem, normalizeCompanion, normalizeDiaryEntry, normalizeFamilyMember, normalizeFavoriteGenres,
+  normalizeFavoriteInsights, normalizeFavoriteItem, normalizeGrowthLog, normalizeLegacyItem, normalizeLifeLog,
+  normalizeStrategyItem, normalizeTodos, normalizeTruthFields, normalizeUserProfile,
+  type DiaryEntry, type FavoriteItem, type UserProfile,
+} from "../domain/models";
+import type { Doc, Rows, Table } from "./tables";
+
+/** 見る所。"settings/todos" のように書くと、その設定1つだけを見る */
+export type Dep = Exclude<Table, "settings"> | `settings/${string}`;
+
+export interface Source {
+  uid: string;
+  /** 表の全部の行 */
+  all(table: Exclude<Table, "settings">): Doc[];
+  /** 設定1つの中身 */
+  setting(key: string): unknown;
+}
+
+export interface Query<T> {
+  deps: Dep[];
+  tables: Table[];
+  build: (src: Source) => T;
+}
+
+const query = <T>(deps: Dep[], build: (src: Source) => T): Query<T> => ({
+  deps,
+  tables: [...new Set(deps.map((d) => (d.startsWith("settings/") ? "settings" : d) as Table))],
+  build,
+});
+
+const notNull = <T>(v: T | null): v is T => v !== null;
+const byDateDesc = (a: { date: string; createdAt: number }, b: { date: string; createdAt: number }): number =>
+  b.date.localeCompare(a.date) || b.createdAt - a.createdAt;
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** 日記1か月分の文書を読む（同じ文書なら前に読んだものを返す。何千件もあるので、変わった月だけ読み直す） */
+const readMonths = new WeakMap<Doc, DiaryEntry[]>();
+export const entriesOf = (doc: Doc | null | undefined): DiaryEntry[] => {
+  if (!doc) return [];
+  const known = readMonths.get(doc);
+  if (known) return known;
+  const list = (Array.isArray(doc.entries) ? doc.entries : []).map(normalizeDiaryEntry).filter(notNull);
+  readMonths.set(doc, list);
+  return list;
+};
+
+export const importedAtOf = (meta: unknown): string | undefined => {
+  const at = (meta as { importedAt?: unknown } | null | undefined)?.importedAt;
+  return typeof at === "string" ? at : undefined;
+};
+
+/* ---- 日記・年表 ---- */
+export const diaryQ = query(["diaryMonths"], (s) => s.all("diaryMonths").flatMap(entriesOf).sort(byDateDesc));
+export const diaryIndexQ = query(["diaryIndex"], (s) => {
+  const out: DiaryIndex = {};
+  for (const doc of s.all("diaryIndex")) {
+    for (const [id, raw] of Object.entries((doc.items ?? {}) as Doc)) {
+      const it = normalizeIndexItem(raw);
+      if (it) out[id] = it;
+    }
+  }
+  return out;
+});
+export const dailyInputsQ = query(["settings/dailyInputs"], (s) => normalizeInputs(s.setting("dailyInputs")));
+export const lifeLogsQ = query(["lifeLogs"], (s) => s.all("lifeLogs").map((r) => normalizeLifeLog(r, s.uid)).sort(byDateDesc));
+export const growthLogsQ = query(["growthLogs"], (s) => s.all("growthLogs").map(normalizeGrowthLog).sort(byDateDesc));
+export const familyMembersQ = query(["familyMembers"], (s) =>
+  s.all("familyMembers").map((r, i) => normalizeFamilyMember(r, i)).sort((a, b) => a.order - b.order),
+);
+/** 人物名鑑（今は画面なし。家族に足すときの下書きにだけ使う） */
+export const companionsQ = query(["companions"], (s) => s.all("companions").map((r) => normalizeCompanion(r, s.uid)));
+export const annualEventsQ = query(["settings/annualEvents"], (s) => normalizeAnnualEvents(s.setting("annualEvents")));
+
+/* ---- ToDo・VISION ---- */
+export const todosQ = query(["settings/todos"], (s) => normalizeTodos(s.setting("todos")));
+export const bucketListQ = query(["bucketList"], (s) => s.all("bucketList").map((r) => normalizeBucketItem(r, s.uid)));
+export const legaciesQ = query(["legacies"], (s) => s.all("legacies").map((r) => normalizeLegacyItem(r, s.uid)));
+export const monthPlanQ = query(["settings/monthPlan"], (s) => normalizeMonthPlan(s.setting("monthPlan")));
+
+/* ---- CORE ---- */
+export const profileQ = query(["settings/profile"], (s): UserProfile | null => {
+  const v = s.setting("profile");
+  return v ? normalizeUserProfile(v, s.uid) : null;
+});
+export const selfQAQ = query(["settings/selfQA"], (s) => normalizeSelfQA(s.setting("selfQA")));
+export const selfAskQ = query(["selfAsk"], (s): SelfAskRecord[] => sortSelfAsk(s.all("selfAsk").map(normalizeSelfAskRecord).filter(notNull)));
+export const strategiesQ = query(["strategies"], (s) => s.all("strategies").map((r) => normalizeStrategyItem(r, s.uid)));
+export const truthFieldsQ = query(["settings/truthFields"], (s) => normalizeTruthFields(s.setting("truthFields")));
+export const favoritesQ = query(["favorites"], (s): FavoriteItem[] =>
+  s.all("favorites").map((r) => normalizeFavoriteItem(r, s.uid)).sort((a, b) => b.updatedAt - a.updatedAt),
+);
+export const favoriteGenresQ = query(["settings/favoriteGenres"], (s) => normalizeFavoriteGenres(s.setting("favoriteGenres")));
+export const favoriteInsightsQ = query(["settings/favoriteInsights"], (s) => normalizeFavoriteInsights(s.setting("favoriteInsights")));
+
+/* ---- ほかのアプリから ---- */
+export const readingLogQ = query(["readingLog", "settings/readingLogMeta"], (s): { books: ReadBook[]; importedAt?: string } => ({
+  books: s.all("readingLog").map(normalizeReadBook).filter(notNull),
+  importedAt: importedAtOf(s.setting("readingLogMeta")),
+}));
+export const peopleQ = query(["settings/people"], (s) => normalizePeopleBook(s.setting("people")));
+const driveLink = (key: "driveLink_reading" | "driveLink_zukan"): Query<DriveLink | null> =>
+  query([`settings/${key}`], (s) => {
+    const v = s.setting(key) as Partial<DriveLink> | null | undefined;
+    return v && typeof v.id === "string" && typeof v.name === "string" ? (v as DriveLink) : null;
+  });
+export const driveLinkQ = { reading: driveLink("driveLink_reading"), zukan: driveLink("driveLink_zukan") };
+
+/* ---- AI ---- */
+export const geminiKeyQ = query(["settings/geminiKey"], (s) => text(s.setting("geminiKey")));
+export const geminiWordsQ = query(["settings/geminiWords"], (s) => {
+  const v = s.setting("geminiWords");
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+});
+export const geminiStyleQ = query(["settings/geminiStyle"], (s) => normalizeStyle(s.setting("geminiStyle")));
+
+/* ---- 毎朝4時のサーバーのバックアップ ---- */
+export const serverBackupQ = query(["settings/serverBackup", "settings/serverBackupLast"], (s) => {
+  const c = s.setting("serverBackup") as Partial<ServerBackupConfig> | null | undefined;
+  const l = s.setting("serverBackupLast") as Partial<ServerBackupLast> | null | undefined;
+  return {
+    config: c && typeof c === "object" && typeof c.backupFileId === "string" ? (c as ServerBackupConfig) : null,
+    last: l && typeof l === "object" && typeof l.at === "string" ? (l as ServerBackupLast) : null,
+  };
+});
+
+/** 手元の写しから、見ている所の参照を集める（前と同じなら作り直さない） */
+export const depRefs = (q: Query<unknown>, rows: (t: Table) => Rows | null): unknown[] | null => {
+  const out: unknown[] = [];
+  for (const d of q.deps) {
+    if (d.startsWith("settings/")) {
+      const r = rows("settings");
+      if (!r) return null;
+      out.push(r.get(d.slice("settings/".length))?.value);
+    } else {
+      const r = rows(d as Table);
+      if (!r) return null;
+      out.push(r);
+    }
+  }
+  return out;
+};

@@ -9,6 +9,7 @@ import { useBackClose } from "../hooks/useBackClose";
 import { getMigratedAt, getStorageMode, setStorageMode } from "../infrastructure/storageMode";
 import { toFileTimestamp } from "../utils/dateUtils";
 import type { DriveBackupFile } from "../infrastructure/GoogleDriveService";
+import { restoreInto } from "../infrastructure/restore";
 import { downloadJson } from "../utils/download";
 import SectionHeader from "./SectionHeader";
 import CloudMigration from "./CloudMigration";
@@ -42,7 +43,7 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
   const handleLocalExport = async (): Promise<void> => {
     if (!user) return;
     try {
-      const data = await store.exportAllData(user.uid);
+      const data = await store.exportAllData();
       downloadJson(`MYME_Backup_${toFileTimestamp()}.json`, data);
     } catch (exportError) {
       console.error(exportError);
@@ -53,11 +54,11 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
   /** 書き出したファイル（旧 MYME のものも可）から戻す。今の記録は置き換わる */
   const handleLocalImport = async (file: File): Promise<void> => {
     if (!user) return;
-    if (!window.confirm(`「${file.name}」の内容で、今の記録をすべて置き換えます。よろしいですか？`)) return;
+    if (!window.confirm(`「${file.name}」の内容で、今の記録を置き換えます（先に今の記録をファイルに残します）。よろしいですか？`)) return;
     try {
       setError(null);
       const data: unknown = JSON.parse(await file.text());
-      await store.importData(user.uid, data);
+      await restoreInto(store, data);
       window.alert("読み込みました。画面を開き直します。");
       window.location.reload();
     } catch (importError) {

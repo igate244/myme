@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import { driveService, DriveAuthError, type DriveBackupFile } from "../infrastructure/GoogleDriveService";
+import { restoreInto } from "../infrastructure/restore";
 import { toFileTimestamp } from "../utils/dateUtils";
 
 /** 直前にアップロードした内容。変化がなければ自動バックアップを送らないために使う。 */
@@ -149,8 +150,8 @@ export const useDriveSync = (): DriveSync => {
           notify("バックアップを作成中...", 0);
         }
 
-        const data = await store.exportAllData(user.uid);
-        const json = JSON.stringify(data, null, 2);
+        const data = await store.exportAllData();
+        const json = JSON.stringify(data);
 
         if (skipIfUnchanged && json === lastUploadedSignature) {
           if (!silent) notify(null);
@@ -224,7 +225,7 @@ export const useDriveSync = (): DriveSync => {
         const createdLabel = Number.isNaN(createdAt.getTime()) ? file.createdTime : createdAt.toLocaleString();
         const confirmed = window.confirm(
           `${target ? "選んだ" : "最新の"}バックアップで戻します。\n\nファイル名: ${file.name}\n作成日時: ${createdLabel}\n\n` +
-            "今のデータは、このバックアップの内容で置き換わります。よろしいですか？",
+            "今の記録は、このバックアップの内容で置き換わります（先に今の記録をファイルに残します）。よろしいですか？",
         );
         if (!confirmed) {
           notify("復元を中止しました");
@@ -235,7 +236,7 @@ export const useDriveSync = (): DriveSync => {
         const data = await driveService.userAction(() => driveService.downloadBackup(file.id));
 
         notify("復元中...", 0);
-        await store.importData(user.uid, data);
+        await restoreInto(store, data, (done, total) => notify(`復元中... ${Math.round((done / total) * 100)}%`, 0));
 
         notify("復元しました。読み込み直します...", 0);
         setTimeout(() => window.location.reload(), 1200);

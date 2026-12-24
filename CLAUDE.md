@@ -5,11 +5,15 @@
 
 ## 守ること
 - **実データが入っている。既存データを壊さないのが最優先**
-  - **保存先は2つある（2026-12-19〜）**：端末内（IndexedDB `MymeDatabase`、`DexieLifeStore`）と、クラウド（Firestore `users/{uid}/…`、`FirestoreLifeStore`）。どちらを使うかは端末ごとに localStorage `myme.storage`（"cloud" ならクラウド）で、`src/infrastructure/storageMode.ts` が起動時に選ぶ。**データの形を変えるときは両方の実装を直す**（`LifeStore` を満たすこと）
+  - **保存の土台は `src/store/` に1つだけ（2026-12-25 作り直し）**：画面 → `recordStore.ts`（読み書きの窓口）→ `cloudBackend.ts`（Firestore、普段はこちら）か `localBackend.ts`（端末だけ・`?demo`）。どちらを使うかは localStorage `myme.storage`（"cloud" ならクラウド）で `infrastructure/storageMode.ts` が選ぶ
+    - 読む：画面は `useLive(〇〇Q)`（`store/queries.ts` に1つずつ）。手元の写しがすぐ出て、変わると自動で新しくなる。自分で読み直す仕組みやモジュールの控えは作らない
+    - 書く：**「今の中身 → 次の中身」の関数で渡す**（`changeTodos((list) => [...list, x])` など）。一覧や設定を丸ごと渡して上書きする口は作らない（読み終わる前に押すと全部消える事故があった）。関数は2回呼ばれるので、新しい id・時刻は外で作る
+    - 表・設定を足すとき：`store/tables.ts`（表だけ）、`queries.ts`、**`domain/backup.ts` の一覧**（足し忘れると戻したときに消える）
+    - 確かめ：`tests/store.test.ts`（偽の Firestore は `tests/fakeFirestore.ts`）
   - クラウドへの移しかえ：ホームの「記録をクラウドに移す」→ `CloudMigration.tsx`。書き出し（スマホ＋ドライブ）→ `migrateToCloud.ts` で写す → サーバーの件数とくらべる → 本人が「切り替える」。端末内の記録は消さない。「自分」から端末の記録に戻せる
   - Firestore の置き場所：表は `users/{uid}/{Dexie と同じ表の名前}/{id}`（counterLogs の id は数字を文字にしたもの）、プロフィールと appSettings は `users/{uid}/settings/{名前}` の `value`。からだの `health`・`room`・`bodyRatings` とは別
   - Firestore のルールは `firestore.rules`（持ち主の uid だけ読み書きできる）。公開用のサービスアカウントにはルールを反映する権限が無いので、変えたら Firebase コンソールのルール画面に貼ってもらう
-  - バックアップの読み取りは `src/domain/backup.ts` の `parseBackup()` に1本化（両方の実装が使う）
+  - バックアップは `src/domain/backup.ts` の一覧（TABLE_SECTIONS・SETTING_SECTIONS）で書き出し・読み取り・置き換え・件数の確認が全部決まる。毎朝4時のサーバーの形（`kind: serverBackup`）も読める。戻すときは先に全部書いてから、無いものを消す
   - データはスマホのブラウザ内（IndexedDB `MymeDatabase`）にある。`src/infrastructure/db.ts` の過去のバージョン定義は消さない。表を足すときは version を上げて追記
   - 旧形式のデータは `src/domain/models.ts` の `normalizeXxx()` が吸収する。項目名を変えるときは normalize で旧名も読む
   - バックアップ JSON のキー名（`ExportedData`）は変えない（旧 MYME のバックアップを読めなくなる）

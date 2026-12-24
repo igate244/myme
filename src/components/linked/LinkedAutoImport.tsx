@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { driveService } from "../../infrastructure/GoogleDriveService";
+import { driveLinkQ } from "../../store/queries";
 import { importLinked, type LinkKind } from "./linkedImport";
 
 const GAP_MS = 30 * 60_000;
@@ -21,7 +22,7 @@ export const LinkedAutoImport = (): null => {
       lastRun = Date.now();
       try {
         for (const kind of ["reading", "zukan"] as LinkKind[]) {
-          const link = await store.getDriveLink(kind).catch(() => null);
+          const link = await store.get(driveLinkQ[kind]).catch(() => null);
           if (!link) continue;
           await driveService.accessToken(false); // 画面は出さない
           await importLinked(store, kind, link, false).catch((e: unknown) => console.warn("自動取り込みできなかった", kind, e));

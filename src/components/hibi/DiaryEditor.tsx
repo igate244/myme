@@ -332,7 +332,7 @@ const DiaryEditor: React.FC<{
               setPlace(e.target.value);
               setTemp(undefined); // 手で場所を変えたら、前の場所の気温は外す
             }}
-            placeholder="場所（例：宮崎県 日向市）"
+            placeholder="場所（例：福岡県 福岡市）"
             style={{ ...inputStyle, fontSize: "0.9rem", flex: 1, minWidth: 0 }}
           />
           {temp !== undefined && place.trim() && <span style={{ fontSize: "0.85rem", color: TEXT_SUB, flexShrink: 0 }}>{temp}℃</span>}

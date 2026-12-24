@@ -5,14 +5,14 @@ import type { VoiceTodo } from "../../domain/aiDiary";
 import type { TodoItem } from "../../domain/models";
 import { dueLabel, firstOnOrAfter, repeatLabel } from "../../domain/todos";
 import { newId } from "../../utils/id";
-import { todayString } from "../strategy/common";
+import { getTodayString } from "../../utils/dateUtils";
 import { useTodos } from "../todo/useTodos";
 import { inputStyle, primaryButtonStyle, secondaryButtonStyle, LINE, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT } from "../uiStyles";
 
 const VoiceTodoPanel: React.FC<{ todos: VoiceTodo[]; onDone: () => void }> = ({ todos, onDone }) => {
   // 読み込み前に足すと、今のToDoが消えてしまうので、読み込みを待つ
   const { update, loaded } = useTodos();
-  const today = todayString();
+  const today = getTodayString();
   const [rows, setRows] = useState(() => todos.map((t) => ({ ...t, on: true })));
   const [added, setAdded] = useState(false);
   const add = (): void => {

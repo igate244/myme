@@ -26,12 +26,15 @@ import {
   prescribe,
   raiseValue,
   summarize,
-  toggleValue,
+  addValue,
   type BoxId,
   type CollectionItem,
   type SelfQA,
 } from "../domain/selfQA";
 import type { FavoriteItem } from "../domain/models";
+import { dailyInputsQ, favoritesQ, readingLogQ, selfQAQ } from "../store/queries";
+import { useLive, useLiveOr } from "../store/useLive";
+import LoadError from "./LoadError";
 import { askGemini, GeminiError } from "../infrastructure/gemini";
 import { fetchRatings, loadCachedRatings, type RatingMap } from "../infrastructure/bodyRemote";
 import { inputStats, matchCollection, mergeReading, statsHint, type DailyInputs, type InputCount } from "../domain/dailyInput";
@@ -44,7 +47,7 @@ import { CollectionSheet, OldRecordsSheet, QuestionSheet, SummarySheet } from ".
 import ReviewPage from "./jibun/ReviewPage";
 import SelfAskPage from "./jibun/SelfAskPage";
 import { useGeminiKey } from "./ai/useGeminiKey";
-import { todayString } from "./strategy/common";
+import { getTodayString } from "../utils/dateUtils";
 import {
   outerStyle,
   scrollAreaStyle,
@@ -69,6 +72,11 @@ const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-
 const menuRow: React.CSSProperties = { display: "flex", alignItems: "center", width: "100%", justifyContent: "space-between", background: "transparent", border: "1px solid #2e2a23", borderRadius: 12, padding: "11px 14px", color: "#ece6da", fontSize: "0.9rem", textAlign: "left" };
 const linkBtn: React.CSSProperties = { background: "transparent", border: "none", color: ACCENT, padding: 0, fontSize: "0.8rem" };
 
+const EMPTY_QA = emptySelfQA();
+const NO_FAVS: FavoriteItem[] = [];
+const NO_INPUTS: DailyInputs = {};
+const NO_BOOKS: ReadBook[] = [];
+
 type Asking = { id: string; chain: boolean } | null;
 type Collecting = { cat: string; item: CollectionItem | null; initialTitle?: string } | null;
 
@@ -76,12 +84,12 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { user } = useAuth();
   const store = useLifeStore();
   const { key, loaded: keyLoaded } = useGeminiKey();
-  const [qa, setQa] = useState<SelfQA>(emptySelfQA);
-  const [oldFavs, setOldFavs] = useState<FavoriteItem[]>([]);
-  const [inputs, setInputs] = useState<DailyInputs>({});
+  const live = useLive(selfQAQ);
+  const qa = live.data ?? EMPTY_QA;
+  const oldFavs = useLiveOr(favoritesQ, NO_FAVS);
+  const inputs = useLiveOr(dailyInputsQ, NO_INPUTS);
+  const books = useLive(readingLogQ).data?.books ?? NO_BOOKS;
   const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
-  const [books, setBooks] = useState<ReadBook[]>([]);
-  const [loaded, setLoaded] = useState(false);
   const [box, setBox] = useState<BoxId | null>(null);
   const [asking, setAsking] = useState<Asking>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -93,49 +101,34 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [reviewing, setReviewing] = useState<"todo" | "manual" | null>(() => (takeNewIntent("coreReview") ? "todo" : null));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const today = todayString();
+  const today = getTodayString();
   useBackClose(box !== null, () => setBox(null));
 
   useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    void Promise.all([store.getSelfQA(), store.getFavorites(user.uid), store.getDailyInputs().catch(() => ({}))])
-      .then(([q, f, ins]) => {
-        if (cancelled) return;
-        setQa(q);
-        setOldFavs(f);
-        setInputs(ins);
-      })
-      .catch((e: unknown) => console.error(e))
-      .finally(() => !cancelled && setLoaded(true));
-    fetchRatings(user.uid).then((r) => !cancelled && setRatings(r), () => undefined);
-    store.getReadingLog().then((r) => !cancelled && setBooks(r.books), () => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [user, store]);
+    if (user) fetchRatings(user.uid).then(setRatings, () => undefined);
+  }, [user]);
 
   // 日々の「インプット」と、読書記録で読み終えたものを合わせて数える
   const stats = inputStats(mergeReading(inputs, finishedByDate(books)), ratings);
   const statsText = [statsHint(stats), readingHint(books)].filter(Boolean).join("\n");
 
-  const save = (next: SelfQA): void => {
-    setQa(next);
-    store.saveSelfQA(next).then(
+  /** 今の中身に対して直す（AIが考えている間に自分で直した分を、古い中身で上書きしない） */
+  const change = (fn: (qa: SelfQA) => SelfQA): Promise<void> =>
+    store.changeSelfQA(fn).then(
       () => setError(null),
       (e: unknown) => {
         console.error(e);
-        setError("保存に失敗しました");
+        setError("保存できなかった。電波のいい所でもう一度やってみて");
       },
     );
-  };
 
   const ask = (parts: Parameters<typeof askGemini>[1], opts?: Parameters<typeof askGemini>[2]): Promise<string> => askGemini(key, parts, opts);
-  const runAi = async (label: string, fn: () => Promise<SelfQA>): Promise<void> => {
+  const runAi = async (label: string, fn: () => Promise<Partial<SelfQA>>): Promise<void> => {
     setBusy(label);
     setError(null);
     try {
-      save(await fn());
+      const part = await fn();
+      await change((cur) => ({ ...cur, ...part }));
     } catch (e) {
       console.error(e);
       setError(e instanceof GeminiError ? e.message : e instanceof Error ? e.message : "うまくいかなかった");
@@ -145,6 +138,12 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   };
   const runSummary = (): Promise<void> => runAi("まとめています…", () => summarize(ask, qa, today, statsText));
   const runPrescribe = (): Promise<void> => runAi("考えています…", () => prescribe(ask, qa, statsText, today));
+
+  /** 前の「好きなもの」を一覧に入れる */
+  const addOldFavs = (): void => {
+    const add = favoritesToCollection(oldFavs, qa.collection, newId, Date.now()).slice(qa.collection.length);
+    void change((cur) => ({ ...cur, collection: [...cur.collection, ...add] }));
+  };
 
   const answeredAll = QUESTIONS.filter((q) => qa.answers[q.id]?.mine).length;
   const draftsAll = QUESTIONS.filter((q) => !qa.answers[q.id]?.mine && qa.answers[q.id]?.ai).length;
@@ -229,7 +228,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       {qa.collection.length === 0 && oldFavs.some((f) => f.feeling === "like") && (
         <section style={{ ...cardStyle, padding: "10px 12px" }}>
           <span style={{ fontSize: "0.84rem", color: TEXT_SUB }}>前の「好きなもの」に書いた {oldFavs.filter((f) => f.feeling === "like").length}件を、この一覧に入れられる。</span>
-          <button type="button" onClick={() => save({ ...qa, collection: favoritesToCollection(oldFavs, qa.collection, newId, Date.now()) })} style={{ ...secondaryButtonStyle, marginTop: 8 }}>
+          <button type="button" onClick={() => addOldFavs()} style={{ ...secondaryButtonStyle, marginTop: 8 }}>
             前の好きなものを入れる
           </button>
         </section>
@@ -380,7 +379,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               <button
                 type="button"
                 disabled={i === 0}
-                onClick={() => save({ ...qa, values: raiseValue(qa.values, v) })}
+                onClick={() => void change((cur) => ({ ...cur, values: raiseValue(cur.values, v) }))}
                 aria-label={`${v}を上へ`}
                 style={{ ...linkBtn, color: i === 0 ? LINE_2 : TEXT_SUB, fontSize: "0.95rem", padding: "2px 8px" }}
               >
@@ -389,13 +388,13 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               <button
                 type="button"
                 disabled={i === qa.values.length - 1}
-                onClick={() => save({ ...qa, values: lowerValue(qa.values, v) })}
+                onClick={() => void change((cur) => ({ ...cur, values: lowerValue(cur.values, v) }))}
                 aria-label={`${v}を下へ`}
                 style={{ ...linkBtn, color: i === qa.values.length - 1 ? LINE_2 : TEXT_SUB, fontSize: "0.95rem", padding: "2px 8px" }}
               >
                 ↓
               </button>
-              <button type="button" onClick={() => save({ ...qa, values: toggleValue(qa.values, v) })} aria-label={`${v}を外す`} style={{ ...linkBtn, color: TEXT_MUTED, fontSize: "0.9rem", padding: "0 4px" }}>
+              <button type="button" onClick={() => void change((cur) => ({ ...cur, values: cur.values.filter((x) => x !== v) }))} aria-label={`${v}を外す`} style={{ ...linkBtn, color: TEXT_MUTED, fontSize: "0.9rem", padding: "0 4px" }}>
                 ×
               </button>
             </div>
@@ -408,7 +407,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             key={w}
             type="button"
             disabled={qa.values.length >= VALUE_MAX}
-            onClick={() => save({ ...qa, values: toggleValue(qa.values, w) })}
+            onClick={() => void change((cur) => ({ ...cur, values: addValue(cur.values, w) }))}
             style={{ fontSize: "0.8rem", color: qa.values.length >= VALUE_MAX ? LINE_2 : TEXT_SUB, background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "4px 11px" }}
           >
             {w}
@@ -519,7 +518,9 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 150, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
           {busy && <p style={{ fontSize: "0.85rem", color: ACCENT, margin: "0 0 12px" }}>{busy}</p>}
-          {!loaded ? (
+          {live.error ? (
+            <LoadError message="COREを読み込めなかった" onRetry={live.retry} />
+          ) : live.loading ? (
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
           ) : box === null ? (
             entry
@@ -542,13 +543,13 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         }}
       />
 
-      {reviewing && loaded && (
+      {reviewing && live.data && (
         <ReviewPage
           qa={qa}
           today={today}
           fromTodo={reviewing === "todo"}
-          onSave={(next) => {
-            save(next);
+          onSave={(review) => {
+            void change(review);
             setReviewing(null);
           }}
           onClose={() => setReviewing(null)}
@@ -561,11 +562,14 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           position={`${BOXES.find((b) => b.id === askingQ.box)?.label}　${boxQs.findIndex((q) => q.id === askingQ.id) + 1}/${boxQs.length}`}
           hasNext={Boolean(askingNext)}
           onSave={(mine, goNext) => {
-            const prev = qa.answers[askingQ.id] ?? {};
-            const answers = { ...qa.answers };
-            if (mine || prev.ai) answers[askingQ.id] = { ...prev, mine };
-            else delete answers[askingQ.id];
-            save({ ...qa, answers });
+            const id = askingQ.id;
+            void change((cur) => {
+              const prev = cur.answers[id] ?? {};
+              const answers = { ...cur.answers };
+              if (mine || prev.ai) answers[id] = { ...prev, mine };
+              else delete answers[id];
+              return { ...cur, answers };
+            });
             setAsking(goNext && askingNext ? { id: askingNext, chain: true } : null);
           }}
           onSkip={() => {
@@ -583,15 +587,16 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           item={collecting.item}
           initialTitle={collecting.initialTitle}
           onAdd={(title, note, cat) => {
-            save({ ...qa, collection: [...qa.collection, { id: newId(), cat, title, note, createdAt: Date.now() }] });
+            const one: CollectionItem = { id: newId(), cat, title, note, createdAt: Date.now() };
+            void change((cur) => ({ ...cur, collection: [...cur.collection, one] }));
             if (collecting.initialTitle !== undefined) setCollecting(null);
           }}
           onSave={(it) => {
-            save({ ...qa, collection: qa.collection.map((x) => (x.id === it.id ? it : x)) });
+            void change((cur) => ({ ...cur, collection: cur.collection.map((x) => (x.id === it.id ? it : x)) }));
             setCollecting(null);
           }}
           onDelete={(id) => {
-            save({ ...qa, collection: qa.collection.filter((x) => x.id !== id) });
+            void change((cur) => ({ ...cur, collection: cur.collection.filter((x) => x.id !== id) }));
             setCollecting(null);
           }}
           onClose={() => setCollecting(null)}
@@ -601,7 +606,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         <SummarySheet
           value={qa.summary}
           onSave={(v) => {
-            save({ ...qa, summary: v, summaryMine: Boolean(v), summaryDate: v ? today : undefined });
+            void change((cur) => ({ ...cur, summary: v, summaryMine: Boolean(v), summaryDate: v ? today : undefined }));
             setEditSummary(false);
           }}
           onClose={() => setEditSummary(false)}

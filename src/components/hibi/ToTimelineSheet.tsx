@@ -2,7 +2,6 @@
 // AI が日記を要約して年表の候補を出す → 残すものを選ぶ → 確認画面で直す → 登録。いきなり登録はしない。
 // 保存先は年表と同じ表（出来事は lifeLogs、子どもの成長は growthLogs）。
 import React, { useEffect, useState } from "react";
-import { useAuth } from "../../auth/AuthContext";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { timelineCandidates, type TimelineCandidate } from "../../domain/aiDiary";
 import type { DiaryEntry } from "../../domain/models";
@@ -34,7 +33,6 @@ import {
 type Item = TimelineCandidate & { key: string; on: boolean };
 
 const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose: () => void }> = ({ entry, geminiKey, onClose }) => {
-  const { user } = useAuth();
   const store = useLifeStore();
   const family = useFamily();
   const { all: words } = useGeminiWords();
@@ -76,7 +74,6 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
   const chosen = items.filter((it) => it.on);
 
   const save = async (): Promise<void> => {
-    if (!user) return;
     const ready = chosen.filter((it) => it.title.trim() && (it.kind === "life" || it.childId));
     if (ready.length === 0) return;
     setPhase("saving");
@@ -85,7 +82,7 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
     try {
       for (const it of ready) {
         if (it.kind === "life") {
-          await store.addLifeLog(user.uid, { date: it.date, title: it.title.trim(), detail: it.detail.trim() || undefined, tags: it.tags, people: it.people.length > 0 ? it.people : ["self"] });
+          await store.addLifeLog({ date: it.date, title: it.title.trim(), detail: it.detail.trim() || undefined, tags: it.tags, people: it.people.length > 0 ? it.people : ["self"] });
         } else {
           await store.saveGrowthLog({
             id: newId(),

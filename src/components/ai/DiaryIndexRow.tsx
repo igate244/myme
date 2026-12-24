@@ -1,10 +1,12 @@
 // src/components/ai/DiaryIndexRow.tsx — 過去の日記の要約（索引）をまとめて作る（設定の Gemini の中、2026-12-20 夜）
 // 本人のキーで費用がかかるので、自動では走らせない。押す前に件数と費用の目安を見せる。軽いモデルが使えないときは止める。
 // 途中で止めても、作った分は残り、次は残りから続く。
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { chunkEntries, estimateIndexYen, indexEntries, needsIndex, type DiaryIndex } from "../../domain/diaryIndex";
 import type { DiaryEntry } from "../../domain/models";
 import { useLifeStore } from "../../domain/LifeStoreContext";
+import { diaryIndexQ, diaryQ } from "../../store/queries";
+import { useLive } from "../../store/useLive";
 import { askGemini, GeminiError } from "../../infrastructure/gemini";
 import { useGeminiKey } from "./useGeminiKey";
 import { primaryButtonStyle, secondaryButtonStyle, errorTextStyle, LINE_2, TEXT_SUB, TEXT_MUTED, ACCENT } from "../uiStyles";
@@ -12,23 +14,14 @@ import { primaryButtonStyle, secondaryButtonStyle, errorTextStyle, LINE_2, TEXT_
 const DiaryIndexRow: React.FC = () => {
   const store = useLifeStore();
   const { key } = useGeminiKey();
-  const [entries, setEntries] = useState<DiaryEntry[] | null>(null);
-  const [idx, setIdx] = useState<DiaryIndex>({});
+  const entries = useLive(diaryQ).data;
+  const idx = useLive(diaryIndexQ).data;
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const stop = useRef(false);
 
-  useEffect(() => {
-    void Promise.all([store.getDiary(), store.getDiaryIndex()])
-      .then(([e, i]) => {
-        setEntries(e);
-        setIdx(i);
-      })
-      .catch((e: unknown) => console.error(e));
-  }, [store]);
-
-  if (!entries) return null;
+  if (!entries || !idx) return null;
   const target = entries.filter((e) => e.text.trim().length >= 8);
   const todo = target.filter((e) => needsIndex(e, idx));
   const est = estimateIndexYen(todo);
@@ -40,7 +33,6 @@ const DiaryIndexRow: React.FC = () => {
     setDone(0);
     stop.current = false;
     const ask = (parts: Parameters<typeof askGemini>[1], opts?: Parameters<typeof askGemini>[2]): Promise<string> => askGemini(key, parts, opts);
-    let acc = { ...idx };
     let count = 0;
     try {
       // 新しい日記から作る（日記に聞くでよく使うので）。3つずつ並べて送る
@@ -57,9 +49,7 @@ const DiaryIndexRow: React.FC = () => {
             throw e;
           }
           if (Object.keys(part).length) await store.saveDiaryIndex(part);
-          acc = { ...acc, ...part };
           count += chunk.length;
-          setIdx(acc);
           setDone(count);
         }
       };

@@ -5,8 +5,7 @@ import type { DriveLink, LifeStore } from "../../domain/LifeStore";
 import { mergePeople, parseZukanBackup } from "../../domain/people";
 import { parseReadingBackup } from "../../domain/readingLog";
 import { driveService } from "../../infrastructure/GoogleDriveService";
-import { setPeopleCache } from "../people/usePeople";
-import { todayString } from "../strategy/common";
+import { getTodayString } from "../../utils/dateUtils";
 
 export type LinkKind = "reading" | "zukan";
 export const LINK_QUERY: Record<LinkKind, string> = { reading: "reading-log_latest", zukan: "ningen-zukan" };
@@ -20,14 +19,13 @@ export const importLinked = async (store: LifeStore, kind: LinkKind, link: Drive
   let summary: string;
   if (kind === "reading") {
     const books = parseReadingBackup(text);
-    await store.saveReadingLog(books, todayString());
+    if (books.length === 0) throw new Error("読み終えた本が見つからなかった"); // 空で上書きしない
+    await store.saveReadingLog(books, getTodayString());
     summary = `${books.length}作品`;
   } else {
     const add = parseZukanBackup(text);
-    const cur = await store.getPeople();
-    const merged = { ...mergePeople(cur, add), picks: cur.picks, importedAt: todayString() };
-    await store.savePeople(merged);
-    setPeopleCache(merged);
+    const today = getTodayString();
+    await store.changePeople((cur) => ({ ...mergePeople(cur, add), picks: cur.picks, importedAt: today }));
     summary = `${add.people.length}人・つながり${add.relations.length}件`;
   }
   const next: DriveLink = { id: link.id, name: meta.name, importedModified: meta.modifiedTime, importedAt: new Date().toISOString() };

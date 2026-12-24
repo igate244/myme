@@ -1,15 +1,16 @@
 // src/components/korekara/MonthPlanCard.tsx — 月初の作戦会議（これからの一番上、2026-12-20 夜）
 // 押したときだけ Gemini に聞く（5円くらい）。出た提案は「＋ToDo」「＋やりたいこと」で1タップで入れられる。
-import React, { useEffect, useState } from "react";
-import { useAuth } from "../../auth/AuthContext";
+import React, { useState } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { dayNote } from "../../domain/dailyInput";
 import { finishedByDate } from "../../domain/readingLog";
 import type { LifeColumn } from "../../domain/lifeline";
-import { monthLabel, pastSameMonth, planMonth, targetMonth, type MonthPlan, type PlanProposal } from "../../domain/monthPlan";
+import { monthLabel, pastSameMonth, planMonth, targetMonth, type PlanProposal } from "../../domain/monthPlan";
 import type { TodoItem } from "../../domain/models";
 import { askGemini, GeminiError } from "../../infrastructure/gemini";
 import { loadCachedRatings } from "../../infrastructure/bodyRemote";
+import { dailyInputsQ, diaryIndexQ, diaryQ, monthPlanQ, readingLogQ, todosQ } from "../../store/queries";
+import { useLiveOr } from "../../store/useLive";
 import { newId } from "../../utils/id";
 import { useGeminiKey } from "../ai/useGeminiKey";
 import { cardStyle, primaryButtonStyle, errorTextStyle, LINE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT } from "../uiStyles";
@@ -20,19 +21,14 @@ const addMonths = (month: string, n: number): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 };
 
-const MonthPlanCard: React.FC<{ today: string; columns: LifeColumn[]; onAdded: () => void }> = ({ today, columns, onAdded }) => {
-  const { user } = useAuth();
+const MonthPlanCard: React.FC<{ today: string; columns: LifeColumn[] }> = ({ today, columns }) => {
   const store = useLifeStore();
   const { key, loaded: keyLoaded } = useGeminiKey();
-  const [plan, setPlan] = useState<MonthPlan | null>(null);
+  const plan = useLiveOr(monthPlanQ, null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const month = targetMonth(today);
-
-  useEffect(() => {
-    store.getMonthPlan().then(setPlan, (e: unknown) => console.error(e));
-  }, [store]);
 
   if (keyLoaded && !key) return null;
   const current = plan && plan.month === month ? plan : null;
@@ -42,11 +38,11 @@ const MonthPlanCard: React.FC<{ today: string; columns: LifeColumn[]; onAdded: (
     setError(null);
     try {
       const [entries, idx, inputs, todos, rl] = await Promise.all([
-        store.getDiary(),
-        store.getDiaryIndex().catch(() => ({})),
-        store.getDailyInputs().catch(() => ({})),
-        store.getTodos(),
-        store.getReadingLog().catch(() => ({ books: [] })),
+        store.get(diaryQ),
+        store.get(diaryIndexQ).catch(() => ({})),
+        store.get(dailyInputsQ).catch(() => ({})),
+        store.get(todosQ),
+        store.get(readingLogQ).catch(() => ({ books: [] })),
       ]);
       const ratings = loadCachedRatings();
       const reading = finishedByDate(rl.books);
@@ -80,7 +76,6 @@ const MonthPlanCard: React.FC<{ today: string; columns: LifeColumn[]; onAdded: (
         future: future.slice(0, 40),
         todos,
       });
-      setPlan(next);
       setOpen(true);
       await store.saveMonthPlan(next);
     } catch (e) {
@@ -92,19 +87,16 @@ const MonthPlanCard: React.FC<{ today: string; columns: LifeColumn[]; onAdded: (
   };
 
   const add = async (p: PlanProposal, i: number): Promise<void> => {
-    if (!current || !user) return;
+    if (!current) return;
     try {
       if (p.kind === "todo") {
-        const todos = await store.getTodos();
         const item: TodoItem = { id: newId(), title: p.title, createdAt: Date.now() };
         if (p.due) item.due = p.due;
-        await store.saveTodos([...todos, item]);
+        await store.changeTodos((list) => [...list, item]);
       } else {
-        await store.addBucketItem(user.uid, { title: p.title, status: "want", category: "other", deadline: p.due, detail: p.why, checklist: [] });
-        onAdded();
+        await store.addBucketItem({ title: p.title, status: "want", category: "other", deadline: p.due, detail: p.why, checklist: [] });
       }
       const next = { ...current, proposals: current.proposals.map((x, j) => (j === i ? { ...x, added: true } : x)) };
-      setPlan(next);
       await store.saveMonthPlan(next);
     } catch (e) {
       console.error(e);

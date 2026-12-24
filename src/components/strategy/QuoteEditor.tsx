@@ -14,7 +14,7 @@ import {
   TEXT_SUB,
   WARN_COLOR,
 } from "../uiStyles";
-import { todayString } from "./common";
+import { getTodayString } from "../../utils/dateUtils";
 
 type Props = {
   item: StrategyItem | null;
@@ -45,7 +45,7 @@ const QuoteEditor: React.FC<Props> = ({ item, saving, onSave, onDelete, onClose 
       notes: item?.notes ?? [],
       fields: item?.fields ?? [],
       origin: item?.origin,
-      foundDate: item?.foundDate || todayString(),
+      foundDate: item?.foundDate || getTodayString(),
       lifeLogId: item?.lifeLogId,
       verdict: item?.verdict ?? "none",
       strength: item?.strength ?? 2,
