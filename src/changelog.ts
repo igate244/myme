@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.66",
+    date: "2026-12-25",
+    title: "誕生日と記念日をToDoで知らせる",
+    changes: [
+      "家族の誕生日と毎年の日（年表の「家族と毎年の日」に入れたもの）が、1週間前からToDoの一番上に出る。当日を過ぎると消える",
+      "「＋準備を足す」で、その日を期限にしたToDoを書き始められる",
+    ],
+  },
+  {
     version: "2.65",
     date: "2026-12-25",
     title: "COREに前の記録もまとめた",

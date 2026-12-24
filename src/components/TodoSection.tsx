@@ -15,6 +15,7 @@ import { setNewIntent, takeNewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
 import { useToday } from "../hooks/useToday";
 import { useCoreReviewTodo } from "./todo/useCoreReviewTodo";
+import SoonEvents from "./todo/SoonEvents";
 import { useTodos } from "./todo/useTodos";
 import {
   outerStyle,
@@ -406,6 +407,17 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       <div style={{ ...scrollAreaStyle, padding: "10px 12px" }}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 40, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
+          <SoonEvents
+            today={today}
+            todos={todos}
+            onPrepare={(title, day) => {
+              setText(title);
+              setRepeat(null);
+              setDue("date");
+              setDate(day);
+              setComposing(true);
+            }}
+          />
           {!loaded ? (
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
           ) : groups.length === 0 ? (
