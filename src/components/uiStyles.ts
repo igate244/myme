@@ -206,23 +206,6 @@ export const tabButtonStyle: CSSProperties = {
   cursor: "pointer",
 };
 
-export const menuButtonStyle: CSSProperties = {
-  width: "100%",
-  textAlign: "left",
-  padding: "14px 16px",
-  borderRadius: 12,
-  border: `1px solid ${LINE}`,
-  background: SURFACE,
-  color: TEXT_MAIN,
-  cursor: "pointer",
-  fontSize: "1rem",
-  fontWeight: 600,
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  marginBottom: 8,
-};
-
 /* ----------------------------------------------------- 共通パーツ */
 
 /** 絞り込み用のチップ（丸いタグボタン） */

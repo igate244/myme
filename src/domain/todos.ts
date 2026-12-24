@@ -72,9 +72,6 @@ export const recentDone = (todos: TodoItem[], today: string, days = 14): TodoIte
   return todos.filter((t) => t.doneAt && t.doneAt >= from).sort((a, b) => b.doneAt!.localeCompare(a.doneAt!) || b.createdAt - a.createdAt);
 };
 
-/** 今日まで（期限切れ＋今日）のまだのもの */
-export const dueNow = (todos: TodoItem[], today: string): TodoItem[] => todos.filter((t) => !t.doneAt && t.due && t.due <= today);
-
 /** 期限の短い表示：「今日」「明日」「土曜」「12/24」「2027/1/3」 */
 export const dueLabel = (due: string, today: string): string => {
   if (due === today) return "今日";

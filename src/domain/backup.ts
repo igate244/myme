@@ -25,7 +25,6 @@ import { normalizeMonthPlan } from "./monthPlan";
 import { normalizePeopleBook } from "./people";
 import { normalizeReadBook } from "./readingLog";
 import { normalizeSelfAskRecord } from "./selfAsk";
-import { normalizeSelfBook } from "./selfBook";
 import { normalizeSelfQA } from "./selfQA";
 
 type Identified = { id: string | number };
@@ -107,7 +106,7 @@ export const SETTING_SECTIONS: Array<{ key: string; setting: string; read: (raw:
   { key: "people", setting: "people", read: rec(normalizePeopleBook) },
   { key: "dailyInputs", setting: "dailyInputs", read: rec(normalizeInputs) },
   { key: "selfQA", setting: "selfQA", read: rec(normalizeSelfQA) },
-  { key: "selfBook", setting: "selfBook", read: rec(normalizeSelfBook) },
+  { key: "selfBook", setting: "selfBook", read: rec((v) => v) },
   { key: "monthPlan", setting: "monthPlan", read: rec(normalizeMonthPlan) },
   { key: "readingLogMeta", setting: "readingLogMeta", read: rec((r) => r) },
   { key: "geminiWords", setting: "geminiWords", read: arr((r) => rawArray(r).filter((x) => typeof x === "string")) },

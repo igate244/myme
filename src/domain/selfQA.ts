@@ -6,9 +6,8 @@
 //   * 価値観カード：言葉を並べて大事な順に10個まで選ぶ（考え方の箱）
 //   * コレクション：好きなアーティスト・本・食べものなどを名前だけ足して一覧に
 // 一番上の「ひと言でいうと」は答えからAIがまとめる。保存は設定の selfQA（本人の Firestore だけ）。
-import type { DiaryEntry, FavoriteItem } from "./models";
+import type { FavoriteItem } from "./models";
 import type { Ask } from "./aiDiary";
-import { sampleDiary } from "./selfBook";
 
 export type BoxId = "likes" | "thinking" | "strengths" | "manual";
 
@@ -253,28 +252,6 @@ const parse = <T>(text: string): T | null => {
   } catch {
     return null;
   }
-};
-
-/** 空いている質問を、AIが日記から下書きする（日記を送る。1回20円くらい） */
-export const draftAnswers = async (ask: Ask, entries: DiaryEntry[], qa: SelfQA, today: string, maxChars = 80000, extra = ""): Promise<SelfQA> => {
-  const open = QUESTIONS.filter((q) => !qa.answers[q.id]?.mine);
-  if (open.length === 0) throw new Error("空いている質問がない");
-  const picked = sampleDiary(entries, maxChars);
-  if (picked.length === 0) throw new Error("読める日記がまだない");
-  const prompt =
-    `下は一人の人の日記（${picked.length}件の抜き出し）。この人になったつもりで、質問に一言ずつ答えて。\n${CARE}\n\n質問：\n` +
-    open.map((q) => `- ${q.id}: ${q.text}`).join("\n") +
-    (extra ? `\n\n参考（本人の記録）：\n${extra}` : "") +
-    `\n\nJSONだけで返す：{"answers":{"質問id":"答え"}}\n\n日記：\n` +
-    picked.map((e) => `[${e.date}] ${e.text.replace(/\s+/g, " ").trim()}`).join("\n");
-  const res = parse<{ answers?: Record<string, unknown> }>(await ask([{ text: prompt }], { json: true }));
-  if (!res?.answers) throw new Error("うまく読めなかった");
-  const answers = { ...qa.answers };
-  for (const q of open) {
-    const a = s(res.answers[q.id]);
-    if (a) answers[q.id] = { ...answers[q.id], ai: a };
-  }
-  return { ...qa, answers, draftDate: today };
 };
 
 /** 答え・価値観・コレクションから「ひと言でいうと」をまとめる（日記は送らない。1円未満） */

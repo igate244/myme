@@ -5,7 +5,6 @@ import { useLifeStore } from "../../domain/LifeStoreContext";
 import { DEFAULT_TRUTH_FIELDS, type StrategyItem, type TruthField, type TruthOrigin } from "../../domain/models";
 import { truthFieldsQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
-import { getTodayString } from "../../utils/dateUtils";
 import { ACCENT } from "../uiStyles";
 
 /** 分野に選べる色（落ち着いた色だけ） */
@@ -53,14 +52,6 @@ export const numberTruths = (items: StrategyItem[]): Map<string, number> => {
 export const formatNo = (n: number | undefined): string => (n ? `No.${String(n).padStart(3, "0")}` : "");
 
 export const formatDate = (date: string): string => (date ? date.replaceAll("-", "/") : "");
-
-/** 日付ごとに同じ1枚を選ぶ（今日の一枚） */
-export const pickOfTheDay = <T,>(list: T[], date = getTodayString()): T | undefined => {
-  if (list.length === 0) return undefined;
-  let hash = 0;
-  for (const ch of date) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return list[hash % list.length];
-};
 
 export const accentLink: React.CSSProperties = {
   background: "transparent",

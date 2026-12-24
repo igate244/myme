@@ -6,7 +6,7 @@
 // データは今までの表（bucketList / legacies）のまま。前の縦1本の並び（12-19版）は keep/before-korekara-jibun ブランチ。
 import React, { useMemo, useState } from "react";
 import { useLifeStore } from "../domain/LifeStoreContext";
-import { bucketDate, isFutureFor, targetLabel, type FutureEntry } from "../domain/future";
+import { bucketDate, bucketEntry, isFutureFor, type FutureEntry } from "../domain/future";
 import { buildLifeline } from "../domain/lifeline";
 import type { BucketItem, BucketItemInput, LegacyItem, LegacyItemInput } from "../domain/models";
 import { monthPlanQ } from "../store/queries";
@@ -14,8 +14,8 @@ import { useLiveOr } from "../store/useLive";
 import { useSaving } from "../store/useSaving";
 import { useBackClose } from "../hooks/useBackClose";
 import { takeNewIntent, type OpenFn } from "../navigation";
+import LoadError from "./LoadError";
 import PersonRow, { ALL } from "./PersonRow";
-import { CALM_VISION } from "./korekara/Lifeline";
 import Lifeline from "./korekara/Lifeline";
 import MonthPlanCard from "./korekara/MonthPlanCard";
 import Fab from "./Fab";
@@ -69,7 +69,6 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { saving, error, run } = useSaving();
   const [editing, setEditing] = useState<Editing>(() => (takeNewIntent("bucket") ? { kind: "bucket", item: null } : takeNewIntent("letter") ? { kind: "letter", item: null } : null));
   useBackClose(editing !== null, () => setEditing(null));
-  const [openKey, setOpenKey] = useState<string | null>(null);
   // 作戦会議は見出しの右端のボタンから開く（2026-12-22 本人の指定：目立ちすぎ・最初から開いているのをやめる）。
   // 月初め（1〜10日）と月末（25日〜、次の月の分）にまだ回していなければ目立たせ、回したら控えめに。
   const { key: geminiKey } = useGeminiKey();
@@ -85,15 +84,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     () =>
       future.buckets
         .filter((b) => b.status === "done")
-        .map((b) => ({
-          kind: "bucket" as const,
-          id: `bucket-${b.id}`,
-          date: bucketDate(b, family.people) ?? b.doneDate,
-          title: b.title,
-          people: b.people ?? [],
-          note: b.target ? targetLabel(b.target, family.people) : undefined,
-          item: b,
-        })),
+        .map((b) => ({ ...bucketEntry(b, family.people), date: bucketDate(b, family.people) ?? b.doneDate })),
     [future.buckets, family.people],
   );
   // 年表には日付のある「まだ」のものだけ。できたもの・日付のないもの（いつか）は上の入口2行から開く（2026-12-22 本人の選択）
@@ -116,9 +107,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
 
   const openEntry = (e: FutureEntry): (() => void) | undefined => {
     if (e.kind === "bucket") return () => setEditing({ kind: "bucket", item: e.item as BucketItem });
-    if (e.kind === "letter") return () => setEditing({ kind: "letter", item: e.item as LegacyItem });
-    if (e.kind === "review") return () => onOpen("jibun");
-    return undefined;
+    return () => setEditing({ kind: "letter", item: e.item as LegacyItem });
   };
 
   /** やりたいことの状態を ✧まだ → ✦やっている → ✓できた → ✧まだ と切りかえる */
@@ -159,7 +148,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   return (
     <div style={outerStyle}>
       <div style={fixedHeaderStyle}>
-        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: CALM_VISION ? 8 : 12 }}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
             <h1 style={pageTitleStyle}>VISION</h1>
             <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>家族の未来年表</span>
@@ -184,16 +173,17 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               </button>
             )}
           </div>
-          <PersonRow people={family.people} value={who} onChange={setWho} calm={CALM_VISION} />
+          <PersonRow people={family.people} value={who} onChange={setWho} calm />
         </div>
       </div>
 
       <div style={scrollAreaStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 150, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
+          {future.error ? <LoadError message="やりたいことを読み込めなかった" onRetry={future.retry} /> : null}
           {/* 上の「＋やりたいこと」は年ごとの＋や右下からも足せるので外した（2026-12-22 本人の指定） */}
 
-          {!future.loaded || !family.loaded ? (
+          {future.error ? null : !future.loaded || !family.loaded ? (
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
           ) : (
             <>
@@ -221,8 +211,6 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 people={family.people}
                 thisYear={thisYear}
                 today={future.today}
-                openKey={openKey}
-                onOpenKey={setOpenKey}
                 onStatus={cycleStatus}
                 onOpen={openEntry}
                 onAdd={(year) => setEditing({ kind: "bucket", item: null, deadline: year === null ? undefined : `${year}-12-31` })}
@@ -311,7 +299,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               today={future.today}
               columns={buildLifeline(
                 family.people,
-                future.entries.filter((e) => e.kind === "bucket" || e.kind === "letter"),
+                future.entries,
                 thisYear,
               )}
             />

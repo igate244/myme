@@ -61,36 +61,12 @@ export const parseLocalDate = (value?: string | null): Date | null => {
 /** 今日の "YYYY-MM-DD" */
 export const getTodayString = (): string => toDateString(new Date());
 
-/** 昨日の "YYYY-MM-DD" */
-export const getYesterdayString = (): string => toDateString(shiftDays(new Date(), -1));
-
-/** "YYYY-MM-DD" を days 日ずらした "YYYY-MM-DD" */
-export const addDaysToDateString = (dateStr: string, days: number): string => {
-  const parsed = parseLocalDate(dateStr);
-  if (!parsed) return dateStr;
-  return toDateString(shiftDays(parsed, days));
-};
-
-/** 2 つの日付文字列の差（to - from）を日数で返す */
-export const diffInDays = (fromDateStr: string, toDateStr: string): number | null => {
-  const from = parseLocalDate(fromDateStr);
-  const to = parseLocalDate(toDateStr);
-  if (!from || !to) return null;
-  return Math.round((to.getTime() - from.getTime()) / MS_PER_DAY);
-};
-
 /** 今日から指定日までの残り日数。今日ならちょうど 0、過去ならマイナス。 */
 export const daysUntilDate = (dateStr?: string): number | null => {
   if (!dateStr) return null;
   const target = parseLocalDate(dateStr);
   if (!target) return null;
   return Math.round((target.getTime() - startOfDay(new Date()).getTime()) / MS_PER_DAY);
-};
-
-/** 生まれ年が不明扱い（ダミー年）かどうか */
-export const hasUnknownBirthYear = (birthday?: string): boolean => {
-  const parsed = parseLocalDate(birthday);
-  return parsed !== null && parsed.getFullYear() === UNKNOWN_BIRTH_YEAR;
 };
 
 /**
@@ -111,27 +87,6 @@ export const calculateAge = (birthday?: string, targetDateStr?: string): number 
     age--;
   }
   return age;
-};
-
-/** 次の誕生日までの日数（今日が誕生日なら 0）。生まれ年が不明でも月日だけで計算できる。 */
-export const calculateDaysUntil = (birthday?: string): number | null => {
-  const birth = parseLocalDate(birthday);
-  if (!birth) return null;
-
-  const today = startOfDay(new Date());
-  let next = new Date(today.getFullYear(), birth.getMonth(), birth.getDate());
-  if (next.getTime() < today.getTime()) {
-    next = new Date(today.getFullYear() + 1, birth.getMonth(), birth.getDate());
-  }
-  return Math.round((next.getTime() - today.getTime()) / MS_PER_DAY);
-};
-
-/** 生まれてからの総日数。生まれ年が不明なら null。 */
-export const calculateTotalDays = (birthday?: string): number | null => {
-  const birth = parseLocalDate(birthday);
-  if (!birth || birth.getFullYear() === UNKNOWN_BIRTH_YEAR) return null;
-  const today = startOfDay(new Date());
-  return Math.floor((today.getTime() - birth.getTime()) / MS_PER_DAY);
 };
 
 /** "3歳2ヶ月" / "5ヶ月12日" / "20日" のような細かい年齢表記 */
@@ -162,14 +117,6 @@ export const formatExactAge = (birthDate?: string, targetDateStr?: string): stri
     return months === 0 ? `${days}日` : `${months}ヶ月${days}日`;
   }
   return `${years}歳${months}ヶ月`;
-};
-
-/** 表示用の誕生日文字列。生まれ年が不明なら "M/D" だけ返す。 */
-export const formatBirthday = (birthday?: string): string => {
-  const parsed = parseLocalDate(birthday);
-  if (!parsed) return "";
-  const monthDay = `${parsed.getMonth() + 1}/${parsed.getDate()}`;
-  return parsed.getFullYear() === UNKNOWN_BIRTH_YEAR ? monthDay : `${parsed.getFullYear()}/${monthDay}`;
 };
 
 /** ファイル名に使える時刻表記（例: 2026-09-12_14-30-05） */

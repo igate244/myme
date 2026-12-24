@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupTodos, recentDone, dueNow, dueLabel, weekend, addDays, endOfMonth } from "../src/domain/todos.ts";
+import { groupTodos, recentDone, dueLabel, weekend, addDays, endOfMonth } from "../src/domain/todos.ts";
 import { normalizeTodos } from "../src/domain/models.ts";
 
 // 2026-12-17 は木曜
@@ -15,13 +15,12 @@ test("やること：期限ごとのまとまり", () => {
   assert.equal(endOfMonth("2027-02-10"), "2027-02-28");
 });
 
-test("やること：今週末・済んだもの・今日までの分・表示", () => {
+test("やること：今週末・済んだもの・表示", () => {
   assert.equal(weekend(today), "2026-12-19");
   assert.equal(weekend("2026-12-20"), "2026-12-20");
   assert.equal(addDays("2026-12-31", 1), "2027-01-01");
   const list = [t("old", undefined, "2026-11-01"), t("new", undefined, "2026-12-16"), t("x", "2026-12-10"), t("y", "2026-12-25")];
   assert.deepEqual(recentDone(list, today).map((i) => i.id), ["new"]);
-  assert.deepEqual(dueNow(list, today).map((i) => i.id), ["x"]);
   assert.equal(dueLabel(today, today), "今日");
   assert.equal(dueLabel("2026-12-19", today), "土曜");
   assert.equal(dueLabel("2026-12-25", today), "12/25");

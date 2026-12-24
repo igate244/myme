@@ -65,7 +65,7 @@ export interface LifeColumn {
 
 /** 列を作る。from 年から、少なくとも span 年ぶん、置いたものがあればその年まで */
 export const buildLifeline = (people: LifePerson[], entries: FutureEntry[], fromYear: number, span = 20): LifeColumn[] => {
-  const dated = entries.filter((e) => (e.kind === "bucket" || e.kind === "letter") && e.date);
+  const dated = entries.filter((e) => e.date);
   const someday = entries.filter((e) => e.kind === "bucket" && !e.date);
   const lastItemYear = dated.reduce((m, e) => Math.max(m, Number(e.date!.slice(0, 4))), fromYear);
   const toYear = Math.max(fromYear + span, lastItemYear);

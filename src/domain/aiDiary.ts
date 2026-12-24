@@ -1,6 +1,5 @@
 // src/domain/aiDiary.ts — 日記と Gemini の受け渡し（2026-12-20）。Gemini を呼ぶ部分は渡された関数に任せる（テストしやすいように）
 import type { DiaryEntry, TodoItem, TodoRepeat } from "./models";
-import { sampleDiary } from "./selfBook";
 
 export type Ask = (
   parts: Array<{ text: string } | { inline_data: { mime_type: string; data: string } }>,
@@ -34,13 +33,6 @@ export const wordsHint = (words: string[]): string => {
     (withMeaning ? `\n${list.map((w) => `・${w}`).join("\n")}` : `\n${list.join("、")}`)
   );
 };
-
-export const voiceToDiary = async (ask: Ask, audioBase64: string, mime: string, words: string[] = [], style: DiaryStyle | null = null): Promise<string> =>
-  (
-    await ask([{ text: "この音声を日記の文章にしてください。" }, { inline_data: { mime_type: mime, data: audioBase64 } }], {
-      system: VOICE_SYSTEM + wordsHint(words) + styleHint(style),
-    })
-  ).trim();
 
 /* ------------------------------------------------------------ 声で日記＋ToDo の振り分け（2026-12-21） */
 export interface VoiceTodo {
@@ -103,23 +95,6 @@ export const voiceToDiaryAndTodos = async (
     json: true,
   });
   return parseVoiceSplit(raw);
-};
-
-/** 日記によく出る「〇〇ちゃん」「〇〇くん」「〇〇さん」（漢字の名前）を多い順に。単語帳の候補 */
-export const nameCandidates = (entries: DiaryEntry[], limit = 20): Array<{ word: string; count: number }> => {
-  const m = new Map<string, number>();
-  const re = /([一-龥々]{1,4})(ちゃん|くん|君|さん)/g;
-  for (const e of entries) {
-    for (const hit of e.text.matchAll(re)) {
-      const w = hit[1] + hit[2];
-      m.set(w, (m.get(w) ?? 0) + 1);
-    }
-  }
-  return [...m.entries()]
-    .filter(([, c]) => c >= 3)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit)
-    .map(([word, count]) => ({ word, count }));
 };
 
 /* ------------------------------------------------------------------ 日記に聞く */
@@ -471,4 +446,28 @@ export const timelineCandidates = async (ask: Ask, entry: DiaryEntry, family: Ar
     out.push({ kind, date, title, detail: typeof o.detail === "string" ? o.detail.trim() : "", people: people.length > 0 ? people : ["self"], childId, tags });
   }
   return out.slice(0, 10);
+};
+
+/** 日記を読ませる分を選ぶ。新しい方を厚めに（半分）、残りは昔から満遍なく */
+export const sampleDiary = (entries: DiaryEntry[], maxChars = 80000): DiaryEntry[] => {
+  const list = entries.filter((e) => e.text.trim().length >= 10).sort((a, b) => b.date.localeCompare(a.date));
+  const out: DiaryEntry[] = [];
+  let used = 0;
+  let i = 0;
+  for (; i < list.length && used < maxChars / 2; i++) {
+    out.push(list[i]);
+    used += list[i].text.length;
+  }
+  const rest = list.slice(i);
+  if (rest.length > 0 && used < maxChars) {
+    const avg = rest.reduce((n, e) => n + e.text.length, 0) / rest.length;
+    const want = Math.max(1, Math.floor((maxChars - used) / Math.max(avg, 1)));
+    const step = Math.max(1, rest.length / want);
+    for (let k = 0; k < rest.length && used < maxChars; k += step) {
+      const e = rest[Math.floor(k)];
+      out.push(e);
+      used += e.text.length;
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 };

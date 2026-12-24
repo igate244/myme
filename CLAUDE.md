@@ -57,11 +57,11 @@
 - アイコン長押しのメニュー（`public/app.webmanifest` の shortcuts）：「話して日記」`/?new=voice#/hibi`（今日の日記を開いてすぐ録音）・「日記を書く」`/?new=diary#/hibi`・「やることを足す」`/?new=todo`。`navigation.ts` が起動時に ?new を読んで setNewIntent し、アドレスから消す（2026-12-20）。日々は日記を読み終わってから今日の日記を開く（あればその日記、声は末尾に足す。無ければ新規）。読み込み前に開くと空の新規になる不具合があった（v2.11 で直した）
   - 日記の中身は本人のクラウドだけ。テストの見本は作りもの
 - **これから＝家族の流れる年表**（2026-12-20 作り直し、`KorekaraSection.tsx`・`src/components/korekara/Lifeline.tsx`、組み立ては `src/domain/lifeline.ts`＋`future.ts`）：1年＝1段を縦に並べる（同日に横スワイプ→縦、本人の指定。今年から20年＋置いたものの年まで、最後に「いつか」。段は年齢の点・学年・節目・やりたいことを短く、年を押すとその年の中身と「＋」が開く）。各列に家族の年齢・学年（`gradeIn`、4/2〜翌4/1生まれが同学年）と節目（`milestonesIn`：子どもは小中高入学・高校卒業・成人式、大人は30/40/50歳・還暦）を誕生日から自動。やりたいこと（`target`/`deadline`）・手紙（`openDate`）はその年の列、期限すぎは今年の列に赤で。開いた年の「＋」はその年の12/31を期限に足す（`BucketEditor` の `defaultDeadline`）。上に「次の節目」3つ（押すとその年へ流れて開く）。右下の＋は置かず、年ごとの右上の＋で足す。節目はその人の色の線画の旗＋左線＋薄い帯。やりたいことの印 ✧まだ／✦やっている／✓できた（`status`、開いた年で印を押すと切りかえ、できたものも残す）。家族の丸で絞ると、その人の行と関係するものだけ。年表（過去）と見分けるため、余白多め・明るめ・先の年ほど淡い。下から今までの「やりたいこと一覧」「手紙の一覧」。前の縦並び版は `keep/before-korekara-jibun`
-- **じぶん＝質問に答えていく自分の説明書**（2026-12-20 夜に作り直し、`JibunSection.tsx`・`src/components/jibun/Sheets.tsx`、中身は `src/domain/selfQA.ts`、保存は設定 `selfQA`）：本人の声「好きに飛ぶけど正規の飛び方が分からない、親切じゃない」「好きなアーティストを集めて一覧で見たい」。入口1画面＝「ひと言でいうと」（`summarize`：答え・価値観・一覧だけ送る、1円未満。自分で書き直せる）＋4つの箱（`BOXES`：好きなもの・考え方・強みと弱み・取扱説明書）と答えた数。箱はこの画面の中で切りかえ（「‹ じぶん」か戻る）。箱の中は質問カード（`QUESTIONS`、id は変えない。1枚ずつ「保存して次へ」）、空欄は `draftAnswers`（日記を `sampleDiary` で8万字まで、約20円、押したときだけ）。好きなもの＝コレクション（`COLLECTION_CATS` ごとに名前を足すだけ、全部チップで一覧。前の好きなもの（好き）を `favoritesToCollection` で取り込める）。考え方＝価値観カード（`VALUE_WORDS` から大事な順に10個まで、↑↓で並べ替え）。前の記録（自己分析・前の好きなもの・真理図鑑・名言、12-20 昼の `selfBook`）は消さずに下の「前の記録」からだけ開く。戻し先：`keep/before-jibun-qa`（昼のテーマ別版）、`keep/before-korekara-jibun`（12-19版）
+- **じぶん＝質問に答えていく自分の説明書**（2026-12-20 夜に作り直し、`JibunSection.tsx`・`src/components/jibun/Boxes.tsx`（箱の中身）・`Sheets.tsx`（入力シート）、中身は `src/domain/selfQA.ts`、保存は設定 `selfQA`）：本人の声「好きに飛ぶけど正規の飛び方が分からない、親切じゃない」「好きなアーティストを集めて一覧で見たい」。入口1画面＝「ひと言でいうと」（`summarize`：答え・価値観・一覧だけ送る、1円未満。自分で書き直せる）＋4つの箱（`BOXES`：好きなもの・考え方・強みと弱み・取扱説明書）と答えた数。箱はこの画面の中で切りかえ（「‹ じぶん」か戻る）。箱の中は質問カード（`QUESTIONS`、id は変えない。1枚ずつ「保存して次へ」）、空欄は `draftAnswers`（日記を `sampleDiary` で8万字まで、約20円、押したときだけ）。好きなもの＝コレクション（`COLLECTION_CATS` ごとに名前を足すだけ、全部チップで一覧。前の好きなもの（好き）を `favoritesToCollection` で取り込める）。考え方＝価値観カード（`VALUE_WORDS` から大事な順に10個まで、↑↓で並べ替え）。前の記録（自己分析・前の好きなもの・真理図鑑・名言、12-20 昼の `selfBook`）は消さずに下の「前の記録」からだけ開く。戻し先：`keep/before-jibun-qa`（昼のテーマ別版）、`keep/before-korekara-jibun`（12-19版）
 - **インプットの1行**（2026-12-20 夜、`hibi/InputLine.tsx`、`src/domain/dailyInput.ts`、保存は設定 `dailyInputs` {日付: 1行}）：日々のからだ・調子の下。「、」区切りで作品ごと（`splitInput`）。じぶんのコレクションと照らして★（`matchCollection`）。調子（bodyRatings）と並べた集計 `inputStats`（いまいちの日・いい日・よく出る）をじぶんの好きなもの箱に出し、`statsHint` を下書き・まとめ・`prescribe`（効きそうなもの、1円未満）に渡す。日記に聞くには `withDayNotes` で本文に足す
-- **日記の要約（索引）**（2026-12-20 夜、`src/domain/diaryIndex.ts`、保存は `users/{uid}/diaryIndex/{YYYY-MM}` の items、merge で書く。CLOUD_COLLECTIONS には入れていない）：1件ごとに s 要約・p 人・t 気持ち・f 初めて・h ハイライト・x 本文ハッシュ。保存のたびに1件だけ作り直して上書き（`HibiSection` の indexOne、本文か日付が変わったとき。過去の日付の日記もその日付で入る。別の月に動かしたら `removeDiaryIndex` で前の月から消す。本人と確認 12-20 夜）。過去分は設定の Gemini の `DiaryIndexRow`（費用の目安 `estimateIndexYen`、3並列、liteOnly で軽いモデルが使えなければ止める）。日記に聞く（`AskPanel`）は要約が6割以上あれば `askWithIndex`（軽いモデルで要約から最大30日→その本文で答える）、なければ従来の `askDiary`。軽いモデルは `gemini.ts` の `model: "lite"`（gemini-flash-lite-latest → 3.1-flash-lite → 2.5-flash-lite を順に試す）
+- **日記の要約（索引）**（2026-12-20 夜、`src/domain/diaryIndex.ts`、保存は `users/{uid}/diaryIndex/{YYYY-MM}` の items、merge で書く。設定の表とは別）：1件ごとに s 要約・p 人・t 気持ち・f 初めて・h ハイライト・x 本文ハッシュ。保存のたびに1件だけ作り直して上書き（`HibiSection` の indexOne、本文か日付が変わったとき。過去の日付の日記もその日付で入る。別の月に動かしたら `removeDiaryIndex` で前の月から消す。本人と確認 12-20 夜）。過去分は設定の Gemini の `DiaryIndexRow`（費用の目安 `estimateIndexYen`、3並列、liteOnly で軽いモデルが使えなければ止める）。日記に聞く（`AskPanel`）は要約が6割以上あれば `askWithIndex`（軽いモデルで要約から最大30日→その本文で答える）、なければ従来の `askDiary`。軽いモデルは `gemini.ts` の `model: "lite"`（gemini-flash-lite-latest → 3.1-flash-lite → 2.5-flash-lite を順に試す）
 - **月初の作戦会議**（2026-12-20 夜、`korekara/MonthPlanCard.tsx`、`src/domain/monthPlan.ts`、保存は設定 `monthPlan`）：これからの一番上。対象は10日までは今月・それより後は来月（`targetMonth`）。過去の同じ月の日記（要約優先、年40件まで、調子・インプット付き）＋その年の節目・3か月以内のやりたいこと・手紙＋やること を渡して見通し・気づき・提案。提案は「＋やること」「＋やりたいこと」で1タップ（入れたら added）。押したときだけ、5円くらい
-- **読書記録の取り込み**（2026-12-20 夜、`ReadingImportCard.tsx`（設定）、`src/domain/readingLog.ts`、保存は `users/{uid}/readingLog/{本id}`＋設定 `readingLogMeta`。CLOUD_COLLECTIONS には入れていない）：本人の自作 igate244/reading-log は変えない。そちらの「JSON をエクスポート」（format: reading-log-backup）か Drive の「読書記録アプリ」/reading-log_latest.json を本人が選ぶ（MYMEの drive.file では向こうのファイルは読めないので手動）。読み終えた本・漫画だけ（`parseReadingBackup`：セッションの endDate、著者は role=author、感想400字・引用3つ、表紙なし）。取り込み直すと全部入れかえ。`finishedByDate` を日々の「読了」行（InputLine）・`mergeReading` でインプット集計・`dayNote`/`withDayNotes` で日記に聞く・作戦会議（日記のない日の読了も過去の同じ月に足す）へ。じぶんの好きなもの箱に `topRated`（本・漫画別）、押すとコレクションに足す。`readingHint` を下書き・まとめ・効きそうなものに渡す
+- **読書記録の取り込み**（2026-12-20 夜、`ReadingImportCard.tsx`（設定）、`src/domain/readingLog.ts`、保存は `users/{uid}/readingLog/{本id}`＋設定 `readingLogMeta`。設定の表とは別）：本人の自作 igate244/reading-log は変えない。そちらの「JSON をエクスポート」（format: reading-log-backup）か Drive の「読書記録アプリ」/reading-log_latest.json を本人が選ぶ（MYMEの drive.file では向こうのファイルは読めないので手動）。読み終えた本・漫画だけ（`parseReadingBackup`：セッションの endDate、著者は role=author、感想400字・引用3つ、表紙なし）。取り込み直すと全部入れかえ。`finishedByDate` を日々の「読了」行（InputLine）・`mergeReading` でインプット集計・`dayNote`/`withDayNotes` で日記に聞く・作戦会議（日記のない日の読了も過去の同じ月に足す）へ。じぶんの好きなもの箱に `topRated`（本・漫画別）、押すとコレクションに足す。`readingHint` を下書き・まとめ・効きそうなものに渡す
 - **自分についてAIに聞く**（2026-12-20 夜、`jibun/SelfAskPage.tsx`（じぶんの入口のカードから開く1ページ）、`src/domain/selfAsk.ts`）：`buildSelfContext` で MYME の記録（本人・家族・じぶんの答え（AI下書きは未確認と明記）・価値観・好きなもの・自己分析・真理・名言・読書記録・インプットと調子・からだの月平均・年表・これから・手紙の題名・ToDo）を1つの資料に。`askSelf`：ふつう＝資料＋日記（要約3割以上なら軽いモデルで日を選ぶ＋言葉で探す、少なければ `gatherDiary` で満遍なく足す）を Flash で／熟考＝資料＋要約ほぼ全部（なければ日記12万字）＋関係する本文4万字を上位モデル（`gemini.ts` の `model: "pro"`：gemini-pro-latest → 3.1-pro-preview → 2.5-pro、なければ普通）で。費用の目安 `estimateSelfAsk`（ふつう約20円、熟考約80円）を押す前に出す。見た目はチャット風（v2.25：質問は右、答えは✦付きの左、入力は下）。答えの下に実際の費用（`gemini.ts` の `trackUsage` が usageMetadata と modelVersion から計算、考えた部分のトークンも出力に含める。答えの文からは thought の部分を除く）。質問と答えは全部 Firestore の `users/{uid}/selfAsk/{id}`（`getSelfAskLog`/`saveSelfAskRecord`/`deleteSelfAskRecord`、生のコレクションなので復元・件数の対象外）に残し、日付と質問で畳んで並べる。v2.24 までの端末の控え（`myme.selfAsk`）は初回に移して消す。日記に聞く（`AskPanel`）も軽い資料（じぶん・読書）を `context` で渡し、言葉で見つかった日記が3万字未満なら満遍なく足す
 - **ドライブの自動つなぎ直し**（2026-12-20、`DriveAutoReconnect.tsx`、App に常駐）：アップ待ちがあって切れていたら、開いた・前に戻った・待ちが増えたときに `trySilent`（prompt none）。切れる5分前にも取り直す。取れなければ次に画面を触ったとき（pointerup）に `signIn`（触った流れでないとポップアップが出せないため。前に戻るごとに1回）。一度つないだ人だけ（`myme.driveLinked`）。トークンは sessionStorage→localStorage に変更（閉じても1時間以内は使える）
 - **設定**（`SettingsSection.tsx`、年表の右上）：記録の保存先、ドライブのバックアップ、ファイル書き出し・読み込み、ログアウト
@@ -72,12 +72,12 @@
   - **真理図鑑**（旧・指針。2026年10月21日に作り直し）：人生で見つけた真理を集めて育てる図鑑。`StrategySection.tsx` と `src/components/strategy/`
     - 内部名（`strategies` 表・`StrategySection`・view `"strategy"`）は旧データ・バックアップ互換のため変えていない
     - 真理＝ kind "lesson"（一言）か "definition"（「〇〇とは」。detail が空なら「まだ見つけてない真理」）。名言は kind "quote" で別セクション
-    - 分野 `fields`（複数可。分野の一覧は自分で編集でき appSettings の `truthFields`、初期は `DEFAULT_TRUTH_FIELDS`。id は変えない）・出どころ `origin`・見つけた日 `foundDate`・きっかけのライフログ `lifeLogId`。旧データの分野は `INITIAL_FIELDS`（タイトルで引く）、1つだけだった頃の `field` も読む
+    - 分野 `fields`（複数可。分野の一覧は自分で編集でき appSettings の `truthFields`、初期は `DEFAULT_TRUTH_FIELDS`。id は変えない）・出どころ `origin`・見つけた日 `foundDate`・きっかけのライフログ `lifeLogId`。旧データの分野は `INITIAL_FIELDS`（題名を数字にして引く。題名は本人の記録なので公開のコードに書かない）、1つだけだった頃の `field` も読む
     - 「また実感した」は `notes`。確かさ＝1＋notes の数。番号 No.xxx は見つけた日順
     - ホームの「今日の真理」は日付ごとに同じ1つ（`pickOfTheDay`）
     - 一時期あった「気持ちから開く」入口は外した。`emotions`・`moodLogs`・`appSettings.customEmotions` はデータとして残してある（消さない）
   - 人物名鑑は「人間図鑑」アプリ、カウンターは「KEEP」アプリに独立したので画面から外した。**データ（DB の表・バックアップ）は残してある**
-- **からだ**（2026-11-14）：スマートバンドの記録を見る画面。`BodySection.tsx`、データの形と変換は `src/domain/body.ts`、読み込みは `src/infrastructure/bodyRemote.ts`
+- **からだ**（2026-11-14）：スマートバンドの記録を見る画面。`BodySection.tsx`（読み込みと切り替え）と `body/`（部品 charts・項目の出し方 metrics・日 DayView・週 WeekBars・詳しい画面 MetricPages・月・分析）、データの形と変換は `src/domain/body.ts`、読み込みは `src/infrastructure/bodyRemote.ts`
   - 元データは Firestore の `users/{uid}/health/{YYYY-MM-DD}`（中継アプリが書く）。**端末内 DB・バックアップには入れない**。見るたびに Firestore SDK（gstatic から動的 import）で読み、localStorage（`myme.bodyDays`）に控える
   - 中継アプリは `android/`（Kotlin・ヘルスコネクト読み取り）。`.github/workflows/android.yml` が APK をビルドして Releases の `relay-latest` に置く。フィールドの形を変えるときは `HealthReader.kt` の `toFields()` と `body.ts` の `normalizeBodyDay()` を両方直す
   - 連携コードは自分のアカウントの鍵。ログや画面に残さない
@@ -154,7 +154,7 @@ npm run dev   # http://localhost:5173/?demo
 
 ## 同じ日に日記を2つ作らない（2026-12-21、v2.38）
 - HibiSection の保存：新しい日記（entry なし）か、日付を動かした日記は、その日の一番古い日記に `mergeIntoDay`（domain/diary.ts）で足す。動かした方は消し、要約も消す。10年日記から取り込んだ1日複数の日記はそのまま（取り込み直しで二重にならないよう、まとめない）。
-- 右下の✎はその日の日記があればどの日でも開く。年表の上の3つは v2.37 で外した（`SHOW_TOP_CARDS`）。
+- 右下の✎はその日の日記があればどの日でも開く。年表の上の3つは v2.37 で外した。
 
 ## 日記の要約 v2（2026-12-22、v2.42、本人の指定：字数は内容に合わせて、取りこぼさない）
 - `diaryIndex.ts`：s は長さ自由（長い日記は話題を全部、800字まで保存）、k（手がかりの言葉）、v＝INDEX_VERSION(2)。本文は 8000 字まで読む（前は 1500）。60字以下は `localIndexItem`（本文そのまま、AIなし）。
@@ -176,7 +176,7 @@ npm run dev   # http://localhost:5173/?demo
 - 年表の印で絞る（v2.46）：KirokuSection の TAG_FILTERS（出来事の印＋成長の印、その他は最後）を家族の列の下に横並び。tagFilter は1つだけ、もう一度押すと外れる。家族の絞り込みと掛け合わせ。前の「分岐点」ボタン（探すの中）はこれに置き換え。
 
 ## VISION の落ち着いた見た目（v2.48）
-- korekara/Lifeline.tsx の `CALM_VISION = true` で、年齢行の色の点なし・人の色を使わない・節目は旗＋細い線・年の帯のグラデーションなし。PersonRow は丸40pxの中に名前2文字（下のラベルなし、年表・VISION共通）。VISION は calm（人の色を使わない）。前の見た目に戻すときは CALM_VISION を false に（calm も連動）。
+- korekara/Lifeline.tsx：人の色を使わない落ち着いた見た目（PersonRow は丸40pxの中に名前2文字。VISION は calm）。時間の線つきの形（v2.57）だけを残し、その前の形は v2.64 で外した（見たいときは git の履歴）。
 
 ## 作戦会議の場所・年表100歳（v2.50）
 - 作戦会議は KorekaraSection の見出し右端のボタン → モーダルで MonthPlanCard。目立つ（ACCENT塗り）のは targetMonth の分をまだ回していない かつ 1〜10日 or 25日〜。Gemini キーがないときはボタンを出さない。
@@ -188,13 +188,11 @@ npm run dev   # http://localhost:5173/?demo
 ## 手紙をCOREへ・いつかに一本化・白い画面（v2.53）
 - 手紙の一覧（LegacySection）は jibun のサブ画面（#/jibun/legacy、前の #/korekara/legacy も読み替え）。CORE の下に「未来への手紙」ボタン。VISION の下の「一覧でくわしく見る」は削除（やりたいこと一覧＝いつか）。BucketListSection は #/korekara/bucketList でまだ開ける。
 - Google の取り直し（GIS の prompt none でも白いポップアップが一瞬開く）は、driveService.canRefreshNow（開いた・戻った15秒以内 or userAction の中）のときだけ。DriveAutoReconnect は開いた・戻った直後に、切れている／30分以内に切れるなら取り直す。使用中の5分前・触ったときの取り直しは REFRESH_WHILE_USING=false で止めた。手動バックアップ・復元は userAction で包む。
-- VISION 年表（v2.54）：CALM_VISION のとき年齢は左の年の下に1人1行（名前2文字＋歳＋学年、0.62rem灰色）、カードの中はやりたいこと・節目だけ。節目は縦1列で右に leftYM（あと○年○か月）。「次の節目」欄は削除。
 - 手紙（v2.54）：VISION の「＋未来への手紙」は外した。「何を残す？」の未来への手紙は CORE の手紙一覧（#/jibun/legacy）へ。LegacySection が intent "letter" を受け取って消す。VISION の年表には手紙を出さない（v2.56.1、forWho が bucket だけ）。節目の残りは今年中なら「あと○日」。
-- 見出し型（v2.56）：Lifeline の `LIST_VISION = true` でカード枠なし。年ごとに見出し（年・来年など・年齢1行・＋）、下に節目（旗＋あと○）とやりたいこと（印で状態、名前で編集、右に残り）。前の形は LIST_VISION=false。「できた」の表示名は「達成」。
-- 時間の線（v2.57）：Lifeline の `FLOW_VISION = true`。左に線（今年に光る点）、年は1.6rem細字、年齢は年の下に小さく1行、節目はセージ色の薄いカード、やりたいことは薄いカード（やっているは枠つき）、残りは札（30日以内はACCENT塗り）。予定のない年の連続は「2033 – 2035」1行。戻すときは FLOW_VISION=false（見出し型）。参考：Timepage・Minimal Calendar・カウントダウン系アプリ。
+- 時間の線（v2.57）：`Lifeline.tsx`。左に線（今年に光る点）、年は1.6rem細字、年齢は年の下に小さく1行、節目はセージ色の薄いカード、やりたいことは薄いカード（やっているは枠つき）、残りは札（30日以内はACCENT塗り）。予定のない年の連続は「2033 – 2035」1行。参考：Timepage・Minimal Calendar・カウントダウン系アプリ。
 
 ## 入力ボタンの統一（v2.58）
-- components/Fab.tsx（50px、ACCENT、SVGの＋）を全ページで使う：WriteButton（年表・CORE、選ぶシート）、HibiSection（日記の編集を開く）、KorekaraSection（やりたいことを足す）、TodoSection（上の入力欄を開く。composing のときだけ入力欄を出す、閉じる／戻るでしまう）。VISION の年ごとの＋（FLOW_VISION）は外した。
+- components/Fab.tsx（50px、ACCENT、SVGの＋）を全ページで使う：WriteButton（年表・CORE、選ぶシート）、HibiSection（日記の編集を開く）、KorekaraSection（やりたいことを足す）、TodoSection（上の入力欄を開く。composing のときだけ入力欄を出す、閉じる／戻るでしまう）。VISION の年ごとの＋は外した。
 - v2.59：年表（KirokuSection）のカードを VISION と同じ見た目（枠なし・うすい面 rgba(236,230,218,0.04)・角丸14、名前は TEXT_SUB、印は札）に。縦幅（padding 6px）は前のまま。左の点は人の色のまま。VISION の年の横に控えめな＋（opacity 0.55、枠なし）を戻した。
 
 ## 毎朝4時のサーバーのバックアップ（v2.61、2026-12-23）

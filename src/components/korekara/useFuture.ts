@@ -16,9 +16,6 @@ export const useFuture = (family: ReturnType<typeof useFamily>) => {
   const buckets = b.data ?? NO_BUCKETS;
   const letters = l.data ?? NO_LETTERS;
   const today = getTodayString();
-  const entries = useMemo(
-    () => buildFuture({ buckets, letters, people: family.people, annual: family.events, today }),
-    [buckets, letters, family.people, family.events, today],
-  );
-  return { buckets, letters, entries, loaded: !b.loading && !l.loading, failed: Boolean(b.error || l.error), today };
+  const entries = useMemo(() => buildFuture(buckets, letters, family.people, today), [buckets, letters, family.people, today]);
+  return { buckets, letters, entries, loaded: !b.loading && !l.loading, error: b.error ?? l.error, retry: () => (b.error ? b : l).retry(), today };
 };

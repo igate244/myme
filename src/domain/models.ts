@@ -363,8 +363,7 @@ export const normalizeStrategyItem = (raw: unknown, fallbackUserId: string): Str
     title,
     detail: str(r.detail),
     source: str(r.source),
-    // 感情がまだ付いていない旧データは、最初の振り分け（下の表）を使う
-    emotions: Array.isArray(r.emotions) ? strArray(r.emotions) : (INITIAL_EMOTIONS[title.trim()] ?? []),
+    emotions: strArray(r.emotions),
     // 旧「重要度：大」はピン留めとして引き継ぐ
     pinned: typeof r.pinned === "boolean" ? r.pinned : strength === 3,
     notes: Array.isArray(r.notes) ? r.notes.map(normalizeStrategyNote) : [],
@@ -374,9 +373,7 @@ export const normalizeStrategyItem = (raw: unknown, fallbackUserId: string): Str
       ? strArray(r.fields)
       : typeof r.field === "string"
         ? [r.field]
-        : INITIAL_FIELDS[title.trim()]
-          ? [INITIAL_FIELDS[title.trim()]]
-          : [],
+        : [INITIAL_FIELDS[titleKey(title.trim())]].filter(Boolean),
     origin: typeof r.origin === "string" ? oneOf(r.origin, TRUTH_ORIGINS, "experience") : category === "impression" ? undefined : "experience",
     // 見つけた日が無い旧データは、書いた日を見つけた日にする
     foundDate: str(r.foundDate) ?? isoToLocalDate(str(r.createdAt)),
@@ -393,38 +390,45 @@ const isoToLocalDate = (iso: string | undefined): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** 2026年10月時点の真理への最初の分野付け（Claude が中身から振り分けた。スマホから直せる） */
+/** 2026年10月時点の真理への最初の分野付け（中身から振り分けたもの。スマホから直せる） */
 const INITIAL_FIELDS: Record<string, string> = {
-  "迷った時はわくわくする方を選択": "life",
-  "瞑想すすめ": "body_mind",
-  "1人で子育ては不可能、頼れる人に頼れる時に頼ろう": "family",
-  "共通の敵を作って戦う": "work",
-  "学生は「時間内に満点」。 社会は「最速で7割」": "work",
-  "仕事": "work",
-  "お金": "money",
-  "成功": "life",
-  "家族": "family",
-  "プロフェッショナル": "work",
-  "幸せ": "life",
-  "失敗": "life",
-  "運": "life",
-  "時間": "life",
-  "人生": "life",
-  "自由": "life",
-  "才能": "life",
-  "成長": "life",
-  "正義": "life",
-  "大人": "life",
-  "胸を張って正しい行いをする": "life",
-  "何事にも感謝を": "people",
-  "小さな変化でいいので変化し続ける": "life",
-  "責任が人を強くする": "work",
-  "酒を飲むと人生クオリティ下がる": "body_mind",
-  "寝不足は１日を無駄にするし危険、お肌に良くない、耳も聞こえない": "body_mind",
-  "洗濯乾燥機導入": "family",
-  "スマホゲーム": "body_mind",
-  "食洗機導入": "family",
-  "教育": "family",
+  3853449230: "life",
+  3616646154: "body_mind",
+  2108346395: "family",
+  1152745680: "work",
+  3843858619: "work",
+  1110706785: "work",
+  3830074404: "money",
+  3855217008: "life",
+  111697330: "family",
+  217201243: "work",
+  2490740820: "life",
+  2619588881: "life",
+  3442038410: "life",
+  1441022626: "life",
+  921885686: "life",
+  1526741284: "life",
+  3280363903: "life",
+  1284694824: "life",
+  4238455585: "life",
+  1978218036: "life",
+  1183687207: "life",
+  745427618: "people",
+  1770594454: "life",
+  1717789330: "work",
+  941455632: "body_mind",
+  4002142176: "body_mind",
+  2027351446: "family",
+  3090105283: "body_mind",
+  1979601497: "family",
+  1868374738: "family",
+};
+
+/** 題名を数字にする（題名は本人の記録なので、公開しているコードにそのまま置かない） */
+const titleKey = (title: string): number => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < title.length; i++) h = Math.imul(h ^ title.charCodeAt(i), 0x01000193) >>> 0;
+  return h;
 };
 
 /* --------------------------------------------------------------- 気持ち */
@@ -440,18 +444,6 @@ export interface Emotion {
   /** 選んだときの案内 */
   hint: string;
 }
-
-/** 決まっている気持ち。id は保存データに入るので変えないこと（落ち込みは後悔も含む） */
-export const DEFAULT_EMOTIONS: Emotion[] = [
-  { id: "anger", label: "怒り", group: "hard", hint: "何が許せなかった？" },
-  { id: "down", label: "落ち込み", group: "hard", hint: "自分を責めすぎてない？" },
-  { id: "anxiety", label: "不安・焦り", group: "hard", hint: "今できることは一つだけでいい" },
-  { id: "envy", label: "嫉妬", group: "hard", hint: "本当はどうなりたい？" },
-  { id: "lost", label: "迷い", group: "hard", hint: "大事にしたいのはどっち？" },
-  { id: "unmotivated", label: "やる気が出ない", group: "hard", hint: "小さく一歩だけ" },
-  { id: "going_well", label: "うまくいってる", group: "good", hint: "油断してない？" },
-  { id: "fulfilled", label: "満たされてる", group: "good", hint: "今を味わって、感謝を" },
-];
 
 /** あとから自分で足した気持ち（設定に保存） */
 export const normalizeCustomEmotions = (raw: unknown): Emotion[] =>
@@ -481,53 +473,6 @@ export const normalizeMoodLog = (raw: unknown): MoodLog | null => {
   return { id, date: str(r.date) ?? "", emotion: str(r.emotion) ?? "", text: str(r.text) ?? "", createdAt: toEpoch(r.createdAt, 0) };
 };
 
-/**
- * 2026年10月時点の指針への最初の感情付け（オーナーと相談して Claude が中身から振り分けた）。
- * 感情を一度でも保存した項目にはもう使われない。スマホから自由に直せる。
- */
-const INITIAL_EMOTIONS: Record<string, string[]> = {
-  "迷った時はわくわくする方を選択": ["lost", "anxiety"],
-  "瞑想すすめ": ["anxiety", "anger"],
-  "1人で子育ては不可能、頼れる人に頼れる時に頼ろう": ["anxiety", "down"],
-  "共通の敵を作って戦う": ["anger"],
-  "学生は「時間内に満点」。 社会は「最速で7割」": ["anxiety", "lost"],
-  "胸を張って正しい行いをする": ["anger", "lost", "going_well"],
-  "何事にも感謝を": ["fulfilled", "envy", "down"],
-  "小さな変化でいいので変化し続ける": ["unmotivated", "down", "going_well"],
-  "責任が人を強くする": ["unmotivated", "anxiety"],
-  "酒を飲むと人生クオリティ下がる": ["going_well", "fulfilled"],
-  "寝不足は１日を無駄にするし危険、お肌に良くない、耳も聞こえない": ["unmotivated", "going_well"],
-  "洗濯乾燥機導入": ["anger"],
-  "食洗機導入": ["anger"],
-  "スマホゲーム": ["unmotivated"],
-  "幸せ": ["fulfilled", "down"],
-  "運": ["going_well", "down"],
-  "教育": ["anger"],
-  "失敗": ["down"],
-  "成功": ["going_well"],
-  "成長": ["unmotivated", "down"],
-  "才能": ["envy"],
-  "自由": ["lost"],
-  "時間": ["unmotivated"],
-  "人生": ["lost"],
-  "家族": ["anger", "fulfilled"],
-  "プロフェッショナル": ["going_well"],
-  "正義": ["anger"],
-  "大人": ["anger"],
-  "チャンスは目の前にあるものよ": ["anxiety", "lost"],
-  "悪いが、俺は大人じゃなくて...男なんだよ。": ["lost", "unmotivated"],
-  "今の自分が一番好き。そう言えるようになりたい": ["envy", "down"],
-  "当たり前のような毎日が、実は奇跡の連続": ["down", "fulfilled"],
-  "弱き者には弱き者の戦い方がある": ["envy", "down", "anxiety"],
-  "現状維持は、後退するのと同じだ": ["going_well", "unmotivated"],
-  "勝ちに不思議の勝ちあり、負けに不思議の負けなし": ["going_well", "down"],
-  "人間は、枠にはまるとつまらない。枠をはみ出したところに、面白さがある": ["lost", "envy"],
-  "俺が知りたいのは楽な道のりじゃない、険しい道の歩き方だ": ["down", "unmotivated", "anxiety"],
-  "お洒落して、街に出て、恋をしろ": ["unmotivated", "down"],
-  "当たり前を疑問に思わなくなったら、大人": ["going_well", "fulfilled"],
-  "自分を縛る鎖は自分で選ぶ。": ["lost", "anger"],
-};
-
 /* ------------------------------------------------------------ Companions */
 
 export const COMPANION_CATEGORIES = ["family", "relative", "work", "friend", "other"] as const;
@@ -545,15 +490,6 @@ export interface Companion {
   note?: string;
   learnings?: string;
   createdAt: number;
-}
-
-export interface CompanionInput {
-  name: string;
-  category: CompanionCategory;
-  relation?: string;
-  birthDate?: string;
-  note?: string;
-  learnings?: string;
 }
 
 export const normalizeCompanion = (raw: unknown, fallbackUserId: string): Companion => {
@@ -685,16 +621,6 @@ export interface CounterItem {
   deadline?: string;
   order: number;
   createdAt: number;
-}
-
-export interface CounterItemInput {
-  title: string;
-  mode: CounterMode;
-  usageType: CounterUsageType;
-  targetDays: number[];
-  targetValue?: number;
-  resetCycle: CounterResetCycle;
-  deadline?: string;
 }
 
 export interface CounterLog {

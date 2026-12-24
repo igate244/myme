@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickEntries, askDiary, todoCandidates } from "../src/domain/aiDiary.ts";
+import { pickEntries, askDiary, sampleDiary, todoCandidates } from "../src/domain/aiDiary.ts";
 import type { DiaryEntry, TodoItem } from "../src/domain/models.ts";
 
 const e = (date: string, text: string): DiaryEntry => ({ id: date, date, text, tags: [], source: "myme", createdAt: 1, updatedAt: 1 });
@@ -33,10 +33,8 @@ test("やること候補：済んでないのと重ならない・期限は今�
   assert.deepEqual(r, [{ title: "おむつを買う", due: "2026-12-21" }, { title: "牛乳を買う" }]);
 });
 
-test("単語帳：日記によく出る呼び名の候補と、指示への足し方", async () => {
-  const { nameCandidates, wordsHint } = await import("../src/domain/aiDiary.ts");
-  const es = [e("2024-01-01", "花ちゃんと太郎くん"), e("2024-01-02", "花ちゃん元気"), e("2024-01-03", "花ちゃんと公園、太郎くん"), e("2024-01-04", "太郎くんと花ちゃん")];
-  assert.deepEqual(nameCandidates(es).map((c) => c.word), ["花ちゃん", "太郎くん"]);
+test("単語帳：指示への足し方", async () => {
+  const { wordsHint } = await import("../src/domain/aiDiary.ts");
   assert.equal(wordsHint([]), "");
   assert.ok(wordsHint(["花子（はなこ）", "花ちゃん"]).includes("花子（はなこ）、花ちゃん"));
 });
@@ -113,4 +111,13 @@ test("日記から年表の候補：家族にない人や子どもでない成�
   assert.equal(out[1].kind, "life");
   assert.equal(out[1].date, "2026-12-02");
   assert.deepEqual(out[1].tags, ["family"]);
+});
+
+test("sampleDiary：新しい方から半分、残りは満遍なく、古い順で返す", () => {
+  const list = Array.from({ length: 100 }, (_, i) => e(`2020-01-${String((i % 28) + 1).padStart(2, "0")}`.replace("2020", String(2000 + i)), "あ".repeat(100)));
+  const out = sampleDiary(list, 2000);
+  assert.ok(out.length >= 15 && out.length <= 22);
+  assert.equal(out[out.length - 1].date.slice(0, 4), "2099");
+  assert.ok(out[0].date.slice(0, 4) < "2050");
+  assert.ok(out.every((e, i) => i === 0 || out[i - 1].date <= e.date));
 });

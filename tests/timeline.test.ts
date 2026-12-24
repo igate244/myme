@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildTimeline, groupByYear, onThisDay, whoName } from "../src/domain/timeline.ts";
+import { buildTimeline, groupByYear } from "../src/domain/timeline.ts";
 import type { GrowthLog, LifeLog } from "../src/domain/models.ts";
 
 const life = (id: string, date: string): LifeLog => ({ id, userId: "u", date, title: id, tags: [], createdAt: 0 });
@@ -13,24 +13,6 @@ test("年表：ライフログと子どもの記録が新しい順に1本にな�
   assert.equal(g.title, "歩いた");
   assert.equal(g.body, "3歩");
   assert.deepEqual(groupByYear(t).map((y) => y.year), ["2024", "2022", "2020"]);
-});
-
-test("この日：同じ月日の去年以前、無ければ前後3日", () => {
-  const t = buildTimeline([life("a", "2020-12-19"), life("b", "2026-12-19"), life("c", "2021-12-21")], []);
-  const r = onThisDay(t, "2026-12-19");
-  assert.equal(r.exact, true);
-  assert.deepEqual(r.entries.map((e) => e.id), ["a"]);
-  const r2 = onThisDay(buildTimeline([life("c", "2021-12-21"), life("d", "2021-11-01")], []), "2026-12-19");
-  assert.equal(r2.exact, false);
-  assert.deepEqual(r2.entries.map((e) => e.id), ["c"]);
-  // 年またぎ（12/31 と 1/1）
-  const r3 = onThisDay(buildTimeline([life("e", "2023-01-01")], []), "2026-12-31");
-  assert.deepEqual(r3.entries.map((e) => e.id), ["e"]);
-});
-
-test("一覧から外した人の記録も名前が出せる", () => {
-  assert.equal(whoName("self", []), "自分");
-  assert.equal(whoName("x", []), "（一覧にない人）");
 });
 
 import { fixedEvents, isRelated, upcomingEvents } from "../src/domain/timeline.ts";

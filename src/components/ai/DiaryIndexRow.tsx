@@ -85,7 +85,7 @@ const DiaryIndexRow: React.FC = () => {
         </>
       ) : todo.length > 0 ? (
         <button type="button" disabled={!key} onClick={() => void run()} style={primaryButtonStyle}>
-          残り{todo.length.toLocaleString()}件をまとめて作る（約{est.yen}円）
+          残り{todo.length.toLocaleString()}件をまとめて作る（{est.yen < 1 ? "1円未満" : `約${est.yen}円`}）
         </button>
       ) : (
         <span style={{ fontSize: "0.8rem", color: ACCENT }}>全部の日記に要約がある</span>
@@ -100,7 +100,7 @@ const DiaryIndexRow: React.FC = () => {
           }}
           style={{ ...secondaryButtonStyle, fontSize: "0.8rem" }}
         >
-          要約を全部作り直す（約{estAll.yen}円）
+          要約を全部作り直す（{estAll.yen < 1 ? "1円未満" : `約${estAll.yen}円`}）
         </button>
       )}
     </div>

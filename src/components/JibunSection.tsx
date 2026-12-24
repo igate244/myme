@@ -15,18 +15,13 @@ import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import {
   BOXES,
-  COLLECTION_CATS,
   QUESTIONS,
   VALUE_MAX,
-  VALUE_WORDS,
   boxProgress,
   emptySelfQA,
   favoritesToCollection,
-  lowerValue,
   prescribe,
-  raiseValue,
   summarize,
-  addValue,
   type BoxId,
   type CollectionItem,
   type SelfQA,
@@ -37,13 +32,14 @@ import { useLive, useLiveOr } from "../store/useLive";
 import LoadError from "./LoadError";
 import { askGemini, GeminiError } from "../infrastructure/gemini";
 import { fetchRatings, loadCachedRatings, type RatingMap } from "../infrastructure/bodyRemote";
-import { inputStats, matchCollection, mergeReading, statsHint, type DailyInputs, type InputCount } from "../domain/dailyInput";
-import { finishedByDate, readingHint, topRated, type ReadBook } from "../domain/readingLog";
+import { inputStats, mergeReading, statsHint, type DailyInputs } from "../domain/dailyInput";
+import { finishedByDate, readingHint, type ReadBook } from "../domain/readingLog";
 import { useBackClose } from "../hooks/useBackClose";
 import { setHibiDate, setNewIntent, takeNewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
 import WriteButton from "./WriteButton";
 import { CollectionSheet, OldRecordsSheet, QuestionSheet, SummarySheet } from "./jibun/Sheets";
+import { CollectionView, InputsView, QuestionCards, ReadingView, ValuesView } from "./jibun/Boxes";
 import ReviewPage from "./jibun/ReviewPage";
 import SelfAskPage from "./jibun/SelfAskPage";
 import { useGeminiKey } from "./ai/useGeminiKey";
@@ -55,8 +51,6 @@ import {
   fixedHeaderStyle,
   pageTitleStyle,
   cardStyle,
-  cardLabelStyle,
-  secondaryButtonStyle,
   backButtonStyle,
   errorTextStyle,
   TEXT_MAIN,
@@ -64,7 +58,6 @@ import {
   TEXT_MUTED,
   ACCENT,
   LINE,
-  LINE_2,
   SURFACE,
 } from "./uiStyles";
 
@@ -181,242 +174,8 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     </div>
   );
 
-  const questionCards = (b: BoxId): React.ReactNode => {
-    const qs = QUESTIONS.filter((q) => q.box === b);
-    const first = nextOpen(b);
-    return (
-      <section style={{ marginTop: 4 }}>
-        <div style={{ display: "flex", alignItems: "center", marginBottom: 6 }}>
-          <span style={{ ...cardLabelStyle, marginBottom: 0 }}>質問</span>
-          {first && (
-            <button type="button" onClick={() => setAsking({ id: first, chain: true })} style={{ ...linkBtn, marginLeft: "auto" }}>
-              まだのところを順に答える ›
-            </button>
-          )}
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          {qs.map((q) => {
-            const a = qa.answers[q.id];
-            const text = a?.mine ?? a?.ai;
-            return (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => setAsking({ id: q.id, chain: false })}
-                style={{ width: "100%", textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "9px 12px", color: TEXT_MAIN }}
-              >
-                <span style={{ display: "block", fontSize: "0.74rem", color: TEXT_MUTED }}>{q.text}</span>
-                {text ? (
-                  <span style={{ display: "block", fontSize: "0.92rem", lineHeight: 1.6, color: a?.mine ? TEXT_MAIN : TEXT_SUB, ...wrap }}>
-                    {text}
-                    {!a?.mine && <span style={{ marginLeft: 6, fontSize: "0.64rem", color: ACCENT, whiteSpace: "nowrap" }}>AIの下書き</span>}
-                  </span>
-                ) : (
-                  <span style={{ display: "block", fontSize: "0.82rem", color: LINE_2 }}>タップして答える</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-    );
-  };
-
-  const collectionView = (
-    <section style={{ marginBottom: 18 }}>
-      <span style={cardLabelStyle}>好きなものの一覧</span>
-      {qa.collection.length === 0 && oldFavs.some((f) => f.feeling === "like") && (
-        <section style={{ ...cardStyle, padding: "10px 12px" }}>
-          <span style={{ fontSize: "0.84rem", color: TEXT_SUB }}>前の「好きなもの」に書いた {oldFavs.filter((f) => f.feeling === "like").length}件を、この一覧に入れられる。</span>
-          <button type="button" onClick={() => addOldFavs()} style={{ ...secondaryButtonStyle, marginTop: 8 }}>
-            前の好きなものを入れる
-          </button>
-        </section>
-      )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {COLLECTION_CATS.map((c) => {
-          const items = qa.collection.filter((x) => x.cat === c.id).sort((a, b) => a.createdAt - b.createdAt);
-          return (
-            <div key={c.id} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "9px 12px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: "1rem" }}>{c.icon}</span>
-                <span style={{ fontSize: "0.88rem", color: TEXT_MAIN, fontWeight: 700 }}>{c.label}</span>
-                <span style={{ fontSize: "0.74rem", color: TEXT_MUTED }}>{items.length || ""}</span>
-                <button type="button" onClick={() => setCollecting({ cat: c.id, item: null })} style={{ ...linkBtn, marginLeft: "auto", fontSize: "0.85rem", padding: "2px 4px" }}>
-                  ＋ 足す
-                </button>
-              </div>
-              {items.length > 0 && (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-                  {items.map((it) => (
-                    <button
-                      key={it.id}
-                      type="button"
-                      onClick={() => setCollecting({ cat: c.id, item: it })}
-                      style={{ fontSize: "0.82rem", color: TEXT_MAIN, background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "3px 10px", ...wrap }}
-                    >
-                      {it.title}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-
-  /** インプットの記録（日々の1行と調子から。好きなもの一覧にあるものは★、ないものは押すと一覧に足せる） */
-  const inputChips = (list: InputCount[]): React.ReactNode => (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-      {list.map((x) => {
-        const liked = matchCollection(x.title, qa.collection).length > 0;
-        return (
-          <button
-            key={x.title}
-            type="button"
-            disabled={liked}
-            onClick={() => setCollecting({ cat: "other", item: null, initialTitle: x.title })}
-            style={{ fontSize: "0.8rem", color: TEXT_MAIN, background: "transparent", border: `1px solid ${liked ? ACCENT + "88" : LINE_2}`, borderRadius: 999, padding: "3px 10px", ...wrap }}
-          >
-            {liked && <span style={{ color: ACCENT }}>★</span>}
-            {x.title}
-            <span style={{ color: TEXT_MUTED, fontSize: "0.7rem", marginLeft: 4 }}>{x.count}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-  const inputsView = (
-    <section style={{ marginBottom: 18 }}>
-      <span style={cardLabelStyle}>インプットの記録（日記の画面の1行から）</span>
-      {stats.days === 0 ? (
-        <p style={{ margin: 0, fontSize: "0.8rem", color: TEXT_MUTED, lineHeight: 1.7 }}>
-          日記の画面の「インプット」に、読んだ・聴いた・観たものを書いていくと、ここに集まる。調子と並べて、落ちた日に手に取ったものも見えてくる。
-        </p>
-      ) : (
-        <div style={{ ...cardStyle, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
-          {stats.low.length > 0 && (
-            <div>
-              <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>調子がいまいちの日に手に取ったもの</span>
-              {inputChips(stats.low)}
-            </div>
-          )}
-          <div>
-            <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>よく出てくるもの（{stats.days}日分）</span>
-            {inputChips(stats.all)}
-          </div>
-          <span style={{ fontSize: "0.68rem", color: TEXT_MUTED }}>★は好きなものの一覧にあるもの。ほかは押すと一覧に足せる。</span>
-          {!noKey && (
-            <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: 8 }}>
-              {qa.prescription && (
-                <>
-                  <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>
-                    調子が落ちたときに効きそうなもの{qa.prescriptionDate ? `（${qa.prescriptionDate.replaceAll("-", "/")}）` : ""}
-                  </span>
-                  <span style={{ display: "block", fontSize: "0.88rem", color: TEXT_MAIN, lineHeight: 1.8, whiteSpace: "pre-wrap", ...wrap }}>{qa.prescription}</span>
-                </>
-              )}
-              <button type="button" disabled={!!busy} onClick={() => void runPrescribe()} style={{ ...linkBtn, marginTop: 6 }}>
-                {qa.prescription ? "もう一度考えてもらう" : "調子が落ちたときに効きそうなものを聞く（1円未満）"} ›
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-    </section>
-  );
-
-  /** 読書記録アプリから取り込んだ本・漫画（評価の高い順）。押すと好きなものの一覧に足せる */
-  const readingView = books.length > 0 && (
-    <section style={{ marginBottom: 18 }}>
-      <span style={cardLabelStyle}>読書記録から（評価の高い順）</span>
-      <div style={{ ...cardStyle, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
-        {(["book", "comic"] as const).map((kind) => {
-          const list = topRated(books, kind, 12);
-          if (list.length === 0) return null;
-          return (
-            <div key={kind}>
-              <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>{kind === "book" ? "本" : "漫画"}</span>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                {list.map((b) => {
-                  const liked = matchCollection(b.title, qa.collection).length > 0;
-                  return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      disabled={liked}
-                      onClick={() => setCollecting({ cat: "books", item: null, initialTitle: b.title })}
-                      style={{ fontSize: "0.8rem", color: TEXT_MAIN, background: "transparent", border: `1px solid ${liked ? ACCENT + "88" : LINE_2}`, borderRadius: 999, padding: "3px 10px", ...wrap }}
-                    >
-                      {liked && <span style={{ color: ACCENT }}>★</span>}
-                      {b.title}
-                      {b.score !== undefined && <span style={{ color: TEXT_MUTED, fontSize: "0.7rem", marginLeft: 4 }}>{b.score}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-        <span style={{ fontSize: "0.68rem", color: TEXT_MUTED }}>
-          {books.length}作品を取り込み済み。★は好きなものの一覧にあるもの。ほかは押すと足せる。読み終えた日は日記の画面にも出る。
-        </span>
-      </div>
-    </section>
-  );
-
-  const valuesView = (
-    <section style={{ marginBottom: 18 }}>
-      <span style={cardLabelStyle}>大事にしている価値観（大事な順に{VALUE_MAX}個まで）</span>
-      {qa.values.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
-          {qa.values.map((v, i) => (
-            <div key={v} style={{ display: "flex", alignItems: "center", gap: 10, background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 10, padding: "7px 12px" }}>
-              <span style={{ color: ACCENT, fontWeight: 700, width: 20, fontVariantNumeric: "tabular-nums" }}>{i + 1}</span>
-              <span style={{ flex: 1, color: TEXT_MAIN, fontSize: "0.95rem" }}>{v}</span>
-              <button
-                type="button"
-                disabled={i === 0}
-                onClick={() => void change((cur) => ({ ...cur, values: raiseValue(cur.values, v) }))}
-                aria-label={`${v}を上へ`}
-                style={{ ...linkBtn, color: i === 0 ? LINE_2 : TEXT_SUB, fontSize: "0.95rem", padding: "2px 8px" }}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                disabled={i === qa.values.length - 1}
-                onClick={() => void change((cur) => ({ ...cur, values: lowerValue(cur.values, v) }))}
-                aria-label={`${v}を下へ`}
-                style={{ ...linkBtn, color: i === qa.values.length - 1 ? LINE_2 : TEXT_SUB, fontSize: "0.95rem", padding: "2px 8px" }}
-              >
-                ↓
-              </button>
-              <button type="button" onClick={() => void change((cur) => ({ ...cur, values: cur.values.filter((x) => x !== v) }))} aria-label={`${v}を外す`} style={{ ...linkBtn, color: TEXT_MUTED, fontSize: "0.9rem", padding: "0 4px" }}>
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {VALUE_WORDS.filter((w) => !qa.values.includes(w)).map((w) => (
-          <button
-            key={w}
-            type="button"
-            disabled={qa.values.length >= VALUE_MAX}
-            onClick={() => void change((cur) => ({ ...cur, values: addValue(cur.values, w) }))}
-            style={{ fontSize: "0.8rem", color: qa.values.length >= VALUE_MAX ? LINE_2 : TEXT_SUB, background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "4px 11px" }}
-          >
-            {w}
-          </button>
-        ))}
-      </div>
-      <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginTop: 6 }}>押した順に並ぶ。↑↓で順番を入れかえ、×で外す。</span>
-    </section>
-  );
+  /** 札を押したとき：名前を入れた状態で「足す」を開く */
+  const addTitle = (cat: string, title: string): void => setCollecting({ cat, item: null, initialTitle: title });
 
   const entry = (
     <>
@@ -526,11 +285,20 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             entry
           ) : (
             <>
-              {box === "likes" && collectionView}
-              {box === "likes" && inputsView}
-              {box === "likes" && readingView}
-              {box === "thinking" && valuesView}
-              {questionCards(box)}
+              {box === "likes" && (
+                <>
+                  <CollectionView
+                    collection={qa.collection}
+                    oldCount={oldFavs.filter((x) => x.feeling === "like").length}
+                    onAddOld={addOldFavs}
+                    onEdit={(cat, item) => setCollecting({ cat, item })}
+                  />
+                  <InputsView qa={qa} stats={stats} canAsk={!noKey} busy={Boolean(busy)} onPrescribe={() => void runPrescribe()} onAdd={addTitle} />
+                  {books.length > 0 && <ReadingView books={books} collection={qa.collection} onAdd={addTitle} />}
+                </>
+              )}
+              {box === "thinking" && <ValuesView values={qa.values} onChange={(fn) => void change((cur) => ({ ...cur, values: fn(cur.values) }))} />}
+              <QuestionCards qa={qa} box={box} first={nextOpen(box)} onAsk={(id, chain) => setAsking({ id, chain })} />
             </>
           )}
         </div>

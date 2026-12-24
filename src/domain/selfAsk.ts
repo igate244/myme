@@ -8,9 +8,8 @@ import type { DiaryEntry, LifeLog, StrategyItem, TodoItem, BucketItem, LegacyIte
 import { peopleContext, type Person } from "./people";
 import type { BodyDay } from "./body";
 import type { Ask } from "./aiDiary";
-import { pickEntries, wordsHint } from "./aiDiary";
+import { pickEntries, wordsHint, sampleDiary } from "./aiDiary";
 import { indexCoverage, indexLine, type DiaryIndex } from "./diaryIndex";
-import { sampleDiary } from "./selfBook";
 import { BOXES, COLLECTION_CATS, QUESTIONS, type SelfQA } from "./selfQA";
 import { readingHint, type ReadBook } from "./readingLog";
 import { inputStats, statsHint, mergeReading, type DailyInputs } from "./dailyInput";

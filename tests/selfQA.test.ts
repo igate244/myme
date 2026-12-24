@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeSelfQA, emptySelfQA, boxProgress, addValue, raiseValue, lowerValue, favoritesToCollection, draftAnswers, summarize, QUESTIONS } from "../src/domain/selfQA.ts";
+import { normalizeSelfQA, emptySelfQA, boxProgress, addValue, raiseValue, lowerValue, favoritesToCollection, summarize, QUESTIONS } from "../src/domain/selfQA.ts";
 import type { DiaryEntry, FavoriteItem } from "../src/domain/models.ts";
 
 const entry = (date: string, text: string): DiaryEntry => ({ id: date, date, text, tags: [], source: "myme", createdAt: 0, updatedAt: 0 }) as DiaryEntry;
@@ -34,22 +34,6 @@ test("前の好きなものをコレクションへ（同じ名前・苦手は�
   let n = 0;
   const out = favoritesToCollection([f("A", "artist"), f("B", "manga"), f("C", "artist", "dislike"), f("A", "artist"), f("D", "custom")], [], () => `id${n++}`, 1);
   assert.deepEqual(out.map((c) => `${c.cat}:${c.title}`), ["music:A", "books:B", "other:D"]);
-});
-
-test("下書き：空いている質問だけ、自分の答えは残す", async () => {
-  const qa = emptySelfQA();
-  qa.answers.l1 = { mine: "釣り" };
-  let sent = "";
-  const ask = async (parts: Array<{ text: string } | { inline_data: unknown }>): Promise<string> => {
-    sent = (parts[0] as { text: string }).text;
-    return JSON.stringify({ answers: { l1: "上書きしない", l2: "漫画の話" } });
-  };
-  const out = await draftAnswers(ask, [entry("2026-01-01", "今日は一日中漫画を読んでいた。")], qa, "2026-12-20");
-  assert.ok(!sent.includes("- l1:"));
-  assert.equal(out.answers.l1.mine, "釣り");
-  assert.equal(out.answers.l1.ai, undefined);
-  assert.equal(out.answers.l2.ai, "漫画の話");
-  assert.equal(out.draftDate, "2026-12-20");
 });
 
 test("まとめ：答えが少ないと断る、あればまとめる", async () => {

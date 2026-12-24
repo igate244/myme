@@ -1,5 +1,5 @@
 // src/domain/timeline.ts — ライフログと子どもの記録を1本の年表にする（テスト済みの純粋関数）
-import type { AnnualEvent, FamilyMember, GrowthLog, LifeLog } from "./models";
+import type { AnnualEvent, GrowthLog, LifeLog } from "./models";
 
 export type TimelineEntry =
   | { kind: "life"; id: string; date: string; createdAt: number; who: "self"; title: string; body?: string; tags: string[]; item: LifeLog }
@@ -34,29 +34,6 @@ export const groupByYear = (entries: TimelineEntry[]): Array<{ year: string; ent
   }
   return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([year, list]) => ({ year, entries: list }));
 };
-
-/** 今日と同じ月日の、去年以前の記録（「この日」）。無ければ前後3日まで広げる */
-export const onThisDay = (entries: TimelineEntry[], today: string): { entries: TimelineEntry[]; exact: boolean } => {
-  const md = today.slice(5, 10);
-  const year = today.slice(0, 4);
-  const past = entries.filter((e) => /^\d{4}-\d{2}-\d{2}/.test(e.date) && e.date.slice(0, 4) < year);
-  const exact = past.filter((e) => e.date.slice(5, 10) === md);
-  if (exact.length > 0) return { entries: exact, exact: true };
-  const base = new Date(`2000-${md}T00:00:00`);
-  const near = past.filter((e) => {
-    const d = new Date(`2000-${e.date.slice(5, 10)}T00:00:00`);
-    const diff = Math.abs(d.getTime() - base.getTime()) / 86400000;
-    return Math.min(diff, 366 - diff) <= 3;
-  });
-  return { entries: near, exact: false };
-};
-
-/** 何年前か（「3年前」） */
-export const yearsAgo = (date: string, today: string): number => Number(today.slice(0, 4)) - Number(date.slice(0, 4));
-
-/** 子どもの名前（一覧から外した人は「（外した人）」） */
-export const whoName = (who: string, members: FamilyMember[]): string =>
-  who === "self" ? "自分" : members.find((m) => m.id === who)?.name ?? "（一覧にない人）";
 
 /** その人に関係する記録か。自分の出来事は「関係する人」か、本文に名前が出てくるもの */
 export const isRelated = (entry: TimelineEntry, personId: string, people: Person[]): boolean => {
