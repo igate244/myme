@@ -7,6 +7,7 @@ import { setHibiDate, type OpenFn } from "../../navigation";
 import { useDiary } from "../hibi/useDiary";
 import { newId } from "../../utils/id";
 import { BG_COLOR, chipStyle, inputStyle, textareaStyle, primaryButtonStyle, secondaryButtonStyle, modalOverlayStyle, modalContentStyle, LINE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, DANGER_COLOR } from "../uiStyles";
+import { closeSearch } from "../search/openSearch";
 import { onPersonOpen, openPerson, usePeople, type PersonOpen } from "./usePeople";
 
 const CATS: PersonCategory[] = ["family", "work", "friend"];
@@ -281,8 +282,12 @@ const PersonHost: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const jump = (date: string): void => {
     setPersonId(null);
     setList(false);
-    setHibiDate(date);
-    onOpen("hibi");
+    closeSearch();
+    // 重なっている画面を閉じる「戻る」が済んでから移る
+    setTimeout(() => {
+      setHibiDate(date);
+      onOpen("hibi");
+    }, 60);
   };
   return (
     <>

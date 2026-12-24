@@ -4,6 +4,7 @@
 //   1件ごとに「=====…」の行で区切り。1行目「YYYY/MM/DD 令和N年 」、
 //   2行目に「県 市  13℃」（場所と気温）があることがあり、その次に「#人生 #旅行」のようなタグだけの行があることがある。残りが本文。
 // 写真・書いた時刻・天気のマークは書き出しに入っていない。
+import { hasAll, wordsOf } from "./search";
 import type { DiaryEntry } from "./models";
 
 const SEP = /\r?\n=+\r?\n/;
@@ -98,9 +99,9 @@ export const sameDay = (entries: DiaryEntry[], date: string): DiaryEntry[] =>
 
 /** 言葉とタグで探す（言葉はスペース区切りで全部ふくむもの） */
 export const searchDiary = (entries: DiaryEntry[], words: string, tag: string | null): DiaryEntry[] => {
-  const ws = words.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const ws = wordsOf(words);
   return entries
-    .filter((e) => (!tag || e.tags.includes(tag)) && ws.every((w) => e.text.toLowerCase().includes(w) || (e.place ?? "").toLowerCase().includes(w)))
+    .filter((e) => (!tag || e.tags.includes(tag)) && hasAll(e.place ? `${e.text}\n${e.place}` : e.text, ws))
     .sort((a, b) => b.date.localeCompare(a.date));
 };
 

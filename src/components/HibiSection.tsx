@@ -37,7 +37,7 @@ import UploadBar from "./hibi/UploadBar";
 import { useDiary } from "./hibi/useDiary";
 import DiaryEditor from "./hibi/DiaryEditor";
 import CalendarSheet from "./hibi/CalendarSheet";
-import SearchSheet from "./hibi/SearchSheet";
+import { openSearch } from "./search/openSearch";
 import PastPhotoImport from "./hibi/PastPhotoImport";
 import { processQueue } from "./hibi/uploadQueue";
 import { useLifeStore } from "../domain/LifeStoreContext";
@@ -100,7 +100,6 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     if (!editing) setHasDraft(readDraft(null, date) !== null);
   }, [editing, date]);
   const [calendar, setCalendar] = useState(false);
-  const [searching, setSearching] = useState(false);
   const [photo, setPhoto] = useState<{ refs: string[]; index: number } | null>(null);
   const [importing, setImporting] = useState<string | null>(null);
   const [photoImport, setPhotoImport] = useState(false);
@@ -116,7 +115,6 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     setEditing({ entry: firstOf(diary.entries, d) ?? null, date: d });
   }, [pendingOpen, diary.loaded, diary.entries]);
   useBackClose(calendar, () => setCalendar(false));
-  useBackClose(searching, () => setSearching(false));
   useBackClose(photo !== null, () => setPhoto(null));
   useBackClose(photoImport, () => setPhotoImport(false));
 
@@ -234,7 +232,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             <button type="button" onClick={() => onOpen("stats")} style={{ ...secondaryButtonStyle, padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
               分析
             </button>
-            <button type="button" onClick={() => setSearching(true)} style={{ ...secondaryButtonStyle, padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
+            <button type="button" onClick={() => openSearch("diary")} style={{ ...secondaryButtonStyle, padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
               検索
             </button>
           </div>
@@ -402,17 +400,6 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             setCalendar(false);
           }}
           onClose={() => setCalendar(false)}
-        />
-      )}
-      {searching && (
-        <SearchSheet
-          entries={diary.entries}
-          onPick={(e) => {
-            setSlide(0);
-            setDate(e.date);
-            setSearching(false);
-          }}
-          onClose={() => setSearching(false)}
         />
       )}
       {photoImport && (

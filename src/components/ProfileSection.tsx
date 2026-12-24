@@ -17,6 +17,7 @@ import {
   inputStyle, textareaStyle, primaryButtonStyle,
   errorTextStyle, TEXT_SUB, TEXT_MUTED,
 } from "./uiStyles";
+import { useTarget } from "../hooks/useTarget";
 import { calculateAge } from "../utils/dateUtils";
 
 type Props = { onBack: () => void };
@@ -58,6 +59,10 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("basic");
+  useTarget(["profile"], !loading, (t) => {
+    const tab = TABS.find((x) => x.key === t.id);
+    if (tab) setActiveTab(tab.key);
+  });
 
   // 開いたときの中身を入れる（書いている途中に、裏の更新で上書きしない）
   const touched = useRef(false);

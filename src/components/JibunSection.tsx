@@ -25,6 +25,7 @@ import {
   summarize,
   type BoxId,
   type CollectionItem,
+  type LikedRow,
   type SelfQA,
 } from "../domain/selfQA";
 import type { FavoriteFeeling, FavoriteItem, StrategyItem } from "../domain/models";
@@ -37,8 +38,10 @@ import { fetchRatings, loadCachedRatings, type RatingMap } from "../infrastructu
 import { inputStats, mergeReading, statsHint, type DailyInputs } from "../domain/dailyInput";
 import { finishedByDate, readingHint, type ReadBook } from "../domain/readingLog";
 import { useBackClose } from "../hooks/useBackClose";
+import { useTarget } from "../hooks/useTarget";
 import { setHibiDate, setNewIntent, takeNewIntent, type NewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
+import SearchButton from "./search/SearchButton";
 import WriteButton from "./WriteButton";
 import { CollectionSheet, QuestionSheet, SummarySheet } from "./jibun/Sheets";
 import { CollectionView, DislikesView, InputsView, QuestionCards, QuotesView, ReadingView, TruthsView, ValuesView } from "./jibun/Boxes";
@@ -138,9 +141,34 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   };
 
   const liked = useMemo(() => likedRows(qa.collection, favs.items), [qa.collection, favs.items]);
+  const openLiked = (r: LikedRow): void => (r.item ? setCollecting({ cat: r.cat, item: r.item, fav: r.fav }) : setFavEditing({ item: r.fav ?? null }));
   const dislikes = useMemo(() => favs.items.filter((x) => x.feeling === "dislike"), [favs.items]);
   /** AIに渡す・★をつけるときに読む用（くわしく書いた分も入った一覧）。これを保存しない */
   const readQa = useMemo<SelfQA>(() => ({ ...qa, collection: allLiked(liked) }), [qa, liked]);
+
+  /** 検索で選んだもの：入っている箱を開いて、その1件を出す */
+  useTarget(["question", "liked", "dislike", "truth", "quote", "values", "summary"], !live.loading && !favs.loading && !strategies.loading, (t) => {
+    if (t.type === "summary") setBox(null);
+    else if (t.type === "values") setBox("thinking");
+    else if (t.type === "question") {
+      const q = QUESTIONS.find((x) => x.id === t.id);
+      if (q) setBox(q.box);
+      if (q) setAsking({ id: q.id, chain: false });
+    } else if (t.type === "liked") {
+      const row = liked.find((r) => r.key === t.id);
+      setBox("likes");
+      if (row) openLiked(row);
+    } else if (t.type === "dislike") {
+      const item = dislikes.find((x) => x.id === t.id);
+      setBox("likes");
+      if (item) setFavEditing({ item });
+    } else {
+      const item = strategies.items.find((x) => x.id === t.id);
+      setBox("thinking");
+      if (item && t.type === "quote") setQuoteEditing({ item });
+      else if (item) truths.open(item);
+    }
+  });
 
   useEffect(() => {
     if (user) fetchRatings(user.uid).then(setRatings, () => undefined);
@@ -207,8 +235,9 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           </>
         ) : (
           <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-            <h1 style={pageTitleStyle}>CORE</h1>
-            <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>質問に答えていく自分の説明書</span>
+            <h1 style={{ ...pageTitleStyle, whiteSpace: "nowrap", flexShrink: 0 }}>CORE</h1>
+            <span style={{ fontSize: "0.78rem", color: TEXT_MUTED, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>質問に答えていく自分の説明書</span>
+            <SearchButton style={{ marginLeft: "auto" }} />
           </div>
         )}
       </div>
@@ -328,7 +357,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                   <CollectionView
                     rows={liked}
                     onAdd={(cat) => setCollecting({ cat, item: null })}
-                    onOpen={(r) => (r.item ? setCollecting({ cat: r.cat, item: r.item, fav: r.fav }) : setFavEditing({ item: r.fav ?? null }))}
+                    onOpen={openLiked}
                   />
                   <DislikesView list={dislikes} onOpen={(item) => setFavEditing({ item })} onAdd={() => setFavEditing({ item: null, feeling: "dislike" })} onAll={() => openAll("favorites")} />
                   <InputsView qa={qa} collection={readQa.collection} stats={stats} canAsk={!noKey} busy={Boolean(busy)} onPrescribe={() => void runPrescribe()} onAdd={addTitle} />

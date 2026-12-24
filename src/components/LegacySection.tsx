@@ -12,6 +12,7 @@ import { useLive, useLiveOr } from "../store/useLive";
 import { useSaving } from "../store/useSaving";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import type { LegacyItem, LegacyItemInput } from "../domain/models";
+import { useTarget } from "../hooks/useTarget";
 import Field from "./Field";
 import SectionHeader from "./SectionHeader";
 import {
@@ -78,6 +79,13 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
     setLetterDate(item.date || getTodayString());
     setShowLetterForm(true);
   };
+
+  useTarget(["letter"], !letters.loading, (t) => {
+    const item = allItems.find((l) => l.id === t.id);
+    if (!item) return;
+    setSelectedTarget(item.forWho ?? "名称未設定");
+    openEditLetter(item);
+  });
 
   const handleAddRecipient = (e: React.FormEvent): void => {
     e.preventDefault();

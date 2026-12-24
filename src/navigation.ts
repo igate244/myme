@@ -2,6 +2,8 @@
 //
 // 開く前に setNewIntent("truth") などをしておくと、開いた画面が最初の表示で takeNewIntent("truth") を読んで
 // 追加のシートを開く。1回読んだら消える。
+import type { HitTarget } from "./domain/search";
+
 export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary" | "voice" | "coreReview";
 
 let pending: NewIntent | null = null;
@@ -56,3 +58,22 @@ export const takeHibiDate = (): string | null => {
 
 /** ページ間の移動（"home" は年表）。App が作って、タブのあるページに渡す */
 export type OpenFn = (view: import("./views").View, tab?: string) => void;
+
+/** 検索で選んだものを、その画面で開くための受け渡し（2026-12-25）。画面は useTarget で受け取る */
+let pendingTarget: HitTarget | null = null;
+const targetListeners = new Set<() => void>();
+export const setTarget = (target: HitTarget): void => {
+  pendingTarget = target;
+  targetListeners.forEach((fn) => fn());
+};
+export const onTarget = (fn: () => void): (() => void) => {
+  targetListeners.add(fn);
+  return () => targetListeners.delete(fn);
+};
+/** types のどれかなら受け取る（1回受け取ったら消える） */
+export const takeTarget = (types: ReadonlyArray<HitTarget["type"]>): HitTarget | null => {
+  if (!pendingTarget || !types.includes(pendingTarget.type)) return null;
+  const t = pendingTarget;
+  pendingTarget = null;
+  return t;
+};

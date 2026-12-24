@@ -15,6 +15,8 @@ import { setNewIntent, takeNewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
 import { useToday } from "../hooks/useToday";
 import { useCoreReviewTodo } from "./todo/useCoreReviewTodo";
+import { useTarget } from "../hooks/useTarget";
+import SearchButton from "./search/SearchButton";
 import SoonEvents from "./todo/SoonEvents";
 import { useTodos } from "./todo/useTodos";
 import {
@@ -248,6 +250,11 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   // 入力は右下の丸い＋から開く（2026-12-22 本人「全ページ丸に＋で統一」）。戻るで閉じる
   useBackClose(composing, () => setComposing(false));
 
+  useTarget(["todo"], loaded, (t) => {
+    const item = todos.find((x) => x.id === t.id);
+    if (item) setEditing(item);
+  });
+
   const groups = useMemo(
     () =>
       groupTodos(
@@ -358,7 +365,8 @@ const TodoSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <h1 style={{ ...pageTitleStyle, fontSize: "1.3rem" }}>ToDo</h1>
             {openCount > 0 && <span style={{ fontSize: "0.76rem", color: TEXT_MUTED }}>残り {openCount}</span>}
-            <button type="button" onClick={() => onOpen("settings")} style={{ ...secondaryButtonStyle, marginLeft: "auto", padding: "3px 10px", fontSize: "0.74rem" }}>
+            <SearchButton style={{ marginLeft: "auto" }} />
+            <button type="button" onClick={() => onOpen("settings")} style={{ ...secondaryButtonStyle, padding: "3px 10px", fontSize: "0.74rem" }}>
               設定
             </button>
           </div>

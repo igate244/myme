@@ -14,12 +14,14 @@ import { growthLogsQ, lifeLogsQ } from "../store/queries";
 import { useLive } from "../store/useLive";
 import { useSaving } from "../store/useSaving";
 import { useBackClose } from "../hooks/useBackClose";
+import { useTarget } from "../hooks/useTarget";
 import LoadError from "./LoadError";
 import { setNewIntent, takeNewIntent } from "../navigation";
 import type { OpenFn } from "../navigation";
 import { formatExactAge } from "../utils/dateUtils";
 import { newId } from "../utils/id";
 import PersonRow, { ALL } from "./PersonRow";
+import SearchButton from "./search/SearchButton";
 import WriteButton from "./WriteButton";
 import EntryEditor, { type EntryDraft, type EntrySave } from "./kiroku/EntryEditor";
 import MembersSheet from "./kiroku/MembersSheet";
@@ -32,14 +34,12 @@ import {
   fixedHeaderStyle,
   pageTitleStyle,
   secondaryButtonStyle,
-  inputStyle,
   errorTextStyle,
   emptyStateStyle,
   LINE,
   TEXT_MAIN,
   TEXT_SUB,
   TEXT_MUTED,
-  ACCENT,
 } from "./uiStyles";
 
 type Props = { onOpen: OpenFn };
@@ -64,7 +64,6 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
   const { saving, error, run } = useSaving();
 
   const [who, setWho] = useState<string>(ALL);
-  const [query, setQuery] = useState("");
   // 印で絞る（分岐点・家族・仕事・趣味・成長の印など。もう一度押すと外れる）
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -72,10 +71,16 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
     takeNewIntent("life") ? { kind: "life", item: null } : takeNewIntent("growth") ? { kind: "growth", item: null } : null,
   );
   const [showMembers, setShowMembers] = useState(false);
-  const [searching, setSearching] = useState(false);
 
   useBackClose(draft !== null, () => setDraft(null));
   useBackClose(showMembers, () => setShowMembers(false));
+
+  useTarget(["life", "growth"], !life.loading && !growth.loading, (t) => {
+    const item = lifeLogs.find((l) => t.type === "life" && l.id === t.id);
+    const grown = growthLogs.find((g) => t.type === "growth" && g.id === t.id);
+    if (item) setDraft({ kind: "life", item });
+    else if (grown) setDraft({ kind: "growth", item: grown });
+  });
 
   const colorOf = useCallback((w: string): string => people.find((p) => p.id === w)?.color ?? TEXT_MUTED, [people]);
   const nameOf = useCallback((w: string): string => people.find((p) => p.id === w)?.name ?? (w === "family" ? "家族" : "（一覧にない人）"), [people]);
@@ -88,12 +93,8 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
   const recordCount = lifeLogs.length + growthLogs.length;
 
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return timeline
-      .filter((e) => who === ALL || isRelated(e, who, people))
-      .filter((e) => !tagFilter || e.tags.includes(tagFilter))
-      .filter((e) => !q || [e.title, e.body].some((v) => v?.toLowerCase().includes(q)));
-  }, [timeline, who, query, tagFilter, people]);
+    return timeline.filter((e) => who === ALL || isRelated(e, who, people)).filter((e) => !tagFilter || e.tags.includes(tagFilter));
+  }, [timeline, who, tagFilter, people]);
 
   const years = useMemo(() => groupByYear(shown), [shown]);
 
@@ -141,9 +142,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <h1 style={{ ...pageTitleStyle, flex: 1 }}>家族の年表</h1>
-            <button type="button" onClick={() => setSearching((v) => !v)} style={{ ...smallButton, color: searching ? ACCENT : undefined }}>
-              探す
-            </button>
+            <SearchButton tab="timeline" />
             <button type="button" onClick={() => onOpen("settings")} style={smallButton}>
               設定
             </button>
@@ -177,18 +176,6 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
               );
             })}
           </div>
-          {searching && (
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="言葉で探す"
-                autoFocus
-                style={{ ...inputStyle, flex: 1, minWidth: 0, padding: "7px 12px", fontSize: "0.88rem" }}
-              />
-            </div>
-          )}
         </div>
       </div>
 

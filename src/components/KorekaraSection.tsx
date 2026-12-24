@@ -13,9 +13,11 @@ import { monthPlanQ } from "../store/queries";
 import { useLiveOr } from "../store/useLive";
 import { useSaving } from "../store/useSaving";
 import { useBackClose } from "../hooks/useBackClose";
+import { useTarget } from "../hooks/useTarget";
 import { takeNewIntent, type OpenFn } from "../navigation";
 import LoadError from "./LoadError";
 import PersonRow, { ALL } from "./PersonRow";
+import SearchButton from "./search/SearchButton";
 import Lifeline from "./korekara/Lifeline";
 import MonthPlanCard from "./korekara/MonthPlanCard";
 import Fab from "./Fab";
@@ -77,6 +79,11 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   useBackClose(planOpen, () => setPlanOpen(false));
   const dayOfMonth = Number(future.today.slice(8, 10));
   const planDue = planMonth !== targetMonth(future.today) && (dayOfMonth <= 10 || dayOfMonth >= 25);
+
+  useTarget(["bucket"], future.loaded, (t) => {
+    const item = future.buckets.find((b) => b.id === t.id);
+    if (item) setEditing({ kind: "bucket", item });
+  });
 
   const thisYear = Number(future.today.slice(0, 4));
   // できたやりたいことも年表に残す（✓で薄く）。印を押して「できた」にしても消えないように
@@ -150,14 +157,14 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       <div style={fixedHeaderStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-            <h1 style={pageTitleStyle}>VISION</h1>
-            <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>家族の未来年表</span>
+            <h1 style={{ ...pageTitleStyle, whiteSpace: "nowrap", flexShrink: 0 }}>VISION</h1>
+            <span style={{ fontSize: "0.78rem", color: TEXT_MUTED, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>家族の未来年表</span>
+            <SearchButton style={{ marginLeft: "auto" }} />
             {geminiKey && (
               <button
                 type="button"
                 onClick={() => setPlanOpen(true)}
                 style={{
-                  marginLeft: "auto",
                   alignSelf: "center",
                   flexShrink: 0,
                   padding: "5px 12px",
