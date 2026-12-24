@@ -53,6 +53,9 @@ export function isProgrammaticBack(): boolean {
   return ignoreNextPopStateCount > 0 || consumedProgrammatic;
 }
 
+/** シートや詳細が1つでも開いているか */
+export const isSheetOpen = (): boolean => stack.length > 0;
+
 export function useBackClose(isOpen: boolean, onClose: () => void): void {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

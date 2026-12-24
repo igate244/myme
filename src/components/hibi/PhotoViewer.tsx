@@ -2,6 +2,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { splitPhoto } from "../../domain/photos";
 import { driveService } from "../../infrastructure/GoogleDriveService";
+import { useLifeStore } from "../../domain/LifeStoreContext";
+import { thumbUrl } from "./photoThumbs";
 import { resolveRef } from "./uploadQueue";
 
 const fullUrl = async (ref: string): Promise<string> => {
@@ -12,19 +14,31 @@ const fullUrl = async (ref: string): Promise<string> => {
 const PhotoViewer: React.FC<{ refs: string[]; start: number; onClose: () => void }> = ({ refs, start, onClose }) => {
   const [i, setI] = useState(start);
   const [urls, setUrls] = useState<Record<number, string>>({});
+  const [thumbs, setThumbs] = useState<Record<number, string>>({});
   const [failed, setFailed] = useState<Record<number, boolean>>({});
+  const asked = useRef(new Set<number>());
+  const store = useLifeStore();
   const touch = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
 
+  const load = (k: number): void => {
+    if (k < 0 || k >= refs.length || asked.current.has(k)) return;
+    asked.current.add(k);
+    setFailed((cur) => ({ ...cur, [k]: false }));
+    // 大きい写真が来るまで、一覧の小さい写真を広げて出しておく
+    thumbUrl(store, refs[k]).then((u) => setThumbs((cur) => ({ ...cur, [k]: u })), () => undefined);
+    fullUrl(refs[k]).then(
+      (u) => setUrls((cur) => ({ ...cur, [k]: u })),
+      (e: unknown) => {
+        console.error(e);
+        asked.current.delete(k); // 行き来したとき・押したときにもう一度試せるように
+        setFailed((cur) => ({ ...cur, [k]: true }));
+      },
+    );
+  };
   // 今の写真と、となりの写真を先に読んでおく
   useEffect(() => {
-    for (const k of [i, i + 1, i - 1]) {
-      if (k < 0 || k >= refs.length || urls[k] || failed[k]) continue;
-      fullUrl(refs[k]).then(
-        (u) => setUrls((cur) => ({ ...cur, [k]: u })),
-        () => setFailed((cur) => ({ ...cur, [k]: true })),
-      );
-    }
+    for (const k of [i, i + 1, i - 1]) load(k);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i, refs]);
 
@@ -52,10 +66,17 @@ const PhotoViewer: React.FC<{ refs: string[]; start: number; onClose: () => void
       }}
       style={{ position: "fixed", inset: 0, zIndex: 1100, background: "rgba(0,0,0,0.94)", display: "flex", alignItems: "center", justifyContent: "center", touchAction: "pan-y" }}
     >
-      {urls[i] ? (
-        <img src={urls[i]} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
-      ) : (
-        <span style={{ color: "#aaa", fontSize: "0.85rem" }}>{failed[i] ? "読めなかった" : "読み込み中…"}</span>
+      {(urls[i] ?? thumbs[i]) && <img src={urls[i] ?? thumbs[i]} alt="" style={urls[i] ? { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" } : { width: "100%", maxHeight: "100%", objectFit: "contain", opacity: 0.75 }} />}
+      {!urls[i] && (
+        <span style={{ position: "absolute", bottom: "calc(28px + env(safe-area-inset-bottom))", left: 0, right: 0, textAlign: "center", color: "#ddd", fontSize: "0.85rem" }}>
+          {failed[i] ? (
+            <button type="button" onClick={(e) => { e.stopPropagation(); load(i); }} style={{ background: "rgba(0,0,0,0.6)", border: "1px solid #666", borderRadius: 999, color: "#eee", padding: "8px 16px", fontSize: "0.85rem" }}>
+              大きい写真を読めなかった。もう一度
+            </button>
+          ) : (
+            "読み込み中…"
+          )}
+        </span>
       )}
       {refs.length > 1 && (
         <>

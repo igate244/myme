@@ -8,9 +8,10 @@ import { LocateError, locateHere } from "../../utils/locate";
 import { enqueue, resolveRefs } from "./uploadQueue";
 import { newId } from "../../utils/id";
 import DiaryPhoto from "./DiaryPhoto";
-import VoiceButton from "../ai/VoiceButton";
+import { useVoiceWriter } from "../ai/useVoiceWriter";
 import VoiceTodoPanel from "../ai/VoiceTodoPanel";
 import type { VoiceTodo } from "../../domain/aiDiary";
+import { clearDraft, readDraft, writeDraft, type Draft } from "../../domain/diaryDraft";
 import { useKeyboardViewport } from "../../hooks/useKeyboardViewport";
 import {
   inputStyle,
@@ -35,36 +36,7 @@ const dayLabel = (date: string): string => {
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）`;
 };
 
-/* --------------------------------------------- 下書き（2026-12-20）：書いている途中で閉じても続きから */
-interface Draft {
-  date: string;
-  text: string;
-  tags: string[];
-  place: string;
-  temp?: number;
-  photos: string[];
-  at: number;
-}
-const draftKey = (entry: DiaryEntry | null): string => `myme.diaryDraft:${entry?.id ?? "new"}`;
-const readDraft = (entry: DiaryEntry | null): Draft | null => {
-  try {
-    const v = JSON.parse(localStorage.getItem(draftKey(entry)) ?? "null") as Draft | null;
-    if (!v || typeof v.text !== "string") return null;
-    // 書いたものと同じなら下書きとしては扱わない
-    const same = entry && v.text === entry.text && (v.photos ?? []).join() === (entry.photos ?? []).join() && v.date === entry.date;
-    if (same || (!entry && !v.text.trim() && (v.photos ?? []).length === 0)) return null;
-    return { date: v.date, text: v.text, tags: Array.isArray(v.tags) ? v.tags : [], place: v.place ?? "", temp: typeof v.temp === "number" ? v.temp : undefined, photos: Array.isArray(v.photos) ? v.photos : [], at: v.at ?? 0 };
-  } catch {
-    return null;
-  }
-};
-const clearDraft = (entry: DiaryEntry | null): void => {
-  try {
-    localStorage.removeItem(draftKey(entry));
-  } catch {
-    /* 消せなくても困らない */
-  }
-};
+const mmss = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
 const DiaryEditor: React.FC<{
   entry: DiaryEntry | null;
@@ -76,7 +48,7 @@ const DiaryEditor: React.FC<{
   /** 開いたらすぐ録音を始める（長押しメニューの「話して日記」） */
   autoVoice?: boolean;
 }> = ({ entry, date: initialDate, allTags, onSave, onDelete, onClose, autoVoice }) => {
-  const [draft] = useState(() => readDraft(entry));
+  const [draft] = useState(() => readDraft(entry, initialDate));
   const [restored, setRestored] = useState(draft !== null);
   const [date, setDate] = useState(draft?.date ?? entry?.date ?? initialDate);
   const [text, setText] = useState(draft?.text ?? entry?.text ?? "");
@@ -86,33 +58,44 @@ const DiaryEditor: React.FC<{
   const [temp, setTemp] = useState<number | undefined>(draft ? draft.temp : entry?.temp);
   const [locating, setLocating] = useState(false);
   const [photos, setPhotos] = useState<string[]>(draft?.photos ?? entry?.photos ?? []);
-  const changedRef = useRef(false);
 
-  // 書いている途中を端末に控える（少し待ってから。保存・削除で消す）
+  // 書いている途中を端末に控える（少し待ってから。閉じた・裏に回したときは待たずに）。保存・削除・捨てるで消す
+  const firstRun = useRef(true);
+  const unsaved = useRef<Draft | null>(null);
+  const flushDraft = (): void => {
+    if (unsaved.current) writeDraft(entry, initialDate, unsaved.current);
+    unsaved.current = null;
+  };
   useEffect(() => {
-    if (!changedRef.current) {
-      changedRef.current = true;
+    if (firstRun.current) {
+      firstRun.current = false;
       return;
     }
-    const t = setTimeout(() => {
-      try {
-        localStorage.setItem(draftKey(entry), JSON.stringify({ date, text, tags, place, temp, photos, at: Date.now() } satisfies Draft));
-      } catch {
-        /* 控えられなくても書ける */
-      }
-    }, 400);
+    unsaved.current = { date, text, tags, place, temp, photos, at: Date.now() };
+    const t = setTimeout(flushDraft, 400);
     return () => clearTimeout(t);
-  }, [entry, date, text, tags, place, temp, photos]);
+  }, [date, text, tags, place, temp, photos]);
+  useEffect(() => {
+    document.addEventListener("visibilitychange", flushDraft);
+    return () => {
+      document.removeEventListener("visibilitychange", flushDraft);
+      flushDraft();
+    };
+  }, []);
+  const forgetDraft = (): void => {
+    unsaved.current = null;
+    clearDraft(entry, initialDate);
+  };
 
   const discardDraft = (): void => {
-    clearDraft(entry);
+    forgetDraft();
+    firstRun.current = true; // 元に戻す分は控えない
     setDate(entry?.date ?? initialDate);
     setText(entry?.text ?? "");
     setTags(entry?.tags ?? []);
     setPlace(entry?.place ?? "");
     setTemp(entry?.temp);
     setPhotos(entry?.photos ?? []);
-    changedRef.current = false;
     setRestored(false);
   };
   const [uploading, setUploading] = useState(0);
@@ -123,6 +106,16 @@ const DiaryEditor: React.FC<{
   const keyboardBox = useKeyboardViewport(); // キーボードの上に下の道具が乗るように
   const [menu, setMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const voice = useVoiceWriter({
+    onText: (t) => {
+      setError(null);
+      setText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, "")}\n${t}` : t));
+    },
+    onTodos: (ts) => setVoiceTodos((cur) => [...cur, ...ts]),
+    onError: setError,
+    autoStart: autoVoice,
+  });
 
   const tagChoices = [...new Set([...allTags, ...tags])];
 
@@ -193,7 +186,7 @@ const DiaryEditor: React.FC<{
     if (entry?.source === "10nikki") next.edited = true;
     try {
       await onSave(next, entry && entry.date !== date ? entry.date : undefined);
-      clearDraft(entry);
+      forgetDraft();
       onClose();
     } catch (e) {
       console.error(e);
@@ -242,10 +235,16 @@ const DiaryEditor: React.FC<{
             type="button"
             onClick={() => {
               setMenu(false);
-              if (window.confirm("この日記を消していい？元には戻せないよ")) void onDelete().then(() => {
-                clearDraft(entry);
-                onClose();
-              });
+              if (window.confirm("この日記を消していい？元には戻せないよ")) onDelete().then(
+                () => {
+                  forgetDraft();
+                  onClose();
+                },
+                (e: unknown) => {
+                  console.error(e);
+                  setError("消せなかった。電波のいい所でもう一度やってみて");
+                },
+              );
             }}
             style={{ background: "transparent", border: "none", color: DANGER_COLOR, padding: "10px 16px", fontSize: "0.9rem" }}
           >
@@ -264,6 +263,26 @@ const DiaryEditor: React.FC<{
             </button>
           </div>
         )}
+        {voice.phase === "idle" &&
+          voice.kept.map((v) => (
+            <div key={v.id} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.78rem", color: TEXT_SUB, background: SURFACE, borderRadius: 10, padding: "8px 10px" }}>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                {Number(v.date.slice(5, 7))}/{Number(v.date.slice(8))}の録音（{mmss(v.sec)}）が残ってるよ
+              </span>
+              <button type="button" onClick={() => voice.retry(v)} style={{ background: "transparent", border: "none", color: ACCENT, fontSize: "0.78rem", fontWeight: 700, padding: "4px 0" }}>
+                文章にする
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("この録音を捨てていい？")) voice.discard(v);
+                }}
+                style={{ background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.76rem", textDecoration: "underline", padding: "4px 0" }}
+              >
+                捨てる
+              </button>
+            </div>
+          ))}
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -345,20 +364,9 @@ const DiaryEditor: React.FC<{
       {voiceTodos.length > 0 && <VoiceTodoPanel todos={voiceTodos} onDone={() => setVoiceTodos([])} />}
       {/* 下の道具（声・写真・場所・タグ、右に文字数） */}
       <div style={{ display: "flex", alignItems: "center", borderTop: `1px solid ${LINE}`, padding: "2px 6px calc(2px + env(safe-area-inset-bottom))", background: BG_COLOR }}>
-        <VoiceButton
-          onText={(t) => {
-            setError(null);
-            setText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, "")}\n${t}` : t));
-          }}
-          onTodos={(ts) => setVoiceTodos((cur) => [...cur, ...ts])}
-          onError={setError}
-          autoStart={autoVoice}
-          render={({ phase, sec, start, stop }) =>
-            phase === "rec"
-              ? tool("voice", "■", `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} 止める`, stop, { color: DANGER_COLOR })
-              : tool("voice", "🎙", phase === "busy" ? "文章に中…" : "話す", start, { disabled: phase === "busy" })
-          }
-        />
+        {voice.phase === "rec"
+          ? tool("voice", "■", `${mmss(voice.sec)} 止める`, voice.stop, { color: DANGER_COLOR })
+          : tool("voice", "🎙", voice.phase === "busy" ? "文章に中…" : "話す", voice.start, { disabled: voice.phase === "busy" })}
         {tool("photo", "🖼", uploading > 0 ? "読み込み中" : "写真・動画", () => fileRef.current?.click(), { disabled: uploading > 0 })}
         {tool("place", "📍", locating ? "調べ中…" : place.trim() ? "場所" : "今の場所", () => {
           if (!place.trim() && panel !== "place") void fillHere();

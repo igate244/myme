@@ -99,17 +99,28 @@ export const askGemini = async (key: string, parts: GeminiPart[], opts: GeminiOp
   return callModel(MODEL, key, parts, opts);
 };
 
+/** 返事を待つ長さ（熟考や長い録音は1〜2分かかることがある） */
+const TIMEOUT_MS = 180_000;
+
 class ModelMissing extends Error {}
 
 const callModel = async (model: string, key: string, parts: GeminiPart[], opts: GeminiOpts): Promise<string> => {
   const body: Record<string, unknown> = { contents: [{ role: "user", parts }] };
   if (opts.system) body.systemInstruction = { parts: [{ text: opts.system }] };
   if (opts.json) body.generationConfig = { responseMimeType: "application/json" };
-  let res: Response;
-  try {
-    res = await fetch(endpoint(model), { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) });
-  } catch {
-    throw new GeminiError("Geminiにつながらなかった。電波のあるところでもう一度試してね");
+  const send = async (): Promise<Response> => {
+    try {
+      return await fetch(endpoint(model), { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "TimeoutError") throw new GeminiError("Geminiの返事が来なかった。少し待ってもう一度試してね");
+      throw new GeminiError("Geminiにつながらなかった。電波のあるところでもう一度試してね");
+    }
+  };
+  let res = await send();
+  if (res.status === 500 || res.status === 503) {
+    // 混んでいるだけのことが多い（答えていないので料金もかからない）。少し待って1回だけ送り直す
+    await new Promise((r) => setTimeout(r, 1500));
+    res = await send();
   }
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
@@ -118,6 +129,7 @@ const callModel = async (model: string, key: string, parts: GeminiPart[], opts: 
     if (res.status === 400 && /API key/i.test(detail)) throw new GeminiError("APIキーが正しくないみたい。設定で貼り直してね");
     if (res.status === 403) throw new GeminiError("このAPIキーでは使えなかった。AI Studioでキーと支払いの設定を確かめてね");
     if (res.status === 429) throw new GeminiError("Geminiの使える量を超えた。少し待つか、AI Studioで支払いの設定を確かめてね");
+    if (res.status === 500 || res.status === 503) throw new GeminiError("Geminiが混んでるみたい。少し待ってもう一度試してね");
     throw new GeminiError(`Geminiがうまく答えなかった（${res.status}）`);
   }
   const data = (await res.json()) as {

@@ -9,6 +9,7 @@
 import Dexie, { type Table } from "dexie";
 import type { LifeStore } from "../../domain/LifeStore";
 import type { DiaryEntry } from "../../domain/models";
+import { DRAFT_PREFIX } from "../../domain/diaryDraft";
 import { joinPhoto, videoRef } from "../../domain/photos";
 import { diaryQ } from "../../store/queries";
 import { driveService } from "../../infrastructure/GoogleDriveService";
@@ -93,7 +94,7 @@ const referenced = (pid: string, entries: DiaryEntry[]): boolean => {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k?.startsWith("myme.diaryDraft:") && (localStorage.getItem(k) ?? "").includes(ref)) return true;
+      if (k?.startsWith(DRAFT_PREFIX) && (localStorage.getItem(k) ?? "").includes(ref)) return true;
     }
   } catch {
     /* 読めなければ残しておく */
@@ -103,6 +104,8 @@ const referenced = (pid: string, entries: DiaryEntry[]): boolean => {
 };
 
 let running = false;
+/** 今まさに上げている途中か（途中でアプリを開き直すとやり直しになる） */
+export const isUploading = (): boolean => running;
 
 /**
  * 待ちを上げる。写真はつながっていれば、動画は Wi-Fi か force のときだけ。

@@ -254,10 +254,25 @@ export class GoogleDriveService {
     }
   }
 
+  private inflight: { prompt: string; done: Promise<void> } | null = null;
+
+  /** 写真を何枚も同時に開いたときなど、重なった頼みは1回にまとめる（前は2つ目からが失敗していた：2026-12-25） */
   private requestToken(prompt: string): Promise<void> {
+    const now = this.inflight;
+    if (now) {
+      // 画面を出さない取り直しの途中で「つなぐ」を押したら、だめだったときだけ画面を出す
+      return now.prompt === prompt || prompt === "none" ? now.done : now.done.catch(() => this.requestToken(prompt));
+    }
+    const done = this.openTokenWindow(prompt).finally(() => {
+      this.inflight = null;
+    });
+    this.inflight = { prompt, done };
+    return done;
+  }
+
+  private openTokenWindow(prompt: string): Promise<void> {
     const client = this.tokenClient;
     if (!client) return Promise.reject(new Error("Google 連携の初期化が終わっていません"));
-    if (this.pending) return Promise.reject(new Error("認証処理がすでに進行中です"));
 
     return new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -317,7 +332,11 @@ export class GoogleDriveService {
     headers.set("Authorization", `Bearer ${token.accessToken}`);
     const response = await fetch(url, { ...init, headers });
 
-    if ((response.status === 401 || response.status === 403) && allowRetry) {
+    if (response.ok) return response;
+    const detail = await response.text().catch(() => "");
+    // 403 は「許可が無い」だけでなく「混んでいる」「容量がいっぱい」でも返る。それで連携を外さない（2026-12-25）
+    const authLost = response.status === 401 || (response.status === 403 && /insufficientPermissions|authError|ACCESS_TOKEN_SCOPE/i.test(detail));
+    if (authLost && allowRetry) {
       // 期限切れ・権限エラーのときは 1 度だけ取り直して再試行する
       this.setToken(null);
       const refreshed = await this.refreshIfAllowed();
@@ -325,11 +344,7 @@ export class GoogleDriveService {
       throw new DriveAuthError();
     }
 
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`Drive API エラー (${response.status}): ${detail.slice(0, 200)}`);
-    }
-    return response;
+    throw new Error(`Drive API エラー (${response.status}): ${detail.slice(0, 200)}`);
   }
 
   /** 今のトークン（無ければ画面を出さずに取り直し、だめなら連携の画面を出す）。ファイル選び（Picker）に使う */

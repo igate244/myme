@@ -8,6 +8,7 @@
 //   * 下の「10年日記から取り込む」で書き出しファイルを読み込む（何度でも。二重にはならない）
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { mergeIntoDay, parseTenNikki, sameDay, tagCounts } from "../domain/diary";
+import { readDraft } from "../domain/diaryDraft";
 import type { DiaryEntry } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
 import { onHibiJump, takeHibiDate, takeNewIntent, type OpenFn } from "../navigation";
@@ -93,6 +94,11 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [pendingOpen, setPendingOpen] = useState(() => takeNewIntent("diary") || autoVoice);
   const [editing, setEditing] = useState<Editing>(null);
   editingRef.current = editing !== null;
+  // 下書きは書く画面が閉じるときに控えられるので、閉じたあとに見る
+  const [hasDraft, setHasDraft] = useState(false);
+  useEffect(() => {
+    if (!editing) setHasDraft(readDraft(null, date) !== null);
+  }, [editing, date]);
   const [calendar, setCalendar] = useState(false);
   const [searching, setSearching] = useState(false);
   const [photo, setPhoto] = useState<{ refs: string[]; index: number } | null>(null);
@@ -281,7 +287,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               onClick={() => setEditing({ entry: null, date })}
               style={{ width: "100%", padding: "28px 16px", marginBottom: 12, borderRadius: 16, border: `1px dashed ${LINE_2}`, background: "transparent", color: TEXT_SUB, fontSize: "0.95rem" }}
             >
-              ✎ {date === today ? "今日の日記を書く" : "この日の日記を書く"}
+              ✎ {hasDraft ? "書きかけの続きを書く" : date === today ? "今日の日記を書く" : "この日の日記を書く"}
             </button>
           )}
 

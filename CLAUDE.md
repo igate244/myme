@@ -44,12 +44,12 @@
   - 写真の一覧（`#/photos`、`hibi/PhotoGalleryPage.tsx`）：日記の写真を新しい月から4列で（年で絞れる、12か月ずつ「もっと見る」）。押すと `setHibiDate` でその日を日々に出す（`navigation.ts`）。日々の上の「写真」から。2026-12-20 本人が提案から1だけ採用（家族で絞る・ロック・地図・気分スタンプは見送り）
   - 日記の枠（今日も過去も）のどこをダブルタップしても編集を開く（1回押しでは開かない。写真などのボタンは数えない。2026-12-20 本人の指定）
   - 日記の編集画面（2026-12-20 作り直し、本人「ダサい」）：上は ✕・日付・⋯（消す）・保存。真ん中は本文、写真は横に並ぶ小さい列、タグと場所は小さく1行（押すと直す）。下に道具の列（🎙話す・🖼写真動画・📍場所・#タグ、右に文字数）。タグと場所は道具の上に開く。キーボードが出たら見えている範囲（visualViewport）に合わせて高さを変え、道具がキーボードの上に乗る（`hooks/useKeyboardViewport.ts`）
-  - 日記の下書き：書いている途中を localStorage `myme.diaryDraft:{日記id|new}` に控え、開き直すと「下書きから続けてる」＋「下書きを捨てる」。保存・削除で消す（`DiaryEditor.tsx`）
+  - 日記の下書き：書いている途中を localStorage `myme.diaryDraft:{日記id|new:日付}` に控え（`src/domain/diaryDraft.ts`）、開き直すと「下書きから続けてる」＋「捨てる」。保存・削除で消す
   - 写真・動画はその場では上げない（2026-12-20〜、`hibi/uploadQueue.ts`）：選ぶと端末の別DB `MymeUploads` に置き、日記には `pending:id` で入れてすぐ保存できる。ドライブにつながっていれば写真はすぐ、動画は Wi-Fi のときに裏で上げ、上がったら日記の pending を本物に差し替え（控え localStorage `myme.uploadDone`）。日々の上に「アップ待ち」と「今すぐ上げる」（押した流れでつなぎ直して動画も上げる）。日記から外した待ちは6時間後に消す
   - 動画（2026-12-20）：日記の「＋写真・動画」で選ぶ。ドライブの「MYME 日記写真」に resumable で置き（5MB超えのため）、photos に `video:id` で入れる。最初の1コマ（360px）をクラウド photoThumbs `id#t` に。一覧は▶つき、押すとドライブの再生画面（`drive.google.com/file/d/id/view`）。小さい絵の裏での移し替え（backfill）は動画を飛ばす。10年日記では動画は有料だったので昔の動画はない。ドライブは5TBあるので容量の確認は出さない（本人）
   - 場所と気温（2026-12-20、本人「押したときだけ」）：日記の「📍 今の場所」を押すと位置情報 → Nominatim（県・市）と Open-Meteo（気温）に緯度経度だけ送って入れる（`src/utils/locate.ts`）。自動では取らない。場所を手で変えると気温は外す
   - Gemini（2026-12-20、有料枠で使う）：キーは設定「Gemini（AI）」に貼る → `settings/geminiKey`（バックアップの書き出しには入らない）。呼ぶのは `src/infrastructure/gemini.ts`（モデルは `gemini-flash-latest`）、受け渡しは `src/domain/aiDiary.ts`
-    - 声で日記：日記の「🎙 話して書く」→ 録音（webm）を Gemini で清書して本文に足す（`ai/VoiceButton.tsx`、最長10分）
+    - 声で日記：日記の「🎙 話して書く」→ 録音（webm）を Gemini で清書して本文に足す（`ai/useVoiceWriter.ts`、最長10分）。録音は文章に入るまで端末の `MymeVoices` に残す（`infrastructure/voiceKeep.ts`）
     - 日記に聞く：検索の「AIに聞く」（`ai/AskPanel.tsx`）。1回目は質問から探す言葉だけ出させ（日記は送らない）、手元で絞った日記（最大6万字）だけを渡して答えさせる。根拠の日付を押すとその日へ
     - 単語帳（`ai/WordBook.tsx`。設定には入口の1行だけ、押すと1ページで開いて表＝書き方｜よみ。足す・消す・しぼりこむ・行を押して直す。家族の行はよみを足すと同じ書き方の言葉として保存）：声で日記と日記に聞くの指示に毎回入れる言葉（「漢字（よみ）」）。家族の一覧の名前は自動で入る。「過去の日記から作る」で日記を6万字ずつ Gemini に読ませ、人名・呼び名・地名・店などを読みつきで集め、日記に2回以上出るものを多い順に最大200個（`buildWordBook`）。保存は `settings/geminiWords`（コードには名前を入れない）
     - 文体（`ai/StyleBook.tsx`、単語帳の下）：声で日記を本人の書き方に寄せる。「過去の日記から作る」で最近の日記40件ほど（60〜400字）を Gemini に読ませて書き方の説明書（箇条書き15行以内、内容は書かない）を作り、見本は実際の日記を5件選ぶ（`buildStyle`）。声で日記の指示に毎回添える。説明書は直せる、見本は外せる。保存は `settings/geminiStyle`
@@ -99,7 +99,7 @@
 - `src/infrastructure/` IndexedDB（Dexie）実装、Google ドライブ（drive.file、`MYME_Backup` フォルダ、30世代）、Firebase Auth の読み込み
   - ドライブのトークンは sessionStorage なので、アプリを閉じると切れる。連携の目印と最後の保存時刻を localStorage（`myme.driveLinked` / `myme.lastBackupAt`）に残し、切れていたらホームに「バックアップが止まってる・再開する」を出す
 - `src/config.ts` 公開して問題ない設定値（Firebase ウェブ設定、OAuth クライアント ID）
-- `build.mjs` esbuild でビルド→ `dist/`、`src/sw.template.js` から sw.js を生成（オフライン対応）
+- `build.mjs` esbuild でビルド→ `dist/`、`src/sw.template.js` から sw.js を生成（オフライン対応。返事が2.5秒来なければ控えで開く）。新しい版への切り替えは `infrastructure/appUpdate.ts`（5分以上裏に置いて戻ったとき、書きかけが無ければ開き直す）
 - `.github/workflows/deploy.yml` main への push で test→build→Firebase Hosting（https://myme-c829c.web.app）に公開
 
 ## 確認方法

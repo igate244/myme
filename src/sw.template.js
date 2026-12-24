@@ -35,16 +35,16 @@ self.addEventListener('fetch', (e) => {
   }
   if (url.origin !== location.origin) return; // Firebase の通信などはそのままネットへ
 
-  // 画面遷移：ネット優先（新しい版をすぐ反映）、オフライン時はキャッシュ
+  // 画面遷移：ネット優先（新しい版をすぐ反映）。電波が弱くて返事が遅い・つながらないときは、控えで開く
+  // 控えの画面は、この版の JS・CSS とそろえておく（新しい版の画面だけ混ぜると、次にオフラインで開けなくなる）
   if (req.mode === 'navigate') {
+    const net = fetch(req);
+    const kept = () => caches.open(CACHE).then((c) => c.match('./'));
+    const late = new Promise((ok) => setTimeout(ok, 2500)).then(kept);
     e.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
-          return res;
-        })
-        .catch(() => caches.match('./')),
+      Promise.race([net.then((res) => (res.ok ? res : Promise.reject(res))), late])
+        .then((res) => res || net)
+        .catch(() => kept().then((hit) => hit || net)),
     );
     return;
   }
