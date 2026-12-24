@@ -55,6 +55,25 @@ const ServerBackupCard: React.FC<{ driveReady: boolean }> = ({ driveReady }) => 
     }
   };
 
+  // サーバーのアカウントが変わったとき（2026-12-24）、今のファイルを新しいアカウントに共有し直す
+  const reshare = async (): Promise<void> => {
+    if (!config) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await driveService.userAction(() => driveService.shareServerBackupFiles([config.backupFileId, config.todoFileId], SERVER_BACKUP_ACCOUNT));
+      const next = { ...config, sharedWith: SERVER_BACKUP_ACCOUNT };
+      await store.saveServerBackup(next);
+      setConfig(next);
+      setMsg("共有し直した。");
+    } catch (e) {
+      console.error(e);
+      setMsg(e instanceof Error ? `うまくいかなかった：${e.message}` : "うまくいかなかった");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const tryNow = async (): Promise<void> => {
     setBusy(true);
     setMsg("サーバーで書き出しています…");
@@ -90,6 +109,10 @@ const ServerBackupCard: React.FC<{ driveReady: boolean }> = ({ driveReady }) => 
       {!config ? (
         <button type="button" disabled={busy || !driveReady} onClick={() => void start()} style={primaryButtonStyle}>
           {busy ? "準備しています…" : "毎朝4時のバックアップを使い始める"}
+        </button>
+      ) : config.sharedWith !== SERVER_BACKUP_ACCOUNT ? (
+        <button type="button" disabled={busy || !driveReady} onClick={() => void reshare()} style={primaryButtonStyle}>
+          {busy ? "共有しています…" : "サーバーに共有し直す"}
         </button>
       ) : (
         <button type="button" disabled={busy} onClick={() => void tryNow()} style={secondaryButtonStyle}>

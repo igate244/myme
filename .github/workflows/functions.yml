@@ -1,6 +1,6 @@
 # サーバーの処理（functions/、毎朝4時のバックアップ）を Firebase に公開する。
 # 今は手で動かしたときだけ（Firebase の従量課金と役割の準備が済むまで、push のたびに失敗しないように）。
-# Firebase を従量課金（Blaze）にして、Secrets の FIREBASE_SERVICE_ACCOUNT のサービスアカウントに
+# Firebase を従量課金（Blaze）にして、Secrets の FIREBASE_SERVICE_ACCOUNT のサービスアカウント（firebase-adminsdk-fbsvc@…）に
 # 公開に要る役割（編集者）を付けてから動く。アプリの公開（deploy.yml）とは別なので、失敗してもアプリには影響しない。
 name: functions
 
@@ -33,7 +33,7 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
         run: |
           gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json"
-          gcloud services enable drive.googleapis.com cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com cloudscheduler.googleapis.com --project myme-c829c
+          gcloud services enable compute.googleapis.com drive.googleapis.com cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com cloudscheduler.googleapis.com --project myme-c829c
       - name: 公開する
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json

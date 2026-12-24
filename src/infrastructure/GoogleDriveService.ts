@@ -389,6 +389,17 @@ export class GoogleDriveService {
 
   /* ------------------------------------------------ 毎朝4時のサーバーのバックアップ用のファイル */
 
+  /** 作ったファイルを、サーバーのアカウントに編集者で共有し直す（アカウントが変わったとき） */
+  async shareServerBackupFiles(ids: string[], shareWith: string): Promise<void> {
+    for (const id of ids) {
+      await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(id)}/permissions?sendNotificationEmail=false&fields=id`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: "writer", type: "user", emailAddress: shareWith }),
+      });
+    }
+  }
+
   /** フォルダ「MYME 毎朝」と2つのファイルを作り、サーバーのサービスアカウントに編集者で共有する（押した操作の中で呼ぶ） */
   async setupServerBackupFiles(shareWith: string): Promise<{ folderId: string; backupFileId: string; todoFileId: string }> {
     const make = async (meta: Record<string, unknown>, content?: string, mime = "application/json"): Promise<string> => {

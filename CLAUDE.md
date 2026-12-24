@@ -195,5 +195,5 @@ npm run dev   # http://localhost:5173/?demo
 
 ## 毎朝4時のサーバーのバックアップ（v2.61、2026-12-23）
 - functions/index.js（Cloud Functions v2、asia-northeast1、Node 22）。dailyBackup：毎日4:00 Asia/Tokyo。users/{持ち主} の下を全部（photoThumbs 以外）JSON にして「MYME 毎朝/MYME_毎朝バックアップ.json」を上書き、「MYME_ToDo.txt」に期限切れ・今日・7日以内・期限なしの重要を書く。serverBackupNow：設定の「今すぐ試す」（ID トークンで持ち主だけ）。結果は settings/serverBackupLast。
-- サービスアカウントはドライブの容量を持てないので、ファイルは MYME（drive.file）が作り、既定のサービスアカウント 686005856848-compute@… に編集者で共有（settings/serverBackup にファイルの id）。サーバーは中身の上書きだけ。前の日の分はドライブの版の履歴（30日ほど）。アプリの「戻す」はこのファイルを読まない（形が違う）。
-- 公開は .github/workflows/functions.yml（今は手動 workflow_dispatch だけ）。要るもの：Firebase を Blaze に、CI のサービスアカウントに 編集者・Cloud Functions 管理者・Cloud Run 管理者・サービス アカウント ユーザー。API の有効化は workflow が gcloud でする。
+- サービスアカウントはドライブの容量を持てないので、ファイルは MYME（drive.file）が作り、Firebase の管理用サービスアカウント firebase-adminsdk-fbsvc@myme-c829c.iam.gserviceaccount.com（関数もこのアカウントで動く。setGlobalOptions の serviceAccount）に編集者で共有。前の宛先で共有済みなら設定のカードに「サーバーに共有し直す」（settings/serverBackup にファイルの id）。サーバーは中身の上書きだけ。前の日の分はドライブの版の履歴（30日ほど）。アプリの「戻す」はこのファイルを読まない（形が違う）。
+- 公開は .github/workflows/functions.yml（今は手動 workflow_dispatch だけ）。要るもの：Firebase を Blaze に、CI のサービスアカウント（Secrets の FIREBASE_SERVICE_ACCOUNT ＝ firebase-adminsdk-fbsvc。github-action-… は無い）に 編集者・Cloud Functions 管理者・Cloud Run 管理者・サービス アカウント ユーザー。API の有効化は workflow が gcloud でする。

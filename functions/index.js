@@ -4,14 +4,20 @@
 // 本人のドライブの「MYME 毎朝」フォルダにある2つのファイルを上書きする：
 //   ・MYME_毎朝バックアップ.json … 全部のデータ（ドライブの「版の履歴」に30日ほど前の日の分も残る）
 //   ・MYME_ToDo.txt            … 期限切れ・今日・7日以内・期限なしの重要な ToDo（朝の報告で Claude が読む）
-// ファイルは MYME（本人の Google の許可）が作り、このサーバーのサービスアカウントに「編集者」で共有してある。
+// ファイルは MYME（本人の Google の許可）が作り、このサーバーのサービスアカウント（RUN_AS）に「編集者」で共有してある。
 // サービスアカウントはドライブに自分の容量を持てないので、新しいファイルは作らず、本人のファイルの中身だけ書き換える。
 // ファイルの場所は users/{持ち主}/settings/serverBackup（MYME の設定の「毎朝4時のバックアップ」で作る）。
+const { setGlobalOptions } = require("firebase-functions/v2");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onRequest } = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const { GoogleAuth } = require("google-auth-library");
+
+// 動くアカウントは Firebase の管理用サービスアカウント（このプロジェクトにはもともとある。Firestore を読める）。
+// ドライブのファイルもこのアカウントに共有する（src/config.ts の SERVER_BACKUP_ACCOUNT と同じ）
+const RUN_AS = "firebase-adminsdk-fbsvc@myme-c829c.iam.gserviceaccount.com";
+setGlobalOptions({ region: "asia-northeast1", serviceAccount: RUN_AS });
 
 admin.initializeApp();
 const db = admin.firestore();
