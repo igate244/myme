@@ -4,7 +4,6 @@
 import React, { useMemo, useState } from "react";
 import type { StrategyItem } from "../domain/models";
 import SectionHeader from "./SectionHeader";
-import { takeNewIntent } from "../navigation";
 import { useBackClose } from "../hooks/useBackClose";
 import QuoteEditor from "./strategy/QuoteEditor";
 import { useStrategyItems } from "./strategy/useStrategyItems";
@@ -32,7 +31,7 @@ const QuoteSection: React.FC<Props> = ({ onBack }) => {
   const { items, loading, saving, error, save, remove } = useStrategyItems();
   const [query, setQuery] = useState("");
   const [person, setPerson] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ item: StrategyItem | null } | null>(() => (takeNewIntent("quote") ? { item: null } : null));
+  const [editing, setEditing] = useState<{ item: StrategyItem | null } | null>(null);
 
   useBackClose(editing !== null, () => setEditing(null));
 

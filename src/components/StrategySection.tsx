@@ -6,18 +6,12 @@
 //   * 中身のない「〇〇とは」は「まだ見つけてない真理」として下に並べる
 // 名言は別セクション（QuoteSection）。気持ちから開く入口はなくした（付けた気持ち・「何があった？」の記録はデータに残してある）。
 // 内部の名前（strategies / StrategySection / view "strategy"）は旧データ・バックアップとの互換のため変えていない。
-import { takeNewIntent } from "../navigation";
 import React, { useMemo, useState } from "react";
-import { lifeLogsQ } from "../store/queries";
-import { useLiveOr } from "../store/useLive";
-import type { LifeLog, StrategyItem, StrategyKind, TruthField } from "../domain/models";
-import { useBackClose } from "../hooks/useBackClose";
+import type { StrategyItem, TruthField } from "../domain/models";
 import SectionHeader from "./SectionHeader";
-import FieldSettings from "./strategy/FieldSettings";
-import TruthDetail from "./strategy/TruthDetail";
-import TruthEditor from "./strategy/TruthEditor";
 import { useStrategyItems } from "./strategy/useStrategyItems";
-import { accentLink, certainty, formatNo, isTruth, isUnfound, numberTruths, truthLead, truthText, useTruthFields } from "./strategy/common";
+import { useTruthSheets } from "./strategy/useTruthSheets";
+import { accentLink, certainty, formatNo, isTruth, isUnfound, truthLead, truthText } from "./strategy/common";
 import {
   outerStyle,
   scrollAreaStyle,
@@ -36,8 +30,6 @@ import {
   ACCENT,
   SECTION_COLORS,
 } from "./uiStyles";
-
-const NO_LOGS: LifeLog[] = [];
 
 type Props = { onBack: () => void };
 type Order = "certainty" | "new" | "year";
@@ -91,21 +83,13 @@ const TruthCard: React.FC<{ item: StrategyItem; no?: number; fields: TruthField[
 };
 
 const StrategySection: React.FC<Props> = ({ onBack }) => {
-  const { items, loading, saving, error, save, remove, addReconfirm, removeReconfirm } = useStrategyItems();
+  const data = useStrategyItems();
+  const { items, loading, error } = data;
+  const sheets = useTruthSheets(data);
+  const { fields, fieldsOf, fieldCounts, numbers } = sheets;
 
   const [order, setOrder] = useState<Order>("certainty");
   const [fieldFilter, setFieldFilter] = useState<string | null>(null);
-  const [showFieldSettings, setShowFieldSettings] = useState(false);
-  const { fields, save: saveFields, fieldsOf } = useTruthFields();
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ item: StrategyItem | null; kind?: StrategyKind } | null>(() => (takeNewIntent("truth") ? { item: null } : null));
-  const lifeLogs = useLiveOr(lifeLogsQ, NO_LOGS);
-
-  useBackClose(openId !== null, () => setOpenId(null));
-  useBackClose(editing !== null, () => setEditing(null));
-  useBackClose(showFieldSettings, () => setShowFieldSettings(false));
-
-  const numbers = useMemo(() => numberTruths(items), [items]);
   const truths = useMemo(() => items.filter((i) => isTruth(i) && !isUnfound(i)), [items]);
   const unfound = useMemo(() => items.filter(isUnfound).sort((a, b) => a.createdAt.localeCompare(b.createdAt)), [items]);
 
@@ -126,18 +110,10 @@ const StrategySection: React.FC<Props> = ({ onBack }) => {
     return [...groups.entries()];
   }, [shown]);
 
-  const fieldCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const t of truths) for (const f of t.fields) counts.set(f, (counts.get(f) ?? 0) + 1);
-    return counts;
-  }, [truths]);
-
-  const openItem = items.find((i) => i.id === openId) ?? null;
-
   const list = (rows: StrategyItem[]) => (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
       {rows.map((item) => (
-        <TruthCard key={item.id} item={item} no={numbers.get(item.id)} fields={fieldsOf(item)} onClick={() => setOpenId(item.id)} />
+        <TruthCard key={item.id} item={item} no={numbers.get(item.id)} fields={fieldsOf(item)} onClick={() => sheets.open(item)} />
       ))}
     </div>
   );
@@ -149,7 +125,7 @@ const StrategySection: React.FC<Props> = ({ onBack }) => {
         onBack={onBack}
         accentColor={SECTION_COLORS.strategy}
         action={
-          <button type="button" onClick={() => setEditing({ item: null })} style={addButtonStyle}>
+          <button type="button" onClick={() => sheets.write()} style={addButtonStyle}>
             ＋ 見つけた
           </button>
         }
@@ -170,7 +146,7 @@ const StrategySection: React.FC<Props> = ({ onBack }) => {
                 {f.label} {fieldCounts.get(f.id)}
               </button>
             ))}
-          <button type="button" onClick={() => setShowFieldSettings(true)} style={{ ...accentLink, whiteSpace: "nowrap", padding: "4px 6px" }}>
+          <button type="button" onClick={sheets.editFields} style={{ ...accentLink, whiteSpace: "nowrap", padding: "4px 6px" }}>
             編集
           </button>
         </div>
@@ -228,7 +204,7 @@ const StrategySection: React.FC<Props> = ({ onBack }) => {
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setEditing({ item })}
+                        onClick={() => sheets.open(item)}
                         style={{
                           padding: "8px 14px",
                           borderRadius: 999,
@@ -243,7 +219,7 @@ const StrategySection: React.FC<Props> = ({ onBack }) => {
                     ))}
                     <button
                       type="button"
-                      onClick={() => setEditing({ item: null, kind: "definition" })}
+                      onClick={() => sheets.write("definition")}
                       style={{ padding: "8px 14px", borderRadius: 999, border: `1px dashed ${ACCENT}66`, background: "transparent", color: ACCENT, fontSize: "0.88rem" }}
                     >
                       ＋ 問いを足す
@@ -256,51 +232,7 @@ const StrategySection: React.FC<Props> = ({ onBack }) => {
         </div>
       </div>
 
-      {openItem && !editing && (
-        <TruthDetail
-          item={openItem}
-          no={numbers.get(openItem.id)}
-          lifeLog={lifeLogs.find((l) => l.id === openItem.lifeLogId)}
-          fields={fieldsOf(openItem)}
-          saving={saving}
-          onReconfirm={(text) => addReconfirm(openItem, text)}
-          onRemoveReconfirm={(noteId) => void removeReconfirm(openItem, noteId)}
-          onEdit={() => setEditing({ item: openItem })}
-          onClose={() => setOpenId(null)}
-        />
-      )}
-
-      {editing && (
-        <TruthEditor
-          item={editing.item}
-          defaultKind={editing.kind}
-          lifeLogs={lifeLogs}
-          fields={fields}
-          onEditFields={() => setShowFieldSettings(true)}
-          saving={saving}
-          onSave={(input) =>
-            void save(editing.item?.id ?? null, input).then((ok) => {
-              if (ok) setEditing(null);
-            })
-          }
-          onDelete={
-            editing.item
-              ? () =>
-                  void remove(editing.item!.id).then((ok) => {
-                    if (ok) {
-                      setEditing(null);
-                      setOpenId(null);
-                    }
-                  })
-              : undefined
-          }
-          onClose={() => setEditing(null)}
-        />
-      )}
-
-      {showFieldSettings && (
-        <FieldSettings fields={fields} counts={fieldCounts} onSave={saveFields} onClose={() => setShowFieldSettings(false)} />
-      )}
+      {sheets.node}
     </div>
   );
 };

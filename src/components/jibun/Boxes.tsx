@@ -3,8 +3,11 @@ import React from "react";
 import type { ReadBook } from "../../domain/readingLog";
 import { topRated } from "../../domain/readingLog";
 import { matchCollection, type InputCount, type InputStats } from "../../domain/dailyInput";
-import { COLLECTION_CATS, QUESTIONS, VALUE_MAX, VALUE_WORDS, addValue, lowerValue, raiseValue, type BoxId, type CollectionItem, type SelfQA } from "../../domain/selfQA";
-import { cardLabelStyle, cardStyle, secondaryButtonStyle, ACCENT, LINE, LINE_2, SURFACE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { COLLECTION_CATS, QUESTIONS, VALUE_MAX, VALUE_WORDS, addValue, lowerValue, raiseValue, type BoxId, type CollectionItem, type LikedRow, type SelfQA } from "../../domain/selfQA";
+import type { FavoriteItem, StrategyItem, TruthField } from "../../domain/models";
+import { FEELING_COLOR } from "../favorites/common";
+import { certainty, isTruth, isUnfound, truthLead, truthText } from "../strategy/common";
+import { cardLabelStyle, cardStyle, ACCENT, LINE, LINE_2, SURFACE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
 const linkBtn: React.CSSProperties = { background: "transparent", border: "none", color: ACCENT, padding: 0, fontSize: "0.8rem" };
@@ -50,50 +53,130 @@ export const QuestionCards: React.FC<{ qa: SelfQA; box: BoxId; first?: string; o
   );
 };
 
-/** 好きなものの一覧（種類ごと）。oldCount は前の「好きなもの」に書いた件数 */
-export const CollectionView: React.FC<{ collection: CollectionItem[]; oldCount: number; onAddOld: () => void; onEdit: (cat: string, item: CollectionItem | null) => void }> = ({ collection, oldCount, onAddOld, onEdit }) => {
+const chip: React.CSSProperties = { fontSize: "0.82rem", color: TEXT_MAIN, background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "3px 10px", ...wrap };
+
+/** 好きなものの一覧（種類ごと）。名前だけのものと、理由や度合いまで書いたものを一緒に。♥は「大好き」 */
+export const CollectionView: React.FC<{ rows: LikedRow[]; onAdd: (cat: string) => void; onOpen: (row: LikedRow) => void }> = ({ rows, onAdd, onOpen }) => (
+  <section style={{ marginBottom: 18 }}>
+    <span style={cardLabelStyle}>好きなものの一覧</span>
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {COLLECTION_CATS.map((c) => {
+        const items = rows.filter((x) => x.cat === c.id);
+        return (
+          <div key={c.id} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "9px 12px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ fontSize: "1rem" }}>{c.icon}</span>
+              <span style={{ fontSize: "0.88rem", color: TEXT_MAIN, fontWeight: 700 }}>{c.label}</span>
+              <span style={{ fontSize: "0.74rem", color: TEXT_MUTED }}>{items.length || ""}</span>
+              <button type="button" onClick={() => onAdd(c.id)} style={{ ...linkBtn, marginLeft: "auto", fontSize: "0.85rem", padding: "2px 4px" }}>
+                ＋ 足す
+              </button>
+            </div>
+            {items.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                {items.map((r) => (
+                  <button key={r.key} type="button" onClick={() => onOpen(r)} style={chip}>
+                    {r.fav?.level === 3 && <span style={{ color: FEELING_COLOR.like, marginRight: 4, fontSize: "0.72rem" }}>♥</span>}
+                    {r.title}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  </section>
+);
+
+/** 苦手なもの */
+export const DislikesView: React.FC<{ list: FavoriteItem[]; onOpen: (item: FavoriteItem) => void; onAdd: () => void; onAll: () => void }> = ({ list, onOpen, onAdd, onAll }) => (
+  <section style={{ marginBottom: 18 }}>
+    <Head label="苦手なもの" onAdd={onAdd} />
+    {list.length > 0 && (
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {list.map((x) => (
+          <button key={x.id} type="button" onClick={() => onOpen(x)} style={{ ...chip, color: TEXT_SUB, borderColor: `${FEELING_COLOR.dislike}66` }}>
+            {x.title}
+          </button>
+        ))}
+      </div>
+    )}
+    <button type="button" onClick={onAll} style={{ ...linkBtn, marginTop: 10, display: "block" }}>
+      理由や度合いで並べて、見つめ直す ›
+    </button>
+  </section>
+);
+
+const Head: React.FC<{ label: string; count?: number; onAdd: () => void }> = ({ label, count, onAdd }) => (
+  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+    <span style={{ ...cardLabelStyle, marginBottom: 0 }}>{label}</span>
+    {count ? <span style={{ fontSize: "0.72rem", color: TEXT_MUTED }}>{count}</span> : null}
+    <button type="button" onClick={onAdd} style={{ ...linkBtn, marginLeft: "auto", fontSize: "0.85rem", padding: "2px 4px" }}>
+      ＋ 足す
+    </button>
+  </div>
+);
+
+const lineCard: React.CSSProperties = { width: "100%", textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "9px 12px", color: TEXT_MAIN };
+/** 箱の中に出す数。続きは「全部見る」から */
+const SHOW = 5;
+
+/** 見つけた真理（確かさの高い順） */
+export const TruthsView: React.FC<{ items: StrategyItem[]; fieldsOf: (item: StrategyItem) => TruthField[]; onOpen: (item: StrategyItem) => void; onAdd: () => void; onAll: () => void }> = ({ items, fieldsOf, onOpen, onAdd, onAll }) => {
+  const found = items
+    .filter((i) => isTruth(i) && !isUnfound(i))
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || certainty(b) - certainty(a) || (b.foundDate || "").localeCompare(a.foundDate || ""));
   return (
     <section style={{ marginBottom: 18 }}>
-      <span style={cardLabelStyle}>好きなものの一覧</span>
-      {collection.length === 0 && oldCount > 0 && (
-        <section style={{ ...cardStyle, padding: "10px 12px" }}>
-          <span style={{ fontSize: "0.84rem", color: TEXT_SUB }}>前の「好きなもの」に書いた {oldCount}件を、この一覧に入れられる。</span>
-          <button type="button" onClick={onAddOld} style={{ ...secondaryButtonStyle, marginTop: 8 }}>
-            前の好きなものを入れる
-          </button>
-        </section>
-      )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {COLLECTION_CATS.map((c) => {
-          const items = collection.filter((x) => x.cat === c.id).sort((a, b) => a.createdAt - b.createdAt);
+      <Head label="見つけた真理" count={found.length} onAdd={onAdd} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {found.slice(0, SHOW).map((t) => {
+          const field = fieldsOf(t)[0];
+          const meta = [field?.label, certainty(t) > 1 ? `${certainty(t)}回実感` : ""].filter(Boolean).join("・");
           return (
-            <div key={c.id} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "9px 12px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: "1rem" }}>{c.icon}</span>
-                <span style={{ fontSize: "0.88rem", color: TEXT_MAIN, fontWeight: 700 }}>{c.label}</span>
-                <span style={{ fontSize: "0.74rem", color: TEXT_MUTED }}>{items.length || ""}</span>
-                <button type="button" onClick={() => onEdit(c.id, null)} style={{ ...linkBtn, marginLeft: "auto", fontSize: "0.85rem", padding: "2px 4px" }}>
-                  ＋ 足す
-                </button>
-              </div>
-              {items.length > 0 && (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-                  {items.map((it) => (
-                    <button
-                      key={it.id}
-                      type="button"
-                      onClick={() => onEdit(c.id, it)}
-                      style={{ fontSize: "0.82rem", color: TEXT_MAIN, background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "3px 10px", ...wrap }}
-                    >
-                      {it.title}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <button key={t.id} type="button" onClick={() => onOpen(t)} style={{ ...lineCard, borderLeft: `3px solid ${field?.color ?? LINE_2}` }}>
+              {meta && <span style={{ display: "block", fontSize: "0.7rem", color: TEXT_MUTED }}>{meta}</span>}
+              <span style={{ fontSize: "0.92rem", lineHeight: 1.6, ...wrap }}>
+                {truthLead(t) && <span style={{ color: TEXT_MUTED, fontSize: "0.82rem", marginRight: 6 }}>{truthLead(t)}</span>}
+                {truthText(t)}
+              </span>
+            </button>
           );
         })}
+        {found.length === 0 && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>「これは確かだ」と思ったことを一言で。</span>}
       </div>
+      {items.some(isTruth) && (
+        <button type="button" onClick={onAll} style={{ ...linkBtn, marginTop: 8 }}>
+          真理図鑑を全部見る ›
+        </button>
+      )}
+    </section>
+  );
+};
+
+/** 刺さった言葉（★が先、新しい順） */
+export const QuotesView: React.FC<{ items: StrategyItem[]; onOpen: (item: StrategyItem) => void; onAdd: () => void; onAll: () => void }> = ({ items, onOpen, onAdd, onAll }) => {
+  const quotes = items.filter((i) => i.kind === "quote").sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt));
+  return (
+    <section style={{ marginBottom: 18 }}>
+      <Head label="刺さった言葉" count={quotes.length} onAdd={onAdd} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {quotes.slice(0, SHOW).map((q) => (
+          <button key={q.id} type="button" onClick={() => onOpen(q)} style={lineCard}>
+            <span style={{ display: "block", fontSize: "0.92rem", lineHeight: 1.6, ...wrap }}>
+              {q.pinned && <span style={{ color: ACCENT, marginRight: 4, fontSize: "0.8rem" }}>★</span>}「{q.title}」
+            </span>
+            {(q.source || q.detail) && <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, textAlign: "right", ...wrap }}>{[q.source, q.detail].filter(Boolean).join("　")}</span>}
+          </button>
+        ))}
+        {quotes.length === 0 && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>心に残った名言・歌詞・セリフを。</span>}
+      </div>
+      {quotes.length > SHOW && (
+        <button type="button" onClick={onAll} style={{ ...linkBtn, marginTop: 8 }}>
+          名言を全部見る ›
+        </button>
+      )}
     </section>
   );
 };
@@ -116,11 +199,11 @@ const TitleChip: React.FC<{ title: string; note?: string | number; collection: C
 };
 
 /** インプットの記録（日記の画面の1行と調子から） */
-export const InputsView: React.FC<{ qa: SelfQA; stats: InputStats; canAsk: boolean; busy: boolean; onPrescribe: () => void; onAdd: (cat: string, title: string) => void }> = ({ qa, stats, canAsk, busy, onPrescribe, onAdd }) => {
+export const InputsView: React.FC<{ qa: SelfQA; collection: CollectionItem[]; stats: InputStats; canAsk: boolean; busy: boolean; onPrescribe: () => void; onAdd: (cat: string, title: string) => void }> = ({ qa, collection, stats, canAsk, busy, onPrescribe, onAdd }) => {
   const chips = (list: InputCount[]): React.ReactNode => (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
       {list.map((x) => (
-        <TitleChip key={x.title} title={x.title} note={x.count} collection={qa.collection} onAdd={() => onAdd("other", x.title)} />
+        <TitleChip key={x.title} title={x.title} note={x.count} collection={collection} onAdd={() => onAdd("other", x.title)} />
       ))}
     </div>
   );

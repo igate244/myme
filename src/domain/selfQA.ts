@@ -227,20 +227,36 @@ export const raiseValue = (values: string[], word: string): string[] => {
 
 const GENRE_CAT: Record<string, string> = { artist: "music", manga: "books", anime: "screen", movie: "screen", comedian: "owarai" };
 
-/** 前の「好きなもの」（好き）をコレクションに写す。同じ名前はとばす */
-export const favoritesToCollection = (favs: FavoriteItem[], current: CollectionItem[], makeId: () => string, now: number): CollectionItem[] => {
-  const have = new Set(current.map((c) => `${c.cat}|${c.title}`));
-  const add: CollectionItem[] = [];
-  for (const f of favs) {
-    if (f.feeling !== "like" || !f.title.trim()) continue;
-    const cat = GENRE_CAT[f.genreId] ?? "other";
-    const key = `${cat}|${f.title.trim()}`;
-    if (have.has(key)) continue;
-    have.add(key);
-    add.push({ id: makeId(), cat, title: f.title.trim(), note: f.reason, createdAt: now });
-  }
-  return [...current, ...add];
+/**
+ * 好きなものの一覧に並ぶ1行。名前だけ足したもの（item）と、理由や度合いまで書いたもの（fav）を一緒に出す（2026-12-25）。
+ * 同じ名前が両方にあれば1つにまとめる。記録はそれぞれの置き場所のまま、写したり消したりしない。
+ */
+export interface LikedRow {
+  key: string;
+  cat: string;
+  title: string;
+  createdAt: number;
+  item?: CollectionItem;
+  fav?: FavoriteItem;
+}
+
+const plain = (t: string): string => t.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+
+export const likedRows = (collection: CollectionItem[], favs: FavoriteItem[]): LikedRow[] => {
+  const left = new Map<string, FavoriteItem>();
+  for (const f of favs) if (f.feeling === "like" && f.title.trim() && !left.has(plain(f.title))) left.set(plain(f.title), f);
+  const rows: LikedRow[] = collection.map((item) => {
+    const fav = left.get(plain(item.title));
+    return { key: item.id, cat: item.cat, title: item.title, createdAt: item.createdAt, item, fav };
+  });
+  const have = new Set(collection.map((c) => plain(c.title)));
+  for (const [k, fav] of left) if (!have.has(k)) rows.push({ key: fav.id, cat: GENRE_CAT[fav.genreId] ?? "other", title: fav.title.trim(), createdAt: fav.createdAt, fav });
+  return rows.sort((a, b) => a.createdAt - b.createdAt);
 };
+
+/** 読むだけ用：一覧に出ているもの全部を、名前の一覧として（AIに渡す・★をつける。保存はしない） */
+export const allLiked = (rows: LikedRow[]): CollectionItem[] =>
+  rows.map((r) => r.item ?? { id: r.key, cat: r.cat, title: r.title, note: r.fav?.reason, createdAt: r.createdAt });
 
 const CARE =
   "守ること：体調・病気・心の不調は推測で書かない。家族や友だちなど他人の私的なことは書かず、名前も出さない（「家族」「子ども」と書く）。" +

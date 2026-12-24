@@ -78,8 +78,10 @@ export const CollectionSheet: React.FC<{
   onAdd: (title: string, note: string | undefined, cat: string) => void;
   onSave: (item: CollectionItem) => void;
   onDelete: (id: string) => void;
+  /** 同じ名前を、理由や度合いまで書いてあるとき：そちらを開く */
+  detail?: { reason?: string; open: () => void };
   onClose: () => void;
-}> = ({ cat: initialCat, item, initialTitle, onAdd, onSave, onDelete, onClose }) => {
+}> = ({ cat: initialCat, item, initialTitle, detail, onAdd, onSave, onDelete, onClose }) => {
   const [cat, setCat] = useState(initialCat);
   const c = COLLECTION_CATS.find((x) => x.id === cat) ?? COLLECTION_CATS[COLLECTION_CATS.length - 1];
   const [title, setTitle] = useState(item?.title ?? initialTitle ?? "");
@@ -128,6 +130,12 @@ export const CollectionSheet: React.FC<{
           {item ? "保存" : "足す"}
         </button>
       </form>
+      {detail && (
+        <button type="button" onClick={detail.open} style={{ ...linkBtn, border: `1px dashed ${LINE}`, borderRadius: 12, padding: "8px 12px" }}>
+          {detail.reason && <span style={{ display: "block", color: TEXT_SUB, fontSize: "0.86rem", lineHeight: 1.7 }}>{detail.reason}</span>}
+          くわしく書いた分を開く ›
+        </button>
+      )}
       {added.length > 0 && <span style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>足した：{added.join("、")}（続けて足せる）</span>}
       {item && (
         <button type="button" onClick={() => onDelete(item.id)} style={{ ...linkBtn, color: DANGER_COLOR, textAlign: "center" }}>
@@ -151,21 +159,3 @@ export const SummarySheet: React.FC<{ value?: string; onSave: (v: string | undef
     </Shell>
   );
 };
-
-/** 前の記録（消さずに残してある画面）への入口 */
-export const OldRecordsSheet: React.FC<{ onPick: (tab: string) => void; onClose: () => void }> = ({ onPick, onClose }) => (
-  <Shell onClose={onClose}>
-    <span style={{ fontSize: "1.05rem", fontWeight: 700 }}>前の記録</span>
-    <span style={{ fontSize: "0.82rem", color: TEXT_SUB, lineHeight: 1.7 }}>前の形で書いたものは消さずに残してある。見たいときだけここから開く。</span>
-    {[
-      { tab: "favorites", label: "好きなもの（前の形）" },
-      { tab: "profile", label: "自己分析" },
-      { tab: "strategy", label: "真理図鑑" },
-      { tab: "quotes", label: "名言" },
-    ].map((m) => (
-      <button key={m.tab} type="button" onClick={() => onPick(m.tab)} style={{ ...secondaryButtonStyle, textAlign: "left" }}>
-        {m.label}
-      </button>
-    ))}
-  </Shell>
-);

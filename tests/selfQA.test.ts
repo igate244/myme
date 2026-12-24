@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeSelfQA, emptySelfQA, boxProgress, addValue, raiseValue, lowerValue, favoritesToCollection, summarize, QUESTIONS } from "../src/domain/selfQA.ts";
+import { normalizeSelfQA, emptySelfQA, boxProgress, addValue, raiseValue, lowerValue, allLiked, likedRows, summarize, QUESTIONS } from "../src/domain/selfQA.ts";
 import type { DiaryEntry, FavoriteItem } from "../src/domain/models.ts";
 
 const entry = (date: string, text: string): DiaryEntry => ({ id: date, date, text, tags: [], source: "myme", createdAt: 0, updatedAt: 0 }) as DiaryEntry;
@@ -29,11 +29,11 @@ test("価値観：10個まで、順番を上げ下げ", () => {
   assert.deepEqual(lowerValue(v, "e"), v);
 });
 
-test("前の好きなものをコレクションへ（同じ名前・苦手はとばす）", () => {
-  const f = (title: string, genreId: string, feeling: "like" | "dislike" = "like"): FavoriteItem => ({ id: title, userId: "u", genreId, feeling, title, level: 2, points: [], createdAt: 0, updatedAt: 0 });
-  let n = 0;
-  const out = favoritesToCollection([f("A", "artist"), f("B", "manga"), f("C", "artist", "dislike"), f("A", "artist"), f("D", "custom")], [], () => `id${n++}`, 1);
-  assert.deepEqual(out.map((c) => `${c.cat}:${c.title}`), ["music:A", "books:B", "other:D"]);
+test("好きなものの一覧：名前だけのものと、くわしく書いたものを1つに。苦手は入れない", () => {
+  const f = (title: string, genreId: string, feeling: "like" | "dislike" = "like"): FavoriteItem => ({ id: `f-${title}`, userId: "u", genreId, feeling, title, level: 2, points: [], reason: "理由", createdAt: 5, updatedAt: 0 });
+  const rows = likedRows([{ id: "c1", cat: "food", title: "ラーメン", createdAt: 1 }, { id: "c2", cat: "music", title: "A 楽団", createdAt: 9 }], [f("a楽団", "artist"), f("B", "manga"), f("C", "artist", "dislike"), f("B", "manga"), f("D", "custom")]);
+  assert.deepEqual(rows.map((r) => `${r.cat}:${r.title}:${r.item ? "名前" : ""}${r.fav ? "くわしく" : ""}`), ["food:ラーメン:名前", "books:B:くわしく", "other:D:くわしく", "music:A 楽団:名前くわしく"]);
+  assert.deepEqual(allLiked(rows).map((x) => [x.id, x.note]), [["c1", undefined], ["f-B", "理由"], ["f-D", "理由"], ["c2", undefined]]);
 });
 
 test("まとめ：答えが少ないと断る、あればまとめる", async () => {

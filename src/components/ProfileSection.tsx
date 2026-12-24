@@ -140,7 +140,7 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
           {activeTab === "basic" && (
             <>
               <div style={cardStyle}>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: 12 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
                   <SpecField label="名前">
                     <input
                       type="text"

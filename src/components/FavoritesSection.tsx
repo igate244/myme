@@ -7,7 +7,6 @@ import React, { useMemo, useState } from "react";
 import type { FavoriteFeeling, FavoriteItem } from "../domain/models";
 import { OTHER_GENRE, genreOf, usedPoints } from "../domain/favorites";
 import SectionHeader from "./SectionHeader";
-import { takeNewIntent } from "../navigation";
 import { useBackClose } from "../hooks/useBackClose";
 import FavoriteEditor from "./favorites/FavoriteEditor";
 import GenreSettings from "./favorites/GenreSettings";
@@ -108,7 +107,7 @@ const FavoritesSection: React.FC<Props> = ({ onBack }) => {
   const [genreFilter, setGenreFilter] = useState<string | null>(null);
   const [feelingFilter, setFeelingFilter] = useState<FavoriteFeeling | null>(null);
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<{ item: FavoriteItem | null } | null>(() => (takeNewIntent("favorite") ? { item: null } : null));
+  const [editing, setEditing] = useState<{ item: FavoriteItem | null } | null>(null);
   const [editingGenres, setEditingGenres] = useState(false);
 
   useBackClose(editing !== null, () => setEditing(null));

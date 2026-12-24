@@ -8,26 +8,28 @@
 //   * 考え方：価値観カード（大事な順に5つ）＋質問カード
 //   * 強みと弱み・取扱説明書：質問カード
 // 質問は1枚ずつ答える（保存して次へ）。中身は domain/selfQA.ts、保存は設定 selfQA。
-// 前の形（自己分析・好きなもの・真理図鑑・名言、12-20 昼の selfBook）は消さずに残し、下の「前の記録」からだけ開く。
-// 戻し先：keep/before-jibun-qa（昼の版）、keep/before-korekara-jibun（12-19 の版）
-import React, { useEffect, useState } from "react";
+// 理由や度合いまで書いた「好き・苦手」、見つけた真理、刺さった言葉も箱の中に一緒に出す（2026-12-25、本人の選択）。
+//   記録はそれぞれの置き場所のまま（favorites・strategies）で、ここでは並べて見せるだけ。並べかえ・しぼり込みは「全部見る」の画面で。
+// 戻し先：keep/before-core-merge（この形の前）、keep/before-jibun-qa（12-20 昼の版）
+import React, { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import {
   BOXES,
   QUESTIONS,
-  VALUE_MAX,
   boxProgress,
   emptySelfQA,
-  favoritesToCollection,
+  allLiked,
+  likedRows,
   prescribe,
   summarize,
   type BoxId,
   type CollectionItem,
   type SelfQA,
 } from "../domain/selfQA";
-import type { FavoriteItem } from "../domain/models";
-import { dailyInputsQ, favoritesQ, readingLogQ, selfQAQ } from "../store/queries";
+import type { FavoriteFeeling, FavoriteItem, StrategyItem } from "../domain/models";
+import { usedPoints } from "../domain/favorites";
+import { dailyInputsQ, readingLogQ, selfQAQ } from "../store/queries";
 import { useLive, useLiveOr } from "../store/useLive";
 import LoadError from "./LoadError";
 import { askGemini, GeminiError } from "../infrastructure/gemini";
@@ -35,11 +37,17 @@ import { fetchRatings, loadCachedRatings, type RatingMap } from "../infrastructu
 import { inputStats, mergeReading, statsHint, type DailyInputs } from "../domain/dailyInput";
 import { finishedByDate, readingHint, type ReadBook } from "../domain/readingLog";
 import { useBackClose } from "../hooks/useBackClose";
-import { setHibiDate, setNewIntent, takeNewIntent, type OpenFn } from "../navigation";
+import { setHibiDate, setNewIntent, takeNewIntent, type NewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
 import WriteButton from "./WriteButton";
-import { CollectionSheet, OldRecordsSheet, QuestionSheet, SummarySheet } from "./jibun/Sheets";
-import { CollectionView, InputsView, QuestionCards, ReadingView, ValuesView } from "./jibun/Boxes";
+import { CollectionSheet, QuestionSheet, SummarySheet } from "./jibun/Sheets";
+import { CollectionView, DislikesView, InputsView, QuestionCards, QuotesView, ReadingView, TruthsView, ValuesView } from "./jibun/Boxes";
+import FavoriteEditor from "./favorites/FavoriteEditor";
+import { useFavorites } from "./favorites/common";
+import QuoteEditor from "./strategy/QuoteEditor";
+import { isTruth, isUnfound } from "./strategy/common";
+import { useStrategyItems } from "./strategy/useStrategyItems";
+import { useTruthSheets } from "./strategy/useTruthSheets";
 import ReviewPage from "./jibun/ReviewPage";
 import SelfAskPage from "./jibun/SelfAskPage";
 import { useGeminiKey } from "./ai/useGeminiKey";
@@ -66,12 +74,13 @@ const menuRow: React.CSSProperties = { display: "flex", alignItems: "center", wi
 const linkBtn: React.CSSProperties = { background: "transparent", border: "none", color: ACCENT, padding: 0, fontSize: "0.8rem" };
 
 const EMPTY_QA = emptySelfQA();
-const NO_FAVS: FavoriteItem[] = [];
 const NO_INPUTS: DailyInputs = {};
 const NO_BOOKS: ReadBook[] = [];
 
 type Asking = { id: string; chain: boolean } | null;
-type Collecting = { cat: string; item: CollectionItem | null; initialTitle?: string } | null;
+type Collecting = { cat: string; item: CollectionItem | null; initialTitle?: string; fav?: FavoriteItem } | null;
+
+let reopenBox: BoxId | null = null;
 
 const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { user } = useAuth();
@@ -79,23 +88,59 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const { key, loaded: keyLoaded } = useGeminiKey();
   const live = useLive(selfQAQ);
   const qa = live.data ?? EMPTY_QA;
-  const oldFavs = useLiveOr(favoritesQ, NO_FAVS);
+  const favs = useFavorites();
+  const strategies = useStrategyItems();
   const inputs = useLiveOr(dailyInputsQ, NO_INPUTS);
   const books = useLive(readingLogQ).data?.books ?? NO_BOOKS;
   const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
-  const [box, setBox] = useState<BoxId | null>(null);
+  const [box, setBox] = useState<BoxId | null>(() => {
+    const b = reopenBox; // 「全部見る」の画面から戻ったら、見ていた箱を開いておく
+    reopenBox = null;
+    return b;
+  });
+  const [favEditing, setFavEditing] = useState<{ item: FavoriteItem | null; feeling?: FavoriteFeeling } | null>(null);
+  const [quoteEditing, setQuoteEditing] = useState<{ item: StrategyItem | null } | null>(null);
   const [asking, setAsking] = useState<Asking>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [collecting, setCollecting] = useState<Collecting>(null);
   const [editSummary, setEditSummary] = useState(false);
-  const [oldRecords, setOldRecords] = useState(false);
   const [asking2, setAsking2] = useState(false);
   // ToDoの「COREの見直し」から来たら、読み込み後に見直しの画面を開く
   const [reviewing, setReviewing] = useState<"todo" | "manual" | null>(() => (takeNewIntent("coreReview") ? "todo" : null));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const today = getTodayString();
+  // 戻るで手前から閉じるように、箱 → その上のシートの順に並べる
   useBackClose(box !== null, () => setBox(null));
+  const truths = useTruthSheets(strategies);
+  useBackClose(favEditing !== null, () => setFavEditing(null));
+  useBackClose(quoteEditing !== null, () => setQuoteEditing(null));
+
+  /** ＋の「何を残す？」から：その箱を開いて、書くシートを出す */
+  const write = (intent: NewIntent): boolean => {
+    if (intent === "favorite") {
+      setBox("likes");
+      setFavEditing({ item: null });
+    } else if (intent === "truth" || intent === "quote") {
+      setBox("thinking");
+      if (intent === "truth") truths.write();
+      else setQuoteEditing({ item: null });
+    } else return false;
+    return true;
+  };
+  useEffect(() => {
+    for (const i of ["favorite", "truth", "quote"] as const) if (takeNewIntent(i)) write(i);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const openAll = (tab: string): void => {
+    reopenBox = box;
+    onOpen("jibun", tab);
+  };
+
+  const liked = useMemo(() => likedRows(qa.collection, favs.items), [qa.collection, favs.items]);
+  const dislikes = useMemo(() => favs.items.filter((x) => x.feeling === "dislike"), [favs.items]);
+  /** AIに渡す・★をつけるときに読む用（くわしく書いた分も入った一覧）。これを保存しない */
+  const readQa = useMemo<SelfQA>(() => ({ ...qa, collection: allLiked(liked) }), [qa, liked]);
 
   useEffect(() => {
     if (user) fetchRatings(user.uid).then(setRatings, () => undefined);
@@ -129,18 +174,14 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       setBusy(null);
     }
   };
-  const runSummary = (): Promise<void> => runAi("まとめています…", () => summarize(ask, qa, today, statsText));
-  const runPrescribe = (): Promise<void> => runAi("考えています…", () => prescribe(ask, qa, statsText, today));
-
-  /** 前の「好きなもの」を一覧に入れる */
-  const addOldFavs = (): void => {
-    const add = favoritesToCollection(oldFavs, qa.collection, newId, Date.now()).slice(qa.collection.length);
-    void change((cur) => ({ ...cur, collection: [...cur.collection, ...add] }));
-  };
+  const runSummary = (): Promise<void> => runAi("まとめています…", () => summarize(ask, readQa, today, statsText));
+  const runPrescribe = (): Promise<void> => runAi("考えています…", () => prescribe(ask, readQa, statsText, today));
 
   const answeredAll = QUESTIONS.filter((q) => qa.answers[q.id]?.mine).length;
   const draftsAll = QUESTIONS.filter((q) => !qa.answers[q.id]?.mine && qa.answers[q.id]?.ai).length;
-  const canSummarize = answeredAll + draftsAll + (qa.values.length ? 1 : 0) + (qa.collection.length ? 1 : 0) >= 3;
+  const canSummarize = answeredAll + draftsAll + (qa.values.length ? 1 : 0) + (liked.length ? 1 : 0) >= 3;
+  const truthCount = strategies.items.filter((i) => isTruth(i) && !isUnfound(i)).length;
+  const quoteCount = strategies.items.filter((i) => i.kind === "quote").length;
   const noKey = keyLoaded && !key;
 
   /** 次に答える質問（この箱の、まだ自分で答えていない・とばしていないもの） */
@@ -234,7 +275,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         {BOXES.map((b) => {
           const p = boxProgress(qa, b.id);
-          const extra = b.id === "likes" ? `一覧 ${qa.collection.length}件` : b.id === "thinking" ? `価値観 ${qa.values.length}/${VALUE_MAX}` : null;
+          const extra = b.id === "likes" ? `一覧 ${liked.length}件` : b.id === "thinking" ? `真理 ${truthCount}・言葉 ${quoteCount}` : null;
           return (
             <button
               key={b.id}
@@ -260,9 +301,6 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         <span>未来への手紙</span>
         <span style={{ color: TEXT_MUTED, fontSize: "0.8rem" }}>一覧 ›</span>
       </button>
-      <button type="button" onClick={() => setOldRecords(true)} style={{ ...linkBtn, color: TEXT_MUTED, marginTop: 18, fontSize: "0.76rem", display: "block" }}>
-        前の記録（消さずに残してある） ›
-      </button>
     </>
   );
 
@@ -275,7 +313,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       {header}
       <div style={scrollAreaStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 150, minWidth: 0 }}>
-          {error && <p style={errorTextStyle}>{error}</p>}
+          {(error ?? favs.error ?? strategies.error) && <p style={errorTextStyle}>{error ?? favs.error ?? strategies.error}</p>}
           {busy && <p style={{ fontSize: "0.85rem", color: ACCENT, margin: "0 0 12px" }}>{busy}</p>}
           {live.error ? (
             <LoadError message="COREを読み込めなかった" onRetry={live.retry} />
@@ -288,16 +326,28 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               {box === "likes" && (
                 <>
                   <CollectionView
-                    collection={qa.collection}
-                    oldCount={oldFavs.filter((x) => x.feeling === "like").length}
-                    onAddOld={addOldFavs}
-                    onEdit={(cat, item) => setCollecting({ cat, item })}
+                    rows={liked}
+                    onAdd={(cat) => setCollecting({ cat, item: null })}
+                    onOpen={(r) => (r.item ? setCollecting({ cat: r.cat, item: r.item, fav: r.fav }) : setFavEditing({ item: r.fav ?? null }))}
                   />
-                  <InputsView qa={qa} stats={stats} canAsk={!noKey} busy={Boolean(busy)} onPrescribe={() => void runPrescribe()} onAdd={addTitle} />
-                  {books.length > 0 && <ReadingView books={books} collection={qa.collection} onAdd={addTitle} />}
+                  <DislikesView list={dislikes} onOpen={(item) => setFavEditing({ item })} onAdd={() => setFavEditing({ item: null, feeling: "dislike" })} onAll={() => openAll("favorites")} />
+                  <InputsView qa={qa} collection={readQa.collection} stats={stats} canAsk={!noKey} busy={Boolean(busy)} onPrescribe={() => void runPrescribe()} onAdd={addTitle} />
+                  {books.length > 0 && <ReadingView books={books} collection={readQa.collection} onAdd={addTitle} />}
                 </>
               )}
               {box === "thinking" && <ValuesView values={qa.values} onChange={(fn) => void change((cur) => ({ ...cur, values: fn(cur.values) }))} />}
+              {box === "thinking" && (
+                <>
+                  <TruthsView items={strategies.items} fieldsOf={truths.fieldsOf} onOpen={truths.open} onAdd={() => truths.write()} onAll={() => openAll("strategy")} />
+                  <QuotesView items={strategies.items} onOpen={(item) => setQuoteEditing({ item })} onAdd={() => setQuoteEditing({ item: null })} onAll={() => openAll("quotes")} />
+                </>
+              )}
+              {box === "strengths" && (
+                <button type="button" onClick={() => openAll("profile")} style={{ ...menuRow, marginBottom: 14 }}>
+                  <span>自己分析（表と本音・喜び・こだわり）</span>
+                  <span style={{ color: TEXT_MUTED }}>›</span>
+                </button>
+              )}
               <QuestionCards qa={qa} box={box} first={nextOpen(box)} onAsk={(id, chain) => setAsking({ id, chain })} />
             </>
           )}
@@ -306,6 +356,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
 
       <WriteButton
         onPick={(c) => {
+          if (write(c.intent)) return;
           setNewIntent(c.intent);
           onOpen(c.view, c.tab);
         }}
@@ -354,6 +405,17 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           cat={collecting.cat}
           item={collecting.item}
           initialTitle={collecting.initialTitle}
+          detail={
+            collecting.fav && {
+              reason: collecting.fav.reason,
+              open: () => {
+                const item = collecting.fav!;
+                setCollecting(null);
+                // 今のシートを閉じる「戻る」が済んでから開く
+                setTimeout(() => setFavEditing({ item }), 60);
+              },
+            }
+          }
           onAdd={(title, note, cat) => {
             const one: CollectionItem = { id: newId(), cat, title, note, createdAt: Date.now() };
             void change((cur) => ({ ...cur, collection: [...cur.collection, one] }));
@@ -390,13 +452,26 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           }}
         />
       )}
-      {oldRecords && (
-        <OldRecordsSheet
-          onPick={(tab) => {
-            setOldRecords(false);
-            onOpen("jibun", tab);
-          }}
-          onClose={() => setOldRecords(false)}
+      {truths.node}
+      {favEditing && (
+        <FavoriteEditor
+          item={favEditing.item}
+          genres={favs.genres}
+          initialFeeling={favEditing.feeling}
+          suggestions={usedPoints(favs.items)}
+          saving={favs.saving}
+          onSave={(input) => void favs.save(favEditing.item?.id ?? null, input).then((ok) => ok && setFavEditing(null))}
+          onDelete={favEditing.item ? () => void favs.remove(favEditing.item!.id).then((ok) => ok && setFavEditing(null)) : undefined}
+          onClose={() => setFavEditing(null)}
+        />
+      )}
+      {quoteEditing && (
+        <QuoteEditor
+          item={quoteEditing.item}
+          saving={strategies.saving}
+          onSave={(input) => void strategies.save(quoteEditing.item?.id ?? null, input).then((ok) => ok && setQuoteEditing(null))}
+          onDelete={quoteEditing.item ? () => void strategies.remove(quoteEditing.item!.id).then((ok) => ok && setQuoteEditing(null)) : undefined}
+          onClose={() => setQuoteEditing(null)}
         />
       )}
     </div>

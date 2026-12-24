@@ -15,9 +15,9 @@ export const WRITE_CHOICES: WriteChoice[] = [
   { intent: "life", label: "出来事・成長", desc: "年表", view: "timeline" },
   { intent: "bucket", label: "やりたいこと", desc: "VISION", view: "korekara" },
   { intent: "letter", label: "未来への手紙", desc: "CORE", view: "jibun", tab: "legacy" },
-  { intent: "favorite", label: "好き・苦手", desc: "CORE", view: "jibun", tab: "favorites" },
-  { intent: "truth", label: "見つけた真理", desc: "CORE", view: "jibun", tab: "strategy" },
-  { intent: "quote", label: "刺さった言葉", desc: "CORE", view: "jibun", tab: "quotes" },
+  { intent: "favorite", label: "好き・苦手", desc: "CORE", view: "jibun" },
+  { intent: "truth", label: "見つけた真理", desc: "CORE", view: "jibun" },
+  { intent: "quote", label: "刺さった言葉", desc: "CORE", view: "jibun" },
 ];
 
 const WriteButton: React.FC<{ onPick: (c: WriteChoice) => void }> = ({ onPick }) => {
