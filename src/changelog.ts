@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.67.1",
+    date: "2026-12-25",
+    title: "日記の検索も虫めがねに",
+    changes: ["日記の右上の「検索」を、ほかのタブと同じ虫めがねにそろえた。押すと今まで通り日記から探せる"],
+  },
+  {
     version: "2.67",
     date: "2026-12-25",
     title: "全部まとめて検索",

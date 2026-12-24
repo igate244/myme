@@ -37,7 +37,7 @@ import UploadBar from "./hibi/UploadBar";
 import { useDiary } from "./hibi/useDiary";
 import DiaryEditor from "./hibi/DiaryEditor";
 import CalendarSheet from "./hibi/CalendarSheet";
-import { openSearch } from "./search/openSearch";
+import SearchButton from "./search/SearchButton";
 import PastPhotoImport from "./hibi/PastPhotoImport";
 import { processQueue } from "./hibi/uploadQueue";
 import { useLifeStore } from "../domain/LifeStoreContext";
@@ -216,7 +216,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     <div style={outerStyle}>
       <div style={fixedHeaderStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <h1 style={pageTitleStyle}>日記</h1>
             {diary.entries.length > 0 && (
               <span style={{ fontSize: "0.75rem", color: TEXT_MUTED, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -232,9 +232,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             <button type="button" onClick={() => onOpen("stats")} style={{ ...secondaryButtonStyle, padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
               分析
             </button>
-            <button type="button" onClick={() => openSearch("diary")} style={{ ...secondaryButtonStyle, padding: "6px 10px", fontSize: "0.8rem", flexShrink: 0 }}>
-              検索
-            </button>
+            <SearchButton tab="diary" />
           </div>
           <div style={{ display: "flex", alignItems: "center" }}>
             <button type="button" onClick={() => move(-1)} style={nav} aria-label="前の日">‹</button>
