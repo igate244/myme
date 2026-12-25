@@ -1,15 +1,20 @@
 // src/components/hibi/PhotoViewer.tsx — 写真を大きく見る。左右にスワイプで、その日記の前後の写真へ（動画は入れない：2026-12-21）
+// ダブルタップ・2本指で拡大、拡大中はドラッグで動かす、下に引くと閉じる（2026-12-25、本人「普通の写真アプリみたいに」）。指の動きは usePhotoGestures
 import React, { useEffect, useRef, useState } from "react";
 import { splitPhoto } from "../../domain/photos";
 import { driveService } from "../../infrastructure/GoogleDriveService";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { thumbUrl } from "./photoThumbs";
 import { resolveRef } from "./uploadQueue";
+import { usePhotoGestures } from "./usePhotoGestures";
 
 const fullUrl = async (ref: string): Promise<string> => {
   if (!driveService.isSignedIn) await driveService.signIn();
   return driveService.photoUrl(splitPhoto(resolveRef(ref)).full);
 };
+
+/** 矢印のボタンはマウスのときだけ（スマホでは指で送れるし、端からのドラッグの邪魔になる） */
+const hasMouse = (): boolean => typeof window.matchMedia === "function" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
 const PhotoViewer: React.FC<{ refs: string[]; start: number; onClose: () => void }> = ({ refs, start, onClose }) => {
   const [i, setI] = useState(start);
@@ -18,8 +23,8 @@ const PhotoViewer: React.FC<{ refs: string[]; start: number; onClose: () => void
   const [failed, setFailed] = useState<Record<number, boolean>>({});
   const asked = useRef(new Set<number>());
   const store = useLifeStore();
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const moved = useRef(false);
+  const [arrows] = useState(hasMouse);
+  const [bare, setBare] = useState(false); // ボタンを隠して、写真だけ
 
   const load = (k: number): void => {
     if (k < 0 || k >= refs.length || asked.current.has(k)) return;
@@ -43,34 +48,47 @@ const PhotoViewer: React.FC<{ refs: string[]; start: number; onClose: () => void
   }, [i, refs]);
 
   const go = (d: number): void => setI((cur) => Math.min(refs.length - 1, Math.max(0, cur + d)));
-  const side: React.CSSProperties = { position: "absolute", top: "50%", transform: "translateY(-50%)", background: "rgba(0,0,0,0.35)", border: "none", color: "#fff", fontSize: "1.6rem", width: 44, height: 64, borderRadius: 10 };
+  const { layer, strip, back, imgRef, onPhotoLoad, gap, handlers } = usePhotoGestures({ index: i, count: refs.length, onStep: go, onTap: () => setBare((v) => !v), onClose });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === "ArrowLeft") go(-1);
+      else if (e.key === "ArrowRight") go(1);
+      else if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const round: React.CSSProperties = { position: "absolute", background: "rgba(0,0,0,0.45)", border: "none", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" };
+  const side: React.CSSProperties = { ...round, top: "50%", transform: "translateY(-50%)", fontSize: "1.6rem", width: 40, height: 60, borderRadius: 10 };
 
   return (
-    <div
-      onClick={() => {
-        if (!moved.current) onClose();
-      }}
-      onTouchStart={(e) => {
-        moved.current = false;
-        touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      }}
-      onTouchEnd={(e) => {
-        const s = touch.current;
-        if (!s) return;
-        const dx = e.changedTouches[0].clientX - s.x;
-        const dy = e.changedTouches[0].clientY - s.y;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-          moved.current = true;
-          go(dx < 0 ? 1 : -1);
-        }
-      }}
-      style={{ position: "fixed", inset: 0, zIndex: 1100, background: "rgba(0,0,0,0.94)", display: "flex", alignItems: "center", justifyContent: "center", touchAction: "pan-y" }}
-    >
-      {(urls[i] ?? thumbs[i]) && <img src={urls[i] ?? thumbs[i]} alt="" style={urls[i] ? { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" } : { width: "100%", maxHeight: "100%", objectFit: "contain", opacity: 0.75 }} />}
+    <div role="dialog" aria-label="写真" style={{ position: "fixed", inset: 0, zIndex: 1100, overflow: "hidden", userSelect: "none", WebkitUserSelect: "none" }}>
+      <div ref={back} style={{ position: "absolute", inset: 0, background: "#000" }} />
+      <div ref={layer} {...handlers} style={{ position: "absolute", inset: 0, touchAction: "none" }}>
+        <div ref={strip} style={{ position: "absolute", inset: 0 }}>
+          {[i - 1, i, i + 1]
+            .filter((k) => k >= 0 && k < refs.length)
+            .map((k) => (
+              <div key={k} style={{ position: "absolute", top: 0, bottom: 0, width: "100%", left: `calc(${k} * (100% + ${gap}px))` }}>
+                {(urls[k] ?? thumbs[k]) && (
+                  <img
+                    ref={imgRef(k)}
+                    src={urls[k] ?? thumbs[k]}
+                    alt=""
+                    draggable={false}
+                    onLoad={() => onPhotoLoad(k)}
+                    style={{ display: "block", width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }}
+                  />
+                )}
+              </div>
+            ))}
+        </div>
+      </div>
       {!urls[i] && (
-        <span style={{ position: "absolute", bottom: "calc(28px + env(safe-area-inset-bottom))", left: 0, right: 0, textAlign: "center", color: "#ddd", fontSize: "0.85rem" }}>
+        <span style={{ position: "absolute", bottom: "calc(28px + env(safe-area-inset-bottom))", left: 0, right: 0, textAlign: "center", color: "#ddd", fontSize: "0.85rem", pointerEvents: "none" }}>
           {failed[i] ? (
-            <button type="button" onClick={(e) => { e.stopPropagation(); load(i); }} style={{ background: "rgba(0,0,0,0.6)", border: "1px solid #666", borderRadius: 999, color: "#eee", padding: "8px 16px", fontSize: "0.85rem" }}>
+            <button type="button" onClick={() => load(i)} style={{ pointerEvents: "auto", background: "rgba(0,0,0,0.6)", border: "1px solid #666", borderRadius: 999, color: "#eee", padding: "8px 16px", fontSize: "0.85rem" }}>
               大きい写真を読めなかった。もう一度
             </button>
           ) : (
@@ -78,18 +96,23 @@ const PhotoViewer: React.FC<{ refs: string[]; start: number; onClose: () => void
           )}
         </span>
       )}
-      {refs.length > 1 && (
+      {!bare && (
         <>
-          <span style={{ position: "absolute", top: "calc(14px + env(safe-area-inset-top))", left: 0, right: 0, textAlign: "center", color: "#ddd", fontSize: "0.85rem" }}>
-            {i + 1} / {refs.length}
-          </span>
-          {i > 0 && (
-            <button type="button" aria-label="前の写真" onClick={(e) => { e.stopPropagation(); go(-1); }} style={{ ...side, left: 8 }}>
+          <button type="button" aria-label="閉じる" onClick={onClose} style={{ ...round, top: "calc(10px + env(safe-area-inset-top))", left: 10, width: 42, height: 42, borderRadius: 999, fontSize: "1.15rem" }}>
+            ✕
+          </button>
+          {refs.length > 1 && (
+            <span style={{ position: "absolute", top: "calc(20px + env(safe-area-inset-top))", left: 60, right: 60, textAlign: "center", color: "#ddd", fontSize: "0.85rem", pointerEvents: "none", textShadow: "0 0 4px #000" }}>
+              {i + 1} / {refs.length}
+            </span>
+          )}
+          {arrows && i > 0 && (
+            <button type="button" aria-label="前の写真" onClick={() => go(-1)} style={{ ...side, left: 6 }}>
               ‹
             </button>
           )}
-          {i < refs.length - 1 && (
-            <button type="button" aria-label="次の写真" onClick={(e) => { e.stopPropagation(); go(1); }} style={{ ...side, right: 8 }}>
+          {arrows && i < refs.length - 1 && (
+            <button type="button" aria-label="次の写真" onClick={() => go(1)} style={{ ...side, right: 6 }}>
               ›
             </button>
           )}
