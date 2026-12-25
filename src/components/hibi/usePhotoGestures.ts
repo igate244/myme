@@ -1,14 +1,18 @@
 // src/components/hibi/usePhotoGestures.ts — 写真アプリのような指の動き（2026-12-25、本人の希望）
 //
-//   ダブルタップ＝拡大・元に戻す／2本指＝拡大・縮小／拡大中のドラッグ＝位置を動かす（端まで来てさらに引くと となりの写真）
+//   ダブルタップ＝拡大・元に戻す／2本指＝拡大・縮小／拡大中のドラッグ＝位置を動かす
 //   等倍のとき 横のドラッグ＝となりの写真、下へのドラッグ＝閉じる／1回タップ＝ボタンを隠す・出す
+// 拡大中は、端まで来ても となりの写真へは送らない（2026-12-25、本人「拡大した後にドラッグすると次の写真になってしまう」）。元の大きさに戻してから送る。
+// ダブルタップの2回目を離さずに引いたときも、拡大してそのまま動かす。
 // 指について動く間は React を通さず、要素の transform を直接書きかえる（なめらかに動かすため）。
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { NO_ZOOM, doubleTap, fitSize, pageStep, panLimit, rubber, settle, zoomAt, type Size, type Zoom } from "../../domain/photoZoom";
 
 const GAP = 16; // となりの写真との間
-const SLOP = 8; // これより動いたらタップではない
-const DOUBLE_MS = 280;
+const SLOP = 10; // これより動いたらタップではない
+const DOUBLE_MS = 300; // 1回目を離してから2回目が触れるまで
+const DOUBLE_DIST = 50;
+const ZOOMED = 1.01;
 const EASE = "cubic-bezier(0.22, 0.8, 0.3, 1)";
 
 type Mode = "pan" | "page" | "close" | "pinch" | null;
@@ -43,6 +47,11 @@ export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Optio
     v: { x: 0, y: 0 },
     last: { x: 0, y: 0, t: 0 },
     moved: false,
+    /** ダブルタップの2回目で触っている。wasZoomed＝触ったとき拡大中だったか */
+    second: false,
+    wasZoomed: false,
+    /** この時刻までは、拡大の動きに追いつくよう少しなめらかに描く */
+    easeUntil: 0,
     tap: { x: 0, y: 0, t: 0 },
     timer: undefined as ReturnType<typeof setTimeout> | undefined,
   });
@@ -109,6 +118,7 @@ export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Optio
 
   const animateTo = (z: Zoom, ms = 260): void => {
     g.current.zoom = z;
+    g.current.easeUntil = performance.now() + ms;
     drawPhoto(ms);
   };
 
@@ -118,8 +128,11 @@ export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Optio
     const img = imgs.current.get(cb.current.index);
     if (img && !s.drop) {
       const m = new DOMMatrixReadOnly(getComputedStyle(img).transform);
-      s.zoom = { s: m.a || 1, x: m.e, y: m.f };
-      drawPhoto();
+      // 流れている途中なら、そこで止める。拡大・縮小の途中なら、行き先の大きさのまま続ける（途中の大きさだと拡大中と分からなくなる）
+      if (Math.abs(m.a - s.zoom.s) < 0.01) {
+        s.zoom = { s: s.zoom.s, x: m.e, y: m.f };
+        drawPhoto();
+      }
     }
     if (strip.current) {
       const m = new DOMMatrixReadOnly(getComputedStyle(strip.current).transform);
@@ -152,7 +165,16 @@ export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Optio
       catchUp();
       if (s.page) s.mode = "page"; // 送っている途中でつかんだ
     }
-    s.fingers.set(e.pointerId, local(e));
+    const p = local(e);
+    if (s.fingers.size === 0) {
+      s.second = performance.now() - s.tap.t < DOUBLE_MS && dist(p, s.tap) < DOUBLE_DIST;
+      s.wasZoomed = s.zoom.s > ZOOMED;
+      if (s.second) {
+        clearTimeout(s.timer);
+        s.tap.t = 0;
+      }
+    }
+    s.fingers.set(e.pointerId, p);
     if (s.fingers.size === 2) {
       // 送りかけ・閉じかけなら戻して、拡大に切りかえる
       s.moved = true;
@@ -194,13 +216,13 @@ export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Optio
       clearTimeout(s.timer);
       if (s.mode === null) {
         const wide = Math.abs(dx) > Math.abs(dy);
-        const lim = panLimit(s.zoom.s, fit(), screen());
-        // 拡大中でも、端まで来ていてさらに外へ引いたら、となりの写真へ
-        const atEdge = wide && (dx < 0 ? s.zoom.x <= -lim.w + 1 : s.zoom.x >= lim.w - 1);
-        const hasNext = dx < 0 ? cb.current.index < cb.current.count - 1 : cb.current.index > 0;
-        if (s.zoom.s > 1.01) s.mode = atEdge && hasNext ? "page" : "pan";
-        else s.mode = wide ? "page" : dy > 0 ? "close" : null;
-        if (s.mode === null) s.mode = "page";
+        if (s.second && s.zoom.s <= ZOOMED) {
+          // 2回目を離さずに引いた：拡大して、そのまま動かす
+          animateTo(doubleTap(s.zoom, from.p, fit(), screen()));
+          from.zoom = s.zoom;
+          s.mode = "pan";
+        } else if (s.zoom.s > ZOOMED) s.mode = "pan";
+        else s.mode = !wide && dy > 0 ? "close" : "page";
       }
       from.p = p; // 動き出した所から数える（つかんだ瞬間に跳ねないように）
       return;
@@ -208,7 +230,7 @@ export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Optio
     if (s.mode === "pan") {
       const lim = panLimit(s.zoom.s, fit(), screen());
       s.zoom = { s: s.zoom.s, x: rubber(from.zoom.x + dx, lim.w), y: rubber(from.zoom.y + dy, lim.h) };
-      drawPhoto();
+      drawPhoto(now < s.easeUntil ? 120 : 0);
     } else if (s.mode === "page") {
       const next = from.page + dx;
       const end = next > 0 ? cb.current.index === 0 : cb.current.index === cb.current.count - 1;
@@ -240,12 +262,9 @@ export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Optio
         s.page = 0;
         drawStrip(200);
       }
-      const again = performance.now() - s.tap.t < DOUBLE_MS && dist(p, s.tap) < 40;
       clearTimeout(s.timer);
-      if (again) {
-        s.tap.t = 0;
-        animateTo(doubleTap(s.zoom, p, fit(), screen()));
-      } else {
+      if (s.second) animateTo(doubleTap(s.zoom, p, fit(), screen()));
+      else {
         s.tap = { ...p, t: performance.now() };
         s.timer = setTimeout(() => cb.current.onTap(), DOUBLE_MS);
       }
@@ -265,9 +284,12 @@ export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Optio
         s.drop = 0;
         drawPhoto(220);
       }
+    } else if (s.second && s.wasZoomed && mode === "pan" && dist(local(e), s.tap) < 24) {
+      // 元に戻すダブルタップで、指が少しすべっただけ
+      animateTo(NO_ZOOM);
     } else {
       // はらった勢いの分だけ先へ流して、端で止める
-      const z = s.zoom.s > 1 ? { s: s.zoom.s, x: s.zoom.x + v.x * 160, y: s.zoom.y + v.y * 160 } : s.zoom;
+      const z = s.zoom.s < 1.08 ? NO_ZOOM : { s: s.zoom.s, x: s.zoom.x + v.x * 160, y: s.zoom.y + v.y * 160 };
       animateTo(settle(z, fit(), screen(), s.from.p), Math.hypot(v.x, v.y) > 0.2 ? 420 : 240);
     }
   };
