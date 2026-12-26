@@ -17,18 +17,15 @@ import ToTimelineSheet from "./hibi/ToTimelineSheet";
 import Fab from "./Fab";
 import { askGemini } from "../infrastructure/gemini";
 import { useGeminiKey } from "./ai/useGeminiKey";
-import InputLine from "./hibi/InputLine";
 import { indexEntries } from "../domain/diaryIndex";
 import { finishedByDate } from "../domain/readingLog";
-import type { DailyInputs } from "../domain/dailyInput";
-import type { CollectionItem } from "../domain/selfQA";
 import { getTodayString } from "../utils/dateUtils";
 import { useToday } from "../hooks/useToday";
 import PhotoViewer from "./hibi/PhotoViewer";
 import { personLine } from "../domain/people";
 import { openPerson, usePeople } from "./people/usePeople";
-import { dailyInputsQ, readingLogQ, selfQAQ } from "../store/queries";
-import { useLive, useLiveOr } from "../store/useLive";
+import { readingLogQ } from "../store/queries";
+import { useLive } from "../store/useLive";
 import LoadError from "./LoadError";
 import DayMoney from "./money/DayMoney";
 import BodyRow, { useDayBody } from "./hibi/BodyRow";
@@ -71,8 +68,6 @@ type Editing = { entry: DiaryEntry | null; date: string } | null;
 const firstOf = (entries: DiaryEntry[], date: string): DiaryEntry | undefined =>
   entries.filter((e) => e.date === date).sort((a, b) => a.createdAt - b.createdAt)[0];
 
-const NO_INPUTS: DailyInputs = {};
-const NO_COLLECTION: CollectionItem[] = [];
 
 const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const store = useLifeStore();
@@ -143,17 +138,9 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const suggest = useTodoSuggest(geminiKey, today);
   const dayBody = useDayBody();
 
-  // その日のインプット（本・曲・映画・言葉）。好きなもの一覧と照らして ★ を付ける。読書記録の「読了」も並べる
-  const inputs = useLiveOr(dailyInputsQ, NO_INPUTS);
-  const collection = useLive(selfQAQ).data?.collection ?? NO_COLLECTION;
+  // 読書記録で読み終えた本（その日だけ1行出す。手で書く「インプット」の欄は 2026-12-26 に外した）
   const books = useLive(readingLogQ).data?.books;
   const reading = useMemo(() => finishedByDate(books ?? []), [books]);
-  const saveInput = (d: string, text: string | null): void => {
-    store.saveDailyInput(d, text).catch((e: unknown) => {
-      console.error(e);
-      window.alert("インプットを保存できなかった。電波のいい所でもう一度やってみて");
-    });
-  };
 
   /**
    * 日記の要約（索引）：保存するたびに、本文か日付が変わっていればその1件だけ作り直して上書き（軽いモデルで0.1円くらい）。
@@ -316,11 +303,16 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 🎂 {p.name}の誕生日（{Number(date.slice(0, 4)) - Number(p.birthDate!.slice(0, 4))}歳）<span style={{ color: TEXT_MUTED, fontSize: "0.74rem" }}>　{personLine(p)}</span>
               </button>
             ))}
-          {date <= today && <InputLine value={inputs[date]} collection={collection} finished={reading[date]} onSave={(text) => saveInput(date, text)} />}
+          {reading[date] && (
+            <p style={{ margin: "-6px 0 18px", padding: "0 2px", fontSize: "0.84rem", lineHeight: 1.7, color: TEXT_SUB, overflowWrap: "anywhere" }}>
+              <span style={{ ...cardLabelStyle, display: "inline", marginRight: 10 }}>読了</span>
+              {reading[date]}
+            </p>
+          )}
 
           {suggest.suggest?.date === date && <TodoSuggest items={suggest.suggest.items} today={today} onAdd={suggest.add} onClose={suggest.close} />}
 
-          <DayMoney date={date} />
+          <DayMoney key={date} date={date} />
 
           {past.length > 0 && (
             <section>

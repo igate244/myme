@@ -198,7 +198,7 @@ const TitleChip: React.FC<{ title: string; note?: string | number; collection: C
   );
 };
 
-/** インプットの記録（日記の画面の1行と調子から） */
+/** インプットの記録（読書記録の読了・前に日記の画面で書いた1行・調子から）。何も無ければ出さない */
 export const InputsView: React.FC<{ qa: SelfQA; collection: CollectionItem[]; stats: InputStats; canAsk: boolean; busy: boolean; onPrescribe: () => void; onAdd: (cat: string, title: string) => void }> = ({ qa, collection, stats, canAsk, busy, onPrescribe, onAdd }) => {
   const chips = (list: InputCount[]): React.ReactNode => (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -207,43 +207,38 @@ export const InputsView: React.FC<{ qa: SelfQA; collection: CollectionItem[]; st
       ))}
     </div>
   );
+  if (stats.days === 0) return null;
   return (
     <section style={{ marginBottom: 18 }}>
-      <span style={cardLabelStyle}>インプットの記録（日記の画面の1行から）</span>
-      {stats.days === 0 ? (
-        <p style={{ margin: 0, fontSize: "0.8rem", color: TEXT_MUTED, lineHeight: 1.7 }}>
-          日記の画面の「インプット」に、読んだ・聴いた・観たものを書いていくと、ここに集まる。調子と並べて、落ちた日に手に取ったものも見えてくる。
-        </p>
-      ) : (
-        <div style={{ ...cardStyle, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
-          {stats.low.length > 0 && (
-            <div>
-              <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>調子がいまいちの日に手に取ったもの</span>
-              {chips(stats.low)}
-            </div>
-          )}
+      <span style={cardLabelStyle}>インプットの記録（読書記録などから）</span>
+      <div style={{ ...cardStyle, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
+        {stats.low.length > 0 && (
           <div>
-            <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>よく出てくるもの（{stats.days}日分）</span>
-            {chips(stats.all)}
+            <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>調子がいまいちの日に手に取ったもの</span>
+            {chips(stats.low)}
           </div>
-          <span style={{ fontSize: "0.68rem", color: TEXT_MUTED }}>★は好きなものの一覧にあるもの。ほかは押すと一覧に足せる。</span>
-          {canAsk && (
-            <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: 8 }}>
-              {qa.prescription && (
-                <>
-                  <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>
-                    調子が落ちたときに効きそうなもの{qa.prescriptionDate ? `（${qa.prescriptionDate.replaceAll("-", "/")}）` : ""}
-                  </span>
-                  <span style={{ display: "block", fontSize: "0.88rem", color: TEXT_MAIN, lineHeight: 1.8, whiteSpace: "pre-wrap", ...wrap }}>{qa.prescription}</span>
-                </>
-              )}
-              <button type="button" disabled={busy} onClick={onPrescribe} style={{ ...linkBtn, marginTop: 6 }}>
-                {qa.prescription ? "もう一度考えてもらう" : "調子が落ちたときに効きそうなものを聞く（1円未満）"} ›
-              </button>
-            </div>
-          )}
+        )}
+        <div>
+          <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>よく出てくるもの（{stats.days}日分）</span>
+          {chips(stats.all)}
         </div>
-      )}
+        <span style={{ fontSize: "0.68rem", color: TEXT_MUTED }}>★は好きなものの一覧にあるもの。ほかは押すと一覧に足せる。</span>
+        {canAsk && (
+          <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: 8 }}>
+            {qa.prescription && (
+              <>
+                <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>
+                  調子が落ちたときに効きそうなもの{qa.prescriptionDate ? `（${qa.prescriptionDate.replaceAll("-", "/")}）` : ""}
+                </span>
+                <span style={{ display: "block", fontSize: "0.88rem", color: TEXT_MAIN, lineHeight: 1.8, whiteSpace: "pre-wrap", ...wrap }}>{qa.prescription}</span>
+              </>
+            )}
+            <button type="button" disabled={busy} onClick={onPrescribe} style={{ ...linkBtn, marginTop: 6 }}>
+              {qa.prescription ? "もう一度考えてもらう" : "調子が落ちたときに効きそうなものを聞く（1円未満）"} ›
+            </button>
+          </div>
+        )}
+      </div>
     </section>
   );
 };

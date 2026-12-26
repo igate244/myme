@@ -301,7 +301,7 @@ export const summarize = async (ask: Ask, qa: SelfQA, today: string, extra = "")
  * 本人のアイデア：「疲れているときに無意識に手に取る作品」「価値観が動いたきっかけ」から、今の自分に効くものを出す
  */
 export const prescribe = async (ask: Ask, qa: SelfQA, stats: string, today: string): Promise<Pick<SelfQA, "prescription" | "prescriptionDate">> => {
-  if (!stats) throw new Error("日記の画面の「インプット」がもう少したまったら出せる");
+  if (!stats) throw new Error("読み終えた本の記録がもう少したまったら出せる");
   const likes = COLLECTION_CATS.map((c) => {
     const items = qa.collection.filter((x) => x.cat === c.id).map((x) => x.title);
     return items.length ? `- 好きな${c.label}：${items.slice(0, 15).join("、")}` : "";
