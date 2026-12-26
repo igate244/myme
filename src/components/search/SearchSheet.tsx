@@ -8,7 +8,7 @@ import { searchDiary, tagCounts } from "../../domain/diary";
 import { findPeople, namesOf, PERSON_CATEGORY_LABEL, type PersonCategory } from "../../domain/people";
 import { SEARCH_KINDS, findDocs, snippet, splitHits, wordsOf, type HitTarget, type SearchDoc, type SearchKind, type WordMode } from "../../domain/search";
 import type { DiaryEntry } from "../../domain/models";
-import AskPanel from "../ai/AskPanel";
+import { openAsk } from "../ask/openAsk";
 import EntryView from "../hibi/EntryView";
 import { useDiary } from "../hibi/useDiary";
 import { usePeople } from "../people/usePeople";
@@ -75,7 +75,6 @@ type Props = {
 const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
   const { entries } = useDiary();
   const { docs, loading, error } = useSearchDocs();
-  const [mode, setMode] = useState<"search" | "ask">("search");
   const [viewing, setViewing] = useState<DiaryEntry | null>(null);
   const [query, setQuery] = useState(start.words);
   const [tab, setTab] = useState<SearchTab>(start.tab);
@@ -138,101 +137,87 @@ const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
     <div role="dialog" aria-label="検索" style={{ position: "fixed", inset: 0, zIndex: 1000, background: BG_COLOR, display: "flex", flexDirection: "column" }}>
       <div style={{ padding: "calc(10px + env(safe-area-inset-top)) 14px 12px", borderBottom: `1px solid ${LINE}`, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <button type="button" onClick={() => setMode("search")} style={chipStyle(mode === "search")}>言葉で検索</button>
-          <button type="button" onClick={() => setMode("ask")} style={chipStyle(mode === "ask")}>AIに聞く</button>
+          <span style={{ fontSize: "1rem", fontWeight: 700, color: TEXT_MAIN, marginRight: 6 }}>検索</span>
+          {/* 入れた言葉を持って、ホームの「AIに聞く」と同じ画面を上に開く（戻ると検索の続き） */}
+          <button type="button" onClick={() => openAsk({ to: "talk", words: query.trim() })} style={{ ...chipStyle(false), color: ACCENT, padding: "7px 14px" }}>AIに聞く ›</button>
           <button type="button" onClick={onClose} style={{ ...secondaryButtonStyle, border: "none", marginLeft: "auto", padding: "8px 4px" }}>閉じる</button>
         </div>
-        {mode === "search" && (
-          <>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="言葉（スペースで区切れる）" aria-label="探す言葉" autoFocus type="search" enterKeyHint="search" onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()} style={{ ...inputStyle, width: "100%" }} />
-            <div role="radiogroup" aria-label="言葉の組み合わせ方" style={{ display: "flex", border: `1px solid ${LINE_2}`, borderRadius: 10, overflow: "hidden" }}>
-              {(
-                [
-                  ["all", "AND", "全部ふくむ"],
-                  ["any", "OR", "どれかふくむ"],
-                ] as const
-              ).map(([id, name, label]) => (
-                <button key={id} type="button" role="radio" aria-checked={how === id} onClick={() => pickHow(id)} style={{ flex: 1, minWidth: 0, border: "none", padding: "8px 4px", fontSize: "0.8rem", whiteSpace: "nowrap", background: how === id ? `${ACCENT}26` : "transparent", color: how === id ? ACCENT : TEXT_MUTED, fontWeight: how === id ? 700 : 500 }}>
-                  {name}<span style={{ fontSize: "0.72rem", marginLeft: 6 }}>{label}</span>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="言葉（スペースで区切れる）" aria-label="探す言葉" autoFocus type="search" enterKeyHint="search" onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()} style={{ ...inputStyle, width: "100%" }} />
+        <div role="radiogroup" aria-label="言葉の組み合わせ方" style={{ display: "flex", border: `1px solid ${LINE_2}`, borderRadius: 10, overflow: "hidden" }}>
+          {(
+            [
+              ["all", "AND", "全部ふくむ"],
+              ["any", "OR", "どれかふくむ"],
+            ] as const
+          ).map(([id, name, label]) => (
+            <button key={id} type="button" role="radio" aria-checked={how === id} onClick={() => pickHow(id)} style={{ flex: 1, minWidth: 0, border: "none", padding: "8px 4px", fontSize: "0.8rem", whiteSpace: "nowrap", background: how === id ? `${ACCENT}26` : "transparent", color: how === id ? ACCENT : TEXT_MUTED, fontWeight: how === id ? 700 : 500 }}>
+              {name}<span style={{ fontSize: "0.72rem", marginLeft: 6 }}>{label}</span>
+            </button>
+          ))}
+        </div>
+        <div style={{ display: "flex", gap: 5, overflowX: "auto", scrollbarWidth: "none", margin: "0 -14px", padding: "0 14px" }}>
+          {[{ id: "all" as const, label: "すべて" }, ...SEARCH_KINDS].map((k) => (
+            <button key={k.id} type="button" onClick={() => pickTab(k.id)} style={{ ...chipStyle(tab === k.id), flexShrink: 0, padding: "5px 9px", opacity: words.length > 0 && k.id !== "all" && tab !== k.id && count(k.id) === 0 ? 0.45 : 1 }}>
+              {k.label}
+              {words.length > 0 && k.id !== "all" && count(k.id) > 0 && <span style={{ opacity: 0.75, marginLeft: 3, fontSize: "0.7rem" }}>{count(k.id)}</span>}
+            </button>
+          ))}
+        </div>
+        {diaryTab && (book.people.length > 0 || tags.length > 0) && (
+          <div style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -14px", padding: "0 14px" }}>
+            {book.people.length > 0 &&
+              (["family", "work", "friend"] as const).map((c) => (
+                <button key={c} type="button" onClick={() => setCat(cat === c ? null : c)} style={{ ...chipStyle(cat === c), flexShrink: 0 }}>
+                  👤 {PERSON_CATEGORY_LABEL[c]}
                 </button>
               ))}
-            </div>
-            <div style={{ display: "flex", gap: 5, overflowX: "auto", scrollbarWidth: "none", margin: "0 -14px", padding: "0 14px" }}>
-              {[{ id: "all" as const, label: "すべて" }, ...SEARCH_KINDS].map((k) => (
-                <button key={k.id} type="button" onClick={() => pickTab(k.id)} style={{ ...chipStyle(tab === k.id), flexShrink: 0, padding: "5px 9px", opacity: words.length > 0 && k.id !== "all" && tab !== k.id && count(k.id) === 0 ? 0.45 : 1 }}>
-                  {k.label}
-                  {words.length > 0 && k.id !== "all" && count(k.id) > 0 && <span style={{ opacity: 0.75, marginLeft: 3, fontSize: "0.7rem" }}>{count(k.id)}</span>}
-                </button>
-              ))}
-            </div>
-            {diaryTab && (book.people.length > 0 || tags.length > 0) && (
-              <div style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -14px", padding: "0 14px" }}>
-                {book.people.length > 0 &&
-                  (["family", "work", "friend"] as const).map((c) => (
-                    <button key={c} type="button" onClick={() => setCat(cat === c ? null : c)} style={{ ...chipStyle(cat === c), flexShrink: 0 }}>
-                      👤 {PERSON_CATEGORY_LABEL[c]}
-                    </button>
-                  ))}
-                {tags.map((t) => (
-                  <button key={t.tag} type="button" onClick={() => setTag(tag === t.tag ? null : t.tag)} style={{ ...chipStyle(tag === t.tag), flexShrink: 0 }}>
-                    #{t.tag} {t.count}
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
+            {tags.map((t) => (
+              <button key={t.tag} type="button" onClick={() => setTag(tag === t.tag ? null : t.tag)} style={{ ...chipStyle(tag === t.tag), flexShrink: 0 }}>
+                #{t.tag} {t.count}
+              </button>
+            ))}
+          </div>
         )}
       </div>
       <div ref={listRef} style={{ flex: 1, overflowY: "auto", padding: "12px 14px 24px", maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
-        {mode === "ask" ? (
-          <AskPanel
-            onPickDate={(d) => {
-              const hit = entries.find((x) => x.date === d);
-              if (hit) setViewing(hit);
-            }}
-          />
-        ) : (
-          <>
-            {error && <p style={errorTextStyle}>読み込めなかった記録があるので、出てこないものがあるかも</p>}
-            {!asked ? (
-              <p style={{ fontSize: "0.82rem", color: TEXT_MUTED, lineHeight: 1.8, margin: "4px 2px" }}>ToDo・日記・年表・VISION・知る・遺すを、まとめて探せる。<br />言葉が2つ以上のとき、ANDは全部ふくむもの、ORはどれか1つでもふくむものが出る。</p>
-            ) : tab === "all" ? (
-              total === 0 ? (
-                <div style={{ fontSize: "0.85rem", color: TEXT_MUTED }}>
-                  {loading ? "読み込み中…" : "見つからなかった"}
-                  {!loading && tryAny}
-                </div>
-              ) : (
-                SEARCH_KINDS.filter((k) => count(k.id) > 0).map((k) => (
-                  <section key={k.id} aria-label={k.label} style={{ marginBottom: 14 }}>
-                    <div style={{ display: "flex", alignItems: "baseline", gap: 8, margin: "0 2px 6px" }}>
-                      <span style={{ fontSize: "0.85rem", fontWeight: 700, color: TEXT_MAIN }}>{k.label}</span>
-                      <span style={{ fontSize: "0.75rem", color: TEXT_MUTED }}>{count(k.id).toLocaleString()}件</span>
-                      {count(k.id) > FEW && (
-                        <button type="button" onClick={() => pickTab(k.id)} style={{ marginLeft: "auto", background: "transparent", border: "none", color: ACCENT, fontSize: "0.78rem", padding: "4px 0" }}>
-                          全部見る ›
-                        </button>
-                      )}
-                    </div>
-                    {rows(k.id, FEW, true)}
-                  </section>
-                ))
-              )
-            ) : (
-              <>
-                <p style={{ fontSize: "0.78rem", color: TEXT_MUTED, margin: "0 0 10px" }}>
-                  {count(tab) === 0 ? (loading ? "読み込み中…" : "ここには見つからなかった") : `${count(tab).toLocaleString()}件`}
-                  {count(tab) === 0 && total > 0 && (
-                    <button type="button" onClick={() => pickTab("all")} style={{ background: "transparent", border: "none", color: ACCENT, fontSize: "0.78rem", padding: "4px 8px" }}>
-                      ほかに{total.toLocaleString()}件ある ›
+        {error && <p style={errorTextStyle}>読み込めなかった記録があるので、出てこないものがあるかも</p>}
+        {!asked ? (
+          <p style={{ fontSize: "0.82rem", color: TEXT_MUTED, lineHeight: 1.8, margin: "4px 2px" }}>ToDo・日記・年表・VISION・知る・遺すを、まとめて探せる。<br />言葉が2つ以上のとき、ANDは全部ふくむもの、ORはどれか1つでもふくむものが出る。</p>
+        ) : tab === "all" ? (
+          total === 0 ? (
+            <div style={{ fontSize: "0.85rem", color: TEXT_MUTED }}>
+              {loading ? "読み込み中…" : "見つからなかった"}
+              {!loading && tryAny}
+            </div>
+          ) : (
+            SEARCH_KINDS.filter((k) => count(k.id) > 0).map((k) => (
+              <section key={k.id} aria-label={k.label} style={{ marginBottom: 14 }}>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 8, margin: "0 2px 6px" }}>
+                  <span style={{ fontSize: "0.85rem", fontWeight: 700, color: TEXT_MAIN }}>{k.label}</span>
+                  <span style={{ fontSize: "0.75rem", color: TEXT_MUTED }}>{count(k.id).toLocaleString()}件</span>
+                  {count(k.id) > FEW && (
+                    <button type="button" onClick={() => pickTab(k.id)} style={{ marginLeft: "auto", background: "transparent", border: "none", color: ACCENT, fontSize: "0.78rem", padding: "4px 0" }}>
+                      全部見る ›
                     </button>
                   )}
-                </p>
-                {count(tab) === 0 && total === 0 && !loading && tryAny}
-                {rows(tab, MANY, false)}
-                {count(tab) > MANY && <p style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>多いので{MANY}件だけ出してる。{how === "any" && words.length > 1 ? "AND（全部ふくむ）にすると絞れるよ。" : "言葉を足して絞ってね。"}</p>}
-              </>
-            )}
+                </div>
+                {rows(k.id, FEW, true)}
+              </section>
+            ))
+          )
+        ) : (
+          <>
+            <p style={{ fontSize: "0.78rem", color: TEXT_MUTED, margin: "0 0 10px" }}>
+              {count(tab) === 0 ? (loading ? "読み込み中…" : "ここには見つからなかった") : `${count(tab).toLocaleString()}件`}
+              {count(tab) === 0 && total > 0 && (
+                <button type="button" onClick={() => pickTab("all")} style={{ background: "transparent", border: "none", color: ACCENT, fontSize: "0.78rem", padding: "4px 8px" }}>
+                  ほかに{total.toLocaleString()}件ある ›
+                </button>
+              )}
+            </p>
+            {count(tab) === 0 && total === 0 && !loading && tryAny}
+            {rows(tab, MANY, false)}
+            {count(tab) > MANY && <p style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>多いので{MANY}件だけ出してる。{how === "any" && words.length > 1 ? "AND（全部ふくむ）にすると絞れるよ。" : "言葉を足して絞ってね。"}</p>}
           </>
         )}
       </div>

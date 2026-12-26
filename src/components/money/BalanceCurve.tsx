@@ -109,7 +109,7 @@ export const TinyCurve: React.FC<{ list: Spot[]; w?: number; h?: number }> = ({ 
   const y = (v: number): number => (hi === lo ? h / 2 : pad + (1 - (v - lo) / (hi - lo)) * (h - pad * 2 - 6));
   const path = pathOf(points, x, y);
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true" style={{ display: "block", width: w, flexShrink: 0 }}>
+    <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true" style={{ display: "block", width: "100%", maxWidth: w }}>
       <path d={`${path}L${x(last.date).toFixed(1)} ${h}L${pad} ${h}Z`} fill={BALANCE_COLOR} opacity="0.08" />
       <path d={path} fill="none" stroke={BALANCE_COLOR} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={x(last.date)} cy={y(last.value)} r="4.5" fill={ACCENT} />

@@ -48,7 +48,8 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
   },
 ];
 
-const BottomNav: React.FC<{ active: NavKey; onSelect: (key: NavKey) => void }> = ({ active, onSelect }) => (
+/** joined：ホームでは、すぐ上の「AIに聞く」の帯と続きに見えるように、上の線を出さない */
+const BottomNav: React.FC<{ active: NavKey; joined?: boolean; onSelect: (key: NavKey) => void }> = ({ active, joined, onSelect }) => (
   <nav
     className="hide-on-kb"
     style={{
@@ -58,7 +59,7 @@ const BottomNav: React.FC<{ active: NavKey; onSelect: (key: NavKey) => void }> =
       bottom: 0,
       zIndex: 200,
       background: BG_COLOR,
-      borderTop: `1px solid ${LINE}`,
+      borderTop: `1px solid ${joined ? BG_COLOR : LINE}`,
       paddingBottom: "env(safe-area-inset-bottom)",
     }}
   >

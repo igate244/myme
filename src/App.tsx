@@ -34,6 +34,7 @@ import { AutoBackupManager } from "./components/AutoBackupManager";
 import { DriveAutoReconnect } from "./components/DriveAutoReconnect";
 import PersonHost from "./components/people/PersonHost";
 import SearchHost from "./components/search/SearchHost";
+import AskHost from "./components/ask/AskHost";
 import SaveNotice from "./components/SaveNotice";
 import { LinkedAutoImport } from "./components/linked/LinkedAutoImport";
 import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, DANGER_COLOR, NAV_HEIGHT } from "./components/uiStyles";
@@ -347,11 +348,13 @@ const AppContent: React.FC = () => {
       {/* 人のページ（日記の名前・日記の「人」から開く） */}
       {/* 全部まとめて検索（各画面の虫めがねから開く。人のページはこの上に重なる） */}
       <SearchHost onOpen={open} />
+      {/* AIに聞く（ホームの下の帯と、検索から開く） */}
+      <AskHost onOpen={open} />
       <PersonHost onOpen={open} />
       {nav && (
         <>
           <div style={{ height: `calc(${NAV_HEIGHT}px + env(safe-area-inset-bottom))` }} />
-          <BottomNav active={nav} onSelect={goNav} />
+          <BottomNav active={nav} joined={route.view === "home"} onSelect={goNav} />
         </>
       )}
     </>

@@ -1,4 +1,4 @@
-// src/components/ai/AskNotes.tsx — AIの答えの下に小さく出す、見たもの・アプリで足した合計・費用（2つの入口で同じもの。2026-12-26）
+// src/components/ask/AskNotes.tsx — AIの答えの下に小さく出す、見たもの・アプリで足した合計・費用（2026-12-26）
 import React from "react";
 import type { SelfAnswer } from "../../domain/selfAsk";
 import { TEXT_MUTED, TEXT_SUB, WARN_COLOR } from "../uiStyles";

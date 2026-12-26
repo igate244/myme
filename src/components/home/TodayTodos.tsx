@@ -1,5 +1,5 @@
 // src/components/home/TodayTodos.tsx — ホームのToDoの欄：期限を過ぎた分と今日の分を4件まで。今日の分が無いときは、先の分を近い順に3件（2026-12-26）
-// 残りは「全部」の先（TodoSection）
+// 残りは「全部」の先（TodoSection）。children は同じカードの下のはしに出す（買い物メモ）
 import React, { useMemo, useState } from "react";
 import type { TodoItem } from "../../domain/models";
 import { dueLabel, groupOf, groupTodos } from "../../domain/todos";
@@ -14,7 +14,7 @@ const LIMIT = 4;
 const NEXT = 3;
 const headButton: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 4, background: "transparent", border: "none", padding: "10px 7px", fontSize: "0.8rem", color: ACCENT, whiteSpace: "nowrap", flexShrink: 0 };
 
-const TodayTodos: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen }) => {
+const TodayTodos: React.FC<{ today: string; onOpen: OpenFn; children?: React.ReactNode }> = ({ today, onOpen, children }) => {
   const list = useTodoList(today);
   const { todos, loaded, error, composing, setComposing, editing, setEditing } = list;
   /** ここで済みにしたもの。ホームを離れるまでは、線を引いてその場に残す（押しまちがえても戻せる） */
@@ -114,6 +114,7 @@ const TodayTodos: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen
           {rest.filter(Boolean).join("・")}
         </button>
       )}
+      {children}
       {editing && <TodoEditor item={editing} today={today} onSave={list.save} onDelete={() => list.remove(editing.id)} onClose={() => setEditing(null)} />}
     </section>
   );

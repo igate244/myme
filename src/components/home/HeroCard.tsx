@@ -97,7 +97,7 @@ const HeroCard: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen }
   const d = new Date(`${today}T00:00:00`);
   return (
     <>
-      <section aria-label="今日" style={{ position: "relative", width: "100%", maxWidth: contentMaxWidth, height: `calc(${HERO_HEIGHT}px + env(safe-area-inset-top))`, boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "hidden", background: SURFACE_2, color: TEXT_MAIN, flexShrink: 0 }}>
+      <section aria-label="今日" style={{ position: "relative", width: "100%", maxWidth: contentMaxWidth, height: `calc(${HERO_HEIGHT} + env(safe-area-inset-top))`, boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "hidden", background: SURFACE_2, color: TEXT_MAIN, flexShrink: 0 }}>
         {url && photo && (
           <>
             <img src={url} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: `${photo.x}% ${photo.y}%` }} />
@@ -124,7 +124,7 @@ const HeroCard: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen }
         {/* 写真を押すと選び直せる。まだ選んでいなければ、ここに入口を出す */}
         <button type="button" aria-label={url ? "ホームの写真を変える" : "ホームの写真を選ぶ"} onClick={() => setSheet(true)} style={{ position: "relative", flex: 1, width: "100%", minHeight: 0, background: "transparent", border: "none", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
           {loaded && !photo && (
-            <span style={{ border: `1px dashed ${LINE_2}`, borderRadius: 14, padding: "10px 18px", fontSize: "0.84rem", color: TEXT_SUB }}>お気に入りの写真を選ぶ</span>
+            <span style={{ border: `1px dashed ${LINE_2}`, borderRadius: 14, padding: "7px 18px", fontSize: "0.84rem", color: TEXT_SUB }}>お気に入りの写真を選ぶ</span>
           )}
         </button>
         <DiaryLine today={today} onOpen={onOpen} />

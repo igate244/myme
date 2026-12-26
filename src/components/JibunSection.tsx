@@ -39,7 +39,7 @@ import { inputStats, mergeReading, statsHint, type DailyInputs } from "../domain
 import { finishedByDate, readingHint, type ReadBook } from "../domain/readingLog";
 import { useBackClose } from "../hooks/useBackClose";
 import { useTarget } from "../hooks/useTarget";
-import { setHibiDate, setNewIntent, takeNewIntent, type NewIntent, type OpenFn } from "../navigation";
+import { setNewIntent, takeNewIntent, type NewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
 import SearchButton from "./search/SearchButton";
 import SectionHeader from "./SectionHeader";
@@ -53,7 +53,6 @@ import { isTruth, isUnfound } from "./strategy/common";
 import { useStrategyItems } from "./strategy/useStrategyItems";
 import { useTruthSheets } from "./strategy/useTruthSheets";
 import ReviewPage from "./jibun/ReviewPage";
-import SelfAskPage from "./jibun/SelfAskPage";
 import { useGeminiKey } from "./ai/useGeminiKey";
 import { getTodayString } from "../utils/dateUtils";
 import {
@@ -108,7 +107,6 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
   const [skipped, setSkipped] = useState<string[]>([]);
   const [collecting, setCollecting] = useState<Collecting>(null);
   const [editSummary, setEditSummary] = useState(false);
-  const [asking2, setAsking2] = useState(false);
   // ToDoの「見直し」から来たら、読み込み後に見直しの画面を開く
   const [reviewing, setReviewing] = useState<"todo" | "manual" | null>(() => (takeNewIntent("coreReview") ? "todo" : null));
   const [busy, setBusy] = useState<string | null>(null);
@@ -261,19 +259,6 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
         </div>
         {qa.summaryDate && <span style={{ display: "block", fontSize: "0.68rem", color: TEXT_MUTED, marginTop: 6 }}>{qa.summaryMine ? "自分で書いた" : `${qa.summaryDate.replaceAll("-", "/")} にAIがまとめた`}</span>}
       </section>
-
-      <button
-        type="button"
-        onClick={() => setAsking2(true)}
-        style={{ ...cardStyle, width: "100%", textAlign: "left", display: "flex", alignItems: "center", gap: 12, color: TEXT_MAIN, borderColor: `${ACCENT}33` }}
-      >
-        <span style={{ fontSize: "1.3rem" }}>💬</span>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: "block", fontSize: "0.95rem", fontWeight: 700 }}>自分についてAIに聞く</span>
-          <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, lineHeight: 1.6 }}>日記・読書・好きなもの・年表…全部の記録から答える。熟考モードあり</span>
-        </span>
-        <span style={{ color: TEXT_MUTED }}>›</span>
-      </button>
 
       {/* 見直し：今の答えを下地に直して、日付つきで残す（誕生日の前の日にToDoでお知らせ。いつでも押せる） */}
       <button
@@ -460,16 +445,6 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
             setEditSummary(false);
           }}
           onClose={() => setEditSummary(false)}
-        />
-      )}
-      {asking2 && (
-        <SelfAskPage
-          onClose={() => setAsking2(false)}
-          onPickDate={(d) => {
-            setAsking2(false);
-            setHibiDate(d);
-            onOpen("hibi");
-          }}
         />
       )}
       {truths.node}

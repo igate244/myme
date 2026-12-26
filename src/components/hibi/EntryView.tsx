@@ -1,4 +1,4 @@
-// src/components/hibi/EntryView.tsx — 検索から選んだ日記を1つだけ大きく見る（2026-12-22）
+// src/components/hibi/EntryView.tsx — 検索やAIの答えから選んだ日記を1つだけ大きく見る（2026-12-22）
 // 検索の画面は下に残したままにするので、戻ると入れた言葉・しぼり込み・スクロールの位置もそのまま。
 import React, { useState } from "react";
 import type { DiaryEntry } from "../../domain/models";
@@ -12,7 +12,7 @@ import { BG_COLOR, LINE, LINE_2, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCEN
 
 const WEEK = "日月火水木金土";
 
-const EntryView: React.FC<{ entry: DiaryEntry; onClose: () => void; onOpenDay: () => void }> = ({ entry: e, onClose, onOpenDay }) => {
+const EntryView: React.FC<{ entry: DiaryEntry; backLabel?: string; onClose: () => void; onOpenDay: () => void }> = ({ entry: e, backLabel = "検索", onClose, onOpenDay }) => {
   useBackClose(true, onClose);
   const [photo, setPhoto] = useState<number | null>(null);
   const d = new Date(`${e.date}T00:00:00`);
@@ -22,7 +22,7 @@ const EntryView: React.FC<{ entry: DiaryEntry; onClose: () => void; onOpenDay: (
     <div style={{ position: "fixed", inset: 0, zIndex: 1050, background: BG_COLOR, display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "calc(10px + env(safe-area-inset-top)) 12px 10px", borderBottom: `1px solid ${LINE}` }}>
         <button type="button" onClick={onClose} style={{ ...secondaryButtonStyle, border: "none", padding: "8px 6px" }}>
-          ‹ 検索
+          ‹ {backLabel}
         </button>
         <span style={{ flex: 1, textAlign: "center", color: TEXT_MAIN }}>
           <span style={{ fontSize: "1.1rem", fontWeight: 800 }}>
