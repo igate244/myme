@@ -70,6 +70,9 @@ export const queueCounts = async (): Promise<{ photos: number; videos: number }>
 /** 端末に置いた小さい絵（まだ上がっていない写真・動画の一覧表示に使う） */
 export const pendingPoster = async (ref: string): Promise<Blob | null> => (await qdb.items.get(pendingId(ref)))?.poster ?? null;
 
+/** まだ上がっていない写真の、大きいほう */
+export const pendingBlob = async (ref: string): Promise<Blob | null> => (await qdb.items.get(pendingId(ref)))?.blob ?? null;
+
 export const pendingKind = async (ref: string): Promise<UploadItem["kind"] | null> => (await qdb.items.get(pendingId(ref)))?.kind ?? null;
 
 /** 写真・動画を待ちに入れて、日記に入れる「pending:id」を返す */

@@ -44,7 +44,7 @@ const store = appStore();
 // 2026-12-26 からホーム（開いたら最初に出る）は、写真（日記の入口）・調子・ToDo・残高・CORE をまとめた画面。下のタブは ホーム／日記／年表／お金／VISION。
 // ToDoの全部（#/todo）と CORE（#/jibun、自分の説明書）はホームの中から開く。CORE・VISION のページから、今までの各画面（好きなもの・真理図鑑・名言・自己分析・やりたいこと一覧・手紙の一覧）を開く。
 // 人物名鑑（→人間図鑑アプリ）とカウンター（→KEEP）は画面に出していないが、データは残してある。
-// 写真のホームの前は keep/before-home2、ホームを作る前は keep/before-home。戻すときは、GitHub のその枝を main に戻して公開し直す（データはどちらの版でも読める）。
+// 写真を1枚に固定する前は keep/before-memo、写真のホームの前は keep/before-home2、ホームを作る前は keep/before-home。戻すときは、GitHub のその枝を main に戻して公開し直す（データはどちらの版でも読める）。
 type Screen = React.FC<{ onBack: () => void }>;
 
 /** ページ間の移動（タブのあるページに渡す） */

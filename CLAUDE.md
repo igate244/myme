@@ -33,14 +33,15 @@
 - **年表**（`#/timeline`、`KirokuSection.tsx`、`src/components/kiroku/`、集計は `src/domain/timeline.ts`）：旧ライフログ＋旧子どもの記録を1本の年表に。上の家族の丸いアイコン（`PersonRow.tsx`）で目線を切り替え（`isRelated`：出来事の `people`（無い古い記録は自分だけ）か、本文に名前が出てくるもの。子どもの記録はその子）。誕生と毎年の日の始まりは自動で出す（保存はしない）。上に「これから」（近い3つ）と「この日の過去」
   - 家族は `familyMembers`（`role`：partner / child / other。無い古いデータは child）。人物名鑑（画面なし）から名前と誕生日を持ってこられる
   - 毎年の日（結婚記念日など）は appSettings の `annualEvents`（バックアップにも入る）
-- **ホーム**（v2.75、2026-12-26、本人の案のダッシュボード。v2.74 は「さみしい・デザインがイマイチ」→ 3案から「写真の案」を選択。`components/home/`）：写真・調子・ToDo・残高・CORE。1画面に入れるため要点だけ、右下の＋は置かない。**見た目を直すときは、ToDo が多い朝と、日記を書いて ToDo が0件の夜の両方を描いて確かめる**
-  - 写真（`HeroCard`・`HeroPhoto`、何を出すかは `domain/homeHero.ts`）：今日の日記の写真 → 無ければ昔の同じ日の写真（写真のある、いちばん新しい年）と日記の1行 → 無ければ無地。まず小さい写真（360px）、ドライブにつながっているときだけ裏で大きいのを読み、長い辺1080pxで1枚だけ控える（Cache `mymephoto-home`。`myme-` で始めると版が上がるたびに `sw.template.js` が消す）。ここから「つなぐ」は聞かない。字を読ませるための暗いグラデーションはここだけ
-  - 日記の入口も写真の上。ホームの中では書かせない（書く場所が2つになると下書きや写真が外れる）。`setNewIntent("diary"|"voice"|"photo")` ＋ `markFromHome` で日記のタブの `DiaryEditor` を開き、書かずに閉じたらホームへ戻る。書いてとは言わない
+- **ホーム**（v2.76、2026-12-26、本人の案のダッシュボード。v2.74 は「さみしい・デザインがイマイチ」→ 3案から「写真の案」→「写真は固定の1枚・買い物メモを足す」。`components/home/`）：写真・調子・ToDo・買い物メモ・残高・CORE。要点だけ、右下の＋は置かない。**見た目を直すときは、ToDo が多い朝と、日記を書いて ToDo が0件の夜の両方を描いて確かめる**
+  - 写真（`HeroCard`・`useHomePhoto`・`HomePhotoSheet`、計算は `domain/homePhoto.ts`）：本人が選んだ1枚に固定（毎日変わる形は v2.75 でやめた。本人の指定）。写真の所を押すと選び直しと位置合わせ。スマホの写真か、日記の写真（`PhotoGalleryPage` の `onPick`）から。幅1440pxほど・約700KBまでにして、端末の Cache `mymephoto-home`（1枚だけ。`myme-` で始めると版が上がるたびに `sw.template.js` が消す）とクラウドの `photoThumbs/homePhoto` に置く。設定 `homePhoto` = `{id, x, y}` は印と見せる位置だけ（バックアップに入るのはこちらだけ。写真そのものは入らない）。字を読ませるための暗いグラデーション（`parts.tsx` の `scrim`）を使うのはここだけ
+  - 日記の入口（`HeroCard` の `DiaryLine`）は写真の下のはし。ホームの中では書かせない（書く場所が2つになると下書きや写真が外れる）。`setNewIntent("diary"|"voice"|"photo")` ＋ `markFromHome` で日記のタブの `DiaryEditor` を開き、書かずに閉じたらホームへ戻る。書いてとは言わない。書いた文は出さない（文字数と枚数だけ）
+  - 買い物メモ（`todo/ShopMemo.tsx`、決まりは `domain/shopMemo.ts`、設定 `shopMemo` = `{text, updatedAt, before}`）：1つの枠に書くだけ。品物ごとに分けない・丸を付けない（本人「単一枠でいい」）。「ToDoの全部」にも同じものを出す。0.6秒手を止めると残る。書いている途中は localStorage `myme.shopMemoDraft` に控え、残しきれなかった分は次に開いたとき入れる。行を消したら消す前を1つ残す（`before`）。ほかの端末で足された行は消さずにつなぐ（`joinMemo`）
   - 調子（`MoodRow`）は日記と同じ `useRatings`（`hibi/BodyRow.tsx`）。全部を読み直すのは5分に1回まで。読んでいる間に押した分は、あとから届いた古い記録で消さない
   - ToDo（`TodayTodos`）は期限を過ぎた分と今日の分、4件まで。今日の分が無ければ「このあと」を3件。済みにしたものはホームを離れるまでその場に残す。部品は `todo/TodoParts`・`todo/useTodoList` を「ToDoの全部」と共有
   - 残高（`BalanceCard`）は金額と線を最初から出す（2026-12-26 本人「金額も出しちゃっていい」）。押すとお金のタブ
   - 行き来（`App.tsx`）：履歴の `depth`（ホームから何枚目か）で、ホームへはまとめて戻る。重なった画面からタブを押したときは1枚目まで戻ってから置きかえる（`jump`）。シートを同時に閉じるときは `useBackClose` が枚数分を `history.go(-n)` で1回で戻る（`back()` を続けて呼ぶと1回しか戻らないことがある）
-  - 戻し先：`keep/before-home2`（v2.74）、`keep/before-home`（v2.73）
+  - 戻し先：`keep/before-memo`（v2.75）、`keep/before-home2`（v2.74）、`keep/before-home`（v2.73）
 - **ToDo**（全部は `#/todo`、`TodoSection.tsx`。12-26 まではこれがホームだった。12-20 夜に「やること」から改名、本人の希望。重要 `important`（2段階）は同じ見出しの中で上・色つき、くり返しの次の回に引き継ぐ）（2026-12-20、`TodoSection.tsx`・`src/components/todo/`・並べ方は `src/domain/todos.ts`）：近いうちにやること（おむつを買う、など）。人生でやりたいこと（これから）とは分けた。上の1行で足し、期限は 今日／明日／今週末／今月中／日付 から選ぶ（選ばなければ「いつでも」）。丸で済み、済んだものは2週間「済んだこと」に見える。くり返し（`repeat`：毎週の曜日・毎月の日にち（31＝末日）・毎年の日付）は済みにすると次の回を足す（`completeTodo`、取り消すと次の回を消す `uncompleteTodo`）。データは appSettings の `todos`（1つの配列、バックアップ・書き出しにも入る）。年表の上に「今日やること」を出す
 - **日々**（2026-12-20、`HibiSection.tsx`・`src/components/hibi/`・読み取りと並べ方は `src/domain/diary.ts`）：毎日の日記（10年日記からの引っ越し先）＋その日のからだ。上で日付を動かす（押すとカレンダー）→ その日の日記 → からだ（睡眠・歩数、押すと `#/body`）→ 同じ月日の過去の日記。探す（言葉・タグ）。下の「10年日記から取り込む」で書き出しテキストを読む（`parseTenNikki`。id は `10n-日付-その日の何件目` なので何度取り込んでも二重にならない。MYMEで直した日記は `edited` で残す）
   - クラウドでは月ごとに1文書 `users/{uid}/diaryMonths/{YYYY-MM}` = `{ entries: DiaryEntry[] }`（読み込み回数を減らすため。最大の月で約11KB）。端末内 DB は v6 の `diary` 表。バックアップ・書き出しにも入る

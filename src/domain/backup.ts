@@ -8,6 +8,8 @@
 //   1. MYME の書き出し（今の形・昔の形。項目が無いものは今の記録をそのまま残す）
 //   2. 旧 MYME（宛先ごとの手紙など）
 //   3. 毎朝4時のサーバーのバックアップ（functions/ が書く。保存先の形そのまま）
+import { normalizeHomePhoto } from "./homePhoto";
+import { normalizeShopMemo } from "./shopMemo";
 import { newId } from "../utils/id";
 import { clean, type BatchOp, type Doc, type Rows, type Table } from "../store/tables";
 import { normalizeStyle } from "./aiDiary";
@@ -118,6 +120,8 @@ export const SETTING_SECTIONS: Array<{ key: string; setting: string; read: (raw:
   { key: "favoriteInsights", setting: "favoriteInsights", read: arr(normalizeFavoriteInsights) },
   { key: "annualEvents", setting: "annualEvents", read: arr(normalizeAnnualEvents) },
   { key: "todos", setting: "todos", read: arr(normalizeTodos) },
+  { key: "shopMemo", setting: "shopMemo", read: rec(normalizeShopMemo) },
+  { key: "homePhoto", setting: "homePhoto", read: rec(normalizeHomePhoto) }, // 写真そのものは入らない（photoThumbs と同じ）
   { key: "people", setting: "people", read: rec(normalizePeopleBook) },
   { key: "dailyInputs", setting: "dailyInputs", read: rec(normalizeInputs) },
   { key: "selfQA", setting: "selfQA", read: rec(normalizeSelfQA) },

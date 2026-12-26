@@ -5,6 +5,8 @@
 import React, { useMemo, useState } from "react";
 import SectionHeader from "../SectionHeader";
 import DiaryPhoto from "./DiaryPhoto";
+import { isVideo } from "../../domain/photos";
+import { resolveRef } from "./uploadQueue";
 import { useDiary } from "./useDiary";
 import { setHibiDate } from "../../navigation";
 import { outerStyle, scrollAreaStyle, contentMaxWidth, emptyStateStyle, errorTextStyle, secondaryButtonStyle, chipStyle, TEXT_MAIN, TEXT_MUTED } from "../uiStyles";
@@ -16,23 +18,26 @@ interface Month {
   photos: Array<{ ref: string; date: string }>;
 }
 
-const PhotoGalleryPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+/** onPick があれば、写真を1枚選ぶ画面になる（ホームの写真。動画は出さない） */
+const PhotoGalleryPage: React.FC<{ onBack: () => void; title?: string; backLabel?: string; onPick?: (ref: string) => void }> = ({ onBack, title = "写真", backLabel = "日記", onPick }) => {
   const diary = useDiary();
   const [shown, setShown] = useState(MONTHS_STEP);
   const [year, setYear] = useState<string | null>(null);
 
+  const picking = Boolean(onPick);
   const months = useMemo(() => {
     const map = new Map<string, Month>();
     const sorted = [...diary.entries].sort((a, b) => b.date.localeCompare(a.date) || a.createdAt - b.createdAt);
     for (const e of sorted) {
-      if (!e.photos?.length) continue;
+      const photos = (e.photos ?? []).filter((ref) => !picking || !isVideo(resolveRef(ref)));
+      if (photos.length === 0) continue;
       const ym = e.date.slice(0, 7);
       const m = map.get(ym) ?? { ym, photos: [] };
-      for (const ref of e.photos) m.photos.push({ ref, date: e.date });
+      for (const ref of photos) m.photos.push({ ref, date: e.date });
       map.set(ym, m);
     }
     return [...map.values()];
-  }, [diary.entries]);
+  }, [diary.entries, picking]);
 
   const years = useMemo(() => [...new Set(months.map((m) => m.ym.slice(0, 4)))], [months]);
   const list = year ? months.filter((m) => m.ym.startsWith(year)) : months;
@@ -45,7 +50,7 @@ const PhotoGalleryPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
   return (
     <div style={outerStyle}>
-      <SectionHeader title="写真" onBack={onBack} backLabel="日記">
+      <SectionHeader title={title} onBack={onBack} backLabel={backLabel}>
         {years.length > 1 && (
           <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
             <button type="button" onClick={() => { setYear(null); setShown(MONTHS_STEP); }} style={{ ...chipStyle(year === null), flexShrink: 0 }}>
@@ -80,7 +85,7 @@ const PhotoGalleryPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 4 }}>
                     {m.photos.map((p) => (
                       <div key={`${p.date}-${p.ref}`} style={{ position: "relative" }}>
-                        <DiaryPhoto fileId={p.ref} size="fill" onTap={() => go(p.date)} />
+                        <DiaryPhoto fileId={p.ref} size="fill" onTap={() => (onPick ? onPick(p.ref) : go(p.date))} />
                         <span style={{ position: "absolute", left: 4, bottom: 4, fontSize: "0.62rem", color: "#fff", background: "rgba(0,0,0,0.5)", borderRadius: 4, padding: "0 4px", pointerEvents: "none" }}>
                           {Number(p.date.slice(8))}日
                         </span>

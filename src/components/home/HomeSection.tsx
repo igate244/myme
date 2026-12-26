@@ -1,10 +1,11 @@
 // src/components/home/HomeSection.tsx — 開いたら最初に出る画面（2026-12-26 本人の案のダッシュボード → 同じ日に「写真の案」へ作り直し）
 //
-// 上から、写真（今日か、昔の同じ日）・調子・ToDo・残高・CORE。スマホの1画面に入るように、どれも要点だけ（くわしくは押した先）。
-// 用事が無い日も下が空かないように、写真と、先の ToDo を出す。右下の＋は置かない（足すのは欄の中から）。
+// 上から、写真（本人が選んだ1枚）・調子・ToDo・買い物メモ・残高・CORE。スマホの1画面に入るように、どれも要点だけ（くわしくは押した先）。
+// 用事が無い日も下が空かないように、先の ToDo を出す。右下の＋は置かない（足すのは欄の中から）。
 import React from "react";
 import { useToday } from "../../hooks/useToday";
 import type { OpenFn } from "../../navigation";
+import ShopMemo from "../todo/ShopMemo";
 import { ACCENT, contentMaxWidth, outerStyle, scrollAreaStyle, TEXT_MAIN, TEXT_MUTED } from "../uiStyles";
 import BalanceCard from "./BalanceCard";
 import HeroCard from "./HeroCard";
@@ -21,6 +22,7 @@ const HomeSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
           <MoodRow today={today} />
           <TodayTodos today={today} onOpen={onOpen} />
+          <ShopMemo />
           <BalanceCard onOpen={onOpen} />
           <button type="button" onClick={() => onOpen("jibun")} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "8px 6px", color: TEXT_MAIN }}>
             <Icon color={ACCENT}>

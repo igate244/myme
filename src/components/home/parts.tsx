@@ -2,6 +2,11 @@
 import React from "react";
 import { ACCENT, SURFACE_2, TEXT_MAIN } from "../uiStyles";
 
+/** ホームの写真の高さ */
+export const HERO_HEIGHT = 226;
+/** 写真の上の字が、まっ白な写真でも読めるように、上と下だけ暗くする（グラデーションを使うのはここだけ） */
+export const scrim = "linear-gradient(180deg, rgba(20,19,15,0.68), rgba(20,19,15,0.54) 25%, rgba(20,19,15,0.05) 45%, rgba(20,19,15,0.05) 62%, rgba(20,19,15,0.6) 78%, rgba(20,19,15,0.86))";
+
 export const homeCard: React.CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", textAlign: "left", background: SURFACE_2, border: "none", borderRadius: 18, padding: "13px 16px", color: TEXT_MAIN };
 /** 1行だけのカード（書いたあとの日記・CORE） */
 export const homeRow: React.CSSProperties = { ...homeCard, display: "flex", alignItems: "center", gap: 10, padding: "11px 16px" };

@@ -7,6 +7,7 @@ import { normalizeStyle } from "../domain/aiDiary";
 import { normalizeInputs } from "../domain/dailyInput";
 import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
 import type { DriveLink, ServerBackupConfig, ServerBackupLast } from "../domain/LifeStore";
+import { normalizeHomePhoto } from "../domain/homePhoto";
 import { normalizeMoneyRow, normalizeStartYear, type MoneyRow } from "../domain/money";
 import { normalizeBalance, unpackBalance } from "../domain/moneyBalance";
 import { normalizeAnchors } from "../domain/moneyBank";
@@ -16,6 +17,7 @@ import { normalizePeopleBook } from "../domain/people";
 import { normalizeReadBook, type ReadBook } from "../domain/readingLog";
 import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../domain/selfAsk";
 import { normalizeSelfQA } from "../domain/selfQA";
+import { normalizeShopMemo } from "../domain/shopMemo";
 import {
   normalizeAnnualEvents, normalizeBucketItem, normalizeCompanion, normalizeDiaryEntry, normalizeFamilyMember, normalizeFavoriteGenres,
   normalizeFavoriteInsights, normalizeFavoriteItem, normalizeGrowthLog, normalizeLegacyItem, normalizeLifeLog,
@@ -92,6 +94,10 @@ export const annualEventsQ = query(["settings/annualEvents"], (s) => normalizeAn
 
 /* ---- ToDo・VISION ---- */
 export const todosQ = query(["settings/todos"], (s) => normalizeTodos(s.setting("todos")));
+/** 買い物メモ（1つの枠） */
+export const shopMemoQ = query(["settings/shopMemo"], (s) => normalizeShopMemo(s.setting("shopMemo")));
+/** ホームの写真（どの写真かの印と、見せる位置） */
+export const homePhotoQ = query(["settings/homePhoto"], (s) => normalizeHomePhoto(s.setting("homePhoto")));
 export const bucketListQ = query(["bucketList"], (s) => s.all("bucketList").map((r) => normalizeBucketItem(r, s.uid)));
 export const legaciesQ = query(["legacies"], (s) => s.all("legacies").map((r) => normalizeLegacyItem(r, s.uid)));
 export const monthPlanQ = query(["settings/monthPlan"], (s) => normalizeMonthPlan(s.setting("monthPlan")));
