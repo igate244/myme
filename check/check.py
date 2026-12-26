@@ -61,19 +61,28 @@ texts = lambda: [n.get('text') for n in nodes() if n.get('text')]
 say(adb('install', '/tmp/old.apk')); adb('root'); time.sleep(3); adb('wait-for-device')
 sh(f'am start -n {PKG}/.MainActivity'); time.sleep(5)
 code = base64.urlsafe_b64encode(json.dumps({'u': UID, 'r': 'first'}).encode()).decode().rstrip('=')
-f = next((n for n in nodes() if n.get('class') == 'android.widget.EditText'), None)
+def edit(): return next((n for n in nodes() if n.get('class') == 'android.widget.EditText'), None)
+f = edit()
 if f:
-    a = list(map(int, re.findall(r'\d+', f['bounds']))); sh(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); sh('input text ' + code); sh('input keyevent 111'); time.sleep(1); tap('コードを保存'); time.sleep(2)
+    a = list(map(int, re.findall(r'\d+', f['bounds']))); sh(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); time.sleep(2); sh('input text ' + code); time.sleep(2); say('入力', (edit() or {}).get('text', '')[:20], len(code))
+    if 'mInputShown=true' in sh('dumpsys input_method | grep mInputShown'): sh('input keyevent 4'); time.sleep(1)
+    tap('コードを保存'); time.sleep(3); shot('old')
 P = f'/data/data/{PKG}/shared_prefs/relay.xml'
-before = sh('cat ' + P); ok('前のアプリに連携コードが入った', 'first' in before, before[:200])
+before = sh('cat ' + P); ok('前のアプリに連携コードが入った', 'first' in before, before[:300])
+if 'first' not in before:
+    # 画面から入れられなかったら、前のアプリが残すのと同じ形で置く
+    sh('am force-stop ' + PKG); own = sh(f'stat -c %u:%g /data/data/{PKG}').strip()
+    open('/tmp/relay.xml', 'w').write(f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<string name=\"uid\">{UID}</string>\n<string name=\"refresh\">first</string>\n</map>\n")
+    adb('push', '/tmp/relay.xml', P); sh(f'chown {own} {P}; chmod 660 {P}; restorecon {P}')
+work = lambda: sorted(sh(f'sqlite3 /data/data/{PKG}/no_backup/androidx.work.workdb "select worker_class_name,interval_duration from workspec where interval_duration>0"').split())
+w0 = work()
 v = lambda: re.findall(r'versionName=(\S+)', sh(f'dumpsys package {PKG}'))[:1]
 say('前の版', v()); jobs0 = sh(f'dumpsys jobscheduler | grep -c {PKG}/')
 # ---- 公開するものをそのまま上書き
 r = adb('install', '-r', '/tmp/new.apk'); ok('上書きで入る', 'Success' in r, r)
 ok('版', v() == ['1.6'], v()); ok('連携コードが残る', 'first' in sh('cat ' + P))
 sh(f'am start -n {PKG}/.MainActivity'); time.sleep(3); shot('relay'); ok('中継アプリが開く', any('連携コード：入っています' in t for t in texts()), texts())
-db = sh(f"sqlite3 /data/data/{PKG}/no_backup/androidx.work.workdb \"select worker_class_name,state,interval_duration from workspec\""); say('自動の作業', db)
-ok('からだと部屋の自動の作業が残る', 'SyncWorker' in db and 'RoomWorker' in db or 'not found' in db, db)
+say('自動の作業', w0, work()); ok('自動の作業が同じ', w0 and w0 == work())
 ok('ウィジェットの一覧に出る', f'{PKG}/.HomeWidget' in sh('dumpsys appwidget') or f'{PKG}/{PKG}.HomeWidget' in sh('dumpsys appwidget'))
 sh('am force-stop ' + PKG)
 # ---- ここから、つなぐ先だけ手元に変えたもの
@@ -107,7 +116,7 @@ for w, h in [(360, 60), (150, 110), (180, 180), (360, 120), (360, 180), (360, 23
 host(360, 380); sh('settings put system font_scale 1.3'); time.sleep(1); host(360, 380, 'bigfont'); sh('settings put system font_scale 1.0'); host(360, 380)
 # 電波なしで押す
 sh('cmd connectivity airplane-mode enable'); time.sleep(3); tap('調子：ふつう'); tap('図書館に本を返すを済みにする'); time.sleep(1); shot('offline')
-sh('am kill ' + PKG); time.sleep(62); sh(f'am start -S -n {PKG}/.HostActivity'); time.sleep(2); shot('offline-later'); say('電波なし', texts())
+sh('am kill ' + PKG); time.sleep(62); sh(f'am start -S -n {PKG}/.HostActivity --ei w 360 --ei h 380'); time.sleep(3); shot('offline-later'); say('電波なし', texts())
 sh('cmd connectivity airplane-mode disable')
 ok('つながったら送る', until(lambda: (get(f'bodyRatings/{day(0)}') or {}).get('rating') == 2 and any(t['id'] == 'a' and t.get('doneAt') for t in get('settings/todos')['value']), 90)); time.sleep(3); shot('back')
 # 連携切れ
@@ -122,3 +131,16 @@ c, j = http(BASE + ':commit', {'writes': [{'update': {'name': f'projects/myme-c8
 c, j = http(BASE + ':commit', {'writes': [{'update': {'name': f'projects/myme-c829c/databases/(default)/documents/users/{UID}/settings/todos', 'fields': {}}, 'currentDocument': {'exists': False}}]}); say('もうある時', c, j.get('error', {}).get('status'))
 crash = sh("logcat -d -b crash | tail -40"); ok('落ちていない', PKG not in crash, crash)
 say('NG', len(bad), bad)
+
+# 絵を小さくまとめて、記録に書き出す
+import glob, io
+from PIL import Image, ImageDraw
+def cut(p):
+    im = Image.open(p).convert('RGB'); W, H = im.size
+    if not any(k in p for k in ('relay', 'old')): im = im.crop((0, int(H*.2), W, int(H*.8)))
+    im.thumbnail((400, 640)); d = ImageDraw.Draw(im); d.text((4, 2), os.path.basename(p)[3:-4], fill='white'); return im
+ims = [cut(p) for p in sorted(glob.glob(f'{OUT}/{API}-*.png'), key=os.path.getmtime)]; n = 6
+sheet = Image.new('RGB', (n*400, -(-len(ims)//n)*600), 'black')
+for i, im in enumerate(ims): sheet.paste(im, (i % n*400, i//n*600))
+b = io.BytesIO(); sheet.save(b, 'WEBP', quality=78); t = base64.b64encode(b.getvalue()).decode()
+for i in range(0, len(t), 4000): print('IMG:' + t[i:i+4000])
