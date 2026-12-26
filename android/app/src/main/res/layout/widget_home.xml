@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/w_bg"
+    android:orientation="vertical"
+    android:paddingStart="13dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="13dp"
+    android:paddingBottom="10dp">
+
+    <LinearLayout android:id="@+id/header" android:layout_width="match_parent" android:layout_height="36dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:id="@+id/day" android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center_vertical" android:maxLines="1" android:textColor="#ECE6DA" android:textSize="15sp" android:textStyle="bold" />
+        <TextView android:id="@+id/state" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="8dp" android:layout_weight="1" android:ellipsize="end" android:gravity="center_vertical" android:maxLines="1" android:textColor="#9A9183" android:textSize="11sp" />
+        <ImageView android:id="@+id/refresh" android:layout_width="38dp" android:layout_height="36dp" android:contentDescription="新しくする" android:padding="9dp" android:src="@drawable/w_refresh" android:tint="#C2BAAB" />
+        <LinearLayout android:id="@+id/diary" android:layout_width="wrap_content" android:layout_height="28dp" android:background="@drawable/w_pill_on" android:gravity="center" android:orientation="horizontal" android:paddingStart="11dp" android:paddingEnd="13dp">
+            <ImageView android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/w_pen" android:tint="#1A160F" android:importantForAccessibility="no" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:maxLines="1" android:text="日記" android:textColor="#1A160F" android:textSize="12sp" android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView android:id="@+id/message" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:textColor="#C2BAAB" android:textSize="13sp" android:visibility="gone" />
+
+    <LinearLayout android:id="@+id/moods" android:layout_width="match_parent" android:layout_height="46dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <LinearLayout android:id="@+id/mood1" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:background="@drawable/w_pill" android:gravity="center" android:orientation="horizontal">
+            <ImageView android:id="@+id/face1" android:layout_width="21dp" android:layout_height="21dp" android:src="@drawable/w_face1" android:tint="#C2BAAB" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/label1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:maxLines="1" android:text="いまいち" android:textColor="#C2BAAB" android:textSize="12sp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/mood2" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginStart="7dp" android:background="@drawable/w_pill" android:gravity="center" android:orientation="horizontal">
+            <ImageView android:id="@+id/face2" android:layout_width="21dp" android:layout_height="21dp" android:src="@drawable/w_face2" android:tint="#C2BAAB" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/label2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:maxLines="1" android:text="ふつう" android:textColor="#C2BAAB" android:textSize="12sp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/mood3" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginStart="7dp" android:background="@drawable/w_pill" android:gravity="center" android:orientation="horizontal">
+            <ImageView android:id="@+id/face3" android:layout_width="21dp" android:layout_height="21dp" android:src="@drawable/w_face3" android:tint="#C2BAAB" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/label3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:maxLines="1" android:text="いい" android:textColor="#C2BAAB" android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/todos" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+
+    <LinearLayout android:id="@+id/memo" android:layout_width="match_parent" android:layout_height="34dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="19dp" android:layout_height="19dp" android:layout_marginStart="1dp" android:src="@drawable/w_bag" android:tint="#E2C39B" android:contentDescription="買い物メモ" />
+        <TextView android:id="@+id/memo_text" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#C2BAAB" android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/balance" android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:id="@+id/balance_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="#9A9183" android:textSize="11sp" />
+        <ImageView android:id="@+id/balance_line" android:layout_width="0dp" android:layout_height="40dp" android:layout_marginStart="12dp" android:layout_weight="1" android:scaleType="fitXY" android:contentDescription="1年の残高の線" />
+    </LinearLayout>
+</LinearLayout>

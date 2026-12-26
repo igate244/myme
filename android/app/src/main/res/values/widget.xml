@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="w_radius">22dp</dimen>
+    <string name="widget_name">MYME</string>
+    <string name="widget_about">調子・ToDo・買い物メモ・残高の線</string>
+</resources>
