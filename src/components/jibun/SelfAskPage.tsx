@@ -352,7 +352,7 @@ const SelfAskPage: React.FC<{
               lineHeight: 1.75,
             }}
           >
-            COREの答え・好きなもの・読書記録・インプット・調子とからだ・年表・VISION・ToDo・日記を全部読んで答えるよ。何でも聞いてね。
+            自分の説明書の答え・好きなもの・読書記録・インプット・調子とからだ・年表・VISION・ToDo・日記を全部読んで答えるよ。何でも聞いてね。
           </div>
         </div>
         {history.length === 0 && !pendingQ && (

@@ -196,7 +196,7 @@ const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
           <>
             {error && <p style={errorTextStyle}>読み込めなかった記録があるので、出てこないものがあるかも</p>}
             {!asked ? (
-              <p style={{ fontSize: "0.82rem", color: TEXT_MUTED, lineHeight: 1.8, margin: "4px 2px" }}>ToDo・日記・年表・VISION・COREを、まとめて探せる。<br />言葉が2つ以上のとき、ANDは全部ふくむもの、ORはどれか1つでもふくむものが出る。</p>
+              <p style={{ fontSize: "0.82rem", color: TEXT_MUTED, lineHeight: 1.8, margin: "4px 2px" }}>ToDo・日記・年表・VISION・知る・遺すを、まとめて探せる。<br />言葉が2つ以上のとき、ANDは全部ふくむもの、ORはどれか1つでもふくむものが出る。</p>
             ) : tab === "all" ? (
               total === 0 ? (
                 <div style={{ fontSize: "0.85rem", color: TEXT_MUTED }}>

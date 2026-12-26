@@ -55,10 +55,10 @@ export const buildSelfContext = (d: SelfData, opts: { deep?: boolean } = {}): st
   if (d.people?.length) sec("まわりの人（日記に出てくる人が誰か。区分・自分との関係・所属）", peopleContext(d.people).split("\n").map((l) => `- ${l}`));
 
   // じぶん（質問カードの答え・価値観・好きなもの）
-  if (d.qa.summary) sec("ひと言でいうと（CORE）", [d.qa.summary]);
+  if (d.qa.summary) sec("ひと言でいうと（自分の説明書）", [d.qa.summary]);
   for (const b of BOXES) {
     sec(
-      `CORE：${b.label}`,
+      `自分の説明書：${b.label}`,
       QUESTIONS.filter((q) => q.box === b.id).map((q) => {
         const a = d.qa.answers[q.id];
         if (a?.mine) return `- ${q.text} → ${a.mine}`;

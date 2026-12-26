@@ -1,4 +1,4 @@
-// src/components/BottomNav.tsx — 下のタブ（ホーム／日記／年表／VISION／資産）。ToDoの全部とCOREはホームの中、からだは日記の中から開く（2026-12-26 本人と決めた並び）
+// src/components/BottomNav.tsx — 下のタブ（ホーム／日記／年表／VISION／資産）。ToDoの全部と「知る」「遺す」はホームの中、からだは日記の中から開く（2026-12-26 本人と決めた並び）
 import React from "react";
 import { BG_COLOR, LINE, NAV_HEIGHT, TEXT_MAIN, TEXT_MUTED, ACCENT } from "./uiStyles";
 

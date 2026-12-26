@@ -1,4 +1,4 @@
-// src/components/jibun/Boxes.tsx — CORE の箱の中に出すもの（質問カード・好きなものの一覧・インプット・読書記録・価値観）
+// src/components/jibun/Boxes.tsx — 「知る」の箱の中に出すもの（質問カード・好きなものの一覧・インプット・読書記録・価値観）
 import React from "react";
 import type { ReadBook } from "../../domain/readingLog";
 import { topRated } from "../../domain/readingLog";

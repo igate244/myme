@@ -145,12 +145,12 @@ export const uncompleteTodo = (todos: TodoItem[], id: string): TodoItem[] => {
 };
 
 /**
- * COREの年1見直しのToDo（本人の誕生日の前の日に毎年。2026-12-21 本人の指定）。
+ * 自分の説明書の年1見直しのToDo（本人の誕生日の前の日に毎年。2026-12-21 本人の指定）。
  * まだ足していなくて、誕生日がわかっていれば足すものを返す。足すべきでなければ null
  */
 export const coreReviewTodo = (md: string | null, today: string, todos: TodoItem[], makeId: () => string): TodoItem | null => {
   if (!md) return null;
   if (todos.some((t) => t.link === "coreReview" && !t.doneAt)) return null;
   const repeat: TodoRepeat = { kind: "year", md };
-  return { id: makeId(), title: "COREの見直し（今年の答えを残す）", due: firstOnOrAfter(repeat, today), repeat, link: "coreReview", createdAt: Date.now() };
+  return { id: makeId(), title: "自分の説明書の見直し（今年の答えを残す）", due: firstOnOrAfter(repeat, today), repeat, link: "coreReview", createdAt: Date.now() };
 };

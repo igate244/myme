@@ -40,7 +40,7 @@ const ReadingImportCard: React.FC = () => {
     <div style={{ ...cardStyle, margin: "16px 0 0", padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
       <span style={{ fontSize: "0.95rem", fontWeight: 700, color: TEXT_MAIN }}>読書記録アプリから取り込む</span>
       <span style={{ fontSize: "0.78rem", color: TEXT_SUB, lineHeight: 1.7 }}>
-        ドライブの「読書記録アプリ」フォルダの reading-log_latest.json を最初に1回だけ選べば、あとはアプリを開いたとき更新があれば自動で取り込む（読書記録アプリは同じファイルを上書きしていくので、いつもその時の最新になる）。読み終えた本・漫画が、日記の画面・インプットの記録・日記に聞く・作戦会議・COREの好きなものにつながる。
+        ドライブの「読書記録アプリ」フォルダの reading-log_latest.json を最初に1回だけ選べば、あとはアプリを開いたとき更新があれば自動で取り込む（読書記録アプリは同じファイルを上書きしていくので、いつもその時の最新になる）。読み終えた本・漫画が、日記の画面・インプットの記録・日記に聞く・作戦会議・「知る」の好きなものにつながる。
       </span>
       {log && log.books.length > 0 && (
         <span style={{ fontSize: "0.78rem", color: ACCENT }}>

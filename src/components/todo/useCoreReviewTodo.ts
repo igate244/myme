@@ -1,4 +1,4 @@
-// src/components/todo/useCoreReviewTodo.ts — COREの年1見直し
+// src/components/todo/useCoreReviewTodo.ts — 自分の説明書の年1見直し
 // 本人の誕生日の前の日に毎年くり返すToDoを、一度だけ自動で足す（消したら足し直さない）
 import { useEffect } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";

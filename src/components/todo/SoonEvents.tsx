@@ -1,7 +1,7 @@
 // src/components/todo/SoonEvents.tsx — ToDo の一番上（ホームのToDoの欄と「ToDoの全部」）に、1週間以内に来る家族の誕生日と毎年の日を出す（2026-12-25、本人の選択）
 //
 // ToDo ではないので済みにはしない。日が過ぎれば消える。「準備を足す」で、その日を期限にした ToDo を書き始められる。
-// 自分の誕生日は出さない（前の日に「COREの見直し」のToDoが出る）。もとは年表の「家族と毎年の日」。
+// 自分の誕生日は出さない（前の日に「自分の説明書の見直し」のToDoが出る）。もとは年表の「家族と毎年の日」。
 import React, { useMemo } from "react";
 import type { TodoItem } from "../../domain/models";
 import { upcomingEvents, type Upcoming } from "../../domain/timeline";

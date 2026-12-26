@@ -1,4 +1,4 @@
-// src/components/jibun/ReviewPage.tsx — COREの見直し（2026-12-21。毎年の誕生日の前の日にToDoでお知らせ、ほかにもいつでも）
+// src/components/jibun/ReviewPage.tsx — 自分の説明書の見直し（2026-12-21。毎年の誕生日の前の日にToDoでお知らせ、ほかにもいつでも）
 // 今の答え（前から続いている答え）を全部入れた状態で開き、変わったところだけ直して「今日の答えとして残す」。
 // 残した答えは日付つきで SelfQA.history に別に残り、前の答えと見比べられる。
 import React, { useMemo, useState } from "react";
@@ -23,7 +23,7 @@ const ReviewPage: React.FC<{ qa: SelfQA; today: string; fromTodo: boolean; onSav
         <button type="button" onClick={onClose} aria-label="閉じる" style={{ background: "transparent", border: "none", color: TEXT_SUB, fontSize: "1.2rem", padding: "4px 8px" }}>
           ✕
         </button>
-        <span style={{ fontSize: "1rem", fontWeight: 700, color: TEXT_MAIN }}>COREの見直し</span>
+        <span style={{ fontSize: "1rem", fontWeight: 700, color: TEXT_MAIN }}>自分の説明書の見直し</span>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "14px 14px 24px", display: "flex", flexDirection: "column", gap: 16 }}>
         <p style={{ margin: 0, fontSize: "0.8rem", color: TEXT_SUB, lineHeight: 1.7 }}>

@@ -95,7 +95,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     [future.buckets, family.people],
   );
   // 年表には日付のある「まだ」のものだけ。できたもの・日付のないもの（いつか）は上の入口2行から開く（2026-12-22 本人の選択）
-  // 手紙は CORE だけ（VISION の年表には出さない。2026-12-22 本人の指定）
+  // 手紙は「遺す」だけ（VISION の年表には出さない。2026-12-22 本人の指定）
   const forWho = (e: FutureEntry): boolean => e.kind === "bucket" && (who === ALL || isFutureFor(e, who));
   const shown = useMemo(() => future.entries.filter((e) => forWho(e) && !(e.kind === "bucket" && !e.date)), [future.entries, who]); // eslint-disable-line react-hooks/exhaustive-deps
   const somedayList = useMemo(() => future.entries.filter((e) => forWho(e) && e.kind === "bucket" && !e.date), [future.entries, who]); // eslint-disable-line react-hooks/exhaustive-deps

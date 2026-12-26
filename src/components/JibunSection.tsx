@@ -3,7 +3,7 @@
 // 本人の声：「今の構成はよく分からない。好きとかに飛ぶけど正規の飛び方が分からない。親切じゃない」
 //           「好きなアーティストとかを集めて、一覧で見れるところも欲しい」
 // 作り：入口は1画面。一番上に「ひと言でいうと」、その下に4つの箱（好きなもの・考え方・強みと弱み・取扱説明書）と答えた数。
-// 箱を押すとその箱の中（この画面の中で切りかえ、左上の「‹ CORE」か戻るで入口へ）。
+// 箱を押すとその箱の中（この画面の中で切りかえ、左上の「‹ 知る」か戻るで入口へ）。
 //   * 好きなもの：コレクション（音楽・本漫画など種類ごとに名前を足すだけ、全部が一覧で見える）＋質問カード
 //   * 考え方：価値観カード（大事な順に5つ）＋質問カード
 //   * 強みと弱み・取扱説明書：質問カード
@@ -109,7 +109,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
   const [collecting, setCollecting] = useState<Collecting>(null);
   const [editSummary, setEditSummary] = useState(false);
   const [asking2, setAsking2] = useState(false);
-  // ToDoの「COREの見直し」から来たら、読み込み後に見直しの画面を開く
+  // ToDoの「見直し」から来たら、読み込み後に見直しの画面を開く
   const [reviewing, setReviewing] = useState<"todo" | "manual" | null>(() => (takeNewIntent("coreReview") ? "todo" : null));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -224,7 +224,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
     <div style={fixedHeaderStyle}>
       <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 6 }}>
         <button type="button" onClick={() => setBox(null)} style={{ ...backButtonStyle, alignSelf: "flex-start" }}>
-          ‹ CORE
+          ‹ 知る
         </button>
         <h1 style={pageTitleStyle}>
           {BOXES.find((b) => b.id === box)?.icon} {BOXES.find((b) => b.id === box)?.label}
@@ -232,7 +232,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
       </div>
     </div>
   ) : (
-    <SectionHeader title="CORE" onBack={onBack} backLabel="ホーム" action={<span style={{ width: 64, display: "flex", justifyContent: "flex-end" }}><SearchButton /></span>} />
+    <SectionHeader title="知る" onBack={onBack} backLabel="ホーム" action={<span style={{ width: 64, display: "flex", justifyContent: "flex-end" }}><SearchButton /></span>} />
   );
 
   /** 札を押したとき：名前を入れた状態で「足す」を開く */
@@ -336,7 +336,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
           {(error ?? favs.error ?? strategies.error) && <p style={errorTextStyle}>{error ?? favs.error ?? strategies.error}</p>}
           {busy && <p style={{ fontSize: "0.85rem", color: ACCENT, margin: "0 0 12px" }}>{busy}</p>}
           {live.error ? (
-            <LoadError message="COREを読み込めなかった" onRetry={live.retry} />
+            <LoadError message="自分の説明書を読み込めなかった" onRetry={live.retry} />
           ) : live.loading ? (
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
           ) : box === null ? (

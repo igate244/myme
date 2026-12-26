@@ -1,4 +1,4 @@
-// src/components/strategy/useTruthSheets.tsx — 真理を1つ開く・書く・直すシート（真理図鑑と CORE の「考え方」の箱で共用）
+// src/components/strategy/useTruthSheets.tsx — 真理を1つ開く・書く・直すシート（真理図鑑と 「知る」の「考え方」の箱で共用）
 import { useMemo, useState } from "react";
 import { useBackClose } from "../../hooks/useBackClose";
 import type { LifeLog, StrategyItem, StrategyKind } from "../../domain/models";

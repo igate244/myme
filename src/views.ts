@@ -1,10 +1,10 @@
 // src/views.ts — 画面の識別子とアドレス（#/〇〇）
 //
-// 2026-12-26 から開いたら最初に出るのは「ホーム」（日記・今日のToDo・残高の線・CORE）。下のタブは ホーム／日記／年表／VISION／資産。
+// 2026-12-26 から開いたら最初に出るのは「ホーム」（日記・今日のToDo・残高・知る・遺す）。下のタブは ホーム／日記／年表／VISION／資産。
 //   （なし）          ホーム
 //   #/hibi            日記　　#/timeline 年表　　#/money 資産　　#/korekara VISION（家族の未来年表）
 //   #/todo            ToDoの全部（ホームから）
-//   #/jibun           CORE（自分の説明書。ホームから）
+//   #/jibun           知る（自分の説明書。ホームから。前の名前は CORE）
 //   #/jibun/strategy  真理図鑑（ほか favorites / quotes / profile / legacy）
 //   #/korekara/legacy 手紙の一覧（ほか bucketList）
 export type SectionView = "todo" | "timeline" | "hibi" | "jibun" | "korekara" | "body" | "stats" | "photos" | "money" | "settings";
@@ -19,7 +19,7 @@ export const SUB_SCREENS: Record<"jibun" | "korekara", Array<{ key: string; labe
     { key: "strategy", label: "真理図鑑" },
     { key: "quotes", label: "名言" },
     { key: "profile", label: "自己分析" },
-    // 手紙の一覧は CORE へ（2026-12-22 本人の指定）
+    // 手紙の一覧は「知る」へ（2026-12-22 本人の指定）
     { key: "legacy", label: "手紙の一覧" },
   ],
   korekara: [{ key: "bucketList", label: "やりたいこと一覧" }],

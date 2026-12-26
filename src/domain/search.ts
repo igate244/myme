@@ -1,4 +1,4 @@
-// src/domain/search.ts — 全部まとめて検索（日記・年表・VISION・CORE・ToDo）。2026-12-25、本人の選択
+// src/domain/search.ts — 全部まとめて検索（日記・年表・VISION・知る・遺す・ToDo）。2026-12-25、本人の選択
 //
 // 記録を「探せる1件」にそろえて（buildDocs）、言葉で絞る（findDocs）。日記だけは件数が多く、タグや人でも絞るので diary.ts の searchDiary で探す。
 // 言葉はスペース区切りで、全部ふくむもの（AND）か、どれかをふくむもの（OR）。大文字と小文字、全角と半角の英数字、ひらがなとカタカナは区別しない（fold）。
@@ -7,13 +7,14 @@ import type { DailyInputs } from "./dailyInput";
 import type { ReadBook } from "./readingLog";
 import { COLLECTION_CATS, QUESTIONS, likedRows, type SelfQA } from "./selfQA";
 
-export type SearchKind = "diary" | "timeline" | "vision" | "core" | "todo";
+export type SearchKind = "diary" | "timeline" | "vision" | "core" | "letter" | "todo";
 export const SEARCH_KINDS: Array<{ id: SearchKind; label: string }> = [
   { id: "todo", label: "ToDo" },
   { id: "diary", label: "日記" },
   { id: "timeline", label: "年表" },
   { id: "vision", label: "VISION" },
-  { id: "core", label: "CORE" },
+  { id: "core", label: "知る" },
+  { id: "letter", label: "遺す" },
 ];
 
 /** 押したら開くもの */
@@ -189,7 +190,7 @@ export const buildDocs = (s: SearchSource): SearchDoc[] => {
     });
   }
   for (const l of s.letters) {
-    if (l.category === "message") docs.push({ key: `letter-${l.id}`, kind: "core", label: `${l.forWho ?? names(l.forPeople)}への手紙`, date: l.date, title: l.title, body: l.content, extra: join(l.forWho, names(l.forPeople)), target: { type: "letter", id: l.id } });
+    if (l.category === "message") docs.push({ key: `letter-${l.id}`, kind: "letter", label: `${l.forWho ?? names(l.forPeople)}への手紙`, date: l.date, title: l.title, body: l.content, extra: join(l.forWho, names(l.forPeople)), target: { type: "letter", id: l.id } });
   }
   for (const f of PROFILE_FIELDS) {
     const text = s.profile?.[f.key];

@@ -743,7 +743,7 @@ export interface TodoItem {
   nextId?: string;
   /** 重要（2026-12-20 夜。2段階：重要／ふつう。重要は同じ見出しの中で上に、色を強く） */
   important?: boolean;
-  /** 押すと開ける画面（今は COREの年1見直しだけ：2026-12-21） */
+  /** 押すと開ける画面（今は 自分の説明書の年1見直しだけ：2026-12-21） */
   link?: "coreReview";
   createdAt: number;
 }

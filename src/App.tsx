@@ -41,8 +41,8 @@ import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectio
 // 記録の保存先（この端末 / クラウド）は端末ごとに覚えている。切り替えたらアプリを開き直す
 const store = appStore();
 
-// 2026-12-26 からホーム（開いたら最初に出る）は、写真（日記の入口）・調子・ToDo・残高・CORE をまとめた画面。下のタブは ホーム／日記／年表／VISION／資産。
-// ToDoの全部（#/todo）と CORE（#/jibun、自分の説明書）はホームの中から開く。CORE・VISION のページから、今までの各画面（好きなもの・真理図鑑・名言・自己分析・やりたいこと一覧・手紙の一覧）を開く。
+// 2026-12-26 からホーム（開いたら最初に出る）は、写真（日記の入口）・調子・ToDo・残高・知る（自分の説明書）と遺す（手紙）をまとめた画面。下のタブは ホーム／日記／年表／VISION／資産。
+// ToDoの全部（#/todo）と「知る」（#/jibun、自分の説明書。前の名前は CORE）はホームの中から開く。知る・VISION のページから、今までの各画面（好きなもの・真理図鑑・名言・自己分析・やりたいこと一覧・手紙の一覧）を開く。
 // 人物名鑑（→人間図鑑アプリ）とカウンター（→KEEP）は画面に出していないが、データは残してある。
 // 写真を1枚に固定する前は keep/before-memo、写真のホームの前は keep/before-home2、ホームを作る前は keep/before-home。戻すときは、GitHub のその枝を main に戻して公開し直す（データはどちらの版でも読める）。
 type Screen = React.FC<{ onBack: () => void }>;
@@ -55,7 +55,7 @@ const SUB_SCREENS: Record<"jibun" | "korekara", Record<string, Screen>> = {
   korekara: { bucketList: BucketListSection },
 };
 
-const BACK_LABEL: Record<"jibun" | "korekara", string> = { jibun: "CORE", korekara: "VISION" };
+const BACK_LABEL: Record<"jibun" | "korekara", string> = { jibun: "知る", korekara: "VISION" };
 
 const centeredScreenStyle: React.CSSProperties = {
   height: "100dvh",
@@ -251,8 +251,9 @@ const AppContent: React.FC = () => {
         goNav(view);
         return;
       }
-      // CORE・VISION の中の画面は、親のページを手前に置いてから開く（戻るで親に戻る）
-      if (tab && now.view !== view) {
+      // 知る・VISION の中の画面は、親のページを手前に置いてから開く（戻るで親に戻る）
+      // ホームの「遺す」だけは、そのまま開いてホームへ戻る
+      if (tab && now.view !== view && !(now.view === "home" && tab === "legacy")) {
         if (now.view === "home") push({ view });
         else {
           window.history.replaceState(window.history.state, "", routeToHash({ view }));
@@ -263,7 +264,7 @@ const AppContent: React.FC = () => {
     [goNav, push],
   );
 
-  /** 親のページ（CORE・VISION・日記）へ戻る */
+  /** 親のページ（知る・VISION・日記）へ戻る */
   const backTo = useCallback(
     (view: "jibun" | "korekara" | "hibi") => {
       if (navState()?.mymeNav) window.history.back();
@@ -285,7 +286,7 @@ const AppContent: React.FC = () => {
     body = <HomeSection onOpen={open} />;
     nav = "home";
   } else if (route.view === "todo") {
-    // ToDoの全部と CORE はホームの中（下のタブはホームのまま）
+    // ToDoの全部と「知る」はホームの中（下のタブはホームのまま）
     body = <TodoSection onOpen={open} onBack={goHome} />;
     nav = "home";
   } else if (route.view === "timeline") {
@@ -296,7 +297,7 @@ const AppContent: React.FC = () => {
     const Sub = route.tab ? SUB_SCREENS[parent][route.tab] : undefined;
     if (Sub) {
       body = (
-        <HubContext.Provider value={{ backLabel: BACK_LABEL[parent] }}>
+        <HubContext.Provider value={{ backLabel: route.tab === "legacy" && depth.current === 1 ? "ホーム" : BACK_LABEL[parent] }}>
           <Sub key={route.tab} onBack={() => backTo(parent)} />
         </HubContext.Provider>
       );

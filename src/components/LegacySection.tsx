@@ -14,6 +14,7 @@ import { useLifeStore } from "../domain/LifeStoreContext";
 import type { LegacyItem, LegacyItemInput } from "../domain/models";
 import { useTarget } from "../hooks/useTarget";
 import Field from "./Field";
+import { HubContext } from "./HubContext";
 import SectionHeader from "./SectionHeader";
 import {
   outerStyle, scrollAreaStyle, contentMaxWidth, sectionTitleStyle, cardStyle,
@@ -196,7 +197,7 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
   if (!selectedTarget) {
     return (
       <div style={outerStyle}>
-        <SectionHeader title="遺すもの" onBack={onBack} accentColor="#d1a0c4">
+        <SectionHeader title="遺す" onBack={onBack} accentColor="#d1a0c4">
           <button type="button" style={{ ...primaryButtonStyle, padding: 12 }} onClick={() => setShowRecipientForm(true)}>
             ＋ 宛先を追加
           </button>
@@ -307,26 +308,29 @@ const LegacySection: React.FC<Props> = ({ onBack }) => {
 
   return (
     <div style={outerStyle}>
-      <SectionHeader
-        title={`${selectedTarget} への手紙`}
-        backLabel="戻る"
-        onBack={() => setSelectedTarget(null)}
-        accentColor="#d1a0c4"
-        action={
-          <button
-            type="button"
-            onClick={() => void handleDeleteRecipient()}
-            style={{ ...iconButtonStyle, color: DANGER_COLOR }}
-            title="宛先ごと削除"
-          >
-            🗑️
+      {/* ここの「戻る」は手紙の一覧へ（親の名前は出さない） */}
+      <HubContext.Provider value={null}>
+        <SectionHeader
+          title={`${selectedTarget} への手紙`}
+          backLabel="戻る"
+          onBack={() => setSelectedTarget(null)}
+          accentColor="#d1a0c4"
+          action={
+            <button
+              type="button"
+              onClick={() => void handleDeleteRecipient()}
+              style={{ ...iconButtonStyle, color: DANGER_COLOR }}
+              title="宛先ごと削除"
+            >
+              🗑️
+            </button>
+          }
+        >
+          <button type="button" style={{ ...primaryButtonStyle, padding: 12 }} onClick={openNewLetter}>
+            ＋ 手紙を書く
           </button>
-        }
-      >
-        <button type="button" style={{ ...primaryButtonStyle, padding: 12 }} onClick={openNewLetter}>
-          ＋ 手紙を書く
-        </button>
-      </SectionHeader>
+        </SectionHeader>
+      </HubContext.Provider>
 
       <div style={scrollAreaStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth }}>

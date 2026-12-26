@@ -163,7 +163,7 @@ export const askDiary = async (ask: Ask, question: string, entries: DiaryEntry[]
   // 2. 絞った日記だけを渡して答えてもらう
   const res = parse<{ answer?: unknown; dates?: unknown }>(
     await ask(
-      [{ text: `${context ? `参考（本人の記録：CORE（自分の説明書）・好きなもの・読書記録など）：\n${context}\n\n` : ""}日記（${picked.length}件）：\n${picked.map(line).join("\n")}\n\n質問：${question}` }],
+      [{ text: `${context ? `参考（本人の記録：自分の説明書・好きなもの・読書記録など）：\n${context}\n\n` : ""}日記（${picked.length}件）：\n${picked.map(line).join("\n")}\n\n質問：${question}` }],
       {
         system:
           `あなたは日記を書いた本人のために、本人の日記を読んで質問に答えます。今日は${today}。` +
