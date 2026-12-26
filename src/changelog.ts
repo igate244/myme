@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.70.6",
+    date: "2026-12-26",
+    title: "日記のお金を、出費と収入の1行に",
+    changes: ["日記のお金は「お金の記録　出費 ◯円　収入 ◯円」の1行に。無いほうは出ない。押すと明細が開く"],
+  },
+  {
     version: "2.70.5",
     date: "2026-12-26",
     title: "日記のお金の見出し",
