@@ -8,13 +8,13 @@ export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bu
 
 let pending: NewIntent | null = null;
 
-// ホームのアイコンを長押ししたときのメニュー（app.webmanifest の shortcuts）から開いたとき：?new=diary / ?new=todo
+// ホームのアイコンを長押ししたときのメニュー（app.webmanifest の shortcuts）と、スマホに置いたウィジェット（中継アプリの DiaryWidget）から開いたとき：?new=diary / voice / photo / todo
 // 読んだらアドレスから消す（再読み込みで何度も開かないように）
 if (typeof window !== "undefined" && typeof window.location !== "undefined") {
   try {
     const params = new URLSearchParams(window.location.search);
     const fromShortcut = params.get("new");
-    if (fromShortcut === "diary" || fromShortcut === "todo" || fromShortcut === "voice") {
+    if (fromShortcut === "diary" || fromShortcut === "todo" || fromShortcut === "voice" || fromShortcut === "photo") {
       pending = fromShortcut;
       params.delete("new");
       const q = params.toString();

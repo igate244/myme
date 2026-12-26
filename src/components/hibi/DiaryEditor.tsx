@@ -145,8 +145,10 @@ const DiaryEditor: React.FC<{
   const keyboardBox = useKeyboardViewport(); // キーボードの上に下の道具が乗るように
   const [menu, setMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // ウィジェットから来たときは、まだ画面を押していないのでブラウザが選ぶ画面を開かせてくれない。押すところを上に出す
+  const [askPhoto] = useState(() => autoPhoto === true && navigator.userActivation?.isActive === false);
   useEffect(() => {
-    if (autoPhoto) fileRef.current?.click();
+    if (autoPhoto && !askPhoto) fileRef.current?.click();
     // 開いたときの1回だけ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -331,11 +333,16 @@ const DiaryEditor: React.FC<{
               </button>
             </div>
           ))}
+        {askPhoto && photos.length === 0 && uploading === 0 && (
+          <button type="button" onClick={() => fileRef.current?.click()} style={{ alignSelf: "flex-start", background: ACCENT, border: "none", borderRadius: 999, color: BG_COLOR, fontSize: "0.9rem", fontWeight: 700, padding: "11px 20px" }}>
+            写真・動画を選ぶ
+          </button>
+        )}
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="今日はどんな日だった？"
-          autoFocus={!entry}
+          autoFocus={!entry && !askPhoto}
           style={{ width: "100%", flex: 1, minHeight: "34dvh", background: "transparent", border: "none", outline: "none", resize: "none", color: TEXT_MAIN, fontSize: "1.05rem", lineHeight: 1.85, padding: 0 }}
         />
 

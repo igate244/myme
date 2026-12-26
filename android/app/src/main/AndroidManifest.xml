@@ -15,6 +15,12 @@
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- ウィジェットから、入れてある MYME を見つけて開くため -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" android:host="myme-c829c.web.app" />
+        </intent>
     </queries>
 
     <application
@@ -46,5 +52,18 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
+
+        <!-- ホーム画面に置く、日記だけの小さいウィジェット -->
+        <receiver
+            android:name=".DiaryWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/diary_widget" />
+        </receiver>
     </application>
 </manifest>

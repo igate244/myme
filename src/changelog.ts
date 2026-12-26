@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.82",
+    date: "2026-12-27",
+    title: "スマホに置く日記の入口",
+    changes: [
+      "「MYME 中継」1.6に、ホーム画面に置く日記だけの小さいウィジェットが入った。押すと今日の日記がすぐ開く。横に「話す」と「写真」",
+      "日記の中身はウィジェットに出ない",
+    ],
+  },
+  {
     version: "2.81",
     date: "2026-12-27",
     title: "AIに聞くをホームに",

@@ -106,6 +106,8 @@
   - 元データは Firestore の `users/{uid}/health/{YYYY-MM-DD}`（中継アプリが書く）。**端末内 DB・バックアップには入れない**。見るたびに Firestore SDK（gstatic から動的 import）で読み、localStorage（`myme.bodyDays`）に控える
   - 中継アプリは `android/`（Kotlin・ヘルスコネクト読み取り）。`.github/workflows/android.yml` が APK をビルドして Releases の `relay-latest` に置く。フィールドの形を変えるときは `HealthReader.kt` の `toFields()` と `body.ts` の `normalizeBodyDay()` を両方直す
   - 連携コードは自分のアカウントの鍵。ログや画面に残さない
+  - **ホーム画面に置くウィジェット**（中継アプリ1.6、2026-12-26 本人「日記だけの省スペースのやつ」）：`DiaryWidget.kt`。高さ1段で、押すと `/?new=diary#/hibi`、横に「話す」（`voice`）と「写真」（`photo`）。狭いと「書く」だけ。ただの入口で、記録は読まず、中身も「今日書いたか」も出さない（本人が全部入りの案をやめた。読みに行くと30分以上おくれるので印も付けていない）
+    - 入れてある MYME（`org.chromium.webapk.…`）を直接開き、無ければブラウザ。「写真」は、押す前の画面からは選ぶ画面を出せない（ブラウザの決まり）ので、書く画面の上に「写真・動画を選ぶ」を出す
   - 消費カロリーは中継アプリ1.3から。画面に出すのは「活動中の消費カロリー」（`kcalActive`）、総消費（`kcalTotal`）は補足に小さく出す。
   - **その日の調子（3段階：いまいち・ふつう・いい）**は自分で付ける記録。`users/{uid}/bodyRatings/{YYYY-MM-DD}` の `rating`（1〜3、`scale: 3` 付き。scale が無い古い記録は5段階なので `migrateOldRating` で 1・2→1、3→2、4・5→3 に読み替える）。中継アプリは health のドキュメントを丸ごと上書きするので、調子は health に混ぜず別コレクションに置いている。端末内 DB・ドライブのバックアップには入っていない
   - **部屋の温湿度**（SwitchBot ハブ2、中継アプリ1.4〜）：中継アプリが SwitchBot 公式 API（v1.1、トークン＋シークレットは端末内のみ）で30分おきに「いまの値」を読み、`users/{uid}/room/{YYYY-MM-DD}` の文字列 `s`（`分,気温,湿度;…`、分＝エポックからの分）に足していく。API に履歴は無いので、貯め始めた日から。過去分は SwitchBot アプリの履歴CSV（30分おき、1年分）を、からだの「バンド連携」欄のボタンで取り込む（`importRoomSamples`、同じ分は重ねない）。睡眠の時間帯（`sleepStartMs`〜`sleepEndMs`）の平均を睡眠タブ・室温タブ・湿度タブに出す。1日全体の心拍は画面から外した（`hrMin/Avg/Max` は残す）。Mi Fitness は心拍を主に睡眠中だけヘルスコネクトに書くので、睡眠の時間帯の心拍（`hrSleepAvg/Min`、中継アプリ1.4.1〜）を睡眠・睡眠中心拍タブに出す。心拍変動・呼吸数は Mi Fitness がヘルスコネクトに書かないので取れていない（Gadgetbridge は Band 11 対応が未確認）

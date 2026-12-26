@@ -11,8 +11,8 @@ android {
         applicationId = "app.myme.healthrelay"
         minSdk = 28
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.5"
+        versionCode = 9
+        versionName = "1.6"
     }
 
     // 自分のスマホに直接入れる（Playストアに出さない）ためのアプリ。

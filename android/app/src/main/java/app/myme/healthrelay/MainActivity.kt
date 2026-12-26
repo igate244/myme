@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(20), dp(48), dp(20), dp(32))
         }
         root.addView(label("MYME 中継", 22f, Color.BLACK))
-        root.addView(label("バンドの記録を、ヘルスコネクトから MYME に送るアプリです。"))
+        root.addView(label("バンドの記録を、ヘルスコネクトから MYME に送るアプリです。ホーム画面に置く、日記のウィジェットも入っています。"))
 
         status = label("")
         root.addView(status)

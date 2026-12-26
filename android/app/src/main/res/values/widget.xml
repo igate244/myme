@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">MYMEの日記</string>
+    <string name="widget_about">押すと、今日の日記がすぐ開く</string>
+</resources>
