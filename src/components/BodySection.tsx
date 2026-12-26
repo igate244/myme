@@ -28,7 +28,8 @@ import { type Ctx, type Period, type Item, VIEW_PERIODS, ITEM_TABS, metricOf } f
 import { MetricDetail, SleepPage, ActivityPage } from "./body/MetricPages";
 import AnalysisPage from "./body/AnalysisPage";
 import MonthCalendar from "./body/MonthCalendar";
-import { takeNewIntent } from "../navigation";
+import { useSlideIn, useSwipeDays } from "../hooks/useSwipeDays";
+import { takeSleepDate } from "../navigation";
 import SectionHeader from "./SectionHeader";
 import {
   outerStyle,
@@ -39,6 +40,7 @@ import {
   secondaryButtonStyle,
   errorTextStyle,
   emptyStateStyle,
+  LINE_2,
   TEXT_MUTED,
   TEXT_SUB,
   WARN_COLOR,
@@ -46,9 +48,6 @@ import {
 } from "./uiStyles";
 
 type Props = { onBack: () => void };
-
-/** ホームの「昨夜の睡眠」から来たときは、点の内訳が見える睡眠のページから始める */
-const takeSleepIntent = (): Item => (takeNewIntent("sleep") ? "sleep" : "all");
 
 const BodySection: React.FC<Props> = ({ onBack }) => {
   const { user } = useAuth();
@@ -58,9 +57,12 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const todayStr = toDateStr(new Date());
   const [ratings, setRatings] = useState<RatingMap>(() => loadCachedRatings());
   const [roomDocs, setRoomDocs] = useState<RoomDocs>(() => loadCachedRoomDocs());
-  const [selected, setSelected] = useState<string | null>(null);
+  // ホームの昨夜の睡眠・睡眠の点から来たときは、点の内訳が見える睡眠のページの、その日から始める
+  const [fromHome] = useState(takeSleepDate);
+  const [selected, setSelected] = useState<string | null>(fromHome);
+  const [slide, setSlide] = useState<0 | 1 | -1>(0);
   const [period, setPeriod] = useState<Period>("day");
-  const [item, setItem] = useState<Item>(takeSleepIntent);
+  const [item, setItem] = useState<Item>(fromHome ? "sleep" : "all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState(90);
@@ -118,6 +120,16 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const index = Math.max(0, days.findIndex((d) => d.date === selected)); // 未選択・見つからないときは最新日
   const day: BodyDay | undefined = days[index];
 
+  /** 前の日・次の日へ。‹ › と、横に払うのと同じ（days は新しい順） */
+  const move = (n: 1 | -1): void => {
+    const next = days[index - n];
+    if (!next) return;
+    setSlide(n);
+    setSelected(next.date);
+  };
+  const swipe = useSwipeDays(move);
+  const sliding = useSlideIn(day?.date, slide);
+
   const changeRating = (value: number | null): void => {
     if (!user || !day) return;
     const date = day.date;
@@ -137,6 +149,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
 
   /** 週・月から、その日の「日」画面（すべて）へ */
   const openDay = (date: string): void => {
+    setSlide(0);
     setSelected(date);
     setPeriod("day");
     setItem("all");
@@ -151,6 +164,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   };
 
   const pick = (date: string): void => {
+    setSlide(0);
     setSelected(date);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -220,15 +234,23 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
               ) : period === "week" ? (
                 <WeekBars days={days} ratings={ratings} selected={day.date} loading={loading} onPick={openDay} onNeedFrom={needFrom} />
               ) : (
-                <>
+                <div {...swipe} style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0, touchAction: "pan-y" }}>
                   <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0, 1fr) 44px", alignItems: "center" }}>
-                    <NavButton label="‹" disabled={index >= days.length - 1} onClick={() => setSelected(days[index + 1].date)} />
-                    <div style={{ textAlign: "center", fontSize: "1.25rem", fontWeight: 600 }}>{formatDayLabel(day.date)}</div>
-                    <NavButton label="›" disabled={index <= 0} onClick={() => setSelected(days[index - 1].date)} />
+                    <NavButton label="‹" disabled={index >= days.length - 1} onClick={() => move(-1)} />
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+                      <span style={{ fontSize: "1.25rem", fontWeight: 600 }}>{formatDayLabel(day.date)}</span>
+                      {index > 0 && (
+                        <button type="button" onClick={() => { setSlide(1); setSelected(null); }} style={{ background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 99, padding: "5px 12px", fontSize: "0.76rem", color: TEXT_SUB, whiteSpace: "nowrap" }}>
+                          {days[0].date === todayStr ? "今日へ" : "最新へ"}
+                        </button>
+                      )}
+                    </div>
+                    <NavButton label="›" disabled={index <= 0} onClick={() => move(1)} />
                   </div>
 
                   <TabBar tabs={ITEM_TABS} value={item} onChange={setItem} />
 
+                  <div ref={sliding} style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
                   {item === "all" ? (
                     <>
                       <RatingCard rating={ratings[day.date] ?? null} onChange={changeRating} />
@@ -244,7 +266,8 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
                       <MetricDetail metric={metricOf("rating")} days={days} ctx={ctx} day={day} onPick={pick} />
                     </>
                   )}
-                </>
+                  </div>
+                </div>
               )}
 
               <button type="button" disabled={loading} onClick={() => setRange((r) => r + 180)} style={{ ...secondaryButtonStyle, width: "100%" }}>

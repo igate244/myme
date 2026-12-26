@@ -4,7 +4,7 @@
 // 追加のシートを開く。1回読んだら消える。
 import type { HitTarget } from "./domain/search";
 
-export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary" | "voice" | "photo" | "coreReview" | "sleep";
+export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary" | "voice" | "photo" | "coreReview";
 
 let pending: NewIntent | null = null;
 
@@ -53,6 +53,17 @@ export const onHibiJump = (fn: (date: string) => void): (() => void) => {
 export const takeHibiDate = (): string | null => {
   const d = pendingDate;
   pendingDate = null;
+  return d;
+};
+
+/** からだを、睡眠のページのその日から始める（ホームの昨夜の睡眠・睡眠の点のチャートから）。1回読んだら消える */
+let pendingSleep: string | null = null;
+export const setSleepDate = (date: string): void => {
+  pendingSleep = date;
+};
+export const takeSleepDate = (): string | null => {
+  const d = pendingSleep;
+  pendingSleep = null;
   return d;
 };
 

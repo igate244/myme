@@ -194,7 +194,7 @@ export const SleepPage: React.FC<{ days: BodyDay[]; ctx: Ctx; day: BodyDay; onPi
 
       <RoomLink days={days} ctx={ctx} />
 
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", padding: "2px 0 4px", scrollbarWidth: "none" }}>
+      <div data-side-scroll style={{ display: "flex", gap: 8, overflowX: "auto", padding: "2px 0 4px", scrollbarWidth: "none" }}>
         {SLEEP_ITEMS.map((it) => {
           const on = it.key === item;
           return (
@@ -220,7 +220,7 @@ export const ActivityPage: React.FC<{ days: BodyDay[]; ctx: Ctx; day: BodyDay; o
   const [item, setItem] = useState<MetricKey>("steps");
   return (
     <>
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", padding: "2px 0 4px", scrollbarWidth: "none" }}>
+      <div data-side-scroll style={{ display: "flex", gap: 8, overflowX: "auto", padding: "2px 0 4px", scrollbarWidth: "none" }}>
         {ACTIVITY_ITEMS.map((it) => {
           const on = it.key === item;
           return (

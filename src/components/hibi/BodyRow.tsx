@@ -48,11 +48,12 @@ export const useRatings = () => {
 };
 
 /** 日記とホームに出す日数。睡眠の点の「いつも」のために、この前の分も余分に読む */
-const SHOW_DAYS = 90;
+export const BODY_SHOW_DAYS = 90;
+export type BodyView = { body: BodyDay[]; scores: Record<string, SleepScore> };
 let lastRead: { at: number; list: Promise<BodyDay[]> } | null = null;
 
 /** からだの計測と睡眠の点（ホームと日記で同じ）。読み直すのは5分に1回まで。裏から戻ったときも、朝の記録が届いているか見に行く */
-export const useBodyDays = (): { body: BodyDay[]; scores: Record<string, SleepScore> } => {
+export const useBodyDays = (): BodyView => {
   const { user } = useAuth();
   const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
   useEffect(() => {
@@ -60,7 +61,7 @@ export const useBodyDays = (): { body: BodyDay[]; scores: Record<string, SleepSc
     let alive = true;
     const read = (): void => {
       if (document.visibilityState === "hidden") return;
-      if (!lastRead || Date.now() - lastRead.at >= FRESH_MS) lastRead = { at: Date.now(), list: fetchBodyDays(user.uid, SHOW_DAYS + SLEEP_SCORE_BACK_DAYS) };
+      if (!lastRead || Date.now() - lastRead.at >= FRESH_MS) lastRead = { at: Date.now(), list: fetchBodyDays(user.uid, BODY_SHOW_DAYS + SLEEP_SCORE_BACK_DAYS) };
       const mine = lastRead;
       mine.list.then(
         (list) => {
@@ -80,7 +81,7 @@ export const useBodyDays = (): { body: BodyDay[]; scores: Record<string, SleepSc
     };
   }, [user]);
   return useMemo(() => {
-    const from = shiftDate(getTodayString(), -SHOW_DAYS);
+    const from = shiftDate(getTodayString(), -BODY_SHOW_DAYS);
     return { body: body.filter((d) => d.date >= from), scores: sleepScores(body) };
   }, [body]);
 };
