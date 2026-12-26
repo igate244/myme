@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.70.1",
+    date: "2026-12-26",
+    title: "家計の画面が落ちるのを直した",
+    changes: ["家計で年や月を切りかえたとき・取り込んだあと・ほかの画面へ移るときに「表示中に問題が起きました」と出ることがあったのを直した"],
+  },
+  {
     version: "2.70",
     date: "2026-12-26",
     title: "家計（1年を見返す）と、日記に「この日のお金」",

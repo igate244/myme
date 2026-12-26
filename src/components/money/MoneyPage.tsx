@@ -113,7 +113,10 @@ const MoneyPage: React.FC<{ onBack: () => void; onDiary: (date: string) => void 
   useEffect(() => {
     last = { year: pickedYear, month: pickedMonth, bank: pickedBank };
   }, [pickedYear, pickedMonth, pickedBank]);
-  useEffect(() => window.scrollTo(0, 0), [year, month]);
+  // { } で囲んで何も返さない：新しい Chrome の scrollTo は Promise を返すので、そのまま返すと React が片付けの関数だと思って呼び、画面が落ちる（2.70.1）
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [year, month]);
 
   const toDiary = (date: string): void => {
     if (month === null) {
