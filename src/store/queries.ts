@@ -8,6 +8,7 @@ import { normalizeInputs } from "../domain/dailyInput";
 import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
 import type { DriveLink, ServerBackupConfig, ServerBackupLast } from "../domain/LifeStore";
 import { normalizeMoneyRow, normalizeStartYear, type MoneyRow } from "../domain/money";
+import { normalizeBalance, unpackBalance } from "../domain/moneyBalance";
 import { normalizeEvents, normalizeMarks, normalizeYears } from "../domain/moneyInsight";
 import { normalizeMonthPlan } from "../domain/monthPlan";
 import { normalizePeopleBook } from "../domain/people";
@@ -122,6 +123,7 @@ export const moneyRowsOf = (doc: Doc | null | undefined): MoneyRow[] => {
 };
 export const moneyQ = query(["moneyMonths"], (s) => s.all("moneyMonths").flatMap(moneyRowsOf));
 export const moneyStartYearQ = query(["settings/moneyStartYear"], (s) => normalizeStartYear(s.setting("moneyStartYear")));
+export const moneyBalanceQ = query(["settings/moneyBalance"], (s) => unpackBalance(normalizeBalance(s.setting("moneyBalance"))));
 export const moneyMarksQ = query(["settings/moneyMarks"], (s) => normalizeMarks(s.setting("moneyMarks")));
 export const moneyEventsQ = query(["settings/moneyEvents"], (s) => normalizeEvents(s.setting("moneyEvents")));
 export const moneyOnTimelineQ = query(["settings/moneyOnTimeline"], (s) => normalizeYears(s.setting("moneyOnTimeline")));

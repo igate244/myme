@@ -82,7 +82,7 @@ export const parseCsv = (source: string): string[][] => {
   return out.filter((r) => r.some((x) => x !== ""));
 };
 
-const toDate = (v: string): string | null => {
+export const toDate = (v: string): string | null => {
   const m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(v.trim());
   if (!m) return null;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
@@ -91,7 +91,7 @@ const toDate = (v: string): string | null => {
   return `${m[1]}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 };
 
-const toAmount = (v: string): number | null => {
+export const toAmount = (v: string): number | null => {
   const s = v.replace(/[,¥￥円\s]/g, "").replace(/^[−－▲]/, "-");
   return /^[-+]?\d+$/.test(s) ? Number(s) : null;
 };

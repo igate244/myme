@@ -1,0 +1,160 @@
+// src/domain/moneyBalance.ts — 残高の推移（2026-12-26 本人「残高推移が一番欲しい」）
+//
+// 元はマネーフォワード ME の Web 版「資産推移」のいちばん下の「ダウンロード」で出る CSV（入出金の CSV とは別のもの）。
+//   * 列：日付、合計、持っている種類（預金・株など）ごとの金額。口座ごとには分かれない。種類の列は人によって違うので名前で読む
+//   * 出し直したら同じ日は上書き、ほかの日は残す（1か月分だけのファイルを足してもいい）
+//   * 入出金から残高を逆算して本物のように見せることはしない（本人との約束）
+//   * 入るのはマネフォにつないだ口座だけで、ローンなどの借りているお金は引かれていない。画面では「財産」と呼ばない
+// 保存は設定 moneyBalance の1つだけ。何年分でも小さく収まるように、年ごとに1本の文字列にまとめる（PackedBalance）。
+import { MoneyImportError, parseCsv, toAmount, toDate } from "./money";
+
+export interface BalancePoint {
+  /** YYYY-MM-DD */
+  date: string;
+  total: number;
+  /** items と同じ並び */
+  values: number[];
+}
+export interface Balance {
+  /** 種類の名前（預金・現金など） */
+  items: string[];
+  /** 古い順、1日1つ */
+  points: BalancePoint[];
+}
+export interface PackedBalance {
+  items: string[];
+  /** 年 → 「MMDD:合計:種類1:種類2」を ; でつないだもの */
+  years: Record<string, string>;
+}
+export const NO_BALANCE: Balance = { items: [], points: [] };
+
+const clean = (h: string): string => h.trim().replace(/[（(]円[）)]$/, "").trim();
+
+/** 残高の CSV か（見出しに「日付」と「合計」がある） */
+export const isBalanceCsv = (source: string): boolean => {
+  const head = (parseCsv(source.slice(0, 4000))[0] ?? []).map(clean);
+  return head.includes("日付") && head.some((h) => h.startsWith("合計")) && !head.includes("金額");
+};
+
+export const parseBalanceCsv = (source: string): Balance => {
+  const [head, ...lines] = parseCsv(source);
+  const names = (head ?? []).map(clean);
+  const [d, t] = [names.indexOf("日付"), names.findIndex((h) => h.startsWith("合計"))];
+  if (d < 0 || t < 0) throw new MoneyImportError("マネーフォワードの資産推移のCSVではないみたい");
+  const cols = names.flatMap((name, i) => (i !== d && i !== t && name ? [{ name, i }] : []));
+  const byDate = new Map<string, BalancePoint>();
+  lines.forEach((line, n) => {
+    const num = (i: number): number => {
+      const raw = (line[i] ?? "").trim();
+      const v = raw === "" || raw === "-" ? 0 : toAmount(raw);
+      if (v === null) throw new MoneyImportError(`${n + 2}行目が読めなかった`);
+      return v;
+    };
+    const date = toDate(line[d] ?? "");
+    if (!date || (line[t] ?? "").trim() === "") throw new MoneyImportError(`${n + 2}行目が読めなかった`);
+    byDate.set(date, { date, total: num(t), values: cols.map((c) => num(c.i)) });
+  });
+  return { items: cols.map((c) => c.name), points: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)) };
+};
+
+/** 足し合わせる。同じ日は next が勝つ。片方にしか無い種類は、無いほうを0とする */
+export const mergeBalance = (current: Balance, next: Balance): Balance => {
+  const items = [...new Set([...current.items, ...next.items])];
+  const fit = (b: Balance): BalancePoint[] => {
+    const at = items.map((name) => b.items.indexOf(name));
+    return b.points.map((p) => ({ ...p, values: at.map((i) => (i < 0 ? 0 : (p.values[i] ?? 0))) }));
+  };
+  const all = new Map([...fit(current), ...fit(next)].map((p) => [p.date, p]));
+  return { items, points: [...all.values()].sort((a, b) => a.date.localeCompare(b.date)) };
+};
+
+export const packBalance = (b: Balance): PackedBalance => {
+  const years: Record<string, string[]> = {};
+  for (const p of b.points) (years[p.date.slice(0, 4)] ??= []).push([p.date.slice(5, 7) + p.date.slice(8, 10), p.total, ...p.values].join(":"));
+  return { items: b.items, years: Object.fromEntries(Object.entries(years).map(([y, list]) => [y, list.join(";")])) };
+};
+export const normalizeBalance = (raw: unknown): PackedBalance => {
+  const r = (raw && typeof raw === "object" ? raw : {}) as { items?: unknown; years?: unknown };
+  const years = r.years && typeof r.years === "object" ? Object.entries(r.years as Record<string, unknown>) : [];
+  return {
+    items: Array.isArray(r.items) ? r.items.filter((x): x is string => typeof x === "string") : [],
+    years: Object.fromEntries(years.filter((e): e is [string, string] => /^\d{4}$/.test(e[0]) && typeof e[1] === "string")),
+  };
+};
+export const unpackBalance = (p: PackedBalance): Balance => ({
+  items: p.items,
+  points: Object.entries(p.years)
+    .flatMap(([y, text]) =>
+      text.split(";").flatMap((cell): BalancePoint[] => {
+        const [md = "", ...nums] = cell.split(":");
+        const date = toDate(`${y}-${md.slice(0, 2)}-${md.slice(2)}`);
+        const values = nums.map(Number);
+        return date && values.length > 0 && values.every(Number.isFinite) ? [{ date, total: values[0], values: p.items.map((_, i) => values[i + 1] ?? 0) }] : [];
+      }),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date)),
+});
+
+export interface BalanceChange {
+  from: string;
+  to: string;
+  count: number;
+  added: number;
+  changed: number;
+}
+/** 取り込む前に見せる件数 */
+export const balanceChange = (current: Balance, next: Balance): BalanceChange => {
+  const old = new Map(current.points.map((p) => [p.date, p.total]));
+  return {
+    from: next.points[0].date,
+    to: next.points[next.points.length - 1].date,
+    count: next.points.length,
+    added: next.points.filter((p) => !old.has(p.date)).length,
+    changed: next.points.filter((p) => old.has(p.date) && old.get(p.date) !== p.total).length,
+  };
+};
+
+/* ------------------------------------------------------------ 見せ方 */
+
+export interface Spot {
+  date: string;
+  value: number;
+}
+/** 合計（null）か、1つの種類の流れ */
+export const series = (b: Balance, item: string | null): Spot[] => {
+  const i = item === null ? -1 : b.items.indexOf(item);
+  return b.points.map((p) => ({ date: p.date, value: i < 0 ? p.total : p.values[i] }));
+};
+
+/** n か月前の同じ日（その月に無い日なら月末） */
+export const monthsBefore = (date: string, n: number): string => {
+  const [y, m, d] = date.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m - n, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 - n, Math.min(d, last))).toISOString().slice(0, 10);
+};
+const NEAR_DAYS = 45;
+/** その日か、その前でいちばん近い記録。離れすぎていたら null */
+export const spotAt = (list: Spot[], date: string): Spot | null => {
+  const hit = list.filter((s) => s.date <= date).at(-1);
+  return hit && (Date.parse(date) - Date.parse(hit.date)) / 86_400_000 <= NEAR_DAYS ? hit : null;
+};
+/** いまと n か月前の差 */
+export const changeSince = (list: Spot[], months: number): number | null => {
+  const now = list.at(-1);
+  const then = now && spotAt(list, monthsBefore(now.date, months));
+  return now && then && then !== now ? now.value - then.value : null;
+};
+
+/** 月ごとの終わりの記録（新しい順）と、前の月との差 */
+export const monthEnds = (list: Spot[]): Array<Spot & { diff: number | null }> => {
+  const by = new Map(list.map((s) => [s.date.slice(0, 7), s]));
+  const ends = [...by.values()];
+  return ends.map((s, i) => ({ ...s, diff: i > 0 && monthsBefore(`${s.date.slice(0, 7)}-01`, 1).slice(0, 7) === ends[i - 1].date.slice(0, 7) ? s.value - ends[i - 1].value : null })).reverse();
+};
+
+/** 線を描く点を減らす（形は保ち、最後の点は必ず残す） */
+export const thin = (list: Spot[], max: number): Spot[] => {
+  if (list.length <= max) return list;
+  const step = list.length / max;
+  return Array.from({ length: max }, (_, i) => list[Math.min(list.length - 1, Math.ceil((i + 1) * step) - 1)]);
+};
