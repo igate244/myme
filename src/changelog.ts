@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.70.2",
+    date: "2026-12-26",
+    title: "家計のグラフに金額の目もり",
+    changes: ["家計の月ごとのグラフの左に、金額の目もり（50万・100万など）と線を出した"],
+  },
+  {
     version: "2.70.1",
     date: "2026-12-26",
     title: "家計の画面が落ちるのを直した",

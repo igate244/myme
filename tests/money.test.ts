@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  accountsOf, bigSpends, byCategory, counted, decodeCsv, findDoubles, flowOf, moneyByMonth, monthlyFlow, MoneyImportError, parseMoneyCsv, planImport,
+  accountsOf, axisTicks, bigSpends, byCategory, counted, decodeCsv, findDoubles, flowOf, moneyByMonth, monthlyFlow, MoneyImportError, parseMoneyCsv, planImport, shortYen,
   type MoneyFile, type MoneyRow,
 } from "../src/domain/money.ts";
 
@@ -81,4 +81,15 @@ test("二重かも：通販とほかの明細で同じ金額・7日以内だけ�
   const shop = (id: string, date: string, amount: number): MoneyRow => row(id, date, amount, { bank: "楽天市場" });
   const rows = [shop("s1", "2026-05-01", -1000), shop("s2", "2026-05-02", -1000), shop("s3", "2026-05-01", -700), row("c1", "2026-05-03", -1000), row("c2", "2026-05-20", -700), row("c3", "2026-05-01", -1000, { skip: true }), row("c4", "2026-05-01", -1000, { bank: "カードB", date: "2026-06-01" })];
   assert.deepEqual(findDoubles(rows).map(([a, b]) => [a.id, b.id]), [["s1", "c1"]]);
+});
+
+test("グラフの目もり：きりのいい金額で、いちばん大きい棒が入る", () => {
+  assert.deepEqual(axisTicks(1_225_000), [0, 500_000, 1_000_000, 1_500_000]);
+  assert.deepEqual(axisTicks(400_000), [0, 100_000, 200_000, 300_000, 400_000]);
+  assert.deepEqual(axisTicks(1_500_000).map(shortYen), ["0", "50万", "100万", "150万"]);
+  for (const m of [0, 999, 1001, 12_345, 87_000, 210_000, 5_000_001, 99_999_999]) {
+    const a = axisTicks(m);
+    assert.ok(a[a.length - 1] >= m && a.length >= 3 && a.length <= 5, String(m));
+    assert.ok(a.map(shortYen).every((l) => l.length <= 5), a.map(shortYen).join());
+  }
 });

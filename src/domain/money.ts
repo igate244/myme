@@ -311,3 +311,14 @@ export const normalizeStartYear = (v: unknown): number => {
 };
 
 export const yen = (n: number): string => Math.round(n).toLocaleString("ja-JP");
+
+/** 目もり用の短い金額：1200000 →「120万」、5000 →「5千」 */
+export const shortYen = (n: number): string => (n === 0 ? "0" : n >= 100_000_000 ? `${n / 100_000_000}億` : n >= 10_000 ? `${n / 10_000}万` : n >= 1000 ? `${n / 1000}千` : String(n));
+
+/** グラフの縦の目もり（0 から、きりのいい金額で3〜5本。いちばん上は最大の棒より上） */
+export const axisTicks = (max: number): number[] => {
+  const top = Math.max(1000, max);
+  const base = 10 ** Math.floor(Math.log10(top / 4));
+  const step = [1, 2, 5, 10].map((k) => k * base).find((s) => top / s <= 4) ?? base * 10;
+  return Array.from({ length: Math.ceil(top / step) + 1 }, (_, i) => i * step);
+};

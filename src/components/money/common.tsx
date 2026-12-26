@@ -1,6 +1,6 @@
 // src/components/money/common.tsx — 家計の画面で使う部品（棒・明細の行）
 import React from "react";
-import { yen, type Flow, type MoneyRow, type NamedSum } from "../../domain/money";
+import { axisTicks, shortYen, yen, type Flow, type MoneyRow, type NamedSum } from "../../domain/money";
 import { LINE, LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 
 /** 使った・出た／入った の色（暗い背景で見分けがつくのを確かめた2色） */
@@ -18,16 +18,18 @@ export const Yen: React.FC<{ value: number; size?: string }> = ({ value, size = 
 
 const Dot: React.FC<{ color: string; label: string }> = ({ color, label }) => (
   <span style={{ display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap" }}>
-    <span style={{ width: 10, height: 10, borderRadius: 3, background: color }} />
+    <span style={{ width: 10, height: 10, borderRadius: 3, background: color, flexShrink: 0 }} />
     {label}
   </span>
 );
 
-const CHART_H = 108;
+const CHART_H = 120;
+const AXIS_W = 38;
 
 /** 12か月の棒（使った・入った）。押すとその月へ */
 export const MonthBars: React.FC<{ months: Flow[]; outLabel: string; inLabel: string; onPick: (month: number) => void }> = ({ months, outLabel, inLabel, onPick }) => {
-  const max = Math.max(1, ...months.flatMap((m) => [m.out, m.in]));
+  const ticks = axisTicks(Math.max(...months.flatMap((m) => [m.out, m.in])));
+  const max = ticks[ticks.length - 1];
   const bar = (v: number, color: string): React.ReactNode => (
     <span style={{ width: 8, height: (v / max) * CHART_H, minHeight: v > 0 ? 2 : 0, background: color, borderRadius: "3px 3px 0 0" }} />
   );
@@ -37,7 +39,14 @@ export const MonthBars: React.FC<{ months: Flow[]; outLabel: string; inLabel: st
         <Dot color={OUT_COLOR} label={outLabel} />
         <Dot color={IN_COLOR} label={inLabel} />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(12, minmax(0, 1fr))" }}>
+      <div style={{ position: "relative", paddingLeft: AXIS_W, paddingTop: 6 }}>
+        {/* 縦の目もり（金額） */}
+        {ticks.map((t) => (
+          <div key={t} aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 6 + CHART_H - (t / max) * CHART_H, borderTop: `1px solid ${t === 0 ? "transparent" : LINE}`, marginLeft: AXIS_W }}>
+            <span style={{ ...num, position: "absolute", right: "100%", top: -9, marginRight: 6, fontSize: "0.7rem", lineHeight: "18px", color: TEXT_MUTED }}>{shortYen(t)}</span>
+          </div>
+        ))}
+        <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(12, minmax(0, 1fr))" }}>
         {months.map((m, i) => {
           const none = m.out === 0 && m.in === 0;
           return (
@@ -57,6 +66,7 @@ export const MonthBars: React.FC<{ months: Flow[]; outLabel: string; inLabel: st
             </button>
           );
         })}
+        </div>
       </div>
     </div>
   );
