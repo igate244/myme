@@ -1,4 +1,5 @@
 // src/components/money/DayMoney.tsx — 日記の画面に出す「この日のお金」（2026-12-26 本人の希望）
+// カードは使った日と記録の日がずれることがあるので「記録された」と書く（参考の値。2026-12-26 本人の指摘）。
 // その日の明細が無ければ何も出さない。ふだんは金額だけの1行で、押すとその場で明細が開く（本人の希望）。別の日へ移ると閉じる。
 import React, { useMemo, useState } from "react";
 import { flowOf, sortMoney, yearOf, yen, type MoneyRow } from "../../domain/money";
@@ -26,7 +27,7 @@ const DayMoney: React.FC<{ date: string }> = ({ date }) => {
   return (
     <section style={{ border: `1px solid ${LINE}`, borderRadius: 14, padding: "0 12px", marginBottom: 18 }}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} style={{ display: "flex", alignItems: "baseline", gap: 8, width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "11px 0", color: TEXT_MAIN }}>
-        <span style={{ ...cardLabelStyle, marginBottom: 0, flex: 1 }}>{book ? "この日のお金" : "この日の口座の出入り"}</span>
+        <span style={{ ...cardLabelStyle, marginBottom: 0, flex: 1 }}>{book ? "この日に記録されたお金" : "この日の口座の出入り"}</span>
         <span style={{ fontSize: "0.9rem", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{total}</span>
         <span aria-hidden style={{ color: TEXT_MUTED, fontSize: "0.7rem", width: 12, textAlign: "right" }}>{open ? "▲" : "▼"}</span>
       </button>
