@@ -88,10 +88,11 @@ sh('am force-stop ' + PKG)
 r = adb('install', '-r', '/tmp/test.apk'); ok('確かめ用が入る', 'Success' in r, r); sh(f'appwidget grantbind --package {PKG} --user 0')
 host(200, 70, 'browser'); sh('logcat -c'); tap('日記を書く'); time.sleep(2); l = sh("logcat -d | grep -a 'START u0' | grep -a myme-c829c"); ok('MYMEが入っていなければブラウザ', 'com.android.chrome' in l or 'browser' in l, l[:300])
 r = adb('install', '-r', '/tmp/fake.apk'); ok('にせMYMEが入る', 'Success' in r, r)
-want = {330: '話す 写真 日記を書く', 250: '話す 写真 日記を書く', 200: '話す 写真 書く', 165: '話す 写真 書く', 150: '日記を書く', 110: '書く', 70: '書く', 50: ''}
+want = {330: '話す 写真 日記を書く', 250: '話す 写真 日記を書く', 200: '話す 写真 書く', 180: '話す 写真 書く', 165: '日記を書く', 150: '日記を書く', 110: '書く', 70: '', 50: ''}
 for w, t in want.items():
     host(w, 70, f'w{w}', 2); d = [n.get('content-desc') for n in nodes()]; x = texts()
     got = ' '.join((['話す'] if '話して日記を書く' in d else []) + (['写真'] if '写真から日記を書く' in d else []) + x); ok(f'幅{w}', got == t, got)
+say('見える相手', [x for x in sh('dumpsys package queries | grep -A3 -i webapk').splitlines()[:6]])
 for name, key in [('日記を書く', 'diary'), ('話して日記を書く', 'voice'), ('写真から日記を書く', 'photo')]:
     host(300, 70, None, 2); tap(name); time.sleep(2); x = texts(); ok('押した先 ' + key, x == [f'GOT https://myme-c829c.web.app/?new={key}#/hibi'], x)
 host(300, 48, 'low'); sh('settings put system font_scale 1.3'); time.sleep(1); host(300, 70, 'big300'); host(180, 70, 'big180'); host(100, 70, 'big100'); sh('settings put system font_scale 1.0')
