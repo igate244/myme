@@ -242,7 +242,7 @@ const MoneyPage: React.FC<{ onBack: () => void; onDiary: (date: string) => void 
     );
   }
 
-  if (current?.kind === "balance" && balance.points.length > 0) return page("残高の推移", <BalancePage balance={balance} />);
+  if (current?.kind === "balance" && balance.points.length > 0) return page("残高の推移", <BalancePage balance={balance} onImport={() => setImporting(true)} />);
 
   const until = latest ? md(latest) : "";
   const prevLabel = `${year - 1}年${thisYear ? "の同じ時期" : ""}`;

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MoneyImportError } from "../src/domain/money.ts";
 import {
-  balanceChange, changeSince, isBalanceCsv, mergeBalance, monthEnds, monthsBefore, NO_BALANCE, normalizeBalance, packBalance, parseBalanceCsv, series, spotAt, thin, unpackBalance,
+  balanceChange, browserUrl, changeSince, isBalanceCsv, mergeBalance, monthEnds, monthsBefore, NO_BALANCE, normalizeBalance, packBalance, parseBalanceCsv, series, spotAt, thin, unpackBalance,
 } from "../src/domain/moneyBalance.ts";
 
 const HEAD = '"日付","合計（円）","預金・現金・暗号資産（円）","株式(現物)（円）"';
@@ -13,7 +13,7 @@ test("残高のCSVを読む：並びが新しい順でも古い順に。空の�
   assert.equal(isBalanceCsv(csv), true);
   assert.equal(isBalanceCsv("計算対象,日付,内容,金額（円）,保有金融機関,大項目,中項目,メモ,振替,ID\n"), false);
   assert.deepEqual(parseBalanceCsv(csv), {
-    items: ["預金・現金・暗号資産", "株式(現物)"],
+    items: ["預金・現金", "株式(現物)"],
     points: [{ date: "2026-11-30", total: 900, values: [900, 0] }, { date: "2026-12-26", total: 1500, values: [1000, 500] }],
   });
   assert.throws(() => parseBalanceCsv("a,b\n1,2"), MoneyImportError);
@@ -26,7 +26,7 @@ test("足し合わせ：同じ日は新しいほう、ほかの日は残る。�
   const a = parseBalanceCsv("日付,合計（円）,預金（円）\n2026/01/31,100,100\n2026/02/28,200,200");
   const b = parseBalanceCsv("日付,合計（円）,ポイント（円）,預金（円）\n2026/02/28,250,50,200\n2026/03/31,300,60,240");
   const all = mergeBalance(a, b);
-  assert.deepEqual(all.items, ["預金", "ポイント"]);
+  assert.deepEqual(all.items, ["預金・現金", "ポイント"]);
   assert.deepEqual(all.points.map((p) => [p.date, p.total, ...p.values]), [["2026-01-31", 100, 100, 0], ["2026-02-28", 250, 200, 50], ["2026-03-31", 300, 240, 60]]);
   assert.deepEqual(balanceChange(a, b), { from: "2026-02-28", to: "2026-03-31", count: 2, added: 1, changed: 1 });
   assert.deepEqual(mergeBalance(NO_BALANCE, a), a);
@@ -34,6 +34,14 @@ test("足し合わせ：同じ日は新しいほう、ほかの日は残る。�
   assert.deepEqual(unpackBalance(normalizeBalance(JSON.parse(JSON.stringify(packBalance(all))))), all);
   assert.deepEqual(unpackBalance(normalizeBalance({ items: ["預金", 3], years: { "2026": "0131:100:100;変;0231:1:1;0301:x", 変: "a" } })).points, [{ date: "2026-01-31", total: 100, values: [100] }]);
   assert.deepEqual(unpackBalance(normalizeBalance(null)), NO_BALANCE);
+});
+
+test("来月出し直しても、前に入れた日ごとの記録は消えない", () => {
+  const dec = parseBalanceCsv("日付,合計（円）,預金・現金（円）\n2026/12/26,130,130\n2026/12/25,120,120\n2026/11/30,100,100");
+  const jan = parseBalanceCsv("日付,合計（円）,預金・現金・暗号資産（円）\n2027/01/03,150,150\n2026/12/31,140,140\n2026/11/30,100,100");
+  const all = mergeBalance(dec, jan);
+  assert.deepEqual(all.points.map((p) => p.date), ["2026-11-30", "2026-12-25", "2026-12-26", "2026-12-31", "2027-01-03"]);
+  assert.deepEqual(all.items, ["預金・現金"]);
 });
 
 test("何年分でも1つの文書（1MB）に収まる：毎日・10種類・15年", () => {
@@ -45,12 +53,17 @@ test("見せ方：何か月前との差・月の終わり・点を減らす", ()
   const list = series(parseBalanceCsv("日付,合計（円）\n2025/12/20,100\n2026/10/31,500\n2026/11/15,550\n2026/11/30,600\n2026/12/26,900"), null);
   assert.equal(monthsBefore("2026-03-31", 1), "2026-02-28");
   assert.equal(monthsBefore("2026-01-15", 12), "2025-01-15");
-  assert.equal(changeSince(list, 1), 350);
-  assert.equal(changeSince(list, 12), 800);
+  assert.deepEqual(changeSince(list, 1), { diff: 300, from: "2026-11-30" });
+  assert.deepEqual(changeSince(list, 12), { diff: 800, from: "2025-12-20" });
   assert.equal(changeSince(list, 5), null, "近くに記録が無ければ出さない");
   assert.equal(spotAt(list, "2020-01-01"), null);
   assert.deepEqual(monthEnds(list).map((s) => [s.date, s.diff]), [["2026-12-26", 300], ["2026-11-30", 100], ["2026-10-31", null], ["2025-12-20", null]]);
   const many = Array.from({ length: 1000 }, (_, i) => ({ date: String(i), value: i }));
   assert.equal(thin(many, 100).length, 100);
   assert.equal(thin(many, 100).at(-1)?.value, 999);
+});
+
+test("Android では Chrome を名指しで開き、ほかはふつうのリンク", () => {
+  assert.equal(browserUrl("example.com/a", "Mozilla/5.0 (Linux; Android 15)"), "intent://example.com/a#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fexample.com%2Fa;end");
+  assert.equal(browserUrl("example.com/a", "Mozilla/5.0 (Windows NT 10.0)"), "https://example.com/a");
 });

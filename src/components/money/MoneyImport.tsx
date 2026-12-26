@@ -10,6 +10,7 @@ import { driveService } from "../../infrastructure/GoogleDriveService";
 import { pickDriveCsv } from "../../infrastructure/drivePicker";
 import { moneyBalanceQ, moneyQ } from "../../store/queries";
 import { ACCENT, errorTextStyle, LINE, modalContentStyle, modalOverlayStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, WARN_COLOR } from "../uiStyles";
+import BalanceSource from "./BalanceSource";
 
 /** 選んだファイルの中身。入出金と残高のCSVは、見出しを見て分ける */
 interface Picked {
@@ -131,9 +132,12 @@ const MoneyImport: React.FC<{ onClose: () => void; onDone: (year: number | null)
               <li>ドライブの「マネフォ」フォルダに保存する</li>
               <li>下のボタンでそのファイルを選ぶ（何年分でもまとめて選べる）</li>
             </ol>
-            <p style={{ margin: "0 0 6px", color: TEXT_SUB, fontSize: "0.82rem", lineHeight: 1.7 }}>
-              <strong style={{ color: TEXT_MAIN }}>残高の推移</strong>は別のファイル。ブラウザでマネフォのWeb版を開いて、「資産推移」のいちばん下の「ダウンロード」で出したものを選ぶ。
-            </p>
+            <div style={{ margin: "0 0 6px" }}>
+              <p style={{ margin: 0, color: TEXT_SUB, fontSize: "0.86rem" }}>
+                <strong style={{ color: TEXT_MAIN }}>残高の推移</strong>は別のCSV。入れるボタンは同じ。
+              </p>
+              <BalanceSource />
+            </div>
             <button type="button" onClick={() => void fromDrive()} style={primaryButtonStyle}>
               ドライブから選ぶ
             </button>

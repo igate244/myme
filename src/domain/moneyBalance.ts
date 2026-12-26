@@ -2,7 +2,7 @@
 //
 // 元はマネーフォワード ME の Web 版「資産推移」のいちばん下の「ダウンロード」で出る CSV（入出金の CSV とは別のもの）。
 //   * 列：日付、合計、持っている種類（預金・株など）ごとの金額。口座ごとには分かれない。種類の列は人によって違うので名前で読む
-//   * 出し直したら同じ日は上書き、ほかの日は残す（1か月分だけのファイルを足してもいい）
+//   * 今月は1日ごと、それより前は月末の1行だけ。出し直したら同じ日は上書き、ほかの日は残す（前に入れた日ごとの記録は、次の月に出し直しても消えない）
 //   * 入出金から残高を逆算して本物のように見せることはしない（本人との約束）
 //   * 入るのはマネフォにつないだ口座だけで、ローンなどの借りているお金は引かれていない。画面では「財産」と呼ばない
 // 保存は設定 moneyBalance の1つだけ。何年分でも小さく収まるように、年ごとに1本の文字列にまとめる（PackedBalance）。
@@ -29,6 +29,8 @@ export interface PackedBalance {
 export const NO_BALANCE: Balance = { items: [], points: [] };
 
 const clean = (h: string): string => h.trim().replace(/[（(]円[）)]$/, "").trim();
+/** 預金の列は「預金・現金」「預金・現金・暗号資産」など名前が変わるので、同じものとして続ける */
+const itemName = (h: string): string => (h.startsWith("預金") ? "預金・現金" : h);
 
 /** 残高の CSV か（見出しに「日付」と「合計」がある） */
 export const isBalanceCsv = (source: string): boolean => {
@@ -41,7 +43,7 @@ export const parseBalanceCsv = (source: string): Balance => {
   const names = (head ?? []).map(clean);
   const [d, t] = [names.indexOf("日付"), names.findIndex((h) => h.startsWith("合計"))];
   if (d < 0 || t < 0) throw new MoneyImportError("マネーフォワードの資産推移のCSVではないみたい");
-  const cols = names.flatMap((name, i) => (i !== d && i !== t && name ? [{ name, i }] : []));
+  const cols = names.flatMap((name, i) => (i !== d && i !== t && name ? [{ name: itemName(name), i }] : []));
   const byDate = new Map<string, BalancePoint>();
   lines.forEach((line, n) => {
     const num = (i: number): number => {
@@ -133,16 +135,17 @@ export const monthsBefore = (date: string, n: number): string => {
   return new Date(Date.UTC(y, m - 1 - n, Math.min(d, last))).toISOString().slice(0, 10);
 };
 const NEAR_DAYS = 45;
-/** その日か、その前でいちばん近い記録。離れすぎていたら null */
+const apart = (a: string, b: string): number => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+/** その日にいちばん近い記録（昔の月は月末しか無いので、前後どちらでも）。離れすぎていたら null */
 export const spotAt = (list: Spot[], date: string): Spot | null => {
-  const hit = list.filter((s) => s.date <= date).at(-1);
-  return hit && (Date.parse(date) - Date.parse(hit.date)) / 86_400_000 <= NEAR_DAYS ? hit : null;
+  const hit = list.reduce<Spot | null>((best, s) => (best === null || apart(s.date, date) < apart(best.date, date) ? s : best), null);
+  return hit && apart(hit.date, date) <= NEAR_DAYS ? hit : null;
 };
-/** いまと n か月前の差 */
-export const changeSince = (list: Spot[], months: number): number | null => {
+/** いまと n か月前の差。くらべた日も返す（ちょうどその日とは限らないので、画面に出す） */
+export const changeSince = (list: Spot[], months: number): { diff: number; from: string } | null => {
   const now = list.at(-1);
-  const then = now && spotAt(list, monthsBefore(now.date, months));
-  return now && then && then !== now ? now.value - then.value : null;
+  const then = now && spotAt(list.slice(0, -1), monthsBefore(now.date, months));
+  return now && then ? { diff: now.value - then.value, from: then.date } : null;
 };
 
 /** 月ごとの終わりの記録（新しい順）と、前の月との差 */
@@ -158,3 +161,7 @@ export const thin = (list: Spot[], max: number): Spot[] => {
   const step = list.length / max;
   return Array.from({ length: max }, (_, i) => list[Math.min(list.length - 1, Math.ceil((i + 1) * step) - 1)]);
 };
+
+/** Android では Chrome を名指しで開く。ふつうのリンクだとマネフォのアプリが開いて、ダウンロードが出てこないことがあるため */
+export const browserUrl = (address: string, agent: string): string =>
+  /Android/.test(agent) ? `intent://${address}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(`https://${address}`)};end` : `https://${address}`;

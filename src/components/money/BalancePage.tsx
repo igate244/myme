@@ -3,7 +3,8 @@ import React, { useMemo, useRef, useState } from "react";
 import { axisTicks, shortYen, yen } from "../../domain/money";
 import { changeSince, monthEnds, monthsBefore, series, thin, type Balance, type Spot } from "../../domain/moneyBalance";
 import { ACCENT, chipStyle, LINE, LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
-import { Card, cardBox, hintStyle, textButton, Yen } from "./common";
+import BalanceSource from "./BalanceSource";
+import { Card, cardBox, hintStyle, md, textButton, Yen } from "./common";
 
 const LINE_COLOR = "#1f9e95";
 const RANGES = [["1年", 12], ["3年", 36], ["5年", 60], ["ぜんぶ", null]] as const;
@@ -86,7 +87,7 @@ export const BalanceCard: React.FC<{ balance: Balance; onOpen: () => void }> = (
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: "0.8rem", color: TEXT_MUTED }}>残高（{day(now.date)}）</span>
         <Yen value={now.value} size="1.35rem" />
-        {diff !== null && <span style={{ display: "block", fontSize: "0.78rem", color: TEXT_SUB }}>1か月前から {signed(diff)}</span>}
+        {diff !== null && <span style={{ display: "block", fontSize: "0.78rem", color: TEXT_SUB }}>{md(diff.from)}から {signed(diff.diff)}</span>}
       </span>
       <svg viewBox="0 0 100 34" aria-hidden="true" style={{ width: 100, height: 34, flexShrink: 0 }}>
         <path d={line} fill="none" stroke={LINE_COLOR} strokeWidth="2" strokeLinejoin="round" />
@@ -96,7 +97,7 @@ export const BalanceCard: React.FC<{ balance: Balance; onOpen: () => void }> = (
   );
 };
 
-const BalancePage: React.FC<{ balance: Balance }> = ({ balance }) => {
+const BalancePage: React.FC<{ balance: Balance; onImport: () => void }> = ({ balance, onImport }) => {
   const [range, setRange] = useState<number | null>(12);
   const [item, setItem] = useState<string | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
@@ -125,7 +126,7 @@ const BalancePage: React.FC<{ balance: Balance }> = ({ balance }) => {
             ? spot.date !== now.date && <span>そこから今までに {signed(now.value - spot.value)}</span>
             : ([["1か月前", 1], ["1年前", 12]] as const).map(([name, n]) => {
                 const diff = changeSince(list, n);
-                return diff === null ? null : <span key={name}>{name}から {signed(diff)}</span>;
+                return diff === null ? null : <span key={name}>{name}（{n < 12 ? md(diff.from) : day(diff.from)}）から {signed(diff.diff)}</span>;
               })}
         </div>
       </div>
@@ -158,7 +159,7 @@ const BalancePage: React.FC<{ balance: Balance }> = ({ balance }) => {
               <button key={x.name ?? "全部"} type="button" aria-pressed={on} onClick={() => pick(x.name)} style={{ display: "flex", gap: 10, alignItems: "baseline", width: "100%", textAlign: "left", background: "transparent", border: "none", borderTop: i === 0 ? "none" : `1px solid ${LINE}`, padding: "9px 0", color: on ? ACCENT : TEXT_MAIN, fontWeight: on ? 700 : 400, fontSize: "0.88rem" }}>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   {x.name ?? "ぜんぶ"}
-                  {diff !== null && <span style={{ display: "block", fontSize: "0.74rem", fontWeight: 400, color: TEXT_MUTED }}>1年前から {signed(diff)}</span>}
+                  {diff !== null && <span style={{ display: "block", fontSize: "0.74rem", fontWeight: 400, color: TEXT_MUTED }}>{day(diff.from)}から {signed(diff.diff)}</span>}
                 </span>
                 <span style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{yen(x.value)}円</span>
               </button>
@@ -179,6 +180,13 @@ const BalancePage: React.FC<{ balance: Balance }> = ({ balance }) => {
             {all ? "少なくする" : `あと${ends.length - MONTHS}か月`}
           </button>
         )}
+      </Card>
+      <Card title={`新しい分を足す（いまは${day(balance.points.at(-1)?.date ?? "")}まで）`}>
+        <BalanceSource />
+        <button type="button" onClick={onImport} style={{ ...textButton, display: "block", width: "100%", textAlign: "left", borderTop: `1px solid ${LINE}`, marginTop: 8, paddingBottom: 0 }}>
+          出したCSVを取り込む
+        </button>
+        <p style={{ ...hintStyle, marginTop: 4 }}>やりたいときだけで大丈夫。間があいても、月の終わりの残高はまとめて入る。</p>
       </Card>
       <p style={hintStyle}>マネフォにつないだ口座の合計。つないでいない口座は入っていなくて、ローンなどの借りているお金も引いていない。口座を新しくつなぐと、その日から増えて見える。</p>
     </>
