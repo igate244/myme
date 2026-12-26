@@ -371,6 +371,11 @@ export class GoogleDriveService {
     return res.text();
   }
 
+  async downloadBytes(fileId: string): Promise<ArrayBuffer> {
+    const res = await this.authorizedFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`);
+    return res.arrayBuffer();
+  }
+
   private async getFolderId(): Promise<string> {
     if (this.folderId) return this.folderId;
 

@@ -9,6 +9,7 @@ import { normalizeInputs } from "../domain/dailyInput";
 import { attachPhotos, byMonth, mergeImport } from "../domain/diary";
 import type { DiaryIndex } from "../domain/diaryIndex";
 import type { DriveLink, ServerBackupConfig, ServerBackupLast } from "../domain/LifeStore";
+import { moneyByMonth, planImport, type MoneyFile, type MoneyPlan } from "../domain/money";
 import type { MonthPlan } from "../domain/monthPlan";
 import { normalizePeopleBook, type PeopleBook } from "../domain/people";
 import type { ReadBook } from "../domain/readingLog";
@@ -24,8 +25,8 @@ import {
 } from "../domain/models";
 import { newId } from "../utils/id";
 import type { Backend } from "./backend";
-import { depRefs, diaryQ, entriesOf, serverBackupQ, type Query, type Source } from "./queries";
-import { TABLES, type BatchOp, type Change, type Doc, type Rows, type Table } from "./tables";
+import { depRefs, diaryQ, entriesOf, moneyRowsOf, serverBackupQ, type Query, type Source } from "./queries";
+import { same, TABLES, type BatchOp, type Change, type Doc, type Rows, type Table } from "./tables";
 
 type Owned = "lifeLogs" | "bucketList" | "strategies" | "legacies" | "favorites";
 const doc = (v: object): Doc => v as Doc;
@@ -339,6 +340,24 @@ export class RecordStore {
   }
   savePhotoThumb(id: string, dataUrl: string): Promise<void> {
     return this.backend.saveThumb(id, dataUrl);
+  }
+
+  /* ------------------------------------------------------------ 家計（月ごとに1文書） */
+
+  /** マネフォの CSV を取り込む（出し直した年は入れかえ）。保存先の今の中身を読み直してから、変わる月だけまとめて書く */
+  async importMoney(files: MoneyFile[]): Promise<MoneyPlan> {
+    const old = await this.backend.fetchAll("moneyMonths");
+    const plan = planImport([...old.values()].flatMap(moneyRowsOf), files);
+    const next = moneyByMonth(plan.rows);
+    const ops: BatchOp[] = [];
+    for (const [id, rows] of next) if (!same(old.get(id), { rows })) ops.push({ table: "moneyMonths", id, value: { rows } });
+    // 読めない明細だけの月は、中身が分からないまま消さない
+    for (const [id, d] of old) if (!next.has(id) && moneyRowsOf(d).length > 0) ops.push({ table: "moneyMonths", id, value: null });
+    if (ops.length > 0) await this.backend.writeAll(ops);
+    return plan;
+  }
+  saveMoneyStartYear(year: number): Promise<void> {
+    return this.put("settings", "moneyStartYear", { value: year });
   }
 
   /* ------------------------------------------------------------ ほかのアプリから */

@@ -30,6 +30,7 @@ import { openPerson, usePeople } from "./people/usePeople";
 import { dailyInputsQ, readingLogQ, selfQAQ } from "../store/queries";
 import { useLive, useLiveOr } from "../store/useLive";
 import LoadError from "./LoadError";
+import DayMoney from "./money/DayMoney";
 import BodyRow, { useDayBody } from "./hibi/BodyRow";
 import { EntryBody, onDoubleTap } from "./hibi/EntryBody";
 import { TodoSuggest, useTodoSuggest } from "./hibi/TodoSuggest";
@@ -318,6 +319,8 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           {date <= today && <InputLine value={inputs[date]} collection={collection} finished={reading[date]} onSave={(text) => saveInput(date, text)} />}
 
           {suggest.suggest?.date === date && <TodoSuggest items={suggest.suggest.items} today={today} onAdd={suggest.add} onClose={suggest.close} />}
+
+          <DayMoney date={date} />
 
           {past.length > 0 && (
             <section>

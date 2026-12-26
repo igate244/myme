@@ -21,6 +21,7 @@ import {
   normalizeUserProfile, rawArray,
   type ExportedData,
 } from "./models";
+import { moneyByMonth, normalizeMoneyRow, normalizeStartYear, type MoneyRow } from "./money";
 import { normalizeMonthPlan } from "./monthPlan";
 import { normalizePeopleBook } from "./people";
 import { normalizeReadBook } from "./readingLog";
@@ -90,6 +91,17 @@ export const TABLE_SECTIONS: TableSection[] = [
     pack: (rows) => Object.fromEntries(rows),
     unpack: (raw) => (isObj(raw) ? new Map(Object.entries(raw).map(([d, r]) => [d, readRating(r)] as const).filter((x): x is [string, Doc] => x[1] !== null)) : null),
   },
+  {
+    key: "money",
+    table: "moneyMonths",
+    label: "家計（月ごと）",
+    pack: (rows) => [...rows.values()].flatMap((m) => rawArray(m.rows)),
+    unpack: (raw) => {
+      if (!Array.isArray(raw)) return null;
+      const list = raw.map(normalizeMoneyRow).filter((r): r is MoneyRow => r !== null);
+      return new Map([...moneyByMonth(list)].map(([m, rows]) => [m, { rows }]));
+    },
+  },
 ];
 
 /** 設定。read は「読めない形なら undefined」（undefined のときは今の設定を残す） */
@@ -111,6 +123,7 @@ export const SETTING_SECTIONS: Array<{ key: string; setting: string; read: (raw:
   { key: "readingLogMeta", setting: "readingLogMeta", read: rec((r) => r) },
   { key: "geminiWords", setting: "geminiWords", read: arr((r) => rawArray(r).filter((x) => typeof x === "string")) },
   { key: "geminiStyle", setting: "geminiStyle", read: rec(normalizeStyle) },
+  { key: "moneyStartYear", setting: "moneyStartYear", read: (raw) => (typeof raw === "number" ? normalizeStartYear(raw) : undefined) },
   { key: "selfReviewedAt", setting: "selfReviewedAt", read: (raw) => (typeof raw === "string" ? raw : undefined) },
 ];
 

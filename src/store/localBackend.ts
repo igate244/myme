@@ -3,7 +3,7 @@
 // 端末の中の置き方（infrastructure/db.ts）は前からのまま変えない。画面からはクラウドと同じ表・同じ形に見せる：
 //   * 日記：端末では1件ずつ（diary）→ 月ごと（diaryMonths）に見せる
 //   * プロフィール：userProfile → settings/profile
-//   * 読書記録・AIへの質問・日記の要約：appSettings に1つずつ丸ごと → 1件ずつに見せる
+//   * 読書記録・AIへの質問・日記の要約・家計：appSettings に1つずつ丸ごと → 1件ずつに見せる
 import { byMonth } from "../domain/diary";
 import { normalizeDiaryEntry, type DiaryEntry } from "../domain/models";
 import { db } from "../infrastructure/db";
@@ -13,7 +13,7 @@ import { clean, type BatchOp, type Change, type Doc, type Rows, type Table } fro
 /** 持ち主の印（userId）が付いている表。ほかのアカウントの分は見せない */
 const OWNED = new Set<Table>(["lifeLogs", "bucketList", "strategies", "companions", "experiments", "legacies", "counterItems", "favorites"]);
 /** appSettings に丸ごと入っているもの（設定としては見せない） */
-const PACKED = new Set(["readingLog", "selfAsk", "diaryIndex"]);
+const PACKED = new Set(["readingLog", "selfAsk", "diaryIndex", "moneyMonths"]);
 const THUMB = "thumb:";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -98,6 +98,9 @@ export class LocalBackend extends Mirror implements Backend {
       case "selfAsk":
         for (const r of list(await setting("selfAsk"))) rows.set(String(r.id), r);
         return rows;
+      case "moneyMonths":
+        for (const [month, list] of Object.entries(obj(await setting("moneyMonths")))) rows.set(month, { rows: list });
+        return rows;
       case "bodyRatings":
         return rows; // 調子は端末だけの保存には無い
       default: {
@@ -135,7 +138,7 @@ export class LocalBackend extends Mirror implements Backend {
     // 足す・直すを先に、消すをあとに（途中で止まっても記録が欠けないように）
     const ordered = [...ops.filter((o) => o.value !== null), ...ops.filter((o) => o.value === null)];
     const packed = new Map<string, Map<string, Doc>>();
-    const pack = (table: "readingLog" | "selfAsk" | "diaryIndex"): Map<string, Doc> => {
+    const pack = (table: "readingLog" | "selfAsk" | "diaryIndex" | "moneyMonths"): Map<string, Doc> => {
       const m = packed.get(table) ?? new Map(this.baseRows(table));
       packed.set(table, m);
       return m;
@@ -157,7 +160,7 @@ export class LocalBackend extends Mirror implements Backend {
         const keep = new Set(entries.map((e) => e.id));
         const inMonth = await db.diary.where("date").startsWith(id).toArray();
         await db.diary.bulkDelete(inMonth.filter((e) => !keep.has(e.id)).map((e) => e.id));
-      } else if (table === "readingLog" || table === "selfAsk" || table === "diaryIndex") {
+      } else if (table === "readingLog" || table === "selfAsk" || table === "diaryIndex" || table === "moneyMonths") {
         const m = pack(table);
         if (value) m.set(id, value);
         else m.delete(id);
@@ -171,6 +174,7 @@ export class LocalBackend extends Mirror implements Backend {
         const old = obj(await setting("readingLog"));
         await db.appSettings.put({ id: name, value: { books: [...rows.values()], importedAt: importedAt ?? old.importedAt } });
       } else if (name === "selfAsk") await db.appSettings.put({ id: name, value: [...rows.values()] });
+      else if (name === "moneyMonths") await db.appSettings.put({ id: name, value: Object.fromEntries([...rows].map(([m, d]) => [m, d.rows])) });
       else await db.appSettings.put({ id: name, value: Object.assign({}, ...[...rows.values()].map((r) => obj(r.items))) });
     }
   }

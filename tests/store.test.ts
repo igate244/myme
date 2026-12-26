@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CloudBackend } from "../src/store/cloudBackend.ts";
 import { RecordStore } from "../src/store/recordStore.ts";
-import { bucketListQ, dailyInputsQ, diaryQ, favoritesQ, lifeLogsQ, selfQAQ, todosQ } from "../src/store/queries.ts";
+import { bucketListQ, dailyInputsQ, diaryQ, favoritesQ, lifeLogsQ, moneyQ, selfQAQ, todosQ } from "../src/store/queries.ts";
 import type { DiaryEntry, TodoItem } from "../src/domain/models.ts";
 import { FakeFirestore } from "./fakeFirestore.ts";
 
@@ -173,6 +173,8 @@ const sample = {
   selfAsk: [{ id: "q1", q: "強みは？", at: "2026-01-01", createdAt: "2026-01-01T00:00:00Z", answer: "粘り強い" }],
   geminiWords: ["段取り（だんどり）"],
   bodyRatings: { "2026-01-01": { rating: 3, scale: 3, updatedAt: 1 } },
+  money: [{ id: "m1", date: "2026-01-02", name: "店A", amount: -500, bank: "カードA", cat: "食費" }, { id: "m2", date: "2012-05-01", name: "入金", amount: 1000, bank: "銀行A", cat: "未分類", skip: true }],
+  moneyStartYear: 2025,
 };
 
 test("バックアップを戻して書き出すと、同じ中身になる（CORE・人・インプット・読書記録・AIに聞いたこと・調子も）", async () => {
@@ -187,6 +189,8 @@ test("バックアップを戻して書き出すと、同じ中身になる（CO
   assert.equal((out.readingLog as unknown[]).length, 1);
   assert.deepEqual(out.geminiWords, ["段取り（だんどり）"]);
   assert.deepEqual(out.bodyRatings, sample.bodyRatings);
+  assert.deepEqual(out.money, sample.money);
+  assert.equal(out.moneyStartYear, 2025);
   assert.equal((await store.get(bucketListQ))[0].checklist[0].isDone, true);
   // もう一度戻しても増えない・変わらない
   await store.importData(JSON.parse(JSON.stringify(out)));
@@ -234,4 +238,27 @@ test("古いバックアップに入っていないものは、今の記録を�
   await store.importData({ lifeLog: sample.lifeLog });
   assert.equal((await store.get(selfQAQ)).answers.l1.mine, "釣り");
   assert.equal((await store.get(todosQ)).length, 1);
+});
+
+test("家計の取り込み：出し直した年だけ書きかわり、変わらない月は書かない。失敗したら前のまま", async () => {
+  const row = (id: string, date: string, amount: number) => ({ id, date, name: "店A", amount, bank: "カードA", cat: "食費" });
+  const { fake, store, at } = make({
+    "moneyMonths/2025-03": { rows: [row("o", "2025-03-01", -1)] },
+    "moneyMonths/2026-01": { rows: [row("a", "2026-01-05", -100)] },
+    "moneyMonths/2026-02": { rows: [row("b", "2026-02-05", -200)] },
+  });
+  const next = { name: "x.csv", modified: 1, rows: [row("a", "2026-01-05", -100), row("c", "2026-06-05", -300)] };
+  fake.reject = (p) => p.includes("moneyMonths");
+  await assert.rejects(store.importMoney([next]));
+  assert.ok(at("moneyMonths/2026-02"));
+  fake.reject = () => false;
+  fake.writes.length = 0;
+  const plan = await store.importMoney([next]);
+  assert.deepEqual(plan.years, [{ year: 2026, total: 2, again: true, added: 1, changed: 0, removed: 1 }]);
+  assert.deepEqual([...fake.writes].sort(), ["users/me/moneyMonths/2026-02", "users/me/moneyMonths/2026-06"]);
+  assert.equal(at("moneyMonths/2026-02"), undefined);
+  assert.deepEqual((await store.get(moneyQ)).map((r) => r.id).sort(), ["a", "c", "o"]);
+  fake.writes.length = 0;
+  await store.importMoney([next]);
+  assert.equal(fake.writes.length, 0);
 });

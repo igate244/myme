@@ -33,24 +33,42 @@ const loadPicker = (): Promise<void> => {
   return loading;
 };
 
-/** JSON ファイルを1つ選ぶ。やめたら null。query でファイル名をしぼって開く */
-export const pickDriveFile = async (query: string): Promise<PickedFile | null> => {
+interface PickOptions {
+  mimeTypes: string;
+  title: string;
+  /** ファイル名をしぼって開く */
+  query?: string;
+  /** いくつも選べるようにする */
+  multi?: boolean;
+}
+
+/** ドライブのファイルを選ぶ。やめたら null */
+const pickFiles = async ({ mimeTypes, title, query, multi }: PickOptions): Promise<PickedFile[] | null> => {
   const token = await driveService.accessToken();
   await loadPicker();
   const g = (window as unknown as { google: { picker: any } }).google.picker;
-  return new Promise<PickedFile | null>((resolve) => {
-    const view = new g.DocsView(g.ViewId.DOCS).setMimeTypes("application/json,text/plain").setQuery(query).setMode(g.DocsViewMode.LIST);
-    const picker = new g.PickerBuilder()
+  return new Promise<PickedFile[] | null>((resolve) => {
+    const view = new g.DocsView(g.ViewId.DOCS).setMimeTypes(mimeTypes).setMode(g.DocsViewMode.LIST);
+    if (query) view.setQuery(query);
+    const builder = new g.PickerBuilder()
       .setAppId(APP_ID)
       .setOAuthToken(token)
       .addView(view)
       .setLocale("ja")
-      .setTitle("取り込むファイルを選ぶ")
+      .setTitle(title)
       .setCallback((data: { action: string; docs?: Array<{ id: string; name: string }> }) => {
-        if (data.action === g.Action.PICKED && data.docs?.[0]) resolve({ id: data.docs[0].id, name: data.docs[0].name });
+        if (data.action === g.Action.PICKED && data.docs?.[0]) resolve(data.docs.map((d) => ({ id: d.id, name: d.name })));
         else if (data.action === g.Action.CANCEL) resolve(null);
-      })
-      .build();
-    picker.setVisible(true);
+      });
+    if (multi) builder.enableFeature(g.Feature.MULTISELECT_ENABLED);
+    builder.build().setVisible(true);
   });
 };
+
+/** JSON ファイルを1つ選ぶ。やめたら null。query でファイル名をしぼって開く */
+export const pickDriveFile = async (query: string): Promise<PickedFile | null> =>
+  (await pickFiles({ mimeTypes: "application/json,text/plain", title: "取り込むファイルを選ぶ", query }))?.[0] ?? null;
+
+/** CSV を選ぶ（いくつでも）。アプリによって CSV の種類の名前が違うので、よくあるものを並べる */
+export const pickDriveCsv = (): Promise<PickedFile[] | null> =>
+  pickFiles({ mimeTypes: "text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain,application/octet-stream", title: "マネフォのCSVを選ぶ（いくつでも）", multi: true });

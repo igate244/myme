@@ -204,3 +204,11 @@ npm run dev   # http://localhost:5173/?demo
 - ToDo の一番上の「もうすぐ来る日」（v2.66、`todo/SoonEvents.tsx`）：`upcomingEvents` で7日以内の家族の誕生日・毎年の日。ToDo には入れない（済みにしない）。自分の誕生日は出さない。
 - 全部まとめて検索（v2.67）：探す計算は `src/domain/search.ts`（`buildDocs` が記録を「探せる1件」にそろえ、`findDocs` が絞る。日記本文だけは `searchDiary`＋タグ・人）。画面は `components/search/`（App の `SearchHost` がどのタブの上にも出す。開くのは `openSearch(種類)`、見出しの虫めがねは `SearchButton`）。選ぶと `setTarget` してその画面へ移り、画面側の `useTarget` が読み込み後に受け取って1件を開く。探せる記録の種類を足すときは `HitTarget`・`buildDocs`・`SearchHost` の `PLACE`・開く側の `useTarget` の4か所。年表の中だけの「探す」はこれに置き換えた
 - 写真を大きく見る画面（v2.68）：指の動きは `hibi/usePhotoGestures.ts`（動かしている間は React を通さず transform を直接書く）、計算は `domain/photoZoom.ts`。ダブルタップ・2本指で拡大、拡大中はドラッグ（端まで来ても となりへは送らない。本人の指定、v2.68.1）、下に引くと閉じる、1回タップはボタンの出し入れ。左右の送りは1つの日記の中だけ（本人の指定）。矢印のボタンはマウスのときだけ
+- **家計**（v2.70、2026-12-26、`#/money`。年表の右上の「家計」から）：本人が画面案から「1年を見返す」を選んだ（「今月あといくら」はマネフォのアプリの役目なので作らない）。画面は `components/money/`（`MoneyPage`・`MoneyImport`・`common`）、読み取りと集計は `domain/money.ts`、保存は `users/{uid}/moneyMonths/{YYYY-MM}` = `{ rows: MoneyRow[] }`（バックアップにも入る）
+  - 元はマネーフォワード ME のアプリの「入出金データをダウンロード」の CSV（1年1ファイル、UTF-8 BOM つき）。drive.file のままなので、出し直すたびに Picker（`pickDriveCsv`、複数可）か端末のファイル選びで選んでもらう
+  - 取り込み（`planImport` → `store.importMoney`）：年は中の日付で見て、その年を丸ごと入れかえる。45日以下の範囲しか無いファイル（Web 版の1か月分）はその範囲だけ。書く前に増えた・直った・消えたを見せる。MYME の中で明細は直さない
+  - 合計は計算対象だけ（振替は元から計算対象外）。家計簿をつけ始めた年（設定 `moneyStartYear`、初期 2026）より前は、口座の一部しか無いので「口座の出入り」を口座ごとに出すだけ。足し合わせない・年どうしを比べない
+  - 二重かも（`findDoubles`）：通販の履歴とほかの明細で同じ金額・7日以内。知らせるだけで消さない
+  - 日記の「この日のお金」（`DayMoney`）：その日の明細があるときだけ、この日の過去の上に出す。開け閉めは端末に控える（`myme.dayMoneyClosed`）
+  - 家計は AI（日記に聞く・自分について聞く など）にも検索にも渡していない。渡すなら本人に聞いてから
+  - 戻し先：`keep/before-money`（v2.69）。本物の明細・金額・店名はコードにもテストにも書かない

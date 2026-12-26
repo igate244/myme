@@ -7,6 +7,7 @@ import { normalizeStyle } from "../domain/aiDiary";
 import { normalizeInputs } from "../domain/dailyInput";
 import { normalizeIndexItem, type DiaryIndex } from "../domain/diaryIndex";
 import type { DriveLink, ServerBackupConfig, ServerBackupLast } from "../domain/LifeStore";
+import { normalizeMoneyRow, normalizeStartYear, type MoneyRow } from "../domain/money";
 import { normalizeMonthPlan } from "../domain/monthPlan";
 import { normalizePeopleBook } from "../domain/people";
 import { normalizeReadBook, type ReadBook } from "../domain/readingLog";
@@ -106,6 +107,20 @@ export const favoritesQ = query(["favorites"], (s): FavoriteItem[] =>
 );
 export const favoriteGenresQ = query(["settings/favoriteGenres"], (s) => normalizeFavoriteGenres(s.setting("favoriteGenres")));
 export const favoriteInsightsQ = query(["settings/favoriteInsights"], (s) => normalizeFavoriteInsights(s.setting("favoriteInsights")));
+
+/* ---- 家計 ---- */
+/** 家計1か月分の文書を読む（変わった月だけ読み直す） */
+const readMoney = new WeakMap<Doc, MoneyRow[]>();
+export const moneyRowsOf = (doc: Doc | null | undefined): MoneyRow[] => {
+  if (!doc) return [];
+  const known = readMoney.get(doc);
+  if (known) return known;
+  const list = (Array.isArray(doc.rows) ? doc.rows : []).map(normalizeMoneyRow).filter(notNull);
+  readMoney.set(doc, list);
+  return list;
+};
+export const moneyQ = query(["moneyMonths"], (s) => s.all("moneyMonths").flatMap(moneyRowsOf));
+export const moneyStartYearQ = query(["settings/moneyStartYear"], (s) => normalizeStartYear(s.setting("moneyStartYear")));
 
 /* ---- ほかのアプリから ---- */
 export const readingLogQ = query(["readingLog", "settings/readingLogMeta"], (s): { books: ReadBook[]; importedAt?: string } => ({

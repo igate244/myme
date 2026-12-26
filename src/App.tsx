@@ -25,6 +25,7 @@ import ProfileSection from "./components/ProfileSection";
 import LegacySection from "./components/LegacySection";
 import DiaryStatsPage from "./components/hibi/DiaryStatsPage";
 import PhotoGalleryPage from "./components/hibi/PhotoGalleryPage";
+import MoneyPage from "./components/money/MoneyPage";
 import BodySection from "./components/BodySection";
 import FavoritesSection from "./components/FavoritesSection";
 import AuthScreen from "./components/AuthScreen";
@@ -46,7 +47,7 @@ const store = appStore();
 type Screen = React.FC<{ onBack: () => void }>;
 
 /** ページ間の移動（タブのあるページに渡す） */
-import type { OpenFn } from "./navigation";
+import { setHibiDate, type OpenFn } from "./navigation";
 
 const SUB_SCREENS: Record<"jibun" | "korekara", Record<string, Screen>> = {
   jibun: { favorites: FavoritesSection, strategy: StrategySection, quotes: QuoteSection, profile: ProfileSection, legacy: LegacySection },
@@ -212,7 +213,7 @@ const AppContent: React.FC = () => {
         return;
       }
       const now = routeRef.current;
-      if (!tab && view !== "settings" && view !== "body" && view !== "stats" && view !== "photos") {
+      if (!tab && view !== "settings" && view !== "body" && view !== "stats" && view !== "photos" && view !== "money") {
         goNav(view as NavKey);
         return;
       }
@@ -230,7 +231,7 @@ const AppContent: React.FC = () => {
 
   /** 親のページ（じぶん・これから）へ戻る */
   const backTo = useCallback(
-    (view: "jibun" | "korekara" | "hibi") => {
+    (view: "jibun" | "korekara" | "hibi" | "timeline") => {
       if ((window.history.state as { mymeNav?: boolean } | null)?.mymeNav) window.history.back();
       else {
         window.history.replaceState(window.history.state, "", routeToHash({ view }));
@@ -278,6 +279,17 @@ const AppContent: React.FC = () => {
   } else if (route.view === "photos") {
     // 写真の一覧も日々の中から開く。押した写真の日を日々で出す
     body = <PhotoGalleryPage onBack={() => backTo("hibi")} />;
+  } else if (route.view === "money") {
+    // 家計は年表の右上から開く。明細を押したらその日の日記へ（戻ると家計に戻れるように積む）
+    body = (
+      <MoneyPage
+        onBack={() => backTo("timeline")}
+        onDiary={(date) => {
+          setHibiDate(date);
+          push({ view: "hibi" });
+        }}
+      />
+    );
   } else if (route.view === "stats") {
     // 日記の分析も日々の中から開く
     body = <DiaryStatsPage onBack={() => backTo("hibi")} />;
