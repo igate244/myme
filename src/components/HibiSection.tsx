@@ -29,7 +29,7 @@ import { useLive } from "../store/useLive";
 import LoadError from "./LoadError";
 import DayMoney from "./money/DayMoney";
 import BodyRow, { useDayBody } from "./hibi/BodyRow";
-import { EntryBody, onDoubleTap } from "./hibi/EntryBody";
+import { EntryBody, inSideScroll, onDoubleTap } from "./hibi/EntryBody";
 import { TodoSuggest, useTodoSuggest } from "./hibi/TodoSuggest";
 import UploadBar from "./hibi/UploadBar";
 import DraftNote from "./hibi/DraftNote";
@@ -189,7 +189,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   };
   const onTouchStart = (e: React.TouchEvent): void => {
     const t = e.touches[0];
-    touch.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now() } : null;
+    touch.current = e.touches.length === 1 && !inSideScroll(e.target) ? { x: t.clientX, y: t.clientY, t: Date.now() } : null;
   };
   const onTouchEnd = (e: React.TouchEvent): void => {
     const start = touch.current;

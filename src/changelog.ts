@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.70.4",
+    date: "2026-12-26",
+    title: "日記の写真を1行に",
+    changes: ["日記の写真は1行に並べて、入り切らない分は横にすべらせて見られるようにした。写真の上で横に動かしても、日にちは変わらない"],
+  },
+  {
     version: "2.70.3",
     date: "2026-12-26",
     title: "日記の画面をすっきり",

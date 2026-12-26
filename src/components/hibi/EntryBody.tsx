@@ -28,6 +28,20 @@ export const onDoubleTap = (id: string, run: () => void) => (ev: React.MouseEven
 export type OpenPhotos = (refs: string[], index: number) => void;
 const viewable = (e: DiaryEntry): string[] => (e.photos ?? []).filter((p) => !isVideo(resolveRef(p)) && !isPending(resolveRef(p)));
 
+/**
+ * 横にすべらせる列の中から始まった指の動きか（はみ出しているときだけ）。日をめくるスワイプと取り合わないように、日記の画面が見る
+ */
+export const inSideScroll = (target: EventTarget | null): boolean => {
+  const row = (target as HTMLElement | null)?.closest?.("[data-side-scroll]");
+  return Boolean(row && row.scrollWidth > row.clientWidth + 1);
+};
+
+/** 写真は1行に並べ、入り切らない分は横にすべらせて見る（2026-12-26 本人の希望）。4枚目からは少し見切れて、続きがあるのが分かる */
+const photoRow: React.CSSProperties = {
+  display: "flex", gap: 6, marginTop: 10, marginRight: -14, paddingRight: 14,
+  overflowX: "auto", overscrollBehaviorX: "contain", touchAction: "pan-x pan-y", scrollbarWidth: "none",
+};
+
 export const EntryBody: React.FC<{ e: DiaryEntry; onPhoto: OpenPhotos; big?: boolean }> = ({ e, onPhoto, big }) => (
   <div>
     <div style={{ color: TEXT_MAIN }}>
@@ -40,12 +54,12 @@ export const EntryBody: React.FC<{ e: DiaryEntry; onPhoto: OpenPhotos; big?: boo
       )}
     </div>
     {e.photos && e.photos.length > 0 && (
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+      <div data-side-scroll style={photoRow}>
         {e.photos.map((p) => (
           <DiaryPhoto
             key={p}
             fileId={p}
-            size={big ? 110 : 84}
+            size={!big ? 84 : e.photos!.length > 3 ? 102 : 110}
             onTap={viewable(e).includes(p) ? () => onPhoto(viewable(e), viewable(e).indexOf(p)) : undefined}
           />
         ))}
