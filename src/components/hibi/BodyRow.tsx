@@ -1,5 +1,5 @@
 // src/components/hibi/BodyRow.tsx — その日のからだ（押すとくわしく）と調子（3段階）の1行
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { RATING_LABELS, type BodyDay } from "../../domain/body";
 import { cacheRating, fetchBodyDays, fetchRatings, loadCachedBodyDays, loadCachedRatings, saveRating, type RatingMap } from "../../infrastructure/bodyRemote";
@@ -7,29 +7,53 @@ import { ACCENT, LINE, LINE_2, SECTION_COLORS, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, 
 
 const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 
-/** からだの計測と調子。日付を動かしても読み直さないよう、日記の画面が1つだけ持つ */
-export const useDayBody = () => {
+/** ホームは何度も開くので、調子を全部読み直すのは5分に1回まで（間は端末の控え） */
+const FRESH_MS = 5 * 60_000;
+let readAt = 0;
+
+/** 調子の読み書き（ホームと日記で同じ） */
+export const useRatings = () => {
   const { user } = useAuth();
-  const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
   const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
+  /** 読んでいる間に押した分。あとから届いた古い記録で消さない */
+  const pressed = useRef(new Map<string, number | null>());
 
   useEffect(() => {
-    if (!user) return;
-    fetchBodyDays(user.uid).then(setBody, (e: unknown) => console.error(e));
-    fetchRatings(user.uid).then(setRatings, (e: unknown) => console.error(e));
+    if (!user || Date.now() - readAt < FRESH_MS) return;
+    fetchRatings(user.uid).then(
+      (map) => {
+        readAt = Date.now();
+        setRatings([...pressed.current].reduce((m, [date, value]) => cacheRating(m, date, value), map));
+      },
+      (e: unknown) => console.error(e),
+    );
   }, [user]);
 
   /** からだの画面と同じ記録（bodyRatings）。押した段階をもう一度押すと消える */
   const changeRating = (date: string, value: number | null): void => {
     if (!user) return;
     const before = ratings[date] ?? null;
+    pressed.current.set(date, value);
     setRatings((cur) => cacheRating(cur, date, value));
     saveRating(user.uid, date, value).catch((e: unknown) => {
       console.error(e);
+      if (pressed.current.get(date) !== value) return; // そのあと押し直している
+      pressed.current.set(date, before);
       setRatings((cur) => cacheRating(cur, date, before));
     });
   };
-  return { body, ratings, changeRating };
+  return { ratings, changeRating };
+};
+
+/** からだの計測と調子。日付を動かしても読み直さないよう、日記の画面が1つだけ持つ */
+export const useDayBody = () => {
+  const { user } = useAuth();
+  const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
+  useEffect(() => {
+    if (!user) return;
+    fetchBodyDays(user.uid).then(setBody, (e: unknown) => console.error(e));
+  }, [user]);
+  return { body, ...useRatings() };
 };
 
 const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof useDayBody>; onOpen: () => void }> = ({ date, today, data, onOpen }) => {

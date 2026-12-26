@@ -15,7 +15,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('myme-') && k !== CACHE && k !== 'myme-sdk').map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('myme-') && k !== CACHE && k !== 'myme-sdk' && k !== 'myme-photo-thumbs').map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

@@ -97,9 +97,9 @@ const BalanceCurve: React.FC<{
   );
 };
 
-/** ホームに出す小さい線。金額は出さない */
-export const TinyCurve: React.FC<{ list: Spot[] }> = ({ list }) => {
-  const [w, h, pad] = [340, 54, 6];
+/** ホームに出す小さい線（目もりなし） */
+export const TinyCurve: React.FC<{ list: Spot[]; w?: number; h?: number }> = ({ list, w = 126, h = 62 }) => {
+  const pad = 6;
   const points = outline(list, 12);
   const [first, last] = [points[0], points[points.length - 1]];
   const values = points.map((p) => p.value);
@@ -109,7 +109,7 @@ export const TinyCurve: React.FC<{ list: Spot[] }> = ({ list }) => {
   const y = (v: number): number => (hi === lo ? h / 2 : pad + (1 - (v - lo) / (hi - lo)) * (h - pad * 2 - 6));
   const path = pathOf(points, x, y);
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true" style={{ display: "block", width: "100%", marginTop: 4 }}>
+    <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true" style={{ display: "block", width: w, flexShrink: 0 }}>
       <path d={`${path}L${x(last.date).toFixed(1)} ${h}L${pad} ${h}Z`} fill={BALANCE_COLOR} opacity="0.08" />
       <path d={path} fill="none" stroke={BALANCE_COLOR} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={x(last.date)} cy={y(last.value)} r="4.5" fill={ACCENT} />

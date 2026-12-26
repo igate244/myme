@@ -166,8 +166,10 @@ export const thin = (list: Spot[], max: number): Spot[] => {
 export const outline = (list: Spot[], months: number | null): Spot[] => {
   const inside = within(list, months);
   if (inside.length < 3) return inside;
-  const ends = [...new Map(inside.map((s) => [s.date.slice(0, 7), s])).values()];
-  return ends[0] === inside[0] ? ends : [inside[0], ...ends];
+  const [first, last] = [inside[0], inside[inside.length - 1]];
+  // 両はしのすぐそばの月の終わりは使わない（数日の間で折れて、短い角に見える）
+  const ends = [...new Map(inside.map((s) => [s.date.slice(0, 7), s])).values()].filter((s) => apart(s.date, first.date) > 10 && apart(s.date, last.date) > 10);
+  return [first, ...ends, last];
 };
 /** いまから n か月の間の記録（null はぜんぶ） */
 export const within = (list: Spot[], months: number | null): Spot[] => {

@@ -74,8 +74,12 @@ test("線の点：始めの日・月の終わり・最後の日だけにする�
   assert.equal(year[0].date, "2026-01-01");
   assert.equal(year[1].date, "2026-01-31");
   assert.equal(year.at(-1)?.date, list.at(-1)?.date);
-  assert.equal(year.length, 14);
-  assert.equal(outline(list, null).length, 26);
+  // 最後が元日なので、すぐ前の大みそかは使わない（短い角になる）
+  assert.equal(year.at(-2)?.date, "2026-11-30");
+  assert.equal(year.length, 13);
+  assert.equal(outline(list, null).length, 25);
+  // 始めの日のすぐあとの月の終わりも使わない
+  assert.deepEqual(outline(list.slice(0, 360), 11).slice(0, 2).map((s) => s.date), ["2025-01-26", "2025-02-28"]);
   assert.deepEqual(outline([], 12), []);
   assert.equal(outline(list.slice(-1), 12).length, 1);
   for (const v of [[0], [5_000, 5_000], [-30_000, 80_000], [1_000_000, 1_850_000], [120_000_000, 150_000_000]]) {

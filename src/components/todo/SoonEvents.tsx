@@ -12,7 +12,8 @@ const WITHIN = 7;
 const WEEK = "日月火水木金土";
 
 const countText = (u: Upcoming): string => (!u.count ? "" : u.kind === "birthday" ? `${u.count}歳` : `${u.count}周年`);
-const dayText = (date: string): string => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}（${WEEK[new Date(`${date}T00:00:00`).getDay()]}）`;
+const md = (date: string): string => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
+const dayText = (date: string): string => `${md(date)}（${WEEK[new Date(`${date}T00:00:00`).getDay()]}）`;
 
 const SoonEvents: React.FC<{ today: string; todos: TodoItem[]; onPrepare: (title: string, date: string) => void; inCard?: boolean }> = ({ today, todos, onPrepare, inCard }) => {
   const { people, events } = useFamily();
@@ -30,19 +31,17 @@ const SoonEvents: React.FC<{ today: string; todos: TodoItem[]; onPrepare: (title
         {list.map((u) => {
           const p = prepare(u);
           return (
-            <div key={u.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 16px", borderBottom: `1px solid ${LINE_2}`, fontSize: "0.82rem" }}>
-              <span style={{ flex: 1, minWidth: 0, color: TEXT_MAIN, overflowWrap: "anywhere", lineHeight: 1.5 }}>
-                <strong>{u.label}</strong>
-                <span style={{ color: TEXT_MUTED, fontSize: "0.74rem", marginLeft: 6 }}>
-                  {[countText(u), dayText(u.date)].filter(Boolean).join("・")}
-                </span>
-                {p.show && (
-                  <button type="button" onClick={() => onPrepare(p.title, u.date)} style={{ background: "transparent", border: "none", color: ACCENT, fontSize: "0.74rem", padding: "2px 8px", whiteSpace: "nowrap" }}>
-                    ＋ 準備を足す
-                  </button>
-                )}
+            <div key={u.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 15px", borderBottom: `1px solid ${LINE_2}`, fontSize: "0.86rem" }}>
+              <span style={{ flex: 1, minWidth: 0, color: TEXT_MAIN, overflowWrap: "anywhere", lineHeight: 1.45 }}>
+                {u.label}
+                <span style={{ color: TEXT_MUTED, fontSize: "0.72rem", marginLeft: 7, whiteSpace: "nowrap" }}>{[countText(u), md(u.date)].filter(Boolean).join("・")}</span>
               </span>
-              <span style={{ flexShrink: 0, fontWeight: 700, color: ACCENT }}>{left(u)}</span>
+              {p.show && (
+                <button type="button" aria-label={`${u.label}の準備を足す`} onClick={() => onPrepare(p.title, u.date)} style={{ flexShrink: 0, background: "transparent", border: "none", color: ACCENT, fontSize: "0.74rem", padding: "8px 2px", whiteSpace: "nowrap" }}>
+                  ＋準備
+                </button>
+              )}
+              <span style={{ flexShrink: 0, padding: "6px 0", fontSize: "0.8rem", fontWeight: 700, color: ACCENT, whiteSpace: "nowrap" }}>{left(u)}</span>
             </div>
           );
         })}
