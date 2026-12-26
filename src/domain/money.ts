@@ -35,8 +35,8 @@ export interface MoneyFile {
 export class MoneyImportError extends Error {}
 
 export const NO_CATEGORY = "未分類";
-/** 家計簿をつけ始めた年（本人の言葉：2026年から）。画面で変えられる */
-export const DEFAULT_START_YEAR = 2026;
+/** 家計簿として見る最初の年。つけ始めは2026年（本人の言葉）だが、2025年もカードと銀行が1年分つながっているので同じ見方をする。画面で変えられる */
+export const DEFAULT_START_YEAR = 2025;
 
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
@@ -288,6 +288,7 @@ export const accountsOf = (rows: MoneyRow[]): Account[] => {
 
 /** 通販サイトの履歴（同じ買い物がカードの明細にも出る） */
 const SHOP = /amazon|アマゾン|楽天市場|yahoo!?\s*ショッピング|lohaco|ロハコ|アスクル|zozo|ヨドバシ|ビックカメラ|メルカリ|ニッセン|ベルメゾン/i;
+export const isShopSite = (bank: string): boolean => SHOP.test(bank);
 const DOUBLE_DAYS = 7;
 
 /** 二重に数えられているかもしれない買い物：通販の履歴と、同じ金額・日付が7日以内のほかの明細（両方とも計算対象）。印をつけるだけで消さない */

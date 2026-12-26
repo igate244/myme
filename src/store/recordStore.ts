@@ -10,6 +10,7 @@ import { attachPhotos, byMonth, mergeImport } from "../domain/diary";
 import type { DiaryIndex } from "../domain/diaryIndex";
 import type { DriveLink, ServerBackupConfig, ServerBackupLast } from "../domain/LifeStore";
 import { moneyByMonth, planImport, type MoneyFile, type MoneyPlan } from "../domain/money";
+import { normalizeEvents, normalizeMarks, normalizeYears, type MoneyEvent, type MoneyMarks } from "../domain/moneyInsight";
 import type { MonthPlan } from "../domain/monthPlan";
 import { normalizePeopleBook, type PeopleBook } from "../domain/people";
 import type { ReadBook } from "../domain/readingLog";
@@ -358,6 +359,18 @@ export class RecordStore {
   }
   saveMoneyStartYear(year: number): Promise<void> {
     return this.put("settings", "moneyStartYear", { value: year });
+  }
+  /** 明細の分け方（毎月決まって出る・ふだん・特別）を本人が直したもの */
+  changeMoneyMarks(fn: (marks: MoneyMarks) => MoneyMarks): Promise<void> {
+    return this.setting("moneyMarks", normalizeMarks, fn);
+  }
+  /** できごとの合計 */
+  changeMoneyEvents(fn: (events: MoneyEvent[]) => MoneyEvent[]): Promise<void> {
+    return this.setting("moneyEvents", normalizeEvents, fn);
+  }
+  /** 1年のまとめを年表に出す年 */
+  changeMoneyYears(fn: (years: number[]) => number[]): Promise<void> {
+    return this.setting("moneyOnTimeline", normalizeYears, fn);
   }
 
   /* ------------------------------------------------------------ ほかのアプリから */

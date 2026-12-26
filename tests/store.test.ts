@@ -175,6 +175,9 @@ const sample = {
   bodyRatings: { "2026-01-01": { rating: 3, scale: 3, updatedAt: 1 } },
   money: [{ id: "m1", date: "2026-01-02", name: "店A", amount: -500, bank: "カードA", cat: "食費" }, { id: "m2", date: "2012-05-01", name: "入金", amount: 1000, bank: "銀行A", cat: "未分類", skip: true }],
   moneyStartYear: 2025,
+  moneyMarks: { rows: { m1: "special" }, names: { "店b": "fixed" } },
+  moneyEvents: [{ id: "e1", title: "旅行", from: "2026-01-02", to: "2026-01-03", ids: ["m1"] }],
+  moneyOnTimeline: [2026],
 };
 
 test("バックアップを戻して書き出すと、同じ中身になる（CORE・人・インプット・読書記録・AIに聞いたこと・調子も）", async () => {
@@ -191,6 +194,7 @@ test("バックアップを戻して書き出すと、同じ中身になる（CO
   assert.deepEqual(out.bodyRatings, sample.bodyRatings);
   assert.deepEqual(out.money, sample.money);
   assert.equal(out.moneyStartYear, 2025);
+  assert.deepEqual([out.moneyMarks, out.moneyEvents, out.moneyOnTimeline], [sample.moneyMarks, sample.moneyEvents, sample.moneyOnTimeline]);
   assert.equal((await store.get(bucketListQ))[0].checklist[0].isDone, true);
   // もう一度戻しても増えない・変わらない
   await store.importData(JSON.parse(JSON.stringify(out)));

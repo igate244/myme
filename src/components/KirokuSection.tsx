@@ -25,6 +25,7 @@ import SearchButton from "./search/SearchButton";
 import WriteButton from "./WriteButton";
 import EntryEditor, { type EntryDraft, type EntrySave } from "./kiroku/EntryEditor";
 import MembersSheet from "./kiroku/MembersSheet";
+import YearMoney from "./money/YearMoney";
 import { GROWTH_TAGS, LIFE_TAGS, growthTag, lifeTag } from "./kiroku/common";
 import { useFamily } from "./kiroku/useFamily";
 import {
@@ -205,6 +206,7 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
                     <span style={{ fontSize: "0.76rem", color: TEXT_MUTED }}>{entries.length}件</span>
                     <span style={{ marginLeft: "auto", fontSize: "0.8rem", color: TEXT_MUTED }}>{isCollapsed ? "開く" : "閉じる"}</span>
                   </button>
+                  {!isCollapsed && <YearMoney year={Number(year)} onOpen={() => onOpen("money")} />}
                   {!isCollapsed && (
                     <div style={{ borderLeft: "1.5px solid rgba(226,195,155,0.18)", marginLeft: 5, paddingLeft: 12, display: "flex", flexDirection: "column", gap: 4 }}>
                       {entries.map((e) => {
