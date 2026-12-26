@@ -22,7 +22,8 @@ import { finishedByDate } from "../domain/readingLog";
 import { getTodayString } from "../utils/dateUtils";
 import { useToday } from "../hooks/useToday";
 import PhotoViewer from "./hibi/PhotoViewer";
-import { personLine } from "../domain/people";
+import { birthdayOf, personLine } from "../domain/people";
+import { nextOccurrence } from "../domain/timeline";
 import { openPerson, usePeople } from "./people/usePeople";
 import { readingLogQ } from "../store/queries";
 import { useLive } from "../store/useLive";
@@ -306,15 +307,16 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
 
           {/* その日が誕生日の人（人間図鑑から取り込んだ人） */}
           {people.book.people
-            .filter((p) => p.birthDate && !p.deathDate && p.birthDate.slice(5) === date.slice(5))
-            .map((p) => (
+            .map((p) => ({ p, b: p.deathDate ? null : birthdayOf(p) }))
+            .filter(({ b }) => b !== null && nextOccurrence(b.md, date) === date)
+            .map(({ p, b }) => (
               <button
                 key={`bd-${p.id}`}
                 type="button"
                 onClick={() => openPerson({ kind: "person", id: p.id })}
                 style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "0 2px", margin: "-6px 0 18px", color: TEXT_SUB, fontSize: "0.84rem" }}
               >
-                🎂 {p.name}の誕生日（{Number(date.slice(0, 4)) - Number(p.birthDate!.slice(0, 4))}歳）<span style={{ color: TEXT_MUTED, fontSize: "0.74rem" }}>　{personLine(p)}</span>
+                🎂 {p.name}の誕生日{b?.year && Number(date.slice(0, 4)) > b.year ? `（${Number(date.slice(0, 4)) - b.year}歳）` : ""}<span style={{ color: TEXT_MUTED, fontSize: "0.74rem" }}>　{personLine(p)}</span>
               </button>
             ))}
           {reading[date] && (

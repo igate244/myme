@@ -1,6 +1,7 @@
 // src/components/todo/SoonEvents.tsx — ToDo の一番上（ホームのToDoの欄と「ToDoの全部」）に、1週間以内に来る家族の誕生日と毎年の日を出す（2026-12-25、本人の選択）
 //
 // ToDo ではないので済みにはしない。日が過ぎれば消える。「準備を足す」で、その日を期限にした ToDo を書き始められる。
+// ホームの欄の中（inCard）には毎年の日だけ出す。誕生日は下の BirthdayCard に出る（2026-12-27）。
 // 自分の誕生日は出さない（前の日に「自分の説明書の見直し」のToDoが出る）。もとは年表の「家族と毎年の日」。
 import React, { useMemo } from "react";
 import type { TodoItem } from "../../domain/models";
@@ -17,7 +18,7 @@ const dayText = (date: string): string => `${md(date)}（${WEEK[new Date(`${date
 
 const SoonEvents: React.FC<{ today: string; todos: TodoItem[]; onPrepare: (title: string, date: string) => void; inCard?: boolean }> = ({ today, todos, onPrepare, inCard }) => {
   const { people, events } = useFamily();
-  const list = useMemo(() => upcomingEvents(people.filter((p) => p.id !== "self"), events, today, WITHIN), [people, events, today]);
+  const list = useMemo(() => upcomingEvents(inCard ? [] : people.filter((p) => p.id !== "self"), events, today, WITHIN), [people, events, today, inCard]);
   if (list.length === 0) return null;
   const left = (u: Upcoming): string => (u.daysLeft === 0 ? "今日" : u.daysLeft === 1 ? "明日" : `あと${u.daysLeft}日`);
   const prepare = (u: Upcoming): { title: string; show: boolean } => {

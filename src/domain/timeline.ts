@@ -78,7 +78,7 @@ export type Upcoming = {
 const ymd = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** 次の同じ月日（今日なら今日）。2/29 は平年なら 2/28 */
-const nextOccurrence = (md: string, today: string): string => {
+export const nextOccurrence = (md: string, today: string): string => {
   const year = Number(today.slice(0, 4));
   const make = (y: number): string => {
     const [m, d] = md.split("-").map(Number);
@@ -89,7 +89,7 @@ const nextOccurrence = (md: string, today: string): string => {
   return thisYear >= today ? thisYear : make(year + 1);
 };
 
-const daysBetween = (from: string, to: string): number =>
+export const daysBetween = (from: string, to: string): number =>
   Math.round((new Date(`${to}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86400000);
 
 /** これから来る誕生日・毎年の日（今日から within 日以内、近い順） */

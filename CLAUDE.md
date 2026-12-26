@@ -33,13 +33,14 @@
 - **年表**（`#/timeline`、`KirokuSection.tsx`、`src/components/kiroku/`、集計は `src/domain/timeline.ts`）：旧ライフログ＋旧子どもの記録を1本の年表に。上の家族の丸いアイコン（`PersonRow.tsx`）で目線を切り替え（`isRelated`：出来事の `people`（無い古い記録は自分だけ）か、本文に名前が出てくるもの。子どもの記録はその子）。誕生と毎年の日の始まりは自動で出す（保存はしない）。上に「これから」（近い3つ）と「この日の過去」
   - 家族は `familyMembers`（`role`：partner / child / other。無い古いデータは child）。人物名鑑（画面なし）から名前と誕生日を持ってこられる
   - 毎年の日（結婚記念日など）は appSettings の `annualEvents`（バックアップにも入る）
-- **ホーム**（v2.76、2026-12-26、本人の案のダッシュボード。v2.74 は「さみしい・デザインがイマイチ」→ 3案から「写真の案」→「写真は固定の1枚・買い物メモを足す」。`components/home/`）：写真（日記の入口）・調子・ToDoと買い物メモ（1枚のカード）・残高（横いっぱい）・知ると遺す（横に2つ）・下に固定の「AIに聞く」（v2.81。v2.83 で残高と知る・遺すを大きく戻した）。要点だけ、右下の＋は置かない。**見た目を直すときは、ToDo が多い朝と、日記を書いて ToDo が0件の夜の両方を描いて確かめる**
+- **ホーム**（v2.76、2026-12-26、本人の案のダッシュボード。v2.74 は「さみしい・デザインがイマイチ」→ 3案から「写真の案」→「写真は固定の1枚・買い物メモを足す」。`components/home/`）：写真（日記の入口）・調子・ToDoと買い物メモ（1枚のカード）・誕生日（v2.84）・残高（横いっぱい）・知ると遺す（横に2つ）・下に固定の「AIに聞く」（v2.81。v2.83 で残高と知る・遺すを大きく戻した）。要点だけ、右下の＋は置かない。**見た目を直すときは、ToDo が多い朝と、日記を書いて ToDo が0件の夜の両方を描いて確かめる**
   - 写真（`HeroCard`・`useHomePhoto`・`HomePhotoSheet`、計算は `domain/homePhoto.ts`）：本人が選んだ1枚に固定（毎日変わる形は v2.75 でやめた。本人の指定）。写真の所を押すと選び直しと位置合わせ。スマホの写真か、日記の写真（`PhotoGalleryPage` の `onPick`）から。幅1440pxほど・約700KBまでにして、端末の Cache `mymephoto-home`（1枚だけ。`myme-` で始めると版が上がるたびに `sw.template.js` が消す）とクラウドの `photoThumbs/homePhoto` に置く。設定 `homePhoto` = `{id, x, y}` は印と見せる位置だけ（バックアップに入るのはこちらだけ。写真そのものは入らない）。字を読ませるための暗いグラデーション（`parts.tsx` の `scrim`）を使うのはここだけ
   - 日記の入口（`HeroCard` の `DiaryLine`）は写真の下のはし。ホームの中では書かせない（書く場所が2つになると下書きや写真が外れる）。`setNewIntent("diary"|"voice"|"photo")` ＋ `markFromHome` で日記のタブの `DiaryEditor` を開き、書かずに閉じたらホームへ戻る。書いてとは言わない。書いた文は出さない（文字数と枚数だけ）
   - 買い物メモ（`todo/ShopMemo.tsx`、決まりは `domain/shopMemo.ts`、設定 `shopMemo` = `{text, updatedAt, before}`）：1つの枠に書くだけ。品物ごとに分けない・丸を付けない（本人「単一枠でいい」）。「ToDoの全部」にも同じものを出す。0.6秒手を止めると残る。書いている途中は localStorage `myme.shopMemoDraft` に控え、残しきれなかった分は次に開いたとき入れる。行を消したら消す前を1つ残す（`before`）。ほかの端末で足された行は消さずにつなぐ（`joinMemo`）
   - 調子（`MoodRow`）は日記と同じ `useRatings`（`hibi/BodyRow.tsx`）。全部を読み直すのは5分に1回まで。読んでいる間に押した分は、あとから届いた古い記録で消さない
   - ToDo（`TodayTodos`）は期限を過ぎた分と今日の分、4件まで。今日の分が無ければ「このあと」を3件。済みにしたものはホームを離れるまでその場に残す。部品は `todo/TodoParts`・`todo/useTodoList` を「ToDoの全部」と共有
   - いちばん下は「知る」（自分の説明書。前の名前は CORE）と「遺す」（未来への手紙）のタイルを横に2つ（v2.78、並べ方も名前も本人が選んだ。v2.81 で小さくしたら「前のサイズのほうがいいな」）。画面に「CORE」とは書かない（前から残っているToDoの題名や、下の説明の中の CORE は「知る」のこと）。手紙は `#/jibun/legacy` をホームのすぐ上に積むので、戻るとホーム。中身や宛先はホームに出さない
+  - 誕生日（`BirthdayCard`、計算は `domain/birthdays.ts`。v2.84、本人「知り合いの誕生日が良いな／人間図鑑の定期バックアップから自動で」）：家族と図鑑の人を近い順に3人（今日の人は全員）。先のことでも必ず出す。家族と図鑑の同じ人は1つにまとめる（家族の呼び方で）。亡くなった人・自分は出さない。図鑑の「家族カード」（相手の子どもなど）は入れていない
   - 残高（`BalanceCard`）は金額と線を最初から出す（2026-12-26 本人「金額も出しちゃっていい」。大きさは v2.83、本人「もう少し大きくて良いよ」）。押すと「資産」のタブ
   - 行き来（`App.tsx`）：履歴の `depth`（ホームから何枚目か）で、ホームへはまとめて戻る。重なった画面からタブを押したときは1枚目まで戻ってから置きかえる（`jump`）。シートを同時に閉じるときは `useBackClose` が枚数分を `history.go(-n)` で1回で戻る（`back()` を続けて呼ぶと1回しか戻らないことがある）
   - 戻し先：`keep/before-memo`（v2.75）、`keep/before-home2`（v2.74）、`keep/before-home`（v2.73）
@@ -165,7 +166,7 @@ npm run dev   # http://localhost:5173/?demo
 - ToDo：本人の誕生日（プロフィール）の前の日に毎年くり返す「COREの見直し」（`coreReviewTodo`、`link: "coreReview"`）を TodoSection が一度だけ足す（`SelfQA.reviewTodoAdded`。消したら足し直さない）。「開く ›」→ `setNewIntent("coreReview")` → CORE で見直しが開き、理由は「定期更新」入り。
 
 ## 人と関係性（2026-12-21、v2.34、本人の指定：図鑑を丸ごとは入れない・タブは増やさない）
-- `src/domain/people.ts`：人間図鑑（igate244/ningen-zukan、MYME からは変えない）のバックアップ（ドライブの ningen-zukan-data.json か書き出し）を `parseZukanBackup` で読む。入れるのは名前・よみ・呼び名・下の名前・誕生日・命日・区分（家族/仕事/友人）・所属・グループ名・自分との関係・人どうしの関係だけ（連絡先・メモ・ログ・写真は入れない）。保存は settings/people（`getPeople`/`savePeople`）。取り込み直しは `mergePeople`（同じ名前はまとめ、MYMEで直した項目を残す）。
+- `src/domain/people.ts`：人間図鑑（igate244/ningen-zukan、MYME からは変えない）のバックアップ（ドライブの ningen-zukan-data.json か書き出し）を `parseZukanBackup` で読む。入れるのは名前・よみ・呼び名・下の名前・誕生日・命日・区分（家族/仕事/友人）・所属・グループ名・自分との関係・人どうしの関係だけ（連絡先・メモ・ログ・写真は入れない）。保存は settings/people（`getPeople`/`savePeople`）。取り込み直しは `mergePeople`（id、無ければ同じ名前でまとめ、MYMEで直した項目を残す）。生まれた年が分からない人は `birthMd`（MM-DD）。誕生日は `birthFrom`（図鑑から入れた値の印）と同じ間だけ図鑑の直しについていく。日付を読むときは `birthdayOf` を使う。読み取る項目を増やしたら `linked/linkedImport.ts` の `READ_AS` を上げる（ファイルの更新がなくても1回だけ読み直す）。
 - 日記の名前：`findPeople`（名前・呼び名・2文字以上の下の名前・1文字の下の名前は「〜ちゃん/くん/さん」だけ・自分で足した別の呼び方 aliases）。同じ呼び方の人が何人かいれば `people/PersonHost.tsx` の「どっちの〇〇？」→ `picks["日記id|呼び方"]` に覚える。
 - `people/PersonHost.tsx`（App に1つ）：人のページ・一覧・どっち。`openPerson()` で開く。人のページから日記へは `setHibiDate`（日記の画面が開いていれば `onHibiJump` でその日へ）。
 - 単語帳（useGeminiWords.all）に `peopleWords`、AIに聞くときの資料に `peopleContext`（名前が出てくる人だけ）。検索に区分のしぼり込み、日記の画面にその日が誕生日の人。
@@ -226,7 +227,7 @@ npm run dev   # http://localhost:5173/?demo
 - functions/index.js（Cloud Functions v2、asia-northeast1、Node 22）。dailyBackup：毎日4:00 Asia/Tokyo。users/{持ち主} の下を全部（photoThumbs 以外）JSON にして「MYME 毎朝/MYME_毎朝バックアップ.json」を上書き、「MYME_ToDo.txt」に期限切れ・今日・7日以内・期限なしの重要を書く。serverBackupNow：設定の「今すぐ試す」（ID トークンで持ち主だけ）。結果は settings/serverBackupLast。
 - サービスアカウントはドライブの容量を持てないので、ファイルは MYME（drive.file）が作り、Firebase の管理用サービスアカウント firebase-adminsdk-fbsvc@myme-c829c.iam.gserviceaccount.com（関数もこのアカウントで動く。setGlobalOptions の serviceAccount）に編集者で共有。前の宛先で共有済みなら設定のカードに「サーバーに共有し直す」（settings/serverBackup にファイルの id）。サーバーは中身の上書きだけ。前の日の分はドライブの版の履歴（30日ほど）。アプリの「戻す」はこのファイルを読まない（形が違う）。
 - 公開は .github/workflows/functions.yml（今は手動 workflow_dispatch だけ）。要るもの：Firebase を Blaze に、CI のサービスアカウント（Secrets の FIREBASE_SERVICE_ACCOUNT ＝ firebase-adminsdk-fbsvc。github-action-… は無い）に 編集者・Cloud Functions 管理者・Cloud Run 管理者・サービス アカウント ユーザー。API の有効化は workflow が gcloud でする。
-- ToDo の一番上の「もうすぐ来る日」（v2.66、`todo/SoonEvents.tsx`）：`upcomingEvents` で7日以内の家族の誕生日・毎年の日。ToDo には入れない（済みにしない）。自分の誕生日は出さない。
+- ToDo の一番上の「もうすぐ来る日」（v2.66、`todo/SoonEvents.tsx`）：`upcomingEvents` で7日以内の家族の誕生日・毎年の日。ホームのToDoの欄には毎年の日だけ（誕生日は `BirthdayCard`）。ToDo には入れない（済みにしない）。自分の誕生日は出さない。
 - 全部まとめて検索（v2.67）：探す計算は `src/domain/search.ts`（`buildDocs` が記録を「探せる1件」にそろえ、`findDocs` が絞る。日記本文だけは `searchDiary`＋タグ・人）。画面は `components/search/`（App の `SearchHost` がどのタブの上にも出す。開くのは `openSearch(種類)`、見出しの虫めがねは `SearchButton`）。選ぶと `setTarget` してその画面へ移り、画面側の `useTarget` が読み込み後に受け取って1件を開く。探せる記録の種類を足すときは `HitTarget`・`buildDocs`・`SearchHost` の `PLACE`・開く側の `useTarget` の4か所。年表の中だけの「探す」はこれに置き換えた
 - 写真を大きく見る画面（v2.68）：指の動きは `hibi/usePhotoGestures.ts`（動かしている間は React を通さず transform を直接書く）、計算は `domain/photoZoom.ts`。ダブルタップ・2本指で拡大、拡大中はドラッグ（端まで来ても となりへは送らない。本人の指定、v2.68.1）、下に引くと閉じる、1回タップはボタンの出し入れ。左右の送りは1つの日記の中だけ（本人の指定）。矢印のボタンはマウスのときだけ
 - **「資産」のタブの形**（v2.74、`#/money`。はじめの名前は「お金」。前は年表の右上の「家計」）：本人が3案から「残高が主役」を選んだ。最初の画面は `MoneyTop`（大きな残高と線＝`BalanceCurve`、下に入口4つ）、奥は `YearPage`（月を押しても画面は移らず中身が入れかわる）→ `ItemPage`、`BalancePage`（くわしく）、`FixedPage`、`EventPage`、`SummaryPage`。1年分の計算は `yearData.ts`。二重かもの知らせと家計簿の最初の年は「取り込む」の中

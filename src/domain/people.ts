@@ -16,6 +16,10 @@ export interface Person {
   /** 日記での別の呼び方（「桜ちゃん」「桜」など、自分で足す） */
   aliases?: string[];
   birthDate?: string;
+  /** 生まれた年が分からない人の誕生日（MM-DD）。birthDate があるときは無い */
+  birthMd?: string;
+  /** 図鑑から入れた誕生日（年なしは --MM-DD）。MYME で直したかどうかを見分ける印 */
+  birthFrom?: string;
   deathDate?: string;
   category: PersonCategory;
   /** 会社・学校など */
@@ -53,6 +57,13 @@ const s = (v: unknown): string | undefined => (typeof v === "string" && v.trim()
 const date = (v: unknown): string | undefined => {
   const x = s(v);
   return x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : undefined;
+};
+const MD = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** 図鑑の誕生日。年が分からない人は年に仮の数字（2000 など）が入っているので、月日だけにする */
+const zukanBirth = (r: Record<string, unknown>): Pick<Person, "birthDate" | "birthMd"> => {
+  const b = date(r.birthDate);
+  if (!b) return {};
+  return r.birthYearUnknown === true || Number(b.slice(0, 4)) <= 1000 ? { birthMd: b.slice(5) } : { birthDate: b };
 };
 const REL_TYPES: PeopleRelType[] = ["parent", "spouse", "exspouse", "sibling", "boss", "colleague", "friend", "introduced", "other"];
 const toCategory = (raw: unknown): PersonCategory => (raw === "work" ? "work" : raw === "family" || raw === "relative" ? "family" : "friend");
@@ -95,6 +106,10 @@ export const normalizePerson = (raw: unknown): Person | null => {
   }
   const b = date(r.birthDate);
   if (b) p.birthDate = b;
+  const md = s(r.birthMd);
+  if (!b && md && MD.test(md)) p.birthMd = md;
+  const from = s(r.birthFrom);
+  if (from) p.birthFrom = from;
   const d = date(r.deathDate);
   if (d) p.deathDate = d;
   if (Array.isArray(r.aliases)) {
@@ -158,7 +173,7 @@ export const parseZukanBackup = (text: string): PeopleBook => {
       kana: s(r.kana) ?? ([s(r.familyKana), s(r.givenKana)].filter(Boolean).join(" ") || undefined),
       nickname: s(r.nickname),
       givenName: s(r.givenName),
-      birthDate: r.birthYearUnknown === true ? undefined : r.birthDate,
+      ...zukanBirth(r),
       deathDate: r.deathDate,
       category: r.category,
       org: s(r.org),
@@ -173,6 +188,13 @@ export const parseZukanBackup = (text: string): PeopleBook => {
     .filter((x) => ids.has(x.a) && ids.has(x.b))
     .map((x) => ({ a: x.a, b: x.b, type: x.type, ...(x.label ? { label: x.label } : {}) }));
   return { people, relations };
+};
+
+/** 誕生日の月日と、分かれば生まれた年 */
+export const birthdayOf = (p: Pick<Person, "birthDate" | "birthMd">): { md: string; year: number | null } | null => {
+  const b = date(p.birthDate);
+  if (b) return { md: b.slice(5), year: Number(b.slice(0, 4)) };
+  return p.birthMd && MD.test(p.birthMd) ? { md: p.birthMd, year: null } : null;
 };
 
 /** 日記で探すときの呼び方（名前・呼び名・下の名前・別の呼び方。2文字以上） */
@@ -258,20 +280,37 @@ export const relationsOf = (id: string, book: PeopleBook): Array<{ person: Perso
     .filter((x): x is { person: Person; label: string } => !!x.person);
 };
 
-/** 今の book に取り込んだ book を足す（同じ名前は1人にまとめ、取り込んだ方の空でない項目で埋める。自分で書いた関係・メモは残す） */
+/** 誕生日を比べるための形（年が分からなければ --MM-DD） */
+const birthKey = (p: Person): string | undefined => p.birthDate ?? (p.birthMd ? `--${p.birthMd}` : undefined);
+
+/** 取り込んだ人の誕生日を入れる。MYME で直した・消した誕生日はそのまま。触っていなければ、図鑑で直した分についていく */
+const mergeBirth = (cur: Person, add: Person): Pick<Person, "birthDate" | "birthMd" | "birthFrom"> => {
+  const [now, next] = [birthKey(cur), birthKey(add)];
+  const untouched = now === undefined ? cur.birthFrom === undefined : now === cur.birthFrom || now === next;
+  return next && untouched ? { birthDate: add.birthDate, birthMd: add.birthMd, birthFrom: next } : { birthDate: cur.birthDate, birthMd: cur.birthMd, birthFrom: cur.birthFrom };
+};
+
+/** 空の項目を外す */
+const clean = (p: Person): Person => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== "")) as unknown as Person;
+
+/** 今の book に取り込んだ book を足す（同じ人・同じ名前は1人にまとめ、取り込んだ方の空でない項目で埋める。自分で書いた関係・メモは残す） */
 export const mergePeople = (cur: PeopleBook, add: PeopleBook): PeopleBook => {
-  const byName = new Map(cur.people.map((p) => [p.name.replace(/\s+/g, ""), p]));
+  const flat = (p: Person): string => p.name.replace(/\s+/g, "");
+  const at = new Map(cur.people.map((p, i) => [p.id, i]));
+  const known = new Set(add.people.filter((p) => at.has(p.id)).map((p) => p.id)); // 前に取り込んだ人は id で分かる（同じ名前の別の人とまぜない）
+  const byName = new Map(cur.people.flatMap((p, i) => (known.has(p.id) ? [] : [[flat(p), i] as const])));
   const idMap = new Map<string, string>();
   const people = [...cur.people];
   for (const p of add.people) {
-    const same = byName.get(p.name.replace(/\s+/g, ""));
-    if (same) {
+    const i = at.get(p.id) ?? byName.get(flat(p));
+    if (i !== undefined) {
+      const same = people[i];
+      if (!at.has(p.id)) byName.delete(flat(p));
       idMap.set(p.id, same.id);
-      const i = people.indexOf(same);
-      people[i] = { ...p, ...Object.fromEntries(Object.entries(same).filter(([, v]) => v !== undefined && v !== "")), id: same.id } as Person;
+      people[i] = clean({ ...p, ...clean(same), id: same.id, ...mergeBirth(same, p) });
     } else {
       idMap.set(p.id, p.id);
-      people.push(p);
+      people.push(clean({ ...p, birthFrom: birthKey(p) }));
     }
   }
   const key = (r: PeopleRelation): string => `${r.a}|${r.b}|${r.type}`;

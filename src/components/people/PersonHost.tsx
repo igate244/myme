@@ -1,7 +1,7 @@
 // src/components/people/PersonHost.tsx — 人のページ・「どっちの〇〇？」・人の一覧（App に1つ置く。2026-12-21）
 // タブは増やさない。日記の名前・日記の「人」ボタンから開く。
 import React, { useEffect, useMemo, useState } from "react";
-import { entriesWith, namesOf, PERSON_CATEGORY_LABEL, personLine, relationsOf, type Person, type PersonCategory } from "../../domain/people";
+import { birthdayOf, entriesWith, namesOf, PERSON_CATEGORY_LABEL, personLine, relationsOf, type Person, type PersonCategory } from "../../domain/people";
 import { useBackClose } from "../../hooks/useBackClose";
 import { setHibiDate, type OpenFn } from "../../navigation";
 import { useDiary } from "../hibi/useDiary";
@@ -28,6 +28,8 @@ const age = (birth: string, today: Date): number => {
   return today.getFullYear() - y - (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d) ? 1 : 0);
 };
 
+const mdText = (md: string): string => `${Number(md.slice(0, 2))}月${Number(md.slice(3, 5))}日`;
+
 /** 人のページ：関係・誕生日・その人が出てくる日記。項目は押して直せる */
 const PersonPage: React.FC<{ id: string; onClose: () => void; onJump: (date: string) => void }> = ({ id, onClose, onJump }) => {
   useBackClose(true, onClose);
@@ -39,6 +41,7 @@ const PersonPage: React.FC<{ id: string; onClose: () => void; onJump: (date: str
   const shown = useMemo(() => (person && diary.loaded ? entriesWith(person, diary.entries, book.people, book.picks) : []), [person, diary.loaded, diary.entries, book]);
   if (!person) return null;
   const rels = relationsOf(person.id, book);
+  const birthday = birthdayOf(person);
   const startEdit = (): void => {
     setEdit(person);
     setAliases((person.aliases ?? []).join("、"));
@@ -101,6 +104,14 @@ const PersonPage: React.FC<{ id: string; onClose: () => void; onJump: (date: str
               <input value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="例：さくらちゃん、桜" style={{ ...inputStyle, fontSize: "0.9rem" }} />
             </label>
             {field("birthDate", "誕生日", "date")}
+            {edit.birthMd && !edit.birthDate && (
+              <span style={{ fontSize: "0.8rem", color: TEXT_SUB, marginTop: -4 }}>
+                今は {mdText(edit.birthMd)}（生まれた年は分からない）
+                <button type="button" onClick={() => setEdit({ ...edit, birthMd: undefined })} style={{ background: "transparent", border: "none", color: TEXT_MUTED, fontSize: "0.78rem", padding: "6px 8px" }}>
+                  消す
+                </button>
+              </span>
+            )}
             <label style={{ display: "flex", flexDirection: "column", gap: 3 }}>
               <span style={label}>ひと言メモ</span>
               <textarea value={edit.note ?? ""} onChange={(e) => setEdit({ ...edit, note: e.target.value || undefined })} rows={2} style={{ ...textareaStyle, minHeight: 56, fontSize: "0.9rem" }} />
@@ -121,9 +132,9 @@ const PersonPage: React.FC<{ id: string; onClose: () => void; onJump: (date: str
           <>
             <span style={{ fontSize: "0.9rem", color: ACCENT }}>{personLine(person)}</span>
             {person.kana && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED, marginTop: -8 }}>{person.kana}</span>}
-            {person.birthDate && (
+            {birthday && (
               <span style={{ fontSize: "0.86rem", color: TEXT_SUB }}>
-                🎂 {Number(person.birthDate.slice(5, 7))}月{Number(person.birthDate.slice(8, 10))}日{!person.deathDate ? `（${age(person.birthDate, new Date())}歳）` : ""}
+                🎂 {mdText(birthday.md)}{person.birthDate && !person.deathDate ? `（${age(person.birthDate, new Date())}歳）` : ""}
               </span>
             )}
             {person.groups && person.groups.length > 0 && <span style={{ fontSize: "0.82rem", color: TEXT_SUB }}>グループ：{person.groups.join("・")}</span>}

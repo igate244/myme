@@ -68,7 +68,7 @@ export const buildDocs = (r: AskRecords, withLetters: boolean): AskDoc[] => {
   }
   for (const p of r.people.people) {
     const rel = relationsOf(p.id, r.people).map((x) => `${x.person.name}は${x.label}`);
-    add("p", "人", "", `${p.name}${p.nickname ? `（${p.nickname}）` : ""}`, personLine(p), p.birthDate && `誕生日 ${p.birthDate}`, p.deathDate && `亡くなった日 ${p.deathDate}`, p.groups?.length && `グループ ${p.groups.join("・")}`, p.aliases?.length && `呼び方 ${p.aliases.join("・")}`, p.note, rel.length > 0 && rel.join("、"));
+    add("p", "人", "", `${p.name}${p.nickname ? `（${p.nickname}）` : ""}`, personLine(p), p.birthDate ? `誕生日 ${p.birthDate}` : p.birthMd && `誕生日 ${p.birthMd}（年は分からない）`, p.deathDate && `亡くなった日 ${p.deathDate}`, p.groups?.length && `グループ ${p.groups.join("・")}`, p.aliases?.length && `呼び方 ${p.aliases.join("・")}`, p.note, rel.length > 0 && rel.join("、"));
   }
   const known = new Set(r.people.people.map((p) => flat(p.name)));
   for (const c of r.companions) if (!known.has(flat(c.name))) add("p", "人（前の人物名鑑）", "", c.name, c.relation, c.birthDate && `誕生日 ${c.birthDate}`, c.note, c.learnings);

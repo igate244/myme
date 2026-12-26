@@ -26,4 +26,6 @@ export interface DriveLink {
   importedModified?: string;
   /** 最後に取り込んだ日時（ISO） */
   importedAt?: string;
+  /** そのときの読み方の番号（linkedImport.ts の READ_AS）。読み取る項目を増やしたら、更新がなくても1回だけ読み直す */
+  readAs?: number;
 }

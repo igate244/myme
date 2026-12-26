@@ -1,6 +1,6 @@
 // src/components/home/TodayTodos.tsx — ホームのToDoの欄：期限を過ぎた分と今日の分を4件まで。今日の分が無いときは、先の分を近い順に3件（2026-12-26）
 // 残りは「全部」の先（TodoSection）。children は同じカードの下のはしに出す（買い物メモ）
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import type { TodoItem } from "../../domain/models";
 import { dueLabel, groupOf, groupTodos } from "../../domain/todos";
 import { setNewIntent, type OpenFn } from "../../navigation";
@@ -14,13 +14,28 @@ const LIMIT = 4;
 const NEXT = 3;
 const headButton: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 4, background: "transparent", border: "none", padding: "10px 7px", fontSize: "0.8rem", color: ACCENT, whiteSpace: "nowrap", flexShrink: 0 };
 
-const TodayTodos: React.FC<{ today: string; onOpen: OpenFn; children?: React.ReactNode }> = ({ today, onOpen, children }) => {
+interface Props {
+  today: string;
+  onOpen: OpenFn;
+  /** 誕生日のカードの「＋準備」から来た、書きかけのToDo。受け取ったら onPrepared */
+  prepare: { title: string; due: string } | null;
+  onPrepared: () => void;
+  children?: React.ReactNode;
+}
+
+const TodayTodos: React.FC<Props> = ({ today, onOpen, prepare, onPrepared, children }) => {
   const list = useTodoList(today);
   const { todos, loaded, error, composing, setComposing, editing, setEditing } = list;
   /** ここで済みにしたもの。ホームを離れるまでは、線を引いてその場に残す（押しまちがえても戻せる） */
   const [doneHere, setDoneHere] = useState<string[]>([]);
   /** ホームに出ない日に足したとき、どこへ入ったかを1行出す */
   const [added, setAdded] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!prepare) return;
+    setComposing({ first: prepare });
+    onPrepared();
+  }, [prepare, onPrepared, setComposing]);
 
   const { now, ahead } = useMemo(() => {
     const back = new Map(todos.map((t) => [t.id, t]));

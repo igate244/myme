@@ -1,14 +1,15 @@
 // src/components/home/HomeSection.tsx — 開いたら最初に出る画面（2026-12-26 本人の案のダッシュボード → 同じ日に「写真の案」へ作り直し）
 //
-// 上から、写真（本人が選んだ1枚。日記の入口）・調子・ToDoと買い物メモ・残高（大きめ）・知ると遺す。いちばん下に「AIに聞く」の帯を固定（2026-12-26 夜、3案から本人が選んだ「手もとで聞く」）。スマホの1画面に入るように、どれも要点だけ（くわしくは押した先）。
+// 上から、写真（本人が選んだ1枚。日記の入口）・調子・ToDoと買い物メモ・誕生日・残高（大きめ）・知ると遺す。いちばん下に「AIに聞く」の帯を固定（2026-12-26 夜、3案から本人が選んだ「手もとで聞く」）。スマホの1画面に入るように、どれも要点だけ（くわしくは押した先）。
 // 用事が無い日も下が空かないように、先の ToDo を出す。右下の＋は置かない（足すのは欄の中から）。
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { useToday } from "../../hooks/useToday";
 import type { OpenFn } from "../../navigation";
 import { AskDock, DOCK_HEIGHT } from "../ask/parts";
 import ShopMemo from "../todo/ShopMemo";
 import { ACCENT, contentMaxWidth, LINE, outerStyle, scrollAreaStyle, TEXT_MUTED } from "../uiStyles";
 import BalanceCard from "./BalanceCard";
+import BirthdayCard from "./BirthdayCard";
 import HeroCard from "./HeroCard";
 import MoodRow from "./MoodRow";
 import { homeCard, Icon } from "./parts";
@@ -29,15 +30,19 @@ const Tile: React.FC<{ title: string; sub: string; onClick: () => void; children
 
 const HomeSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const today = useToday(); // 開いたまま日をまたいでも、今日に変わる
+  /** 誕生日の「＋準備」：ToDoの欄で書き始める */
+  const [prepare, setPrepare] = useState<{ title: string; due: string } | null>(null);
+  const prepared = useCallback(() => setPrepare(null), []);
   return (
     <div style={outerStyle}>
       <HeroCard today={today} onOpen={onOpen} />
       <div style={{ ...scrollAreaStyle, padding: "10px 12px" }}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
           <MoodRow today={today} />
-          <TodayTodos today={today} onOpen={onOpen}>
+          <TodayTodos today={today} onOpen={onOpen} prepare={prepare} onPrepared={prepared}>
             <ShopMemo style={{ borderRadius: 0, background: "transparent", borderTop: `1px solid ${LINE}`, margin: "5px 0 -6px" }} />
           </TodayTodos>
+          <BirthdayCard today={today} onOpen={onOpen} onPrepare={(title, due) => setPrepare({ title, due })} />
           <BalanceCard onOpen={onOpen} />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <Tile title="知る" sub="自分の説明書" onClick={() => onOpen("jibun")}>
