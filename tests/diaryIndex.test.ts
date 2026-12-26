@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hashText, needsIndex, chunkEntries, estimateIndexYen, indexEntries, indexLine, indexCoverage, askWithIndex, normalizeIndexItem } from "../src/domain/diaryIndex.ts";
+import { hashText, needsIndex, chunkEntries, estimateIndexYen, indexEntries, indexLine, indexCoverage, normalizeIndexItem } from "../src/domain/diaryIndex.ts";
 import type { DiaryEntry } from "../src/domain/models.ts";
 
 const entry = (id: string, date: string, text: string): DiaryEntry => ({ id, date, text, tags: [], source: "myme", createdAt: 0, updatedAt: 0 }) as DiaryEntry;
@@ -43,25 +43,6 @@ test("要約を作る：知らない id は捨て、日付とハッシュはこ�
   assert.match(indexLine(idx.a, "調子：いい"), /\[2026-01-01\] 自転車に乗れた｜人:子｜うれしい｜初:初めて自転車｜やった｜調子：いい/);
   assert.equal(indexCoverage(es, idx), 0.5);
   assert.equal(normalizeIndexItem({ d: "2026-01-01" }), null);
-});
-
-test("要約で日を選んでから本文で答える", async () => {
-  const es = [entry("a", "2026-01-01", "初めて自転車に乗れた日"), entry("b", "2026-01-02", "雨で一日中家にいた日")];
-  const idx = { a: { d: "2026-01-01", s: "自転車", p: [], t: "", f: "自転車", x: hashText(es[0].text) } };
-  const calls: string[] = [];
-  const ask = async (parts: Array<{ text: string } | { inline_data: unknown }>): Promise<string> => {
-    const text = (parts[0] as { text: string }).text;
-    calls.push(text);
-    if (calls.length === 1) return JSON.stringify({ dates: ["2026-01-01", "1999-01-01"] });
-    return JSON.stringify({ answer: "1月1日", dates: ["2026-01-01"] });
-  };
-  const r = await askWithIndex(ask, "初めて自転車に乗れたのは？", es, idx, "2026-12-20");
-  assert.equal(r.answer, "1月1日");
-  assert.deepEqual(r.dates, ["2026-01-01"]);
-  assert.equal(r.searched, 1);
-  assert.match(calls[0], /雨で一日中家にいた日/); // 要約のない日記も頭だけ並ぶ
-  assert.match(calls[1], /初めて自転車に乗れた日/);
-  assert.doesNotMatch(calls[1], /雨で一日中家にいた日/);
 });
 
 test("要約v2：短い日記は本文そのまま（AIを呼ばない）、長い日記の前の版は作り直す、言葉も残す", async () => {

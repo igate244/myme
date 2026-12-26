@@ -4,9 +4,12 @@
 // 使うところ：声で日記（音声→日記の文章）、日記に聞く、日記から「やること」候補、日記の要約（索引）、じぶん。
 // モデルは「gemini-flash-latest」（Google が最新の Flash に向けてくれる呼び名。名前が古くならない）。
 
+import { USUAL_MODEL, yenOf, type AiFamily } from "../domain/aiPrice";
+import { getTodayString } from "../utils/dateUtils";
+
 const MODEL = "gemini-flash-latest";
 // 軽いモデル（日記の要約づくり・要約から日を選ぶ。安い）。呼び名がない環境に備えて順に試し、使えたものを覚える（2026-12-20 夜）
-const LITE_MODELS = ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
+const LITE_MODELS = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
 let liteModel: string | null = null;
 // 上位モデル（自分に聞くの熟考モード。考える時間をとって深く答える）。同じく順に試す
 const PRO_MODELS = ["gemini-pro-latest", "gemini-3.1-pro-preview", "gemini-2.5-pro"];
@@ -24,29 +27,40 @@ export type GeminiOpts = {
 export class GeminiError extends Error {}
 
 /* ------------------------------------------------- 実際に使った量と費用（2026-12-20 夜） */
-// Gemini が返すトークン数（usageMetadata）から費用を出す。料金は公式の料金ページ（有料枠、20万トークン以下）より、1ドル155円で計算
+// Gemini が返すトークン数（usageMetadata）から費用を出す。料金表は domain/aiPrice.ts
 export interface Usage {
   input: number;
   output: number;
   yen: number;
+  /** input のうち、自動の割引（前と同じ書き出し）が当たった分 */
+  cached?: number;
 }
-const PRICE: Array<{ match: RegExp; input: number; output: number }> = [
-  { match: /2\.5-flash-lite/, input: 0.1, output: 0.4 },
-  { match: /flash-lite/, input: 0.25, output: 1.5 },
-  { match: /2\.5-pro/, input: 1.25, output: 10 },
-  { match: /pro/, input: 2, output: 12 },
-  { match: /2\.5-flash/, input: 0.3, output: 2.5 },
-  { match: /flash/, input: 1.5, output: 9 },
-];
-const YEN = 155;
 const collectors: Usage[] = [];
-const addUsage = (model: string, input: number, output: number): void => {
-  const p = PRICE.find((x) => x.match.test(model)) ?? PRICE[PRICE.length - 1];
-  const yen = ((input * p.input + output * p.output) / 1_000_000) * YEN;
+const addUsage = (model: string, input: number, output: number, cached: number): void => {
+  const yen = yenOf(model, { input, output, cached }, getTodayString());
   for (const c of collectors) {
     c.input += input;
     c.output += output;
     c.yen += yen;
+    if (cached) c.cached = (c.cached ?? 0) + cached;
+  }
+};
+
+/** 前に返ってきたモデルの名前（費用の目安に使う。「latest」が今どれを指すかは、呼んでみないと分からない） */
+const SEEN_KEY = "myme.aiModels";
+export const seenModels = (): Record<AiFamily, string> => {
+  try {
+    return { ...USUAL_MODEL, ...(JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}") as Partial<Record<AiFamily, string>>) };
+  } catch {
+    return USUAL_MODEL;
+  }
+};
+const rememberModel = (family: AiFamily, model: string): void => {
+  try {
+    const now = seenModels();
+    if (now[family] !== model) localStorage.setItem(SEEN_KEY, JSON.stringify({ ...now, [family]: model }));
+  } catch {
+    /* 控えられなくても困らない */
   }
 };
 /** fn の間に呼んだ Gemini の、実際のトークン数と費用を数える */
@@ -105,7 +119,8 @@ const TIMEOUT_MS = 180_000;
 class ModelMissing extends Error {}
 
 const callModel = async (model: string, key: string, parts: GeminiPart[], opts: GeminiOpts): Promise<string> => {
-  const body: Record<string, unknown> = { contents: [{ role: "user", parts }] };
+  // store: false＝Google 側に質問と答えの控えを残さない（2026-10-26 からの新しいプロジェクトは、何も言わないと最長55日残る）
+  const body: Record<string, unknown> = { contents: [{ role: "user", parts }], store: false };
   if (opts.system) body.systemInstruction = { parts: [{ text: opts.system }] };
   if (opts.json) body.generationConfig = { responseMimeType: "application/json" };
   const send = async (): Promise<Response> => {
@@ -135,11 +150,12 @@ const callModel = async (model: string, key: string, parts: GeminiPart[], opts: 
   const data = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
     modelVersion?: string;
-    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number; cachedContentTokenCount?: number };
   };
   const u = data.usageMetadata;
   // 「latest」の名前だと中身が分からないので、返ってきた実際のモデル名で値段を引く
-  if (u) addUsage(data.modelVersion || model, u.promptTokenCount ?? 0, (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0));
+  if (u) addUsage(data.modelVersion || model, u.promptTokenCount ?? 0, (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0), u.cachedContentTokenCount ?? 0);
+  if (data.modelVersion) rememberModel(LITE_MODELS.includes(model) ? "lite" : PRO_MODELS.includes(model) ? "pro" : "flash", data.modelVersion);
   const text = (data.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("").trim();
   if (!text) throw new GeminiError("Geminiの答えが空だった。もう一度試してね");
   return text;

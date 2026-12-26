@@ -157,7 +157,7 @@ const WordBookPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <span style={{ width: 56, textAlign: "right", fontSize: "0.75rem", color: TEXT_MUTED }}>{words.length + family.length}個</span>
       </div>
       <div style={{ flex: 1, overflowY: "auto", padding: "12px 14px 32px", maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10 }}>
-        <p style={{ margin: 0, fontSize: "0.78rem", color: TEXT_MUTED, lineHeight: 1.6 }}>声で日記と日記に聞くで、名前や地名をこの書き方にする。意味（誰・何か）があると聞き分けやすくなる。行を押すと直せる。家族の名前は家族の一覧から自動で入る（よみ・意味は足せる）。</p>
+        <p style={{ margin: 0, fontSize: "0.78rem", color: TEXT_MUTED, lineHeight: 1.6 }}>声で日記とAIに聞くで、名前や地名をこの書き方にする。意味（誰・何か）があると聞き分けやすくなる。行を押すと直せる。家族の名前は家族の一覧から自動で入る（よみ・意味は足せる）。</p>
         <button type="button" onClick={() => void build()} disabled={building !== null || !diary.loaded} style={{ ...secondaryButtonStyle, width: "100%", fontSize: "0.82rem", color: ACCENT, borderColor: ACCENT }}>
           {building ?? (diary.loaded ? "過去の日記から足す" : "日記を読み込み中…")}
         </button>

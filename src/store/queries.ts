@@ -19,8 +19,8 @@ import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../doma
 import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
 import {
-  normalizeAnnualEvents, normalizeBucketItem, normalizeCompanion, normalizeDiaryEntry, normalizeFamilyMember, normalizeFavoriteGenres,
-  normalizeFavoriteInsights, normalizeFavoriteItem, normalizeGrowthLog, normalizeLegacyItem, normalizeLifeLog,
+  normalizeAnnualEvents, normalizeBucketItem, normalizeCompanion, normalizeCounterItem, normalizeCounterLog, normalizeCustomEmotions, normalizeDiaryEntry, normalizeExperiment, normalizeFamilyMember, normalizeFavoriteGenres,
+  normalizeFavoriteInsights, normalizeFavoriteItem, normalizeGrowthLog, normalizeLegacyItem, normalizeLifeLog, normalizeMoodLog,
   normalizeStrategyItem, normalizeTodos, normalizeTruthFields, normalizeUserProfile,
   type DiaryEntry, type FavoriteItem, type UserProfile,
 } from "../domain/models";
@@ -148,6 +148,16 @@ const driveLink = (key: "driveLink_reading" | "driveLink_zukan"): Query<DriveLin
     return v && typeof v.id === "string" && typeof v.name === "string" ? (v as DriveLink) : null;
   });
 export const driveLinkQ = { reading: driveLink("driveLink_reading"), zukan: driveLink("driveLink_zukan") };
+
+/* ---- 今は画面の無い古い記録（AIに聞くときにだけ読む） ---- */
+export const oldRecordsQ = query(["moodLogs", "experiments", "counterItems", "counterLogs", "settings/customEmotions", "settings/selfBook"], (s) => ({
+  moodLogs: s.all("moodLogs").map(normalizeMoodLog).filter(notNull),
+  experiments: s.all("experiments").map((r) => normalizeExperiment(r, s.uid)),
+  counterItems: s.all("counterItems").map((r, i) => normalizeCounterItem(r, s.uid, i)),
+  counterLogs: s.all("counterLogs").map(normalizeCounterLog).filter(notNull),
+  emotions: normalizeCustomEmotions(s.setting("customEmotions")),
+  selfBook: s.setting("selfBook"),
+}));
 
 /* ---- AI ---- */
 export const geminiKeyQ = query(["settings/geminiKey"], (s) => text(s.setting("geminiKey")));

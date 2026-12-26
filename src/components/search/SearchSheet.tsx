@@ -139,7 +139,7 @@ const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
       <div style={{ padding: "calc(10px + env(safe-area-inset-top)) 14px 12px", borderBottom: `1px solid ${LINE}`, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <button type="button" onClick={() => setMode("search")} style={chipStyle(mode === "search")}>言葉で検索</button>
-          <button type="button" onClick={() => setMode("ask")} style={chipStyle(mode === "ask")}>日記についてAIに聞く</button>
+          <button type="button" onClick={() => setMode("ask")} style={chipStyle(mode === "ask")}>AIに聞く</button>
           <button type="button" onClick={onClose} style={{ ...secondaryButtonStyle, border: "none", marginLeft: "auto", padding: "8px 4px" }}>閉じる</button>
         </div>
         {mode === "search" && (
@@ -186,7 +186,6 @@ const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
       <div ref={listRef} style={{ flex: 1, overflowY: "auto", padding: "12px 14px 24px", maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
         {mode === "ask" ? (
           <AskPanel
-            entries={entries}
             onPickDate={(d) => {
               const hit = entries.find((x) => x.date === d);
               if (hit) setViewing(hit);

@@ -97,7 +97,7 @@ export const voiceToDiaryAndTodos = async (
   return parseVoiceSplit(raw);
 };
 
-/* ------------------------------------------------------------------ 日記に聞く */
+/* ------------------------------------------------------------------ 日記を探す（聞くところは selfAsk.ts） */
 const line = (e: DiaryEntry): string =>
   `[${e.date}] ${e.text.replace(/\s+/g, " ").trim()}${e.tags.length ? ` #${e.tags.join(" #")}` : ""}${e.place ? ` (${e.place})` : ""}`;
 
@@ -123,60 +123,6 @@ export const pickEntries = (entries: DiaryEntry[], keywords: string[], opts: { f
     total += len;
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
-};
-
-export interface AskResult {
-  answer: string;
-  dates: string[];
-  searched: number;
-}
-
-export const askDiary = async (ask: Ask, question: string, entries: DiaryEntry[], today: string, words: string[] = [], context = ""): Promise<AskResult> => {
-  // 1. 探す言葉を出してもらう（日記の本文は送らない）
-  const kw = parse<{ keywords?: unknown; from?: unknown; to?: unknown }>(
-    await ask(
-      [
-        {
-          text:
-            `今日は${today}。次の質問の答えを、日本語の日記から文字の一致で探します。日記に出てきそうな言葉を10〜25個、JSONで出してください。` +
-            "名前はひらがな・カタカナ・漢字、ちゃん付けや呼び名、略し方も入れてください。期間がはっきりしていれば from / to（YYYY-MM-DD）も。" +
-            `形式：{"keywords":["…"],"from":null,"to":null}${wordsHint(words)}\n質問：${question}`,
-        },
-      ],
-      { json: true },
-    ),
-  );
-  const keywords = Array.isArray(kw?.keywords) ? kw.keywords.filter((k): k is string => typeof k === "string") : question.split(/\s+/);
-  const from = typeof kw?.from === "string" ? kw.from : undefined;
-  const to = typeof kw?.to === "string" ? kw.to : undefined;
-  let picked = pickEntries(entries, keywords, { from, to });
-  // 言葉で少ししか見つからなかったら、満遍なく抜いた日記で足す（28件で諦めていた：2026-12-20 夜）
-  const used = picked.reduce((n, e) => n + e.text.length, 0);
-  if (used < 30000) {
-    const have = new Set(picked.map((e) => e.id));
-    picked = [...picked, ...sampleDiary(entries.filter((e) => !have.has(e.id) && (!from || e.date >= from) && (!to || e.date <= to)), 40000 - used)].sort((a, b) =>
-      a.date.localeCompare(b.date),
-    );
-  }
-  if (picked.length === 0 && !context) return { answer: "それらしい日記が見つからなかった。言い方を変えて聞いてみて。", dates: [], searched: 0 };
-
-  // 2. 絞った日記だけを渡して答えてもらう
-  const res = parse<{ answer?: unknown; dates?: unknown }>(
-    await ask(
-      [{ text: `${context ? `参考（本人の記録：自分の説明書・好きなもの・読書記録など）：\n${context}\n\n` : ""}日記（${picked.length}件）：\n${picked.map(line).join("\n")}\n\n質問：${question}` }],
-      {
-        system:
-          `あなたは日記を書いた本人のために、本人の日記を読んで質問に答えます。今日は${today}。` +
-          "日記と参考の記録に書いてあることだけを根拠に、短く、話し言葉で答えてください。好きなものや読んだ本など、日記になくても参考の記録にあればそこから答えます。どちらにもなければ「記録には見つからなかった」と答えます。" +
-          '根拠にした日記の日付を dates に入れます。形式：{"answer":"…","dates":["YYYY-MM-DD"]}',
-        json: true,
-      },
-    ),
-  );
-  const answer = typeof res?.answer === "string" && res.answer.trim() ? res.answer.trim() : "うまく答えられなかった。もう一度聞いてみて。";
-  const known = new Set(entries.map((e) => e.date));
-  const dates = Array.isArray(res?.dates) ? [...new Set(res.dates.filter((d): d is string => typeof d === "string" && known.has(d)))].sort() : [];
-  return { answer, dates, searched: picked.length };
 };
 
 /* ------------------------------------------------------------ 日記から「やること」候補 */

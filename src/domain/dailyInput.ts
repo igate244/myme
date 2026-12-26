@@ -4,7 +4,6 @@
 // 調子（3段階、bodyRatings）と並べて、「調子がいまいちの日に手に取ったもの」「よく出てくるもの」を数え、
 // じぶんの好きなもの一覧とつなぐ。AI（日記に聞く・じぶんの下書き・効きそうなもの）にもこの記録を渡す。
 import type { CollectionItem } from "./selfQA";
-import type { DiaryEntry } from "./models";
 
 export type DailyInputs = Record<string, string>;
 export type Ratings = Record<string, number>;
@@ -115,25 +114,4 @@ export const dayNote = (d: string, inputs: DailyInputs, ratings: Ratings, readin
   if (reading[d]) parts.push(`読み終えた：${reading[d]}`);
   if (ratings[d]) parts.push(`調子：${RATING_WORD[ratings[d]] ?? ""}`);
   return parts.join("／");
-};
-
-/** 日記に聞くとき用：その日のインプットと調子を日記の本文に足す（日記がない日も1件にする） */
-export const withDayNotes = (entries: DiaryEntry[], inputs: DailyInputs, ratings: Ratings, reading: ReadingByDate = {}): DiaryEntry[] => {
-  const note = (d: string): string => {
-    const n = dayNote(d, inputs, ratings, reading);
-    return n ? `（${n}）` : "";
-  };
-  const seen = new Set<string>();
-  const out = entries.map((e) => {
-    if (seen.has(e.date)) return e;
-    seen.add(e.date);
-    const n = note(e.date);
-    return n ? { ...e, text: `${e.text}\n${n}` } : e;
-  });
-  for (const d of new Set([...Object.keys(inputs), ...Object.keys(reading)])) {
-    if (seen.has(d)) continue;
-    seen.add(d);
-    out.push({ id: `input-${d}`, date: d, text: note(d), tags: [], source: "myme", createdAt: 0, updatedAt: 0 } as DiaryEntry);
-  }
-  return out;
 };

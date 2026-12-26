@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeInputs, splitInput, matchCollection, inputStats, statsHint, withDayNotes } from "../src/domain/dailyInput.ts";
+import { normalizeInputs, splitInput, matchCollection, inputStats, statsHint } from "../src/domain/dailyInput.ts";
 import type { DiaryEntry } from "../src/domain/models.ts";
 
 test("区切り・正規化", () => {
@@ -25,12 +25,4 @@ test("調子と並べて数える", () => {
   assert.equal(s.all[0].count, 3);
   assert.match(statsHint(s), /いまいちの日に手に取ったもの：曲A（2回）/);
   assert.equal(statsHint(inputStats({}, {})), "");
-});
-
-test("日記に聞く用に足す", () => {
-  const e = { id: "a", date: "2026-12-01", text: "日記", tags: [], source: "myme", createdAt: 0, updatedAt: 0 } as DiaryEntry;
-  const out = withDayNotes([e], { "2026-12-01": "曲A", "2026-12-05": "本B" }, { "2026-12-01": 1 });
-  assert.equal(out[0].text, "日記\n（インプット：曲A／調子：いまいち）");
-  assert.equal(out[1].date, "2026-12-05");
-  assert.match(out[1].text, /本B/);
 });

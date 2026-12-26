@@ -7,6 +7,7 @@
 // 保存は users/{uid}/diaryIndex/{YYYY-MM} の items（本人の Firestore だけ）。
 import type { DiaryEntry } from "./models";
 import type { Ask } from "./aiDiary";
+import { USUAL_MODEL, yenOf } from "./aiPrice";
 
 export interface DiaryIndexItem {
   /** 日付 */
@@ -101,15 +102,14 @@ export const chunkEntries = (entries: DiaryEntry[], maxChars = 12000, maxCount =
   return out;
 };
 
-/** 費用の目安（円）。軽いモデル（入力 $0.25・出力 $1.50 / 100万トークン）で、1ドル155円 */
+/** 費用の目安（円）。軽いモデルの料金（aiPrice.ts）で */
 export const estimateIndexYen = (list: DiaryEntry[]): { count: number; yen: number } => {
   const entries = list.filter((e) => e.text.trim().length > SHORT_ENTRY); // 短い日記はAIを呼ばないので0円
   const chars = entries.reduce((n, e) => n + Math.min(e.text.length, READ_MAX), 0);
   const inTok = chars * 0.9 + Math.ceil(entries.length / 40) * 450;
   // 要約は長い日記ほど長い（本文のおよそ1/5ほど＋人・言葉）
   const outTok = entries.reduce((n, e) => n + 70 + Math.min(e.text.length, READ_MAX) * 0.2, 0);
-  const usd = (inTok * 0.25 + outTok * 1.5) / 1_000_000;
-  return { count: list.length, yen: entries.length ? Math.max(1, Math.round(usd * 155)) : 0 };
+  return { count: list.length, yen: entries.length ? Math.max(1, Math.round(yenOf(USUAL_MODEL.lite, { input: inTok, output: outTok }, ""))) : 0 };
 };
 
 const PROMPT =
@@ -158,76 +158,4 @@ export const indexCoverage = (entries: DiaryEntry[], idx: DiaryIndex): number =>
   const target = entries.filter((e) => e.text.trim().length >= 8);
   if (target.length === 0) return 0;
   return target.filter((e) => idx[e.id]).length / target.length;
-};
-
-export interface IndexedAnswer {
-  answer: string;
-  dates: string[];
-  searched: number;
-}
-
-/**
- * 要約を使って日記に聞く。
- * 1. 要約を全部（軽いモデルで）読ませて、読むべき日を最大30日選んでもらう
- * 2. その日の本文（インプットや調子のメモ付き）を読んで答えてもらう。要約だけで答えない
- */
-export const askWithIndex = async (
-  ask: Ask,
-  question: string,
-  entries: DiaryEntry[],
-  idx: DiaryIndex,
-  today: string,
-  opts: { words?: string; dayNotes?: Record<string, string>; context?: string } = {},
-): Promise<IndexedAnswer> => {
-  const items = Object.values(idx).sort((a, b) => a.d.localeCompare(b.d));
-  const lines = items.map((i) => indexLine(i, opts.dayNotes?.[i.d]));
-  // 要約のない日記（短いもの・まだ作っていないもの）も、頭だけ並べておく
-  const covered = new Set(Object.keys(idx));
-  for (const e of entries) if (!covered.has(e.id) && e.text.trim()) lines.push(`[${e.date}] ${e.text.replace(/\s+/g, " ").trim().slice(0, 50)}`);
-  const pick = await ask(
-    [
-      {
-        text:
-          `今日は${today}。下は一人の人の日記の要約（1日1行、${lines.length}行）。質問に答えるために本文を読むべき日を、関係が深い順に最大30日選んで。` +
-          `「初めて」「いつ」を聞かれたら、それらしい日を前後も含めて広めに。${opts.words ?? ""}\n` +
-          `JSONだけで返す：{"dates":["YYYY-MM-DD"]}\n\n質問：${question}\n\n要約：\n${lines.join("\n")}`,
-      },
-    ],
-    { json: true, model: "lite" },
-  );
-  let dates: string[] = [];
-  try {
-    const r = JSON.parse(pick.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "")) as { dates?: unknown };
-    if (Array.isArray(r.dates)) dates = r.dates.filter((d): d is string => typeof d === "string");
-  } catch {
-    dates = [];
-  }
-  const want = new Set(dates.slice(0, 30));
-  const picked = entries.filter((e) => want.has(e.date)).sort((a, b) => a.date.localeCompare(b.date));
-  if (picked.length === 0 && !opts.context) return { answer: "それらしい日記が見つからなかった。言い方を変えて聞いてみて。", dates: [], searched: 0 };
-  const res = await ask(
-    [
-      {
-        text: `${opts.context ? `参考（本人の記録：自分の説明書・好きなもの・読書記録など）：\n${opts.context}\n\n` : ""}日記（${picked.length}件）：\n${picked.map((e) => `[${e.date}] ${e.text.replace(/\s+/g, " ").trim()}`).join("\n")}\n\n質問：${question}`,
-      },
-    ],
-    {
-      system:
-        `あなたは日記を書いた本人のために、本人の日記を読んで質問に答えます。今日は${today}。` +
-        "日記の本文と参考の記録に書いてあることだけを根拠に、短く、話し言葉で答えてください（要約だけで答えない）。好きなものや読んだ本など、日記になくても参考の記録にあればそこから答えます。どちらにもなければ「記録には見つからなかった」と答えます。" +
-        '根拠にした日記の日付を dates に入れます。形式：{"answer":"…","dates":["YYYY-MM-DD"]}',
-      json: true,
-    },
-  );
-  let answer = "うまく答えられなかった。もう一度聞いてみて。";
-  let used: string[] = [];
-  try {
-    const r = JSON.parse(res.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "")) as { answer?: unknown; dates?: unknown };
-    if (typeof r.answer === "string" && r.answer.trim()) answer = r.answer.trim();
-    if (Array.isArray(r.dates)) used = r.dates.filter((d): d is string => typeof d === "string");
-  } catch {
-    /* 答えが読めなければ上のまま */
-  }
-  const known = new Set(entries.map((e) => e.date));
-  return { answer, dates: [...new Set(used.filter((d) => known.has(d)))].sort(), searched: picked.length };
 };

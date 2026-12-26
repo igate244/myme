@@ -26,7 +26,7 @@ const GeminiSettings: React.FC = () => {
     <div style={{ ...cardStyle, margin: "16px 0 0", padding: 16 }}>
       <div style={{ color: TEXT_MAIN, fontWeight: 700, fontSize: "0.95rem", marginBottom: 6 }}>Gemini（AI）</div>
       <p style={{ fontSize: "0.82rem", color: TEXT_SUB, margin: "0 0 10px", lineHeight: 1.7 }}>
-        声で日記・日記に聞く・日記から「やること」候補に使う。Google AI Studio で作った APIキーを貼ってね。キーは自分のクラウドにだけ置く。
+        声で日記・AIに聞く・日記から「やること」候補に使う。Google AI Studio で作った APIキーを貼ってね。キーは自分のクラウドにだけ置く。
       </p>
       {loaded && key && (
         <p style={{ fontSize: "0.8rem", color: OK_COLOR, margin: "0 0 10px" }}>
