@@ -1,7 +1,9 @@
 // src/components/hibi/BodyRow.tsx — その日のからだ（押すとくわしく）と調子（3段階）の1行
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
-import { RATING_LABELS, type BodyDay } from "../../domain/body";
+import { RATING_LABELS, shiftDate, type BodyDay } from "../../domain/body";
+import { SLEEP_SCORE_BACK_DAYS, sleepScores, type SleepScore } from "../../domain/sleepScore";
+import { getTodayString } from "../../utils/dateUtils";
 import { cacheRating, fetchBodyDays, fetchRatings, loadCachedBodyDays, loadCachedRatings, saveRating, type RatingMap } from "../../infrastructure/bodyRemote";
 import { ACCENT, LINE, LINE_2, SECTION_COLORS, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle } from "../uiStyles";
 
@@ -45,20 +47,51 @@ export const useRatings = () => {
   return { ratings, changeRating };
 };
 
-/** からだの計測と調子。日付を動かしても読み直さないよう、日記の画面が1つだけ持つ */
-export const useDayBody = () => {
+/** 日記とホームに出す日数。睡眠の点の「いつも」のために、この前の分も余分に読む */
+const SHOW_DAYS = 90;
+let lastRead: { at: number; list: Promise<BodyDay[]> } | null = null;
+
+/** からだの計測と睡眠の点（ホームと日記で同じ）。読み直すのは5分に1回まで。裏から戻ったときも、朝の記録が届いているか見に行く */
+export const useBodyDays = (): { body: BodyDay[]; scores: Record<string, SleepScore> } => {
   const { user } = useAuth();
   const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
   useEffect(() => {
     if (!user) return;
-    fetchBodyDays(user.uid).then(setBody, (e: unknown) => console.error(e));
+    let alive = true;
+    const read = (): void => {
+      if (document.visibilityState === "hidden") return;
+      if (!lastRead || Date.now() - lastRead.at >= FRESH_MS) lastRead = { at: Date.now(), list: fetchBodyDays(user.uid, SHOW_DAYS + SLEEP_SCORE_BACK_DAYS) };
+      const mine = lastRead;
+      mine.list.then(
+        (list) => {
+          if (alive) setBody(list);
+        },
+        (e: unknown) => {
+          console.error(e);
+          if (lastRead === mine) lastRead = null; // 読めなかったら、次に開いたときまた読む
+        },
+      );
+    };
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", read);
+    };
   }, [user]);
-  return { body, ...useRatings() };
+  return useMemo(() => {
+    const from = shiftDate(getTodayString(), -SHOW_DAYS);
+    return { body: body.filter((d) => d.date >= from), scores: sleepScores(body) };
+  }, [body]);
 };
 
+/** からだの計測と調子。日付を動かしても読み直さないよう、日記の画面が1つだけ持つ */
+export const useDayBody = () => ({ ...useBodyDays(), ...useRatings() });
+
 const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof useDayBody>; onOpen: () => void }> = ({ date, today, data, onOpen }) => {
-  const { body, ratings, changeRating } = data;
+  const { body, scores, ratings, changeRating } = data;
   const bd = body.find((b) => b.date === date);
+  const score = bd ? scores[date]?.total : null;
   if (date > today && !(bd && (bd.sleepMin !== null || bd.steps !== null))) return null;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${LINE}`, borderRadius: 14, padding: "6px 6px 6px 12px", marginBottom: 18 }}>
@@ -68,12 +101,18 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
         style={{ flex: 1, minWidth: 0, textAlign: "left", display: "flex", gap: 10, alignItems: "center", background: "transparent", border: "none", padding: "6px 0", color: TEXT_MAIN, overflow: "hidden", whiteSpace: "nowrap" }}
       >
         <span style={{ ...cardLabelStyle, marginBottom: 0, color: SECTION_COLORS.body, flexShrink: 0 }}>からだ</span>
-        {/* 2行に重ねる（1行だと調子のボタンに押されて歩数が切れる） */}
+        {/* 睡眠・睡眠の点・歩数を重ねる（1行だと調子のボタンに押されて切れる） */}
         <span style={{ display: "flex", flexDirection: "column", fontSize: "0.82rem", lineHeight: 1.35, minWidth: 0 }}>
           {bd?.sleepMin != null && (
             <span>
               {hm(bd.sleepMin)}
               <span style={{ color: TEXT_MUTED, fontSize: "0.68rem" }}> 睡眠</span>
+            </span>
+          )}
+          {score != null && (
+            <span>
+              {score}
+              <span style={{ color: TEXT_MUTED, fontSize: "0.68rem" }}> 点</span>
             </span>
           )}
           {bd?.steps != null && (

@@ -1,13 +1,14 @@
 // src/components/body/metrics.tsx — からだの項目（歩数・睡眠・心拍…）ごとの、値の出し方
 import { RATING_LABELS, formatClock, formatMinutes } from "../../domain/body";
 import type { BodyDay, RoomSample, RoomSummary } from "../../domain/body";
+import type { SleepScore } from "../../domain/sleepScore";
 import type { RatingMap } from "../../infrastructure/bodyRemote";
 import { SLEEP_TARGET, STEPS_TARGET } from "./charts";
 
 /** 項目の値を出すときに使う、日ごとの付け足しデータ */
-export type Ctx = { ratings: RatingMap; room: Record<string, RoomSummary>; samples: RoomSample[] };
+export type Ctx = { ratings: RatingMap; room: Record<string, RoomSummary>; samples: RoomSample[]; scores: Record<string, SleepScore> };
 
-export type MetricKey = "steps" | "sleep" | "deepPct" | "sleepHr" | "spo2" | "kcal" | "roomTemp" | "roomHum" | "rating";
+export type MetricKey = "steps" | "sleep" | "sleepScore" | "deepPct" | "sleepHr" | "spo2" | "kcal" | "roomTemp" | "roomHum" | "rating";
 /** 上のタブ。睡眠に関わる項目（睡眠時間・深い睡眠・心拍・血中酸素・室温・湿度）は「睡眠」の1ページにまとめてある */
 export type Period = "day" | "week" | "month" | "analysis";
 /** 「日」の中で見る項目。睡眠（睡眠・部屋・血中酸素…）と活動（歩数・カロリー・運動）はそれぞれ1ページにまとめてある */
@@ -62,6 +63,19 @@ const METRICS: Metric[] = [
     floor: 0,
     top: (max) => Math.max(540, Math.ceil(max / 60) * 60), // 基準線の7:00と近すぎないよう、最低9:00
     target: SLEEP_TARGET,
+  },
+  {
+    key: "sleepScore",
+    label: "睡眠の点",
+    unit: "点",
+    value: (d, c) => c.scores[d.date]?.total ?? null,
+    text: (v) => String(Math.round(v)),
+    // 配点が合っているかを見比べられるように、その日の調子を横に出す
+    sub: (d, c) => (c.ratings[d.date] ? `調子 ${RATING_LABELS[c.ratings[d.date]]}` : ""),
+    scaleMax: 100,
+    floor: 0,
+    top: () => 100,
+    ticks: [0, 50, 100],
   },
   {
     key: "deepPct",
@@ -169,6 +183,7 @@ export const metricOf = (key: MetricKey): Metric => METRICS.find((m) => m.key ==
 /** 睡眠ページの中で切り替える項目と、ボタンの名前 */
 export const SLEEP_ITEMS: { key: MetricKey; label: string }[] = [
   { key: "sleep", label: "睡眠時間" },
+  { key: "sleepScore", label: "点" },
   { key: "deepPct", label: "深い睡眠" },
   { key: "sleepHr", label: "心拍" },
   { key: "roomTemp", label: "室温" },

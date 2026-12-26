@@ -4,6 +4,7 @@ import { formatClock, formatDayLabel, formatMinutes } from "../../domain/body";
 import type { BodyDay, RoomSummary } from "../../domain/body";
 import { cardStyle, LINE, LINE_2, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { Workouts } from "./DayView";
+import { ScoreAside, ScoreCard } from "./SleepScoreCard";
 import { SleepTimeline } from "./SleepTimeline";
 import { ACCENT_BODY, TWO_COLS, sleepText, niceTop, BarChart, Tile, StageBar } from "./charts";
 import { type Ctx, type MetricKey, type Metric, ACTIVITY_ITEMS, metricOf, SLEEP_ITEMS, PERIODS } from "./metrics";
@@ -167,10 +168,12 @@ export const SleepPage: React.FC<{ days: BodyDay[]; ctx: Ctx; day: BodyDay; onPi
         wide
         label={`${formatDayLabel(day.date)}の睡眠`}
         value={sleepText(day)}
+        aside={<ScoreAside score={ctx.scores[day.date]} />}
         sub={day.sleepStartMs === null ? undefined : `${formatClock(day.sleepStartMs)} 〜 ${formatClock(day.sleepEndMs)}${deepPct === null ? "" : `　深い睡眠 ${Math.round(deepPct)}%`}`}
       >
         <StageBar day={day} />
       </Tile>
+      <ScoreCard score={ctx.scores[day.date]} />
       <SleepTimeline day={day} samples={ctx.samples} />
       <div style={{ ...cardStyle, marginBottom: 0, padding: "14px 16px", display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 }}>
         {[

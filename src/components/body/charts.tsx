@@ -78,8 +78,9 @@ export const BarChart: React.FC<{ bars: Bar[]; floor: number; top: number; ticks
 };
 
 /** 面ひとつ（小さな見出し＋大きい数字＋補足） */
-export const Tile: React.FC<{ label: string; value: string; unit?: string; sub?: string; children?: React.ReactNode; wide?: boolean; onOpen?: () => void }> = ({
+export const Tile: React.FC<{ label: string; value: string; unit?: string; sub?: string; children?: React.ReactNode; wide?: boolean; aside?: React.ReactNode; onOpen?: () => void }> = ({
   onOpen,
+  aside,
   label,
   value,
   unit,
@@ -98,6 +99,7 @@ export const Tile: React.FC<{ label: string; value: string; unit?: string; sub?:
     <div style={{ marginTop: 6, fontSize: "1.7rem", fontWeight: 600, lineHeight: 1.15, color: TEXT_MAIN, wordBreak: "break-word" }}>
       {value}
       {unit && value !== "—" && <span style={{ fontSize: "0.78rem", fontWeight: 400, color: TEXT_MUTED, marginLeft: 4 }}>{unit}</span>}
+      {aside}
     </div>
     {sub && <div style={{ marginTop: 6, fontSize: "0.78rem", color: TEXT_SUB, lineHeight: 1.6, wordBreak: "break-word" }}>{sub}</div>}
     {children}

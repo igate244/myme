@@ -4,7 +4,7 @@
 // 追加のシートを開く。1回読んだら消える。
 import type { HitTarget } from "./domain/search";
 
-export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary" | "voice" | "photo" | "coreReview";
+export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary" | "voice" | "photo" | "coreReview" | "sleep";
 
 let pending: NewIntent | null = null;
 

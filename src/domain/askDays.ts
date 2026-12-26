@@ -8,6 +8,7 @@ import { yen } from "./money";
 import { dailySpend, monthlySpend, type MoneyView } from "./moneyAsk";
 import { outOf, type Parts } from "./moneyInsight";
 import { finishedByDate } from "./readingLog";
+import { SLEEP_SCORE, sleepScores } from "./sleepScore";
 
 const MOOD: Record<number, string> = { 1: "いまいち", 2: "ふつう", 3: "いい" };
 const WEEK = "日月火水木金土";
@@ -81,6 +82,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
   const spend = dailySpend(money);
   const body = new Map<string, BodyDay>(r.body.map((b) => [b.date, b]));
   const read = finishedByDate(r.books);
+  const score = sleepScores(r.body);
   const chars = new Map<string, number>();
   for (const e of r.entries) chars.set(e.date, (chars.get(e.date) ?? 0) + e.text.replace(/\s/g, "").length);
   /** お金の記録がある日にちの範囲。範囲の中で明細の無い日は0円 */
@@ -99,10 +101,11 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
     const b = list.map((d) => body.get(d));
     const next = list.map((d) => body.get(shiftDay(d, 1))?.sleepMin);
     const m = list.map(paid).filter((x): x is Parts => x !== null);
-    const [sleep, steps, usual, after] = [mean(b.map((x) => x?.sleepMin)), mean(b.map((x) => x?.steps)), mean(m.map((x) => x.usual)), mean(next)];
+    const [sleep, point, steps, usual, after] = [mean(b.map((x) => x?.sleepMin)), mean(list.map((d) => score[d]?.total)), mean(b.map((x) => x?.steps)), mean(m.map((x) => x.usual)), mean(next)];
     const rate = list.map((d) => r.ratings[d]).filter(Boolean);
     return `- ${title}（${list.length}日）：${[
       sleep !== null && `前の晩の睡眠 ${hm(sleep)}`,
+      point !== null && `睡眠の点 ${Math.round(point)}`,
       after !== null && `その夜の睡眠 ${hm(after)}`,
       steps !== null && `歩数 ${Math.round(steps)}`,
       usual !== null && `ふだんの出費 1日${yen(usual)}円`,
@@ -122,7 +125,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
   if (off.length && on.length) out.push(row("土日", off), row("平日", on));
 
   const shown = all.slice(-DAYS_MAX);
-  out.push(`◆ 日ごと${shown.length < all.length ? `（新しいほうの${shown.length}日だけ。上の平均は${all.length}日分）` : ""}。睡眠は起きた日に入る。出費はカードが記録された日で、使った日とずれることがある`);
+  out.push(`◆ 日ごと${shown.length < all.length ? `（新しいほうの${shown.length}日だけ。上の平均は${all.length}日分）` : ""}。睡眠は起きた日に入る。出費はカードが記録された日で、使った日とずれることがある${shown.some((d) => score[d]?.total != null) ? `。睡眠の点は100点満点（${Object.values(SLEEP_SCORE).map((x) => `${x.label}${x.max}`).join("・")}）` : ""}`);
   for (const d of shown) {
     const b = body.get(d);
     const p = spend.get(d);
@@ -131,6 +134,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
       `${d}(${WEEK[weekday(d)]}) ${[
         r.ratings[d] && `調子${MOOD[r.ratings[d]]}`,
         typeof b?.sleepMin === "number" && `睡眠${hm(b.sleepMin)}${b.sleepStartMs ? `（${formatClock(b.sleepStartMs)}〜${formatClock(b.sleepEndMs)}）` : ""}${b.deepMin ? `・深い${b.deepMin}分` : ""}`,
+        score[d]?.total != null && `睡眠の点${score[d].total}（${score[d].items.filter((i) => i.got !== null).map((i) => `${i.label}${i.got}`).join("・")}）`,
         typeof b?.steps === "number" && `歩数${b.steps}`,
         b?.hrSleepAvg && `寝ている間の心拍${Math.round(b.hrSleepAvg)}`,
         b?.spo2Avg && `血中酸素${Math.round(b.spo2Avg)}%`,

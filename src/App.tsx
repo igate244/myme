@@ -310,9 +310,9 @@ const AppContent: React.FC = () => {
     body = <HibiSection onOpen={open} />;
     nav = "hibi";
   } else if (route.view === "body") {
-    // からだは日記の中から開く（戻るで日記へ）
+    // からだは日記の中から開く（戻るで日記へ）。ホームの「昨夜の睡眠」から来たときは、ホームへ戻る
     body = (
-      <HubContext.Provider value={{ backLabel: "日記" }}>
+      <HubContext.Provider value={{ backLabel: depth.current === 1 ? "ホーム" : "日記" }}>
         <BodySection onBack={() => backTo("hibi")} />
       </HubContext.Provider>
     );

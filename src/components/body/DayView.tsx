@@ -2,9 +2,11 @@
 import React from "react";
 import { RATING_LABELS, formatClock, workoutName } from "../../domain/body";
 import type { BodyDay, RoomSummary } from "../../domain/body";
+import type { SleepScore } from "../../domain/sleepScore";
 import { cardStyle, LINE_2, SURFACE_2, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY, TWO_COLS, stepsText, sleepText, Tile, StageBar, GroupLabel } from "./charts";
 import { type Item } from "./metrics";
+import { ScoreAside } from "./SleepScoreCard";
 
 /** その日の運動の一覧（無ければ何も出さない） */
 export const Workouts: React.FC<{ day: BodyDay }> = ({ day }) =>
@@ -21,7 +23,7 @@ export const Workouts: React.FC<{ day: BodyDay }> = ({ day }) =>
   );
 
 /** 選んだ日のまとめ：睡眠のかたまり → 活動のかたまり（調子は呼び出し側が先頭に置く） */
-export const DayView: React.FC<{ day: BodyDay; room?: RoomSummary; onOpen: (item: Item) => void }> = ({ day, room, onOpen }) => {
+export const DayView: React.FC<{ day: BodyDay; room?: RoomSummary; score?: SleepScore; onOpen: (item: Item) => void }> = ({ day, room, score, onOpen }) => {
   const spo2 = day.spo2Avg === null ? "—" : String(Math.round(day.spo2Avg));
   const spo2Sub = day.spo2Min !== null ? `最低 ${Math.round(day.spo2Min)}%` : undefined;
   const kcalSub =
@@ -35,6 +37,7 @@ export const DayView: React.FC<{ day: BodyDay; room?: RoomSummary; onOpen: (item
           onOpen={() => onOpen("sleep")}
           label="睡眠"
           value={sleepText(day)}
+          aside={<ScoreAside score={score} />}
           sub={day.sleepStartMs === null ? undefined : `${formatClock(day.sleepStartMs)} 〜 ${formatClock(day.sleepEndMs)}`}
         >
           <StageBar day={day} />

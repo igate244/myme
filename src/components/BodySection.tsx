@@ -6,7 +6,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import type { BodyDay, RoomSummary } from "../domain/body";
-import { withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
+import { shiftDate, withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
+import { SLEEP_SCORE_BACK_DAYS, sleepScores } from "../domain/sleepScore";
 import type { RatingMap, RoomDocs } from "../infrastructure/bodyRemote";
 import {
   cacheRating,
@@ -27,6 +28,7 @@ import { type Ctx, type Period, type Item, VIEW_PERIODS, ITEM_TABS, metricOf } f
 import { MetricDetail, SleepPage, ActivityPage } from "./body/MetricPages";
 import AnalysisPage from "./body/AnalysisPage";
 import MonthCalendar from "./body/MonthCalendar";
+import { takeNewIntent } from "../navigation";
 import SectionHeader from "./SectionHeader";
 import {
   outerStyle,
@@ -45,21 +47,26 @@ import {
 
 type Props = { onBack: () => void };
 
+/** ホームの「昨夜の睡眠」から来たときは、点の内訳が見える睡眠のページから始める */
+const takeSleepIntent = (): Item => (takeNewIntent("sleep") ? "sleep" : "all");
+
 const BodySection: React.FC<Props> = ({ onBack }) => {
   const { user } = useAuth();
   const [loadedDays, setDays] = useState<BodyDay[]>(() => loadCachedBodyDays());
   // 今日の記録がまだ届いていなくても、今日（までの空の日）を並べる。そうしないと今日の調子を付けられない
   // 今日の日付は毎回見る（アプリを開いたまま日付がまたがれても、新しい今日が足される）
   const todayStr = toDateStr(new Date());
-  const days = useMemo(() => withEmptyDaysUpTo(loadedDays, todayStr), [loadedDays, todayStr]);
   const [ratings, setRatings] = useState<RatingMap>(() => loadCachedRatings());
   const [roomDocs, setRoomDocs] = useState<RoomDocs>(() => loadCachedRoomDocs());
   const [selected, setSelected] = useState<string | null>(null);
   const [period, setPeriod] = useState<Period>("day");
-  const [item, setItem] = useState<Item>("all");
+  const [item, setItem] = useState<Item>(takeSleepIntent);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState(90);
+  // 睡眠の点の「いつも」を出すために、見せる日数より前の分も読んである（loadedDays）。並べるのは range の分だけ
+  const days = useMemo(() => withEmptyDaysUpTo(loadedDays.filter((d) => d.date >= shiftDate(todayStr, -range)), todayStr), [loadedDays, todayStr, range]);
+  const scores = useMemo(() => sleepScores(loadedDays), [loadedDays]);
   const [code, setCode] = useState<string | null>(null);
   const [codeMessage, setCodeMessage] = useState<string | null>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
@@ -71,7 +78,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     setError(null);
     try {
       const [loaded, loadedRatings, loadedRoom] = await Promise.all([
-        fetchBodyDays(user.uid, range),
+        fetchBodyDays(user.uid, range + SLEEP_SCORE_BACK_DAYS),
         fetchRatings(user.uid).catch(() => null),
         fetchRoomDocs(user.uid, range).catch(() => null),
       ]);
@@ -106,7 +113,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     }
     return out;
   }, [samples, days]);
-  const ctx: Ctx = useMemo(() => ({ ratings, room, samples }), [ratings, room, samples]);
+  const ctx: Ctx = useMemo(() => ({ ratings, room, samples, scores }), [ratings, room, samples, scores]);
 
   const index = Math.max(0, days.findIndex((d) => d.date === selected)); // 未選択・見つからないときは最新日
   const day: BodyDay | undefined = days[index];
@@ -225,7 +232,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
                   {item === "all" ? (
                     <>
                       <RatingCard rating={ratings[day.date] ?? null} onChange={changeRating} />
-                      <DayView day={day} room={room[day.date]} onOpen={openItem} />
+                      <DayView day={day} room={room[day.date]} score={scores[day.date]} onOpen={openItem} />
                     </>
                   ) : item === "sleep" ? (
                     <SleepPage days={days} ctx={ctx} day={day} onPick={pick} />
