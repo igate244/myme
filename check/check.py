@@ -83,64 +83,31 @@ r = adb('install', '-r', '/tmp/new.apk'); ok('上書きで入る', 'Success' in 
 ok('版', v() == ['1.6'], v()); ok('連携コードが残る', 'first' in sh('cat ' + P))
 sh(f'am start -n {PKG}/.MainActivity'); time.sleep(3); shot('relay'); ok('中継アプリが開く', any('連携コード：入っています' in t for t in texts()), texts())
 say('自動の作業', w0, work()); ok('自動の作業が同じ', w0 and w0 == work())
-ok('ウィジェットの一覧に出る', f'{PKG}/.HomeWidget' in sh('dumpsys appwidget') or f'{PKG}/{PKG}.HomeWidget' in sh('dumpsys appwidget'))
+ok('ウィジェットの一覧に出る', 'DiaryWidget' in sh('dumpsys appwidget'))
 sh('am force-stop ' + PKG)
-# ---- ここから、つなぐ先だけ手元に変えたもの
-put('settings/todos', {'value': []})
 r = adb('install', '-r', '/tmp/test.apk'); ok('確かめ用が入る', 'Success' in r, r); sh(f'appwidget grantbind --package {PKG} --user 0')
-sh('cmd connectivity airplane-mode enable'); time.sleep(2)
-host(360, 380, 'first-offline'); ok('はじめて・電波なし', any('読み込み中' in t for t in texts()), texts())
-sh('cmd connectivity airplane-mode disable'); time.sleep(4)
-ok('0件', until(lambda: 'ToDoはない' in texts(), 60), texts()); shot('empty')
-todos = [
-  {'id': 'a', 'title': '図書館に本を返す', 'addedAt': 1, 'due': day(-1)}, {'id': 'b', 'title': '太郎のくつを買う', 'addedAt': 2, 'due': day(0), 'important': True},
-  {'id': 'c', 'title': 'ゴミ出し', 'addedAt': 3, 'due': day(0), 'repeat': 'weekly'}, {'id': 'd', 'title': 'とても長い題名のToDoがあったときに途中で切れて見えるか', 'addedAt': 4, 'due': day(0)},
-  {'id': 'e', 'title': '花子と写真を撮る', 'addedAt': 5, 'due': day(3), 'note': 'メモ', 'zzz': {'keep': [1, 2.5]}}]
-put('settings/todos', {'value': todos, 'keepme': 'x'}); put('settings/shopMemo', {'value': {'text': '牛乳\n卵\nゴミ袋', 'updatedAt': 1}}); 
-import math
-put('settings/widget', {'value': {'label': '銀行の残高', 'points': [z for i in range(13) for z in (round(i*1000/12), round(500+380*math.sin(i/2.1)))]}})
-tap('新しくする'); ok('ToDoが出る', until(lambda: '図書館に本を返す' in texts()), texts()); shot('full')
-tap('調子：いい'); time.sleep(1); shot('rated')
-ok('調子が書けた', until(lambda: (get(f'bodyRatings/{day(0)}') or {}).get('rating') == 3), get(f'bodyRatings/{day(0)}')); say(get(f'bodyRatings/{day(0)}'))
-tap('調子：いい（付けてある）'); ok('調子が消えた', until(lambda: get(f'bodyRatings/{day(0)}') is None))
-# MYME 側で同時に足す
-n = get('settings/todos')['value'] + [{'id': 'm', 'title': 'MYMEで足した', 'addedAt': 9, 'due': day(0)}]; put('settings/todos', {'value': n, 'keepme': 'x'})
-tap('ゴミ出しを済みにする'); time.sleep(1); shot('done')
-def done():
-    x = {t['title'] + str(t.get('doneAt') is not None): t for t in get('settings/todos')['value']}; return x if 'ゴミ出しTrue' in x else None
-ok('済みが書けた', until(done)); x = done() or {}
-ok('MYMEで足した分が残る', 'MYMEで足したFalse' in x, x); ok('次の回', x.get('ゴミ出しFalse', {}).get('due') == day(7), x); ok('知らない項目も残る', get('settings/todos').get('keepme') == 'x' and x.get('花子と写真を撮るFalse', {}).get('zzz') == {'keep': [1, 2.5]}, x)
-ok('足した分も出る', until(lambda: 'MYMEで足した' in texts()), texts())
-tap('ゴミ出しをまだにする'); ok('戻せる', until(lambda: (lambda l: len(l) == 1 and l[0].get('doneAt') is None and l[0]['due'] == day(0))([t for t in get('settings/todos')['value'] if t['title'] == 'ゴミ出し'])), get('settings/todos'))
-for w, h in [(360, 60), (150, 110), (180, 180), (360, 120), (360, 180), (360, 230), (360, 300), (360, 520), (270, 380)]: host(w, h, f'size-{w}x{h}', 1.6)
-host(360, 380); sh('settings put system font_scale 1.3'); time.sleep(1); host(360, 380, 'bigfont'); sh('settings put system font_scale 1.0'); host(360, 380)
-# 電波なしで押す
-sh('cmd connectivity airplane-mode enable'); time.sleep(3); tap('調子：ふつう'); tap('図書館に本を返すを済みにする'); time.sleep(1); shot('offline')
-sh('am kill ' + PKG); time.sleep(62); sh(f'am start -S -n {PKG}/.HostActivity --ei w 360 --ei h 380'); time.sleep(3); shot('offline-later'); say('電波なし', texts())
-sh('cmd connectivity airplane-mode disable')
-ok('つながったら送る', until(lambda: (get(f'bodyRatings/{day(0)}') or {}).get('rating') == 2 and any(t['id'] == 'a' and t.get('doneAt') for t in get('settings/todos')['value']), 90)); time.sleep(3); shot('back')
-# 連携切れ
-U.urlopen('http://localhost:9099/cut').read(); tap('新しくする'); ok('連携切れ', until(lambda: any('連携が切れている' in t for t in texts())), texts()); shot('cut')
-tap('連携が切れている。押して入れ直す'); time.sleep(2); ok('中継アプリが開く（切れた時）', 'MainActivity' in sh('dumpsys activity activities | grep -i resumedactivity'))
-U.urlopen('http://localhost:9099/ok').read(); host(360, 380); tap('新しくする'); ok('つなぎ直す', until(lambda: not any('連携が切れている' in t for t in texts())), texts())
-# 押した先
-for t, want in [('日記', 'new=diary#/hibi'), ('牛乳、卵、ゴミ袋', '#/todo'), ('銀行の残高', '#/money')]:
-    host(360, 380); sh('logcat -c'); tap(t); time.sleep(2); l = sh("logcat -d | grep -a 'START u0' | grep -a myme-c829c"); ok('押した先 ' + t, 'https://myme-c829c.web.app/' in l, l[:300]); say(l.strip()[:200])
-# 書く前に中身が変わっていたときの、サーバーの答え
-c, j = http(BASE + ':commit', {'writes': [{'update': {'name': f'projects/myme-c829c/databases/(default)/documents/users/{UID}/settings/todos', 'fields': {}}, 'currentDocument': {'updateTime': '2020-01-01T00:00:00Z'}}]}); say('古い時', c, j.get('error', {}).get('status'))
-c, j = http(BASE + ':commit', {'writes': [{'update': {'name': f'projects/myme-c829c/databases/(default)/documents/users/{UID}/settings/todos', 'fields': {}}, 'currentDocument': {'exists': False}}]}); say('もうある時', c, j.get('error', {}).get('status'))
-crash = sh("logcat -d -b crash | tail -40"); ok('落ちていない', PKG not in crash, crash)
-say('NG', len(bad), bad)
+host(200, 70, 'browser'); sh('logcat -c'); tap('日記を書く'); time.sleep(2); l = sh("logcat -d | grep -a 'START u0' | grep -a myme-c829c"); ok('MYMEが入っていなければブラウザ', 'com.android.chrome' in l or 'browser' in l, l[:300])
+r = adb('install', '-r', '/tmp/fake.apk'); ok('にせMYMEが入る', 'Success' in r, r)
+want = {330: '話す 写真 日記を書く', 250: '話す 写真 日記を書く', 200: '話す 写真 書く', 165: '話す 写真 書く', 150: '日記を書く', 110: '書く', 70: '書く', 50: ''}
+for w, t in want.items():
+    host(w, 70, f'w{w}', 2); d = [n.get('content-desc') for n in nodes()]; x = texts()
+    got = ' '.join((['話す'] if '話して日記を書く' in d else []) + (['写真'] if '写真から日記を書く' in d else []) + x); ok(f'幅{w}', got == t, got)
+for name, key in [('日記を書く', 'diary'), ('話して日記を書く', 'voice'), ('写真から日記を書く', 'photo')]:
+    host(300, 70, None, 2); tap(name); time.sleep(2); x = texts(); ok('押した先 ' + key, x == [f'GOT https://myme-c829c.web.app/?new={key}#/hibi'], x)
+host(300, 48, 'low'); sh('settings put system font_scale 1.3'); time.sleep(1); host(300, 70, 'big300'); host(180, 70, 'big180'); host(100, 70, 'big100'); sh('settings put system font_scale 1.0')
+sh('cmd connectivity airplane-mode enable'); time.sleep(1); host(301, 70, None, 2); tap('日記を書く'); time.sleep(2); ok('電波なしでも開く', 'new=diary' in ' '.join(texts()), texts()); sh('cmd connectivity airplane-mode disable')
+ok('連携コードは最後まで残る', 'first' in sh('cat ' + P))
+crash = sh("logcat -d -b crash | tail -40"); ok('落ちていない', PKG not in crash, crash); say('NG', len(bad), bad)
 
 # 絵を小さくまとめて、記録に書き出す
 import glob, io
 from PIL import Image, ImageDraw
 def cut(p):
     im = Image.open(p).convert('RGB'); W, H = im.size
-    if not any(k in p for k in ('relay', 'old')): im = im.crop((0, int(H*.2), W, int(H*.8)))
+    if not any(k in p for k in ('relay', 'old')): im = im.crop((0, int(H*.42), W, int(H*.58)))
     im.thumbnail((400, 640)); d = ImageDraw.Draw(im); d.text((4, 2), os.path.basename(p)[3:-4], fill='white'); return im
-ims = [cut(p) for p in sorted(glob.glob(f'{OUT}/{API}-*.png'), key=os.path.getmtime)]; n = 6
-sheet = Image.new('RGB', (n*400, -(-len(ims)//n)*600), 'black')
-for i, im in enumerate(ims): sheet.paste(im, (i % n*400, i//n*600))
+ims = [cut(p) for p in sorted(glob.glob(f'{OUT}/{API}-*.png'), key=os.path.getmtime)]; n = 4
+sheet = Image.new('RGB', (n*400, -(-len(ims)//n)*160), 'black')
+for i, im in enumerate(ims): sheet.paste(im, (i % n*400, i//n*160))
 b = io.BytesIO(); sheet.save(b, 'WEBP', quality=78); t = base64.b64encode(b.getvalue()).decode()
 for i in range(0, len(t), 4000): print('IMG:' + t[i:i+4000])

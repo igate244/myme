@@ -23,7 +23,7 @@ class HostActivity : Activity() {
         var id = p.getInt("id", 0)
         if (id == 0 || m.getAppWidgetInfo(id) == null) {
             id = host.allocateAppWidgetId()
-            android.util.Log.i("CHECK", "bind " + m.bindAppWidgetIdIfAllowed(id, ComponentName(this, HomeWidget::class.java)))
+            android.util.Log.i("CHECK", "bind " + m.bindAppWidgetIdIfAllowed(id, ComponentName(this, DiaryWidget::class.java)))
             p.edit().putInt("id", id).commit()
         }
         val w = intent.getIntExtra("w", 360)

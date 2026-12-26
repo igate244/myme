@@ -11,9 +11,6 @@ import java.net.URLEncoder
 private const val API_KEY = "AIzaSyC-VPVNpKD2yTrf73hbm6QpocGQB-7LiKk"
 private const val PROJECT = "myme-c829c"
 
-/** 連携が切れている（連携コードの入れ直しが要る）。今までどおり IOException としても受け取れる */
-class PairingCutException(message: String) : IOException(message)
-
 data class Session(val uid: String, val idToken: String, val refreshToken: String)
 
 /**
@@ -58,7 +55,6 @@ object FirestoreClient {
             // API キーが MYME のアドレスからの利用に限定されていても通るように
             referer = "https://myme-c829c.web.app/",
         )
-        if (code in 400..403) throw PairingCutException("認証に失敗しました（$code）。連携コードを入れ直してください")
         if (code != 200) throw IOException("認証に失敗しました（$code）。連携コードを入れ直してください")
         val json = JSONObject(text)
         val uid = json.getString("user_id")
@@ -138,42 +134,5 @@ object FirestoreClient {
             session.idToken,
         )
         if (wc !in 200..299) throw IOException("部屋の記録を書けませんでした（$wc）${wt.take(120)}")
-    }
-
-    /** ウィジェットが読む・書く相手（users/{uid} の下だけ） */
-    fun widgetRemote(session: Session): WidgetRemote = object : WidgetRemote {
-        private val base = "projects/$PROJECT/databases/(default)/documents"
-        private val root = "$base/users/${session.uid}"
-
-        override fun read(paths: List<String>): Map<String, RemoteDoc> {
-            val (code, text) = post(
-                "https://firestore.googleapis.com/v1/$base:batchGet",
-                "application/json",
-                JSONObject().put("documents", JSONArray(paths.map { "$root/$it" })).toString(),
-                session.idToken,
-            )
-            if (code !in 200..299) throw IOException("読めませんでした（$code）")
-            val out = HashMap<String, RemoteDoc>()
-            val list = JSONArray(text)
-            for (i in 0 until list.length()) {
-                val r = list.getJSONObject(i)
-                r.optJSONObject("found")?.let { out[it.getString("name").removePrefix("$root/")] = RemoteDoc(it.optJSONObject("fields") ?: JSONObject(), it.getString("updateTime")) }
-                if (r.has("missing")) out[r.getString("missing").removePrefix("$root/")] = RemoteDoc(null, null)
-            }
-            // 1つでも返ってこなければ、無いものとして扱わない（空だと思い込んで書かないため）
-            if (!out.keys.containsAll(paths)) throw IOException("読めなかった文書があります")
-            return out
-        }
-
-        override fun write(path: String, fields: JSONObject?, seen: RemoteDoc): Boolean {
-            val w = if (fields == null) JSONObject().put("delete", "$root/$path") else JSONObject().put("update", JSONObject().put("name", "$root/$path").put("fields", fields))
-            w.put("currentDocument", if (seen.updateTime == null) JSONObject().put("exists", false) else JSONObject().put("updateTime", seen.updateTime))
-            val (code, text) = post("https://firestore.googleapis.com/v1/$base:commit", "application/json", JSONObject().put("writes", JSONArray().put(w)).toString(), session.idToken)
-            if (code in 200..299) return true
-            // 読んだあとに、ほかで書きかわっていた
-            val status = try { JSONObject(text).optJSONObject("error")?.optString("status") } catch (e: Exception) { null }
-            if (status == "FAILED_PRECONDITION" || status == "ABORTED" || status == "ALREADY_EXISTS" || status == "NOT_FOUND") return false
-            throw IOException("書けませんでした（$code）${text.take(120)}")
-        }
     }
 }

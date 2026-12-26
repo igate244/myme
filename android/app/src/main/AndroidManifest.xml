@@ -15,6 +15,12 @@
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- ウィジェットから、入れてある MYME を見つけて開くため -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application
@@ -47,9 +53,9 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- ホーム画面に置くウィジェット。押した知らせは自分あてだけなので、ほかのアプリからは呼べなくしておく -->
+        <!-- ホーム画面に置く、日記だけの小さいウィジェット -->
         <receiver
-            android:name=".HomeWidget"
+            android:name=".DiaryWidget"
             android:exported="false"
             android:label="@string/widget_name">
             <intent-filter>
@@ -57,7 +63,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/home_widget" />
+                android:resource="@xml/diary_widget" />
         </receiver>
     </application>
 </manifest>

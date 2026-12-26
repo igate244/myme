@@ -21,8 +21,9 @@ jobs:
         run: |
           D=android/app/src/main
           cp check/HostActivity.kt $D/java/app/myme/healthrelay/
-          sed -i 's#https://securetoken.googleapis.com#http://10.0.2.2:9099#; s#https://firestore.googleapis.com#http://10.0.2.2:8080#' $D/java/app/myme/healthrelay/FirestoreClient.kt
-          sed -i 's#<application#<application android:usesCleartextTraffic="true"#; s#</application>#<activity android:name=".HostActivity" android:exported="true" android:theme="@android:style/Theme.Material.NoActionBar" /></application>#' $D/AndroidManifest.xml
+          sed -i 's#</application>#<activity android:name=".HostActivity" android:exported="true" android:theme="@android:style/Theme.Material.NoActionBar" /></application>#' $D/AndroidManifest.xml
+          mkdir /tmp/f && cp -r android /tmp/f/ && F=/tmp/f/android/app/src/main && rm -rf $F/res $F/java/app/myme/healthrelay/* && cp check/fake/AndroidManifest.xml $F/ && cp check/fake/MainActivity.kt $F/java/app/myme/healthrelay/ && sed -i 's/applicationId = .*/applicationId = "org.chromium.webapk.afake"/' /tmp/f/android/app/build.gradle.kts
+          (cd /tmp/f/android && gradle --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk /tmp/fake.apk)
           cd android && gradle --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk /tmp/test.apk
       - uses: actions/upload-artifact@v4
         with: { name: apks, path: /tmp/*.apk }
@@ -36,16 +37,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: apks, path: /tmp }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 25 }
-      - name: 手元の Firestore と、ログインの代わり
-        run: |
+      - run: |
           mkdir -p /tmp/out; curl -fsSL -o /tmp/old.apk https://github.com/igate244/myme/releases/download/relay-latest/myme-health-relay.apk
           grep -o "uid == '[^']*'" firestore.rules | cut -d"'" -f2 > /tmp/uid
-          nohup python3 check/server.py > /tmp/server.log 2>&1 &
-          mkdir -p /tmp/fb && cp firestore.rules /tmp/fb/ && echo '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"host":"0.0.0.0","port":8080},"ui":{"enabled":false}}}' > /tmp/fb/firebase.json
-          cd /tmp/fb && nohup npx -y firebase-tools@latest emulators:start --only firestore --project myme-c829c > /tmp/fb.log 2>&1 &
-          for i in $(seq 90); do curl -s localhost:8080 >/dev/null && break; sleep 1; done; tail -5 /tmp/fb.log; curl -sf localhost:8080
       - name: エミュレーター
         timeout-minutes: 14
         env: { JAVA_HOME: '' }

@@ -21,7 +21,6 @@ import kotlinx.coroutines.launch
  *  1. MYME の「からだ」画面で出した連携コードを貼る（最初の1回）
  *  2. ヘルスコネクトの許可を出す
  *  3. あとは自動で同期される（「今すぐ同期」でいつでも手動でも）
- * ホーム画面に置くウィジェットも、このアプリに入っている（HomeWidget）
  */
 class MainActivity : ComponentActivity() {
 
@@ -94,7 +93,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(20), dp(48), dp(20), dp(32))
         }
         root.addView(label("MYME 中継", 22f, Color.BLACK))
-        root.addView(label("バンドの記録を、ヘルスコネクトから MYME に送るアプリです。ホーム画面に置く MYME のウィジェットも入っています。"))
+        root.addView(label("バンドの記録を、ヘルスコネクトから MYME に送るアプリです。ホーム画面に置く、日記のウィジェットも入っています。"))
 
         status = label("")
         root.addView(status)
@@ -158,7 +157,6 @@ class MainActivity : ComponentActivity() {
             return
         }
         Pairing.save(this, pairing)
-        HomeWidget.refresh(this)
         codeInput.setText("")
         refreshStatus()
     }

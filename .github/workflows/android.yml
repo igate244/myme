@@ -42,6 +42,6 @@ jobs:
         with:
           tag_name: relay-latest
           name: MYME 中継アプリ（最新）
-          body: バンドの記録をヘルスコネクトから MYME に送るアプリ。myme-health-relay.apk をスマホで開いて入れる。
+          body: バンドの記録をヘルスコネクトから MYME に送るアプリ。1.6から、ホーム画面に置く日記のウィジェットも入っている。myme-health-relay.apk をスマホで開いて入れる。
           files: android/out/myme-health-relay.apk
           make_latest: false
