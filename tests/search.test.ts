@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDocs, findDocs, fold, snippet, splitHits, wordsOf, type SearchSource } from "../src/domain/search.ts";
+import { buildDocs, findDocs, fold, hasWords, snippet, splitHits, wordsOf, type SearchSource } from "../src/domain/search.ts";
 import { emptySelfQA } from "../src/domain/selfQA.ts";
 
 const src = (over: Partial<SearchSource> = {}): SearchSource => ({
@@ -45,4 +45,13 @@ test("検索：全部の種類から見つかる。種類の名前では当た�
   assert.deepEqual(keys(s, "太郎 海"), ["growth-g", "letter-m"]); // 子どもの名前・宛先でも探せる
   assert.deepEqual(keys(s, "苦手なもの"), []);
   assert.deepEqual(keys(s, " "), []);
+});
+
+test("ANDは全部ふくむもの、ORはどれかふくむもの。全角スペース・かなの違いも同じに扱う", () => {
+  const ws = wordsOf("公園　カレー");
+  assert.equal(hasWords("公園でかれーを食べた", ws, "all"), true);
+  assert.equal(hasWords("公園に行った", ws, "all"), false);
+  assert.equal(hasWords("公園に行った", ws, "any"), true);
+  assert.equal(hasWords("家にいた", ws, "any"), false);
+  assert.equal(hasWords("家にいた", [], "any"), true);
 });

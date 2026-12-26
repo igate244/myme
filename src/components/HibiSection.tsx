@@ -34,6 +34,9 @@ import BodyRow, { useDayBody } from "./hibi/BodyRow";
 import { EntryBody, onDoubleTap } from "./hibi/EntryBody";
 import { TodoSuggest, useTodoSuggest } from "./hibi/TodoSuggest";
 import UploadBar from "./hibi/UploadBar";
+import DraftNote from "./hibi/DraftNote";
+import UnlinkedPhotos from "./hibi/UnlinkedPhotos";
+import { ignorePhotos } from "./hibi/photoIgnore";
 import { useDiary } from "./hibi/useDiary";
 import DiaryEditor from "./hibi/DiaryEditor";
 import CalendarSheet from "./hibi/CalendarSheet";
@@ -89,9 +92,10 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     setDate((cur) => (cur === before ? today : cur));
   }, [today]);
   // 長押しメニューの「話して日記」「日記を書く」から来たら、今日の日記を開く（話して日記はすぐ録音、声は末尾に足す）。
+  // 右下の＋も、読み終わる前に押されたら待つ（新しい日記として開くと、前の書きかけの写真が見えないまま保存できてしまう：2026-12-26）。
   // 今日の日記がもうあればそれを開く。日記を読み終わるまで待つ（待たずに開くと空の新しい日記になってしまう：2026-12-20 の不具合）
   const [autoVoice, setAutoVoice] = useState(() => takeNewIntent("voice"));
-  const [pendingOpen, setPendingOpen] = useState(() => takeNewIntent("diary") || autoVoice);
+  const [pendingOpen, setPendingOpen] = useState<string | null>(() => (takeNewIntent("diary") || autoVoice ? getTodayString() : null));
   const [editing, setEditing] = useState<Editing>(null);
   editingRef.current = editing !== null;
   // 下書きは書く画面が閉じるときに控えられるので、閉じたあとに見る
@@ -109,10 +113,9 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   useBackClose(editing !== null, () => setEditing(null));
   useEffect(() => {
     if (!pendingOpen || !diary.loaded) return;
-    setPendingOpen(false);
-    const d = getTodayString();
-    setDate(d);
-    setEditing({ entry: firstOf(diary.entries, d) ?? null, date: d });
+    setPendingOpen(null);
+    setDate(pendingOpen);
+    setEditing({ entry: firstOf(diary.entries, pendingOpen) ?? null, date: pendingOpen });
   }, [pendingOpen, diary.loaded, diary.entries]);
   useBackClose(calendar, () => setCalendar(false));
   useBackClose(photo !== null, () => setPhoto(null));
@@ -210,6 +213,13 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.8 && Date.now() - start.t < 800) move(dx < 0 ? 1 : -1);
   };
 
+  /** 日記に入りそこねた写真を足す（その日の日記がまだ無ければ、写真だけの日記を作る） */
+  const addPhotosTo = async (day: string, refs: string[], id?: string): Promise<void> => {
+    if (id) await store.editDiaryEntry(id, (cur) => ({ ...cur, photos: [...new Set([...(cur.photos ?? []), ...refs])] }));
+    else await diary.attachPhotos(new Map([[day, refs]]));
+    void processQueue(store).catch((err: unknown) => console.error(err));
+  };
+
   const nav: React.CSSProperties = { background: "transparent", border: "none", color: TEXT_SUB, fontSize: "1.4rem", padding: "4px 14px" };
 
   return (
@@ -274,6 +284,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             todays.map((e) => (
               <section key={e.id} onClick={onDoubleTap(e.id, () => setEditing({ entry: e, date: e.date }))} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 16, padding: "16px 16px 14px", marginBottom: 12 }}>
                 <EntryBody e={e} big onPhoto={(refs, index) => setPhoto({ refs, index })} />
+                <DraftNote entry={e} first={e.id === todays[0]?.id} editing={editing !== null} onOpen={() => setEditing({ entry: e, date: e.date })} onAdd={(refs) => addPhotosTo(e.date, refs, e.id)} />
                 {timelineLink(e)}
               </section>
             ))
@@ -286,6 +297,8 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               ✎ {hasDraft ? "書きかけの続きを書く" : date === today ? "今日の日記を書く" : "この日の日記を書く"}
             </button>
           )}
+
+          {diary.loaded && <UnlinkedPhotos key={date} date={date} entries={diary.entries} editing={editing !== null} onAdd={(refs) => addPhotosTo(date, refs, todays[0]?.id)} />}
 
           <BodyRow date={date} today={today} data={dayBody} onOpen={() => onOpen("body")} />
 
@@ -352,7 +365,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         </div>
       </div>
 
-      <Fab label="日記を書く" onClick={() => setEditing({ entry: todays[0] ?? null, date })} />
+      <Fab label="日記を書く" onClick={() => (diary.loaded ? setEditing({ entry: todays[0] ?? null, date }) : setPendingOpen(date))} />
 
       {toTimeline && <ToTimelineSheet entry={toTimeline} geminiKey={geminiKey} onClose={() => setToTimeline(null)} />}
 
@@ -379,7 +392,14 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             setDate(e.date);
             void processQueue(store).catch((err: unknown) => console.error(err));
           }}
-          onDelete={editing.entry ? () => diary.remove(editing.entry!) : undefined}
+          onDelete={
+            editing.entry
+              ? async () => {
+                  await diary.remove(editing.entry!);
+                  ignorePhotos(diary.entries.find((x) => x.id === editing.entry!.id)?.photos ?? []);
+                }
+              : undefined
+          }
           autoVoice={autoVoice}
           onClose={() => {
             setEditing(null);

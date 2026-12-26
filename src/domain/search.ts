@@ -1,7 +1,7 @@
 // src/domain/search.ts — 全部まとめて検索（日記・年表・VISION・CORE・ToDo）。2026-12-25、本人の選択
 //
 // 記録を「探せる1件」にそろえて（buildDocs）、言葉で絞る（findDocs）。日記だけは件数が多く、タグや人でも絞るので diary.ts の searchDiary で探す。
-// 言葉はスペース区切りで全部ふくむもの。大文字と小文字、全角と半角の英数字、ひらがなとカタカナは区別しない（fold）。
+// 言葉はスペース区切りで、全部ふくむもの（AND）か、どれかをふくむもの（OR）。大文字と小文字、全角と半角の英数字、ひらがなとカタカナは区別しない（fold）。
 import type { BucketItem, FavoriteItem, GrowthLog, LegacyItem, LifeLog, StrategyItem, TodoItem, UserProfile } from "./models";
 import type { DailyInputs } from "./dailyInput";
 import type { ReadBook } from "./readingLog";
@@ -50,6 +50,15 @@ export const wordsOf = (query: string): string[] => [...new Set(fold(query).spli
 export const hasAll = (text: string, words: string[]): boolean => {
   const t = fold(text);
   return words.every((w) => t.includes(w));
+};
+
+/** 言葉の組み合わせ方：all＝全部ふくむ（AND）、any＝どれかふくむ（OR）。2026-12-26 本人の希望 */
+export type WordMode = "all" | "any";
+
+export const hasWords = (text: string, words: string[], mode: WordMode): boolean => {
+  if (mode === "all" || words.length === 0) return hasAll(text, words);
+  const t = fold(text);
+  return words.some((w) => t.includes(w));
 };
 
 /** 文を、当たった所とそれ以外に分ける（色をつける用） */
@@ -189,5 +198,5 @@ export const buildDocs = (s: SearchSource): SearchDoc[] => {
   return docs;
 };
 
-export const findDocs = (docs: SearchDoc[], words: string[]): SearchDoc[] =>
-  words.length === 0 ? [] : docs.filter((d) => hasAll([d.title, d.body, d.extra].filter(Boolean).join("\n"), words));
+export const findDocs = (docs: SearchDoc[], words: string[], mode: WordMode = "all"): SearchDoc[] =>
+  words.length === 0 ? [] : docs.filter((d) => hasWords([d.title, d.body, d.extra].filter(Boolean).join("\n"), words, mode));

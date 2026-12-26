@@ -104,6 +104,8 @@ const referenced = (pid: string, entries: DiaryEntry[]): boolean => {
 };
 
 let running = false;
+/** 上げている間にも頼まれたか（選んだばかりの写真など）。終わったらもう一回りする */
+let again: { force: boolean } | null = null;
 /** 今まさに上げている途中か（途中でアプリを開き直すとやり直しになる） */
 export const isUploading = (): boolean => running;
 
@@ -112,8 +114,13 @@ export const isUploading = (): boolean => running;
  * 上げたら日記の pending を差し替える。ドライブにつながっていなければ何もしない（つなぐのは押した操作の中で）。
  */
 export const processQueue = async (store: LifeStore, opts: { force?: boolean } = {}): Promise<void> => {
-  if (running || !driveService.isSignedIn) return;
+  if (running) {
+    again = { force: Boolean(opts.force || again?.force) };
+    return;
+  }
+  if (!driveService.isSignedIn) return;
   running = true;
+  again = null;
   try {
     const items = await qdb.items.orderBy("createdAt").toArray();
     if (items.length === 0) return;
@@ -150,9 +157,9 @@ export const processQueue = async (store: LifeStore, opts: { force?: boolean } =
         markDone(it.id, ref);
         const pref = `${PENDING_PREFIX}${it.id}`;
         // 上げている間に本文を直しているかもしれないので、そのときの日記の写真だけを差し替える
-        const at = Date.now();
+        // （本人が書いたわけではないので updatedAt は動かさない。下書きより新しいかをこれで見ている）
         for (const e of (await store.get(diaryQ)).filter((x) => x.photos?.includes(pref))) {
-          await store.editDiaryEntry(e.id, (cur) => ({ ...cur, photos: (cur.photos ?? []).map((r) => (r === pref ? ref : r)), updatedAt: at }));
+          await store.editDiaryEntry(e.id, (cur) => ({ ...cur, photos: (cur.photos ?? []).map((r) => (r === pref ? ref : r)) }));
         }
         await qdb.items.delete(it.id);
         emit();
@@ -165,4 +172,7 @@ export const processQueue = async (store: LifeStore, opts: { force?: boolean } =
     // ここでは知らせない。待ちが減ったときだけ知らせる（毎回知らせると、待ちが残っている間ずっと回り続ける）
     running = false;
   }
+  const more = again as { force: boolean } | null;
+  again = null;
+  if (more) await processQueue(store, more);
 };

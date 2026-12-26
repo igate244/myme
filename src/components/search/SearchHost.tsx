@@ -1,6 +1,6 @@
 // src/components/search/SearchHost.tsx — 検索の画面を、どのタブの上にも出す。選んだものは、そのタブへ移って開く
 import React, { useEffect, useState } from "react";
-import type { HitTarget } from "../../domain/search";
+import type { HitTarget, WordMode } from "../../domain/search";
 import { useBackClose } from "../../hooks/useBackClose";
 import { setHibiDate, setTarget, type OpenFn } from "../../navigation";
 import type { View } from "../../views";
@@ -29,7 +29,7 @@ const RESUME_MS = 10 * 60_000;
 const SearchHost: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const [tab, setTab] = useState<SearchTab | null>(null);
   // 選んだものを見に行ったあと、しばらくのうちにもう一度検索を開いたら続きから
-  const [resume, setResume] = useState<{ words: string; tab: SearchTab; at: number } | null>(null);
+  const [resume, setResume] = useState<{ words: string; tab: SearchTab; how: WordMode; at: number } | null>(null);
   useEffect(
     () =>
       onSearchOpen((t) => {

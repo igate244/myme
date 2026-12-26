@@ -35,3 +35,32 @@ export const videoId = (ref: string): string => ref.slice(VIDEO_PREFIX.length);
 export const videoRef = (id: string): string => `${VIDEO_PREFIX}${id}`;
 /** ドライブの再生画面 */
 export const videoViewUrl = (ref: string): string => `https://drive.google.com/file/d/${encodeURIComponent(videoId(ref))}/view`;
+
+/** 日記に足した写真・動画をドライブに置くときの名前：「日付_時刻.jpg」、小さい写真は「日付_時刻_小.jpg」、動画は「日付_時刻.mp4」など */
+const DIARY_FILE = /^(\d{4}-\d{2}-\d{2}_\d+)(_小)?\.([A-Za-z0-9]+)$/;
+
+/**
+ * ドライブには上がっているのに、どの日記にもつながっていない写真・動画（2026-12-26）。日記に入れる形で、足した順に返す。
+ * used：その id がどこかの日記・下書きで使われているか、本人が外したものか
+ */
+export const unlinkedUploads = (files: Array<{ id: string; name: string }>, used: (id: string) => boolean): string[] => {
+  const groups = new Map<string, { full?: string; thumb?: string; video: boolean; used: boolean }>();
+  for (const f of files) {
+    const m = DIARY_FILE.exec(f.name);
+    if (!m) continue;
+    const g = groups.get(m[1]) ?? { video: false, used: false };
+    if (used(f.id)) g.used = true;
+    if (m[2]) g.thumb = f.id;
+    else {
+      g.full = f.id;
+      g.video = !/^jpe?g$/i.test(m[3]);
+    }
+    groups.set(m[1], g);
+  }
+  return [...groups]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([, g]) => (g.used || !g.full ? [] : [g.video ? videoRef(g.full) : joinPhoto(g.full, g.thumb ?? null)]));
+};
+
+/** 日記の写真1つに入っているドライブの id（大きい・小さい・動画） */
+export const driveIdsOf = (ref: string): string[] => (isVideo(ref) ? [videoId(ref)] : ref.split("|").filter(Boolean));

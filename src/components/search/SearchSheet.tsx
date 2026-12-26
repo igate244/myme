@@ -6,7 +6,7 @@
 import React, { useDeferredValue, useMemo, useRef, useState } from "react";
 import { searchDiary, tagCounts } from "../../domain/diary";
 import { findPeople, namesOf, PERSON_CATEGORY_LABEL, type PersonCategory } from "../../domain/people";
-import { SEARCH_KINDS, findDocs, snippet, splitHits, wordsOf, type HitTarget, type SearchDoc, type SearchKind } from "../../domain/search";
+import { SEARCH_KINDS, findDocs, snippet, splitHits, wordsOf, type HitTarget, type SearchDoc, type SearchKind, type WordMode } from "../../domain/search";
 import type { DiaryEntry } from "../../domain/models";
 import AskPanel from "../ai/AskPanel";
 import EntryView from "../hibi/EntryView";
@@ -14,7 +14,7 @@ import { useDiary } from "../hibi/useDiary";
 import { usePeople } from "../people/usePeople";
 import type { SearchTab } from "./openSearch";
 import { useSearchDocs } from "./useSearchDocs";
-import { BG_COLOR, LINE, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, inputStyle, chipStyle, errorTextStyle, secondaryButtonStyle } from "../uiStyles";
+import { BG_COLOR, LINE, LINE_2, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, inputStyle, chipStyle, errorTextStyle, secondaryButtonStyle } from "../uiStyles";
 
 /** 「すべて」で種類ごとに出す数 */
 const FEW = 3;
@@ -67,9 +67,9 @@ const DocRow: React.FC<{ doc: SearchDoc; words: string[]; onOpen: () => void }> 
 );
 
 type Props = {
-  start: { words: string; tab: SearchTab };
+  start: { words: string; tab: SearchTab; how?: WordMode };
   onClose: () => void;
-  onGo: (target: HitTarget, state: { words: string; tab: SearchTab }) => void;
+  onGo: (target: HitTarget, state: { words: string; tab: SearchTab; how: WordMode }) => void;
 };
 
 const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
@@ -79,6 +79,8 @@ const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
   const [viewing, setViewing] = useState<DiaryEntry | null>(null);
   const [query, setQuery] = useState(start.words);
   const [tab, setTab] = useState<SearchTab>(start.tab);
+  // 全部ふくむ（AND）／どれかふくむ（OR）
+  const [how, setHow] = useState<WordMode>(start.how ?? "all");
   // 日記だけのしぼり込み：タグと、出てくる人の区分（人間図鑑から取り込んだ人。2026-12-21）
   const [tag, setTag] = useState<string | null>(null);
   const [cat, setCat] = useState<PersonCategory | null>(null);
@@ -93,12 +95,12 @@ const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
     const byTag = diaryTab ? tag : null;
     const byCat = diaryTab ? cat : null;
     if (words.length === 0 && !byTag && !byCat) return [];
-    const base = words.length || byTag ? searchDiary(entries, typed, byTag) : entries;
+    const base = words.length || byTag ? searchDiary(entries, typed, byTag, how) : entries;
     if (!byCat) return base;
     const inCat = book.people.filter((p) => p.category === byCat).flatMap(namesOf);
     return base.filter((e) => inCat.some((n) => e.text.includes(n)) && findPeople(e.text, book.people, e.id, book.picks).some((h) => h.persons.some((p) => p.category === byCat)));
-  }, [entries, words, typed, tag, cat, diaryTab, book]);
-  const docHits = useMemo(() => findDocs(docs, words), [docs, words]);
+  }, [entries, words, typed, tag, cat, diaryTab, book, how]);
+  const docHits = useMemo(() => findDocs(docs, words, how), [docs, words, how]);
   const ofKind = (k: SearchKind): SearchDoc[] => docHits.filter((d) => d.kind === k);
   // 日記のしぼり込み（タグ・人）のときは、本と「インプット」は混ぜない
   const extraDiary = diaryTab && (tag || cat) ? [] : ofKind("diary");
@@ -106,7 +108,18 @@ const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
   const total = SEARCH_KINDS.reduce((n, k) => n + count(k.id), 0);
   const asked = words.length > 0 || (diaryTab && Boolean(tag || cat));
 
-  const go = (target: HitTarget): void => onGo(target, { words: query, tab });
+  const go = (target: HitTarget): void => onGo(target, { words: query, tab, how });
+  const pickHow = (h: WordMode): void => {
+    setHow(h);
+    listRef.current?.scrollTo({ top: 0 });
+  };
+  /** 2つ以上の言葉を「全部」で探して見つからないとき、「どれか」に切りかえる近道 */
+  const tryAny =
+    how === "all" && words.length > 1 ? (
+      <button type="button" onClick={() => pickHow("any")} style={{ background: "transparent", border: "none", color: ACCENT, fontSize: "0.8rem", padding: "6px 0", display: "block" }}>
+        どれかをふくむもの（OR）で探す ›
+      </button>
+    ) : null;
   const pickTab = (t: SearchTab): void => {
     setTab(t);
     listRef.current?.scrollTo({ top: 0 });
@@ -131,7 +144,19 @@ const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
         </div>
         {mode === "search" && (
           <>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="スペースで区切ると全部ふくむもの" aria-label="探す言葉" autoFocus type="search" enterKeyHint="search" onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()} style={{ ...inputStyle, width: "100%" }} />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="言葉（スペースで区切れる）" aria-label="探す言葉" autoFocus type="search" enterKeyHint="search" onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()} style={{ ...inputStyle, width: "100%" }} />
+            <div role="radiogroup" aria-label="言葉の組み合わせ方" style={{ display: "flex", border: `1px solid ${LINE_2}`, borderRadius: 10, overflow: "hidden" }}>
+              {(
+                [
+                  ["all", "AND", "全部ふくむ"],
+                  ["any", "OR", "どれかふくむ"],
+                ] as const
+              ).map(([id, name, label]) => (
+                <button key={id} type="button" role="radio" aria-checked={how === id} onClick={() => pickHow(id)} style={{ flex: 1, minWidth: 0, border: "none", padding: "8px 4px", fontSize: "0.8rem", whiteSpace: "nowrap", background: how === id ? `${ACCENT}26` : "transparent", color: how === id ? ACCENT : TEXT_MUTED, fontWeight: how === id ? 700 : 500 }}>
+                  {name}<span style={{ fontSize: "0.72rem", marginLeft: 6 }}>{label}</span>
+                </button>
+              ))}
+            </div>
             <div style={{ display: "flex", gap: 5, overflowX: "auto", scrollbarWidth: "none", margin: "0 -14px", padding: "0 14px" }}>
               {[{ id: "all" as const, label: "すべて" }, ...SEARCH_KINDS].map((k) => (
                 <button key={k.id} type="button" onClick={() => pickTab(k.id)} style={{ ...chipStyle(tab === k.id), flexShrink: 0, padding: "5px 9px", opacity: words.length > 0 && k.id !== "all" && tab !== k.id && count(k.id) === 0 ? 0.45 : 1 }}>
@@ -171,10 +196,13 @@ const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
           <>
             {error && <p style={errorTextStyle}>読み込めなかった記録があるので、出てこないものがあるかも</p>}
             {!asked ? (
-              <p style={{ fontSize: "0.82rem", color: TEXT_MUTED, lineHeight: 1.8, margin: "4px 2px" }}>ToDo・日記・年表・VISION・COREを、まとめて探せる。</p>
+              <p style={{ fontSize: "0.82rem", color: TEXT_MUTED, lineHeight: 1.8, margin: "4px 2px" }}>ToDo・日記・年表・VISION・COREを、まとめて探せる。<br />言葉が2つ以上のとき、ANDは全部ふくむもの、ORはどれか1つでもふくむものが出る。</p>
             ) : tab === "all" ? (
               total === 0 ? (
-                <p style={{ fontSize: "0.85rem", color: TEXT_MUTED }}>{loading ? "読み込み中…" : "見つからなかった"}</p>
+                <div style={{ fontSize: "0.85rem", color: TEXT_MUTED }}>
+                  {loading ? "読み込み中…" : "見つからなかった"}
+                  {!loading && tryAny}
+                </div>
               ) : (
                 SEARCH_KINDS.filter((k) => count(k.id) > 0).map((k) => (
                   <section key={k.id} aria-label={k.label} style={{ marginBottom: 14 }}>
@@ -201,8 +229,9 @@ const SearchSheet: React.FC<Props> = ({ start, onClose, onGo }) => {
                     </button>
                   )}
                 </p>
+                {count(tab) === 0 && total === 0 && !loading && tryAny}
                 {rows(tab, MANY, false)}
-                {count(tab) > MANY && <p style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>多いので{MANY}件だけ出してる。言葉を足して絞ってね。</p>}
+                {count(tab) > MANY && <p style={{ fontSize: "0.78rem", color: TEXT_MUTED }}>多いので{MANY}件だけ出してる。{how === "any" && words.length > 1 ? "AND（全部ふくむ）にすると絞れるよ。" : "言葉を足して絞ってね。"}</p>}
               </>
             )}
           </>

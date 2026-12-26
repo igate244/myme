@@ -569,6 +569,15 @@ export class GoogleDriveService {
     return map;
   }
 
+  /** その日の日記に足した写真・動画（名前が「日付_」で始まるもの）。日記につながっていないものを探すのに使う */
+  async listDiaryFiles(date: string): Promise<Array<{ id: string; name: string }>> {
+    const folderId = await this.getPhotoFolderId();
+    const q = `'${folderId}' in parents and trashed=false and name contains '${date}_'`;
+    const url = `${DRIVE_FILES_URL}?q=${encodeURIComponent(q)}&fields=${encodeURIComponent("files(id,name)")}&pageSize=1000&spaces=drive`;
+    const res = (await (await this.authorizedFetch(url)).json()) as { files?: Array<{ id?: string; name?: string }> };
+    return (res.files ?? []).flatMap((f) => (f.id && f.name?.startsWith(`${date}_`) ? [{ id: f.id, name: f.name }] : []));
+  }
+
   /** 大きいファイル（動画）を置く。5MBを超えると1回の送りでは置けないので、続きから送れる形（resumable）で送る */
   async uploadLargeFile(blob: Blob, fileName: string): Promise<string> {
     const folderId = await this.getPhotoFolderId();

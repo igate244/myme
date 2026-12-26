@@ -5,13 +5,14 @@ import React, { useEffect, useRef, useState } from "react";
 import type { DiaryEntry } from "../../domain/models";
 import { shrinkImage, videoPoster } from "../../utils/image";
 import { LocateError, locateHere } from "../../utils/locate";
-import { enqueue, resolveRefs } from "./uploadQueue";
+import { enqueue, resolveRef, resolveRefs } from "./uploadQueue";
+import { ignoreRemoved } from "./photoIgnore";
 import { newId } from "../../utils/id";
 import DiaryPhoto from "./DiaryPhoto";
 import { useVoiceWriter } from "../ai/useVoiceWriter";
 import VoiceTodoPanel from "../ai/VoiceTodoPanel";
 import type { VoiceTodo } from "../../domain/aiDiary";
-import { clearDraft, readDraft, writeDraft, type Draft } from "../../domain/diaryDraft";
+import { clearDraft, readDraft, settleDraft, writeDraft, type Draft } from "../../domain/diaryDraft";
 import { useKeyboardViewport } from "../../hooks/useKeyboardViewport";
 import {
   inputStyle,
@@ -29,6 +30,11 @@ import {
   DANGER_COLOR,
   errorTextStyle,
 } from "../uiStyles";
+
+/** 画面を閉じたあとで下書きに写真が足されたことを、日記の画面に知らせる */
+export const DRAFT_EVENT = "myme:draft";
+/** 今開いている書く画面 */
+let openEditor: { key: string; add: (ref: string) => void } | null = null;
 
 const WEEK = "日月火水木金土";
 const dayLabel = (date: string): string => {
@@ -48,7 +54,7 @@ const DiaryEditor: React.FC<{
   /** 開いたらすぐ録音を始める（長押しメニューの「話して日記」） */
   autoVoice?: boolean;
 }> = ({ entry, date: initialDate, allTags, onSave, onDelete, onClose, autoVoice }) => {
-  const [draft] = useState(() => readDraft(entry, initialDate));
+  const [draft] = useState(() => settleDraft(readDraft(entry, initialDate), entry, resolveRef));
   const [restored, setRestored] = useState(draft !== null);
   const [date, setDate] = useState(draft?.date ?? entry?.date ?? initialDate);
   const [text, setText] = useState(draft?.text ?? entry?.text ?? "");
@@ -82,6 +88,35 @@ const DiaryEditor: React.FC<{
       flushDraft();
     };
   }, []);
+  // 写真を読んでいる途中で閉じられても、読み終わった分を下書きに足せるように、いちばん新しい中身を持っておく
+  const latest = useRef<Draft>({ date, text, tags, place, temp, photos, at: 0 });
+  latest.current = { date, text, tags, place, temp, photos, at: 0 };
+  const closedAt = useRef(0);
+  const editorKey = entry?.id ?? `new:${initialDate}`;
+  useEffect(() => {
+    const me = { key: editorKey, add: (ref: string): void => setPhotos((p) => [...p, ref]) };
+    openEditor = me;
+    closedAt.current = 0;
+    return () => {
+      closedAt.current = Date.now();
+      if (openEditor === me) openEditor = null;
+    };
+  }, []);
+  const addPhoto = (ref: string): void => {
+    if (closedAt.current === 0) {
+      setPhotos((p) => [...p, ref]);
+      return;
+    }
+    // もう一度同じ日記を開いているなら、そちらに出す
+    if (openEditor?.key === editorKey) {
+      openEditor.add(ref);
+      return;
+    }
+    // 閉じたあとに日記が保存されていたら、そちらの文を優先できるように、時刻は閉じたときのまま（settleDraft）
+    const base = readDraft(entry, initialDate) ?? { ...latest.current, at: closedAt.current };
+    writeDraft(entry, initialDate, { ...base, photos: [...base.photos, ref] });
+    window.dispatchEvent(new Event(DRAFT_EVENT));
+  };
   const forgetDraft = (): void => {
     unsaved.current = null;
     clearDraft(entry, initialDate);
@@ -98,6 +133,8 @@ const DiaryEditor: React.FC<{
     setPhotos(entry?.photos ?? []);
     setRestored(false);
   };
+  /** この画面で外した写真（あとで「日記に出ていない写真」として出さないため） */
+  const removed = useRef<string[]>([]);
   const [uploading, setUploading] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,12 +161,15 @@ const DiaryEditor: React.FC<{
   const addPhotos = async (files: FileList | null): Promise<void> => {
     if (!files || files.length === 0) return;
     setError(null);
-    for (const file of Array.from(files)) {
+    // 写真を先に（大きい動画は読むのに何分もかかることがあり、その間ずっと写真が出てこなかった：2026-12-26）
+    const isMovie = (f: File): boolean => f.type.startsWith("video/");
+    const list = Array.from(files);
+    for (const file of [...list.filter((f) => !isMovie(f)), ...list.filter(isMovie)]) {
       setUploading((n) => n + 1);
       try {
         const stamp = `${date}_${Date.now()}`;
         let ref: string;
-        if (file.type.startsWith("video/")) {
+        if (isMovie(file)) {
           const poster = await videoPoster(file).catch((e: unknown) => {
             console.error(e);
             return null;
@@ -141,7 +181,7 @@ const DiaryEditor: React.FC<{
           const [big, small] = await Promise.all([shrinkImage(file), shrinkImage(file, 360, 0.72)]);
           ref = await enqueue("photo", big, small, `${stamp}.jpg`);
         }
-        setPhotos((p) => [...p, ref]);
+        addPhoto(ref);
       } catch (e) {
         console.error(e);
         setError("この写真・動画は読めなかった");
@@ -186,6 +226,7 @@ const DiaryEditor: React.FC<{
     if (entry?.source === "10nikki") next.edited = true;
     try {
       await onSave(next, entry && entry.date !== date ? entry.date : undefined);
+      ignoreRemoved([...(entry?.photos ?? []), ...removed.current], next.photos ?? []);
       forgetDraft();
       onClose();
     } catch (e) {
@@ -299,7 +340,10 @@ const DiaryEditor: React.FC<{
                 <button
                   type="button"
                   aria-label="外す"
-                  onClick={() => setPhotos((p) => p.filter((x) => x !== id))}
+                  onClick={() => {
+                    removed.current.push(id);
+                    setPhotos((p) => p.filter((x) => x !== id));
+                  }}
                   style={{ position: "absolute", top: 3, right: 3, width: 20, height: 20, borderRadius: 999, border: "none", background: "#000a", color: "#fff", fontSize: "0.7rem", lineHeight: "20px", padding: 0 }}
                 >
                   ×

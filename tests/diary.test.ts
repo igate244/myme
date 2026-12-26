@@ -58,6 +58,9 @@ test("同じ日・探す・タグ・月ごと", () => {
   const list = parseTenNikki(SAMPLE, 1);
   assert.deepEqual(sameDay(list, "2027-12-19").map((e) => e.date), ["2026-12-19", "2025-12-19", "2024-12-19"]);
   assert.deepEqual(searchDiary(list, "同じ 日", null).map((e) => e.date), ["2026-12-18", "2025-12-19"]);
+  assert.deepEqual(searchDiary(list, "同じ ぜったいに無い言葉", null).length, 0);
+  assert.deepEqual(searchDiary(list, "同じ ぜったいに無い言葉", null, "any").map((e) => e.date), searchDiary(list, "同じ", null).map((e) => e.date));
+  assert.deepEqual(searchDiary(list, "", "旅行", "any").map((e) => e.date), ["2026-12-19"]);
   assert.deepEqual(searchDiary(list, "", "旅行").map((e) => e.date), ["2026-12-19"]);
   assert.deepEqual(searchDiary(list, "港区", null).map((e) => e.date), ["2026-12-19"]);
   assert.equal(tagCounts(list)[0].count, 1);
