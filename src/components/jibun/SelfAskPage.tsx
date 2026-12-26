@@ -2,16 +2,17 @@
 // MYME の全部の記録（日記・お金・読書・調子とからだ・年表・家族・VISION・ToDo・自分の説明書 など。一覧は domain/askSources.ts）をもとに答える。
 // ふつう／熟考を選べて、押す前に費用の目安を出す。答えの下に実際の費用。
 // 質問と答えは全部 Firestore（users/{uid}/selfAsk）に残し、日付と質問で畳んで並べる（v2.25）。
+// 答えに続けて聞けて、続けたものは1つの会話にまとまる。前の会話も「続きを聞く」で続けられる（2026-12-26 本人「AIは追加質問とかできないの？」）。
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { selfAskQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { useLifeStore } from "../../domain/LifeStoreContext";
-import { normalizeSelfAskRecord, type SelfAskRecord } from "../../domain/selfAsk";
+import { normalizeSelfAskRecord, talksOf, type SelfAskRecord } from "../../domain/selfAsk";
 import { GeminiError } from "../../infrastructure/gemini";
 import { useBackClose } from "../../hooks/useBackClose";
 import { useKeyboardViewport } from "../../hooks/useKeyboardViewport";
-import AskNotes from "../ai/AskNotes";
-import RichText from "../ai/RichText";
+import { yenText } from "../ai/AskNotes";
+import { AiBubble, AiTurn, UserBubble } from "../ai/AskTurn";
 import { useAsk } from "../ai/useAsk";
 import { getTodayString } from "../../utils/dateUtils";
 import { BG_COLOR, chipStyle, textareaStyle, primaryButtonStyle, errorTextStyle, LINE, LINE_2, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT } from "../uiStyles";
@@ -28,55 +29,7 @@ const EXAMPLES: Array<[string, "normal" | "deep"]> = [
   ["今年を全部ふり返って", "deep"],
 ];
 
-const aiBubble: React.CSSProperties = {
-  background: SURFACE,
-  border: `1px solid ${LINE}`,
-  borderRadius: "4px 16px 16px 16px",
-  padding: "10px 13px",
-};
-
-const AiIcon: React.FC = () => (
-  <span
-    aria-hidden="true"
-    style={{
-      width: 30,
-      height: 30,
-      borderRadius: 999,
-      flexShrink: 0,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      background: `${ACCENT}26`,
-      border: `1px solid ${ACCENT}66`,
-      color: ACCENT,
-      fontSize: "0.9rem",
-    }}
-  >
-    ✦
-  </span>
-);
-
 const NO_HISTORY: SelfAskRecord[] = [];
-
-const UserBubble: React.FC<{ text: string }> = ({ text }) => (
-  <div style={{ display: "flex", justifyContent: "flex-end", flexShrink: 0 }}>
-    <div
-      style={{
-        maxWidth: "82%",
-        background: `${ACCENT}2b`,
-        border: `1px solid ${ACCENT}55`,
-        borderRadius: "16px 4px 16px 16px",
-        padding: "8px 12px",
-        fontSize: "0.9rem",
-        color: TEXT_MAIN,
-        lineHeight: 1.7,
-        overflowWrap: "anywhere",
-      }}
-    >
-      {text}
-    </div>
-  </div>
-);
 
 const shortDate = (d: string): string => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "");
 
@@ -95,7 +48,11 @@ const SelfAskPage: React.FC<{
   const saved = useLiveOr(selfAskQ, NO_HISTORY);
   // 保存できなかった答え（お金をかけて出したものなので、閉じるまでは見えるように残す）
   const [unsaved, setUnsaved] = useState<SelfAskRecord[]>([]);
-  const history = useMemo(() => [...saved, ...unsaved], [saved, unsaved]);
+  const talks = useMemo(() => talksOf([...saved, ...unsaved]), [saved, unsaved]);
+  // いま続けている会話（null なら、次の質問は新しい会話）
+  const [talkId, setTalkId] = useState<string | null>(null);
+  const talk = talks.find((t) => t.id === talkId);
+  const spent = (talk?.turns ?? []).reduce((n, t) => n + (t.usage?.yen ?? 0), 0);
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
   const toggleOpen = (id: string): void =>
     setOpenIds((cur) => {
@@ -149,7 +106,7 @@ const SelfAskPage: React.FC<{
   }, [store]);
   const today = getTodayString();
 
-  const est = ask.estimate(mode);
+  const est = ask.estimate(mode, talk?.turns);
 
   const run = async (question: string): Promise<void> => {
     if (!ask.ready || !question.trim() || busy) return;
@@ -159,10 +116,12 @@ const SelfAskPage: React.FC<{
     setQ("");
     toBottom();
     try {
-      const { result: res, usage, estimate } = await ask.run(question.trim(), mode);
+      const { result: res, usage, estimate } = await ask.run(question.trim(), mode, talk?.turns);
       const now = new Date();
+      const id = `q${now.getTime()}`;
       const rec: SelfAskRecord = {
-        id: `q${now.getTime()}`,
+        id,
+        ...(talk ? { talk: talk.id } : {}),
         q: question.trim(),
         at: today,
         createdAt: now.toISOString(),
@@ -170,7 +129,8 @@ const SelfAskPage: React.FC<{
         estimate,
         ...res,
       };
-      setOpenIds((cur) => new Set(cur).add(rec.id));
+      setOpenIds((cur) => new Set(cur).add(talk?.id ?? id));
+      setTalkId(talk?.id ?? id);
       toBottom();
       // 全部残す（保存に失敗しても答えは見える）
       void store.saveSelfAskRecord(rec).catch((e: unknown) => {
@@ -251,174 +211,84 @@ const SelfAskPage: React.FC<{
           gap: 14,
         }}
       >
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-          <AiIcon />
-          <div
-            style={{
-              ...aiBubble,
-              fontSize: "0.86rem",
-              color: TEXT_SUB,
-              lineHeight: 1.75,
-            }}
-          >
-            日記・お金・読書・体のこと・家族の記録・VISION、MYMEの記録ぜんぶから答えるよ。くわしい中身は、質問に合うものだけ選んで読む。手紙は、手紙のことを聞いたときだけ。
-          </div>
-        </div>
-        {history.length > 0 && <span style={{ fontSize: "0.72rem", color: TEXT_MUTED, paddingLeft: 2 }}>これまでの質問 {history.length}件（押すと開く）</span>}
-        {history.map((h) => (
-          <React.Fragment key={h.id}>
-            <button
-              type="button"
-              onClick={() => toggleOpen(h.id)}
-              aria-expanded={openIds.has(h.id)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                width: "100%",
-                textAlign: "left",
-                background: openIds.has(h.id) ? "transparent" : SURFACE,
-                border: `1px solid ${LINE}`,
-                borderRadius: 12,
-                padding: "9px 12px",
-                flexShrink: 0,
-                color: TEXT_MAIN,
-              }}
-            >
-              <span
+        <AiBubble>
+          <span style={{ fontSize: "0.86rem", color: TEXT_SUB, lineHeight: 1.75 }}>
+            日記・お金・読書・体のこと・家族の記録・VISION、MYMEの記録ぜんぶから答えるよ。くわしい中身は、質問に合うものだけ選んで読む。手紙は、手紙のことを聞いたときだけ。答えには続けて聞けるよ。
+          </span>
+        </AiBubble>
+        {talks.length > 0 && <span style={{ fontSize: "0.72rem", color: TEXT_MUTED, paddingLeft: 2 }}>これまでの質問 {talks.length}件（押すと開く）</span>}
+        {talks.map((t) => {
+          const first = t.turns[0];
+          const open = openIds.has(t.id);
+          return (
+            <React.Fragment key={t.id}>
+              <button
+                type="button"
+                onClick={() => toggleOpen(t.id)}
+                aria-expanded={open}
                 style={{
-                  fontSize: "0.74rem",
-                  color: TEXT_MUTED,
-                  width: 40,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  width: "100%",
+                  textAlign: "left",
+                  background: open ? "transparent" : SURFACE,
+                  border: `1px solid ${t.id === talkId ? `${ACCENT}88` : LINE}`,
+                  borderRadius: 12,
+                  padding: "9px 12px",
                   flexShrink: 0,
+                  color: TEXT_MAIN,
                 }}
               >
-                {shortDate(h.at)}
-              </span>
-              <span
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  fontSize: "0.86rem",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {h.q}
-              </span>
-              {h.mode === "deep" && (
-                <span
-                  style={{
-                    fontSize: "0.66rem",
-                    color: ACCENT,
-                    border: `1px solid ${ACCENT}66`,
-                    borderRadius: 999,
-                    padding: "1px 6px",
-                    flexShrink: 0,
-                  }}
-                >
-                  熟考
-                </span>
-              )}
-              <span
-                style={{
-                  color: TEXT_MUTED,
-                  fontSize: "0.8rem",
-                  flexShrink: 0,
-                  transform: openIds.has(h.id) ? "rotate(90deg)" : "none",
-                }}
-              >
-                ›
-              </span>
-            </button>
-            {openIds.has(h.id) && (
-              <>
-                <UserBubble text={h.q} />
-                <div
-                  style={{
-                    display: "flex",
-                    gap: 8,
-                    alignItems: "flex-start",
-                    flexShrink: 0,
-                  }}
-                >
-                  <AiIcon />
-                  <div style={{ ...aiBubble, minWidth: 0, flex: 1 }}>
-                    <span
-                      style={{
-                        display: "block",
-                        fontSize: "0.68rem",
-                        color: TEXT_MUTED,
-                        marginBottom: 6,
-                      }}
-                    >
-                      AI・{h.mode === "deep" ? "熟考" : "ふつう"}・{h.at.replaceAll("-", "/")}
-                    </span>
-                    <RichText text={h.answer} />
-                    {h.dates.length > 0 && (
-                      <div
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          gap: 10,
-                          marginTop: 10,
-                          paddingTop: 8,
-                          borderTop: `1px solid ${LINE}`,
-                        }}
-                      >
-                        <span style={{ fontSize: "0.7rem", color: TEXT_MUTED }}>もとにした日記</span>
-                        {h.dates.slice(0, 12).map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() => onPickDate(d)}
-                            style={{
-                              background: "transparent",
-                              border: "none",
-                              padding: 0,
-                              color: ACCENT,
-                              fontSize: "0.74rem",
-                            }}
-                          >
-                            {d.replaceAll("-", "/")} ›
-                          </button>
-                        ))}
-                      </div>
+                <span style={{ fontSize: "0.74rem", color: TEXT_MUTED, width: 40, flexShrink: 0 }}>{shortDate(first.at)}</span>
+                <span style={{ flex: 1, minWidth: 0, fontSize: "0.86rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{first.q}</span>
+                {t.turns.length > 1 && <span style={{ fontSize: "0.7rem", color: TEXT_SUB, flexShrink: 0 }}>{t.turns.length}問</span>}
+                {t.turns.some((x) => x.mode === "deep") && (
+                  <span style={{ fontSize: "0.66rem", color: ACCENT, border: `1px solid ${ACCENT}66`, borderRadius: 999, padding: "1px 6px", flexShrink: 0 }}>熟考</span>
+                )}
+                <span style={{ color: TEXT_MUTED, fontSize: "0.8rem", flexShrink: 0, transform: open ? "rotate(90deg)" : "none" }}>›</span>
+              </button>
+              {open && (
+                <>
+                  {t.turns.map((h, i) => (
+                    <AiTurn
+                      key={h.id}
+                      turn={h}
+                      head={`AI・${h.mode === "deep" ? "熟考" : "ふつう"}・${h.at.replaceAll("-", "/")}`}
+                      onPickDate={onPickDate}
+                      onChoose={t.id === talkId && i === t.turns.length - 1 && !busy ? (c) => void run(c) : undefined}
+                    />
+                  ))}
+                  <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 16, flexShrink: 0 }}>
+                    {t.id !== talkId && !busy && (
+                      <button type="button" onClick={() => setTalkId(t.id)} style={{ ...chipStyle(false), color: ACCENT }}>
+                        続きを聞く
+                      </button>
                     )}
-                    <AskNotes answer={h} usage={h.usage} estimate={h.estimate} />
                     <button
                       type="button"
                       onClick={() => {
-                        if (!window.confirm("この質問と答えを消す？")) return;
-                        void store.deleteSelfAskRecord(h.id).catch((e: unknown) => console.error(e));
+                        if (!window.confirm(t.turns.length > 1 ? `この会話（${t.turns.length}問）を消す？` : "この質問と答えを消す？")) return;
+                        if (t.id === talkId) setTalkId(null);
+                        setUnsaved((cur) => cur.filter((r) => (r.talk ?? r.id) !== t.id));
+                        void Promise.all(t.turns.map((r) => store.deleteSelfAskRecord(r.id))).catch((e: unknown) => console.error(e));
                       }}
-                      style={{
-                        display: "block",
-                        marginTop: 6,
-                        marginLeft: "auto",
-                        background: "transparent",
-                        border: "none",
-                        padding: 0,
-                        color: TEXT_MUTED,
-                        fontSize: "0.7rem",
-                      }}
+                      style={{ background: "transparent", border: "none", padding: "4px 0", color: TEXT_MUTED, fontSize: "0.7rem" }}
                     >
                       消す
                     </button>
                   </div>
-                </div>
-              </>
-            )}
-          </React.Fragment>
-        ))}
+                </>
+              )}
+            </React.Fragment>
+          );
+        })}
         {pendingQ && (
           <>
             <UserBubble text={pendingQ} />
-            <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-              <AiIcon />
-              <div style={{ ...aiBubble, color: TEXT_MUTED, fontSize: "0.86rem" }}>{mode === "deep" ? "記録を突き合わせて、じっくり考えています…" : "考えています…"}</div>
-            </div>
+            <AiBubble>
+              <span style={{ color: TEXT_MUTED, fontSize: "0.86rem" }}>{mode === "deep" ? "記録を突き合わせて、じっくり考えています…" : "考えています…"}</span>
+            </AiBubble>
           </>
         )}
         {(error ?? ask.error) && <p style={errorTextStyle}>{error ?? ask.error}</p>}
@@ -434,7 +304,15 @@ const SelfAskPage: React.FC<{
           background: BG_COLOR,
         }}
       >
-        {!q && !busy && (
+        {talk && (
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ flex: 1, minWidth: 0, fontSize: "0.74rem", color: TEXT_SUB, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>「{talk.turns[0].q}」の続き</span>
+            <button type="button" disabled={busy} onClick={() => setTalkId(null)} style={{ ...chipStyle(false), color: ACCENT, flexShrink: 0, opacity: busy ? 0.5 : 1 }}>
+              新しく聞く
+            </button>
+          </div>
+        )}
+        {!q && !busy && !talk && (
           <div role="group" aria-label="質問の例" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -12px", padding: "0 12px" }}>
             {EXAMPLES.map(([x, m]) => (
               <button
@@ -466,7 +344,7 @@ const SelfAskPage: React.FC<{
               textAlign: "right",
             }}
           >
-            {est === null ? (ask.error ? "" : "記録を読み込み中…") : `1回 約${est}円${mode === "deep" ? "・広くじっくり・1〜2分" : ""}`}
+            {est === null ? (ask.error ? "" : "記録を読み込み中…") : `${talk ? "続き" : "1回"} 約${est}円${mode === "deep" ? "・広くじっくり・1〜2分" : ""}${talk && spent ? `（ここまで 約${yenText(spent)}円）` : ""}`}
           </span>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
@@ -474,7 +352,7 @@ const SelfAskPage: React.FC<{
             value={q}
             onChange={(e) => setQ(e.target.value)}
             rows={2}
-            placeholder={ask.key ? "自分のことを聞く" : "設定でGeminiのキーを貼ると使える"}
+            placeholder={ask.key ? (talk ? "続けて聞く" : "自分のことを聞く") : "設定でGeminiのキーを貼ると使える"}
             style={{
               ...textareaStyle,
               minHeight: 48,

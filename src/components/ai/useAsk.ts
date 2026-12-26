@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { askSelf, estimateSelfAsk, openAsk, type AskBook, type AskMode, type SelfAnswer } from "../../domain/selfAsk";
+import type { Turn } from "../../domain/askTalk";
 import { askGemini, seenModels, trackUsage, type Usage } from "../../infrastructure/gemini";
 import { loadAskRecords } from "../../store/askRecords";
 import { getTodayString } from "../../utils/dateUtils";
@@ -15,7 +16,7 @@ export interface Asked {
   estimate: number;
 }
 
-export const useAsk = (): { key: string; keyLoaded: boolean; ready: boolean; error: string | null; estimate: (mode: AskMode) => number | null; run: (question: string, mode: AskMode) => Promise<Asked> } => {
+export const useAsk = (): { key: string; keyLoaded: boolean; ready: boolean; error: string | null; estimate: (mode: AskMode, turns?: Turn[]) => number | null; run: (question: string, mode: AskMode, turns?: Turn[]) => Promise<Asked> } => {
   const { user } = useAuth();
   const store = useLifeStore();
   const { key, loaded } = useGeminiKey();
@@ -42,15 +43,17 @@ export const useAsk = (): { key: string; keyLoaded: boolean; ready: boolean; err
     };
   }, [uid, store, today]);
 
+  // 最初の1問の目安は、文字を打つたびに数え直さない
   const yen = useMemo(() => (book ? { normal: estimateSelfAsk(book, "normal", seenModels()), deep: estimateSelfAsk(book, "deep", seenModels()) } : null), [book]);
+  const estimate = useCallback((mode: AskMode, turns: Turn[] = []): number | null => (book && turns.length ? estimateSelfAsk(book, mode, seenModels(), turns) : (yen?.[mode] ?? null)), [book, yen]);
   const run = useCallback(
-    async (question: string, mode: AskMode): Promise<Asked> => {
+    async (question: string, mode: AskMode, turns: Turn[] = []): Promise<Asked> => {
       if (!book) throw new Error("まだ記録を読んでいる途中");
       // 実際に Gemini が返したトークン数から、今回の費用も出す
-      const { result, usage } = await trackUsage(() => askSelf((parts, opts) => askGemini(key, parts, opts), { question, book, words }, mode));
-      return { result, usage, estimate: estimateSelfAsk(book, mode, seenModels()) };
+      const { result, usage } = await trackUsage(() => askSelf((parts, opts) => askGemini(key, parts, opts), { question, book, words, turns }, mode));
+      return { result, usage, estimate: estimateSelfAsk(book, mode, seenModels(), turns) };
     },
     [book, key, words],
   );
-  return { key, keyLoaded: loaded, ready: book !== null, error, estimate: (mode) => yen?.[mode] ?? null, run };
+  return { key, keyLoaded: loaded, ready: book !== null, error, estimate, run };
 };

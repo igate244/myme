@@ -24,6 +24,8 @@ export interface PastAsk {
   q: string;
   at: string;
   answer: string;
+  /** 手紙を渡して答えたもの */
+  letters?: true;
 }
 
 export interface AskRecords {

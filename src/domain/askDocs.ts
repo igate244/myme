@@ -74,7 +74,10 @@ export const buildDocs = (r: AskRecords, withLetters: boolean): AskDoc[] => {
   for (const c of r.companions) if (!known.has(flat(c.name))) add("p", "人（前の人物名鑑）", "", c.name, c.relation, c.birthDate && `誕生日 ${c.birthDate}`, c.note, c.learnings);
   for (const t of r.todos) add("t", t.doneAt ? "済んだToDo" : "ToDo", t.doneAt ?? t.due, t.title, t.due && `期限 ${t.due}`, t.repeat && repeatLabel(t.repeat), t.important && "重要");
   if (r.monthPlan) add("k", "月初の作戦会議（AIが出したもの）", r.monthPlan.date, `${monthLabel(r.monthPlan.month)}の見通し`, r.monthPlan.outlook, ...r.monthPlan.points, ...r.monthPlan.proposals.map((p) => `提案：${p.title}${p.added ? "（入れた）" : ""}`));
-  for (const a of r.pastAsks) add("q", "前にAIに聞いたこと", a.at, a.q, `AIの答え（本人の記録ではない）：${a.answer}`);
+  // 手紙のことを聞いた控えには手紙の中身が残っているので、手紙と同じ扱いにする（いちばん後ろに足す。目次の番号がずれないように）
+  const past = (list: AskRecords["pastAsks"]): void => list.forEach((a) => add("q", "前にAIに聞いたこと", a.at, a.q, `AIの答え（本人の記録ではない）：${a.answer}`));
+  const aboutLetters = (a: AskRecords["pastAsks"][number]): boolean => a.letters === true || asksLetters(`${a.q}\n${a.answer}`);
+  past(r.pastAsks.filter((a) => !aboutLetters(a)));
   const mood = new Map(r.emotions.map((e) => [e.id, e.label]));
   for (const m of r.moodLogs) add("o", "気持ちの記録（前の形）", m.date, `${mood.get(m.emotion) ?? "気持ち"}：${clip(m.text, 40)}`, m.text);
   for (const e of r.experiments) add("o", "実験（前の形）", e.startDate, e.title, e.hypothesis && `仮説 ${e.hypothesis}`, e.result && `結果 ${e.result}`);
@@ -84,6 +87,7 @@ export const buildDocs = (r: AskRecords, withLetters: boolean): AskDoc[] => {
   }
   const old = strings(r.selfBook).filter((s) => s.trim().length > 1);
   if (old.length) add("o", "前の形の自分の説明書", "", "昔のテーマ別の答え", ...old);
+  if (withLetters) past(r.pastAsks.filter(aboutLetters));
   if (withLetters) for (const l of r.letters) add("y", "未来への手紙", l.date, l.title, l.forWho && `宛先 ${l.forWho}`, l.forPeople?.length && `宛先 ${names(l.forPeople)}`, l.openDate && `${l.openDate}にひらく`, l.content);
   return out;
 };
