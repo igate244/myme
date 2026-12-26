@@ -1,8 +1,8 @@
 // src/views.ts — 画面の識別子とアドレス（#/〇〇）
 //
-// 2026-12-26 から開いたら最初に出るのは「ホーム」（日記・今日のToDo・残高の線・CORE）。下のタブは ホーム／日記／年表／お金／VISION。
+// 2026-12-26 から開いたら最初に出るのは「ホーム」（日記・今日のToDo・残高の線・CORE）。下のタブは ホーム／日記／年表／VISION／資産。
 //   （なし）          ホーム
-//   #/hibi            日記　　#/timeline 年表　　#/money お金　　#/korekara VISION（家族の未来年表）
+//   #/hibi            日記　　#/timeline 年表　　#/money 資産　　#/korekara VISION（家族の未来年表）
 //   #/todo            ToDoの全部（ホームから）
 //   #/jibun           CORE（自分の説明書。ホームから）
 //   #/jibun/strategy  真理図鑑（ほか favorites / quotes / profile / legacy）

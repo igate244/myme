@@ -1,4 +1,4 @@
-// src/components/money/place.ts — お金のタブの、どの画面を開くか
+// src/components/money/place.ts — 「資産」のタブの、どの画面を開くか
 import type { Direction } from "../../domain/moneyInsight";
 
 /** 年の画面の下半分 */

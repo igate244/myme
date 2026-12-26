@@ -29,7 +29,7 @@
 
 ## 構成（2026-12-19 作り直し → 同日「仕組み3・見た目C」）
 - 前提：毎日の日記は別のアプリ（10年日記）で書いている。MYME は節目・家族の出来事・未来・自分の説明書の場所で、毎日書かせる仕組みは入れない
-- 見た目：暖かみのあるダーク（墨・生成り・砂色）。色は `uiStyles.ts` に集めてある。下のタブ（`BottomNav.tsx`）は ホーム／日記／年表／お金／VISION（2026-12-26 本人と決めた並び。ToDoの全部と CORE はホームの中、からだは日記の中から開く）。右下の「＋」（`WriteButton.tsx`）で何を残すか選ぶと、開いた先ですぐ新規入力が出る（`src/navigation.ts` の setNewIntent / takeNewIntent）
+- 見た目：暖かみのあるダーク（墨・生成り・砂色）。色は `uiStyles.ts` に集めてある。下のタブ（`BottomNav.tsx`）は ホーム／日記／年表／VISION／資産（2026-12-26 本人と決めた並び。前は年表の次が「お金」で、本人が「資産」に改めて右はしへ。ToDoの全部と CORE はホームの中、からだは日記の中から開く）。右下の「＋」（`WriteButton.tsx`）で何を残すか選ぶと、開いた先ですぐ新規入力が出る（`src/navigation.ts` の setNewIntent / takeNewIntent）
 - **年表**（`#/timeline`、`KirokuSection.tsx`、`src/components/kiroku/`、集計は `src/domain/timeline.ts`）：旧ライフログ＋旧子どもの記録を1本の年表に。上の家族の丸いアイコン（`PersonRow.tsx`）で目線を切り替え（`isRelated`：出来事の `people`（無い古い記録は自分だけ）か、本文に名前が出てくるもの。子どもの記録はその子）。誕生と毎年の日の始まりは自動で出す（保存はしない）。上に「これから」（近い3つ）と「この日の過去」
   - 家族は `familyMembers`（`role`：partner / child / other。無い古いデータは child）。人物名鑑（画面なし）から名前と誕生日を持ってこられる
   - 毎年の日（結婚記念日など）は appSettings の `annualEvents`（バックアップにも入る）
@@ -39,7 +39,7 @@
   - 買い物メモ（`todo/ShopMemo.tsx`、決まりは `domain/shopMemo.ts`、設定 `shopMemo` = `{text, updatedAt, before}`）：1つの枠に書くだけ。品物ごとに分けない・丸を付けない（本人「単一枠でいい」）。「ToDoの全部」にも同じものを出す。0.6秒手を止めると残る。書いている途中は localStorage `myme.shopMemoDraft` に控え、残しきれなかった分は次に開いたとき入れる。行を消したら消す前を1つ残す（`before`）。ほかの端末で足された行は消さずにつなぐ（`joinMemo`）
   - 調子（`MoodRow`）は日記と同じ `useRatings`（`hibi/BodyRow.tsx`）。全部を読み直すのは5分に1回まで。読んでいる間に押した分は、あとから届いた古い記録で消さない
   - ToDo（`TodayTodos`）は期限を過ぎた分と今日の分、4件まで。今日の分が無ければ「このあと」を3件。済みにしたものはホームを離れるまでその場に残す。部品は `todo/TodoParts`・`todo/useTodoList` を「ToDoの全部」と共有
-  - 残高（`BalanceCard`）は金額と線を最初から出す（2026-12-26 本人「金額も出しちゃっていい」）。押すとお金のタブ
+  - 残高（`BalanceCard`）は金額と線を最初から出す（2026-12-26 本人「金額も出しちゃっていい」）。押すと「資産」のタブ
   - 行き来（`App.tsx`）：履歴の `depth`（ホームから何枚目か）で、ホームへはまとめて戻る。重なった画面からタブを押したときは1枚目まで戻ってから置きかえる（`jump`）。シートを同時に閉じるときは `useBackClose` が枚数分を `history.go(-n)` で1回で戻る（`back()` を続けて呼ぶと1回しか戻らないことがある）
   - 戻し先：`keep/before-memo`（v2.75）、`keep/before-home2`（v2.74）、`keep/before-home`（v2.73）
 - **ToDo**（全部は `#/todo`、`TodoSection.tsx`。12-26 まではこれがホームだった。12-20 夜に「やること」から改名、本人の希望。重要 `important`（2段階）は同じ見出しの中で上・色つき、くり返しの次の回に引き継ぐ）（2026-12-20、`TodoSection.tsx`・`src/components/todo/`・並べ方は `src/domain/todos.ts`）：近いうちにやること（おむつを買う、など）。人生でやりたいこと（これから）とは分けた。上の1行で足し、期限は 今日／明日／今週末／今月中／日付 から選ぶ（選ばなければ「いつでも」）。丸で済み、済んだものは2週間「済んだこと」に見える。くり返し（`repeat`：毎週の曜日・毎月の日にち（31＝末日）・毎年の日付）は済みにすると次の回を足す（`completeTodo`、取り消すと次の回を消す `uncompleteTodo`）。データは appSettings の `todos`（1つの配列、バックアップ・書き出しにも入る）。年表の上に「今日やること」を出す
@@ -213,7 +213,7 @@ npm run dev   # http://localhost:5173/?demo
 - ToDo の一番上の「もうすぐ来る日」（v2.66、`todo/SoonEvents.tsx`）：`upcomingEvents` で7日以内の家族の誕生日・毎年の日。ToDo には入れない（済みにしない）。自分の誕生日は出さない。
 - 全部まとめて検索（v2.67）：探す計算は `src/domain/search.ts`（`buildDocs` が記録を「探せる1件」にそろえ、`findDocs` が絞る。日記本文だけは `searchDiary`＋タグ・人）。画面は `components/search/`（App の `SearchHost` がどのタブの上にも出す。開くのは `openSearch(種類)`、見出しの虫めがねは `SearchButton`）。選ぶと `setTarget` してその画面へ移り、画面側の `useTarget` が読み込み後に受け取って1件を開く。探せる記録の種類を足すときは `HitTarget`・`buildDocs`・`SearchHost` の `PLACE`・開く側の `useTarget` の4か所。年表の中だけの「探す」はこれに置き換えた
 - 写真を大きく見る画面（v2.68）：指の動きは `hibi/usePhotoGestures.ts`（動かしている間は React を通さず transform を直接書く）、計算は `domain/photoZoom.ts`。ダブルタップ・2本指で拡大、拡大中はドラッグ（端まで来ても となりへは送らない。本人の指定、v2.68.1）、下に引くと閉じる、1回タップはボタンの出し入れ。左右の送りは1つの日記の中だけ（本人の指定）。矢印のボタンはマウスのときだけ
-- **お金のタブの形**（v2.74、`#/money`。前は年表の右上の「家計」）：本人が3案から「残高が主役」を選んだ。最初の画面は `MoneyTop`（大きな残高と線＝`BalanceCurve`、下に入口4つ）、奥は `YearPage`（月を押しても画面は移らず中身が入れかわる）→ `ItemPage`、`BalancePage`（くわしく）、`FixedPage`、`EventPage`、`SummaryPage`。1年分の計算は `yearData.ts`。二重かもの知らせと家計簿の最初の年は「取り込む」の中
+- **「資産」のタブの形**（v2.74、`#/money`。はじめの名前は「お金」。前は年表の右上の「家計」）：本人が3案から「残高が主役」を選んだ。最初の画面は `MoneyTop`（大きな残高と線＝`BalanceCurve`、下に入口4つ）、奥は `YearPage`（月を押しても画面は移らず中身が入れかわる）→ `ItemPage`、`BalancePage`（くわしく）、`FixedPage`、`EventPage`、`SummaryPage`。1年分の計算は `yearData.ts`。二重かもの知らせと家計簿の最初の年は「取り込む」の中
   - 線は始めの日・月の終わり・最後の日だけをつなぐ（`outline`。1日ごとだと給料日でギザギザ）。なぞっている間だけ1日ごとの線も出す
   - 色の役目：残高＝生成り、出費＝だいだい1色の濃さ3段、収入＝青緑だけ。ほかの色を足さない
 - **家計の中身**（v2.70、2026-12-26）：本人が画面案から「1年を見返す」を選んだ（「今月あといくら」はマネフォのアプリの役目なので作らない）。画面は `components/money/`（`MoneyPage`・`MoneyImport`・`common`）、読み取りと集計は `domain/money.ts`、保存は `users/{uid}/moneyMonths/{YYYY-MM}` = `{ rows: MoneyRow[] }`（バックアップにも入る）

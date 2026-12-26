@@ -1,8 +1,8 @@
-// src/components/BottomNav.tsx — 下のタブ（ホーム／日記／年表／お金／VISION）。ToDoの全部とCOREはホームの中、からだは日記の中から開く（2026-12-26 本人と決めた並び）
+// src/components/BottomNav.tsx — 下のタブ（ホーム／日記／年表／VISION／資産）。ToDoの全部とCOREはホームの中、からだは日記の中から開く（2026-12-26 本人と決めた並び）
 import React from "react";
 import { BG_COLOR, LINE, NAV_HEIGHT, TEXT_MAIN, TEXT_MUTED, ACCENT } from "./uiStyles";
 
-export type NavKey = "home" | "hibi" | "timeline" | "money" | "korekara";
+export type NavKey = "home" | "hibi" | "timeline" | "korekara" | "money";
 
 const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
   {
@@ -32,19 +32,19 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
     icon: <path d="M6 3v18M6 6h11M6 12h8M6 18h12" />,
   },
   {
+    key: "korekara",
+    label: "VISION",
+    icon: <path d="M5 21V4h11l-2 4 2 4H5" />,
+  },
+  {
     key: "money",
-    label: "お金",
+    label: "資産",
     icon: (
       <>
         <path d="M3.5 20.5h17M4 15.5l5-5 4 3.5 7-8.5" />
         <path d="M15.5 5.5H20V10" />
       </>
     ),
-  },
-  {
-    key: "korekara",
-    label: "VISION",
-    icon: <path d="M5 21V4h11l-2 4 2 4H5" />,
   },
 ];
 

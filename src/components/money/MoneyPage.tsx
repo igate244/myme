@@ -1,4 +1,4 @@
-// src/components/money/MoneyPage.tsx — お金のタブ（#/money）。2026-12-26 本人が画面案から「残高が主役」を選んで作り直した（前は年表の右上の「家計」）
+// src/components/money/MoneyPage.tsx — 「資産」のタブ（#/money。はじめの名前は「お金」）。2026-12-26 本人が画面案から「残高が主役」を選んで作り直した（前は年表の右上の「家計」）
 //
 // マネフォのアプリでできる「今月あといくら」は作らない。ここは残高の流れと、1年を見返す場所。
 //   * 最初の画面（MoneyTop）：残高の大きな数字と線、下に入口4つ。奥の画面は1段か2段まで
@@ -143,7 +143,7 @@ const MoneyPage: React.FC<{ onDiary: (date: string) => void }> = ({ onDiary }) =
   useBackClose(views.length > 0, back);
   useBackClose(views.length > 1, back);
   useBackClose(importing, () => setImporting(false));
-  // 下の「お金」をもう一度押したら、最初の画面へ
+  // 下の「資産」をもう一度押したら、最初の画面へ
   useEffect(() => onTabAgain((view) => view === "money" && setViews([])), []);
 
   const current = leaving !== undefined ? leaving : (views[views.length - 1] ?? null);
@@ -195,7 +195,7 @@ const MoneyPage: React.FC<{ onDiary: (date: string) => void }> = ({ onDiary }) =
   );
   const page = (title: React.ReactNode, children: React.ReactNode): React.ReactElement => (
     <div style={outerStyle}>
-      <SectionHeader title={title} onBack={back} backLabel={views.length > 1 ? "戻る" : "お金"} />
+      <SectionHeader title={title} onBack={back} backLabel={views.length > 1 ? "戻る" : "資産"} />
       {wrap(children)}
       {over}
     </div>
@@ -274,7 +274,7 @@ const MoneyPage: React.FC<{ onDiary: (date: string) => void }> = ({ onDiary }) =
     <div style={outerStyle}>
       <div style={fixedHeaderStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", alignItems: "center", gap: 10 }}>
-          <h1 style={{ ...pageTitleStyle, flex: 1 }}>お金</h1>
+          <h1 style={{ ...pageTitleStyle, flex: 1 }}>資産</h1>
           <button type="button" onClick={() => setImporting(true)} style={{ ...secondaryButtonStyle, padding: "5px 14px", fontSize: "0.8rem" }}>
             取り込む
           </button>

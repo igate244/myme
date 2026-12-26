@@ -1,4 +1,4 @@
-// src/components/home/BalanceCard.tsx — ホームの残高。金額と1年の線（2026-12-26 本人「金額も出しちゃっていい」。前は押したときだけ金額を出していた）。押すとお金のタブへ
+// src/components/home/BalanceCard.tsx — ホームの残高。金額と1年の線（2026-12-26 本人「金額も出しちゃっていい」。前は押したときだけ金額を出していた）。押すと「資産」のタブへ
 import React, { useMemo } from "react";
 import { changeSince, NO_BALANCE, series } from "../../domain/moneyBalance";
 import { bankBook, NO_ANCHORS } from "../../domain/moneyBank";
@@ -24,7 +24,7 @@ const BalanceCard: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     // まだ線が出せない：入れる場所への1行だけ
     return (
       <button type="button" onClick={() => onOpen("money")} style={homeRow}>
-        <strong style={{ fontSize: "0.92rem", whiteSpace: "nowrap" }}>お金</strong>
+        <strong style={{ fontSize: "0.92rem", whiteSpace: "nowrap" }}>資産</strong>
         <span style={{ flex: 1, minWidth: 0, fontSize: "0.78rem", color: TEXT_MUTED }}>{(rows.data ?? []).length > 0 ? "口座の残高を1回入れると、線が出る" : "マネフォの明細から、残高の線が出る"}</span>
         <Chevron />
       </button>

@@ -1,4 +1,4 @@
-// src/components/money/MoneyTop.tsx — お金のタブを開いた最初の画面（2026-12-26 本人が3案から「残高が主役」を選んだ）
+// src/components/money/MoneyTop.tsx — 「資産」のタブを開いた最初の画面（2026-12-26 本人が3案から「残高が主役」を選んだ）
 //
 // 上半分は残高の大きな数字と線だけ。下に、奥の画面への入口を4つ（1年の出入り・毎月決まって出る・できごと・1年のまとめ）。
 import React, { useMemo, useState } from "react";

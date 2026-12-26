@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.77",
+    date: "2026-12-26",
+    title: "タブの並びと名前",
+    changes: ["下のタブを、ホーム・日記・年表・VISION・資産の並びにした", "「お金」の画面の名前を「資産」に変えた"],
+  },
+  {
     version: "2.76",
     date: "2026-12-26",
     title: "買い物メモと、選んだ1枚の写真",
