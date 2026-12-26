@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.83",
+    date: "2026-12-27",
+    title: "ホームの資産を大きく",
+    changes: ["ホームの資産を横いっぱいの大きなカードにした。金額も線も大きく、「1年前より」もまた出る", "「知る」と「遺す」を、前の大きさの横並び2つに戻した"],
+  },
+  {
     version: "2.82",
     date: "2026-12-27",
     title: "スマホに置く日記の入口",
