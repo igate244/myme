@@ -11,7 +11,7 @@ import { mergeIntoDay, parseTenNikki, sameDay, tagCounts } from "../domain/diary
 import { readDraft } from "../domain/diaryDraft";
 import type { DiaryEntry } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
-import { onHibiJump, takeHibiDate, takeNewIntent, type OpenFn } from "../navigation";
+import { onHibiJump, takeFromHome, takeHibiDate, takeNewIntent, type OpenFn } from "../navigation";
 import { addDays } from "../domain/todos";
 import ToTimelineSheet from "./hibi/ToTimelineSheet";
 import Fab from "./Fab";
@@ -91,7 +91,12 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   // 右下の＋も、読み終わる前に押されたら待つ（新しい日記として開くと、前の書きかけの写真が見えないまま保存できてしまう：2026-12-26）。
   // 今日の日記がもうあればそれを開く。日記を読み終わるまで待つ（待たずに開くと空の新しい日記になってしまう：2026-12-20 の不具合）
   const [autoVoice, setAutoVoice] = useState(() => takeNewIntent("voice"));
-  const [pendingOpen, setPendingOpen] = useState<string | null>(() => (takeNewIntent("diary") || autoVoice ? getTodayString() : null));
+  // ホームの「写真」から来たら、選ぶ画面から始める
+  const [autoPhoto, setAutoPhoto] = useState(() => takeNewIntent("photo"));
+  const [pendingOpen, setPendingOpen] = useState<string | null>(() => (takeNewIntent("diary") || autoVoice || autoPhoto ? getTodayString() : null));
+  // ホームの日記の欄から来て、書かずに閉じたらホームへ戻る（保存したら、その日の日記を見せる）
+  const [cameFromHome] = useState(takeFromHome);
+  const homeAfter = useRef(cameFromHome);
   const [editing, setEditing] = useState<Editing>(null);
   editingRef.current = editing !== null;
   // 下書きは書く画面が閉じるときに控えられるので、閉じたあとに見る
@@ -106,7 +111,16 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const fileRef = useRef<HTMLInputElement>(null);
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
-  useBackClose(editing !== null, () => setEditing(null));
+  const closeEditor = (): void => {
+    setEditing(null);
+    setAutoVoice(false);
+    setAutoPhoto(false);
+    if (!homeAfter.current) return;
+    homeAfter.current = false;
+    // 書く画面を閉じる「戻る」が済んでから
+    setTimeout(() => onOpen("home"), 60);
+  };
+  useBackClose(editing !== null, closeEditor);
   useEffect(() => {
     if (!pendingOpen || !diary.loaded) return;
     setPendingOpen(null);
@@ -286,7 +300,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </button>
           )}
 
-          {diary.loaded && <UnlinkedPhotos key={date} date={date} entries={diary.entries} editing={editing !== null} onAdd={(refs) => addPhotosTo(date, refs, todays[0]?.id)} />}
+          {diary.loaded && <UnlinkedPhotos key={`photos-${date}`} date={date} entries={diary.entries} editing={editing !== null} onAdd={(refs) => addPhotosTo(date, refs, todays[0]?.id)} />}
 
           <BodyRow date={date} today={today} data={dayBody} onOpen={() => onOpen("body")} />
 
@@ -312,7 +326,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
 
           {suggest.suggest?.date === date && <TodoSuggest items={suggest.suggest.items} today={today} onAdd={suggest.add} onClose={suggest.close} />}
 
-          <DayMoney key={date} date={date} />
+          <DayMoney key={`money-${date}`} date={date} />
 
           {past.length > 0 && (
             <section>
@@ -370,6 +384,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           date={editing.date}
           allTags={allTags}
           onSave={async (e0, prev) => {
+            homeAfter.current = false;
             const before = editing.entry?.text;
             const beforeDate = editing.entry?.date;
             // 同じ日に日記が2つできないように：新しく書いた日記・日付を動かした日記は、その日にもうある日記に足す（2026-12-21）
@@ -396,10 +411,8 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               : undefined
           }
           autoVoice={autoVoice}
-          onClose={() => {
-            setEditing(null);
-            setAutoVoice(false);
-          }}
+          autoPhoto={autoPhoto}
+          onClose={closeEditor}
         />
       )}
       {calendar && (

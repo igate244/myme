@@ -13,7 +13,7 @@ import {
 } from "./uiStyles";
 
 type Props = {
-  title: string;
+  title: React.ReactNode;
   onBack: () => void;
   /** 戻るボタンの文字（既定は 戻る） */
   backLabel?: string;
@@ -52,7 +52,7 @@ const SectionHeader: React.FC<Props> = ({
         marginBottom: hasBelow ? 12 : 0,
       }}
     >
-      <button type="button" style={backButtonStyle} onClick={onBack}>
+      <button type="button" style={{ ...backButtonStyle, whiteSpace: "nowrap", flexShrink: 0 }} onClick={onBack}>
         <span style={{ fontSize: "1.5rem", lineHeight: 1, marginTop: -2 }}>‹</span>{backText}
       </button>
 
@@ -62,7 +62,8 @@ const SectionHeader: React.FC<Props> = ({
           fontSize: "1.1rem",
           margin: 0,
           whiteSpace: "nowrap",
-          flexShrink: 0,
+          // 長い項目の名前は、はみ出さずに切れるように
+          ...(typeof title === "string" ? { minWidth: 0, overflow: "hidden" } : { flexShrink: 0 }),
           display: "flex",
           alignItems: "center",
           gap: 8,

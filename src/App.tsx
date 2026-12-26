@@ -1,18 +1,19 @@
 // src/App.tsx
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
-import { isProgrammaticBack } from "./hooks/useBackClose";
+import { isProgrammaticBack, leaveSheets } from "./hooks/useBackClose";
 import { useKeyboardClass } from "./hooks/useKeyboardClass";
 import { LifeStoreProvider, useLifeStore } from "./domain/LifeStoreContext";
 import { appStore } from "./infrastructure/storageMode";
 import { downloadJson } from "./utils/download";
 import { toFileTimestamp } from "./utils/dateUtils";
-import { parseRoute, routeToHash, type Route } from "./views";
+import { parseRoute, routeToHash, type Route, type View } from "./views";
 
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import KirokuSection from "./components/KirokuSection";
 import JibunSection from "./components/JibunSection";
 import KorekaraSection from "./components/KorekaraSection";
+import HomeSection from "./components/home/HomeSection";
 import TodoSection from "./components/TodoSection";
 import HibiSection from "./components/HibiSection";
 import BottomNav, { type NavKey } from "./components/BottomNav";
@@ -40,14 +41,14 @@ import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectio
 // 記録の保存先（この端末 / クラウド）は端末ごとに覚えている。切り替えたらアプリを開き直す
 const store = appStore();
 
-// 2026-12-19（仕組み3・見た目C）。12-20 からホーム（開いたら最初に出る）は「やること」。下のタブは やること／年表／これから（家族の未来年表）／じぶん（自分の説明書）／からだ。
-// じぶん・これからのページから、今までの各画面（好きなもの・真理図鑑・名言・自己分析・やりたいこと一覧・手紙の一覧）を開く。
+// 2026-12-26 からホーム（開いたら最初に出る）は、日記・今日のToDo・残高の線・CORE をまとめた画面。下のタブは ホーム／日記／年表／お金／VISION。
+// ToDoの全部（#/todo）と CORE（#/jibun、自分の説明書）はホームの中から開く。CORE・VISION のページから、今までの各画面（好きなもの・真理図鑑・名言・自己分析・やりたいこと一覧・手紙の一覧）を開く。
 // 人物名鑑（→人間図鑑アプリ）とカウンター（→KEEP）は画面に出していないが、データは残してある。
-// この前の見た目に戻すときは、GitHub の枝 keep/before-redesign を main に戻して公開し直す（データはどちらの版でも読める）。
+// ホームを作る前に戻すときは、GitHub の枝 keep/before-home を main に戻して公開し直す（データはどちらの版でも読める）。
 type Screen = React.FC<{ onBack: () => void }>;
 
 /** ページ間の移動（タブのあるページに渡す） */
-import { setHibiDate, type OpenFn } from "./navigation";
+import { pressTabAgain, setHibiDate, type OpenFn } from "./navigation";
 
 const SUB_SCREENS: Record<"jibun" | "korekara", Record<string, Screen>> = {
   jibun: { favorites: FavoritesSection, strategy: StrategySection, quotes: QuoteSection, profile: ProfileSection, legacy: LegacySection },
@@ -119,6 +120,9 @@ const CrashScreen: React.FC<{ error: Error; onReset: () => void }> = ({ error, o
 };
 
 const routeFromHash = (): Route => parseRoute(window.location.hash);
+/** depth：ホームから何枚重ねたか。「‹ホーム」やホームのタブで、まとめて戻るのに使う */
+type NavState = { mymeNav?: boolean; depth?: number } | null;
+const navState = (): NavState => window.history.state as NavState;
 const homePath = (): string => window.location.pathname + window.location.search;
 
 const AppContent: React.FC = () => {
@@ -133,13 +137,17 @@ const AppContent: React.FC = () => {
   }, [user]);
   const routeRef = useRef(route);
   routeRef.current = route;
+  const depth = useRef(navState()?.depth ?? 0);
+  /** 重なった画面からタブを押したとき：1枚目まで戻ってから、この画面に置きかえる */
+  const jump = useRef<Route | null>(null);
 
   useEffect(() => {
     // アドレスで直接ある画面を開いたときも、戻るボタンでホームに戻れるよう、手前にホームを積んでおく
     const first = routeFromHash();
-    if (first.view !== "home" && !(window.history.state as { mymeNav?: boolean } | null)?.mymeNav) {
+    if (first.view !== "home" && !navState()?.mymeNav) {
       window.history.replaceState(null, "", homePath());
-      window.history.pushState({ mymeNav: true }, "", routeToHash(first));
+      window.history.pushState({ mymeNav: true, depth: 1 }, "", routeToHash(first));
+      depth.current = 1;
     }
     // Android の戻るボタン（ブラウザの「戻る」）で画面を合わせる
     const sync = (): void => {
@@ -148,12 +156,25 @@ const AppContent: React.FC = () => {
         setTimeout(() => {
           const now = routeRef.current;
           if (routeToHash(now) !== window.location.hash) {
-            window.history.replaceState(window.history.state, "", now.view === "home" ? homePath() : routeToHash(now));
+            if (now.view === "home") window.history.replaceState(null, "", homePath());
+            else window.history.replaceState({ mymeNav: true, depth: depth.current }, "", routeToHash(now));
           }
         }, 0);
         return;
       }
-      setRoute(routeFromHash());
+      if (jump.current) {
+        const to = jump.current;
+        jump.current = null;
+        depth.current = 1;
+        window.history.replaceState({ mymeNav: true, depth: 1 }, "", routeToHash(to));
+        setRoute(to);
+        window.scrollTo(0, 0);
+        return;
+      }
+      const next = routeFromHash();
+      // シートの分の履歴には depth が無い。そのときは今のまま
+      depth.current = next.view === "home" ? 0 : (navState()?.depth ?? depth.current);
+      setRoute(next);
     };
     window.addEventListener("popstate", sync);
     window.addEventListener("hashchange", sync);
@@ -165,13 +186,15 @@ const AppContent: React.FC = () => {
 
   /** 新しい画面を開く（戻るで戻れる） */
   const push = useCallback((next: Route) => {
-    window.history.pushState({ mymeNav: true }, "", routeToHash(next) || homePath());
+    depth.current += 1;
+    window.history.pushState({ mymeNav: true, depth: depth.current }, "", routeToHash(next) || homePath());
     setRoute(next);
     window.scrollTo(0, 0);
   }, []);
 
-  const goHome = useCallback(() => {
-    if ((window.history.state as { mymeNav?: boolean } | null)?.mymeNav) {
+  /** 1つ手前へ戻る（設定など、どの画面からも開くもの） */
+  const goBack = useCallback(() => {
+    if (navState()?.mymeNav) {
       window.history.back();
     } else {
       window.history.replaceState(null, "", homePath());
@@ -179,45 +202,56 @@ const AppContent: React.FC = () => {
     }
   }, []);
 
-  /** 下のタブ：ホームから出るときは積む、タブ同士は置きかえる（戻るでホームに戻る） */
+  /** ホームへ。重ねた分をまとめて戻る（置きかえると、あとで戻るボタンが空振りする） */
+  const goHome = useCallback(() => {
+    if (depth.current > 0) {
+      window.history.go(-depth.current - leaveSheets());
+      return;
+    }
+    window.history.replaceState(null, "", homePath());
+    depth.current = 0;
+    setRoute({ view: "home" });
+    window.scrollTo(0, 0);
+  }, []);
+
+  /** 下のタブと、ホームの中のページ：ホームから出るときは積む、同じ高さどうしは置きかえる（戻るでホームに戻る） */
   const goNav = useCallback(
-    (key: NavKey) => {
+    (view: View) => {
       const now = routeRef.current;
-      if (key === now.view && !now.tab) {
+      if (view === now.view && !now.tab) {
+        pressTabAgain(view);
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
-      if (key === "home") {
-        // 下の画面（真理図鑑など）から年表へ：いったん全部閉じてホームへ
-        window.history.replaceState(null, "", homePath());
-        setRoute({ view: "home" });
-        window.scrollTo(0, 0);
+      if (view === "home") {
+        goHome();
         return;
       }
-      const next: Route = { view: key };
+      const next: Route = { view };
       if (now.view === "home") {
         push(next);
+      } else if (depth.current > 1) {
+        jump.current = next;
+        window.history.go(1 - depth.current - leaveSheets());
       } else {
         window.history.replaceState(window.history.state, "", routeToHash(next));
         setRoute(next);
         window.scrollTo(0, 0);
       }
     },
-    [push],
+    [goHome, push],
   );
 
   const open: OpenFn = useCallback(
     (view, tab) => {
-      if (view === "home") {
-        goNav("home");
-        return;
-      }
       const now = routeRef.current;
-      if (!tab && view !== "settings" && view !== "body" && view !== "stats" && view !== "photos" && view !== "money") {
-        goNav(view as NavKey);
+      // 今の画面の上に重ねるもの（戻ると元の画面）。お金は、年表の「家計のまとめ」から開いたときだけ
+      const over = view === "settings" || view === "body" || view === "stats" || view === "photos" || (view === "money" && now.view === "timeline");
+      if (!tab && !over) {
+        goNav(view);
         return;
       }
-      // じぶん・これからの中の画面は、親のページを手前に置いてから開く（戻るで親に戻る）
+      // CORE・VISION の中の画面は、親のページを手前に置いてから開く（戻るで親に戻る）
       if (tab && now.view !== view) {
         if (now.view === "home") push({ view });
         else {
@@ -229,10 +263,10 @@ const AppContent: React.FC = () => {
     [goNav, push],
   );
 
-  /** 親のページ（じぶん・これから）へ戻る */
+  /** 親のページ（CORE・VISION・日記）へ戻る */
   const backTo = useCallback(
-    (view: "jibun" | "korekara" | "hibi" | "timeline") => {
-      if ((window.history.state as { mymeNav?: boolean } | null)?.mymeNav) window.history.back();
+    (view: "jibun" | "korekara" | "hibi") => {
+      if (navState()?.mymeNav) window.history.back();
       else {
         window.history.replaceState(window.history.state, "", routeToHash({ view }));
         setRoute({ view });
@@ -248,7 +282,11 @@ const AppContent: React.FC = () => {
   let body: React.ReactNode;
   let nav: NavKey | null = null;
   if (route.view === "home") {
-    body = <TodoSection onOpen={open} />;
+    body = <HomeSection onOpen={open} />;
+    nav = "home";
+  } else if (route.view === "todo") {
+    // ToDoの全部と CORE はホームの中（下のタブはホームのまま）
+    body = <TodoSection onOpen={open} onBack={goHome} />;
     nav = "home";
   } else if (route.view === "timeline") {
     body = <KirokuSection onOpen={open} />;
@@ -263,14 +301,14 @@ const AppContent: React.FC = () => {
         </HubContext.Provider>
       );
     } else {
-      body = parent === "jibun" ? <JibunSection onOpen={open} /> : <KorekaraSection onOpen={open} />;
-      nav = parent;
+      body = parent === "jibun" ? <JibunSection onOpen={open} onBack={goHome} /> : <KorekaraSection onOpen={open} />;
+      nav = parent === "jibun" ? "home" : parent;
     }
   } else if (route.view === "hibi") {
     body = <HibiSection onOpen={open} />;
     nav = "hibi";
   } else if (route.view === "body") {
-    // からだは日々の中から開く（戻るで日々へ）
+    // からだは日記の中から開く（戻るで日記へ）
     body = (
       <HubContext.Provider value={{ backLabel: "日記" }}>
         <BodySection onBack={() => backTo("hibi")} />
@@ -280,21 +318,21 @@ const AppContent: React.FC = () => {
     // 写真の一覧も日々の中から開く。押した写真の日を日々で出す
     body = <PhotoGalleryPage onBack={() => backTo("hibi")} />;
   } else if (route.view === "money") {
-    // 家計は年表の右上から開く。明細を押したらその日の日記へ（戻ると家計に戻れるように積む）
+    // 明細を押したらその日の日記へ（戻るとお金に戻れるように積む）
     body = (
       <MoneyPage
-        onBack={() => backTo("timeline")}
         onDiary={(date) => {
           setHibiDate(date);
           push({ view: "hibi" });
         }}
       />
     );
+    nav = "money";
   } else if (route.view === "stats") {
     // 日記の分析も日々の中から開く
     body = <DiaryStatsPage onBack={() => backTo("hibi")} />;
   } else {
-    body = <SettingsSection onBack={goHome} />;
+    body = <SettingsSection onBack={goBack} />;
   }
 
   return (

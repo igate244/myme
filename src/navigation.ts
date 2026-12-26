@@ -4,7 +4,7 @@
 // 追加のシートを開く。1回読んだら消える。
 import type { HitTarget } from "./domain/search";
 
-export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary" | "voice" | "coreReview";
+export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary" | "voice" | "photo" | "coreReview";
 
 let pending: NewIntent | null = null;
 
@@ -56,8 +56,29 @@ export const takeHibiDate = (): string | null => {
   return d;
 };
 
-/** ページ間の移動（"home" は年表）。App が作って、タブのあるページに渡す */
+/** ページ間の移動。App が作って、タブのあるページに渡す */
 export type OpenFn = (view: import("./views").View, tab?: string) => void;
+
+/** 日記の欄を押してホームから書きに来たとき、書かずに閉じたらホームへ戻す（1回読んだら消える） */
+let fromHome = false;
+export const markFromHome = (): void => {
+  fromHome = true;
+};
+export const takeFromHome = (): boolean => {
+  const v = fromHome;
+  fromHome = false;
+  return v;
+};
+
+/** 今いるタブをもう一度押したとき（お金の奥の画面なら、最初の画面に戻る） */
+const tabAgain = new Set<(view: string) => void>();
+export const pressTabAgain = (view: string): void => tabAgain.forEach((fn) => fn(view));
+export const onTabAgain = (fn: (view: string) => void): (() => void) => {
+  tabAgain.add(fn);
+  return () => {
+    tabAgain.delete(fn);
+  };
+};
 
 /** 検索で選んだものを、その画面で開くための受け渡し（2026-12-25）。画面は useTarget で受け取る */
 let pendingTarget: HitTarget | null = null;

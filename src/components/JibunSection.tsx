@@ -42,6 +42,7 @@ import { useTarget } from "../hooks/useTarget";
 import { setHibiDate, setNewIntent, takeNewIntent, type NewIntent, type OpenFn } from "../navigation";
 import { newId } from "../utils/id";
 import SearchButton from "./search/SearchButton";
+import SectionHeader from "./SectionHeader";
 import WriteButton from "./WriteButton";
 import { CollectionSheet, QuestionSheet, SummarySheet } from "./jibun/Sheets";
 import { CollectionView, DislikesView, InputsView, QuestionCards, QuotesView, ReadingView, TruthsView, ValuesView } from "./jibun/Boxes";
@@ -85,7 +86,7 @@ type Collecting = { cat: string; item: CollectionItem | null; initialTitle?: str
 
 let reopenBox: BoxId | null = null;
 
-const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
+const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen, onBack }) => {
   const { user } = useAuth();
   const store = useLifeStore();
   const { key, loaded: keyLoaded } = useGeminiKey();
@@ -219,29 +220,19 @@ const JibunSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     return [...qs.slice(start), ...qs.slice(0, start)].find((q) => q.id !== after && !qa.answers[q.id]?.mine && !skipped.includes(q.id))?.id;
   };
 
-  const header = (
+  const header = box ? (
     <div style={fixedHeaderStyle}>
       <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 6 }}>
-        {box ? (
-          <>
-            <button type="button" onClick={() => setBox(null)} style={{ ...backButtonStyle, alignSelf: "flex-start" }}>
-              ‹ CORE
-            </button>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-              <h1 style={pageTitleStyle}>
-                {BOXES.find((b) => b.id === box)?.icon} {BOXES.find((b) => b.id === box)?.label}
-              </h1>
-            </div>
-          </>
-        ) : (
-          <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-            <h1 style={{ ...pageTitleStyle, whiteSpace: "nowrap", flexShrink: 0 }}>CORE</h1>
-            <span style={{ fontSize: "0.78rem", color: TEXT_MUTED, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>質問に答えていく自分の説明書</span>
-            <SearchButton style={{ marginLeft: "auto" }} />
-          </div>
-        )}
+        <button type="button" onClick={() => setBox(null)} style={{ ...backButtonStyle, alignSelf: "flex-start" }}>
+          ‹ CORE
+        </button>
+        <h1 style={pageTitleStyle}>
+          {BOXES.find((b) => b.id === box)?.icon} {BOXES.find((b) => b.id === box)?.label}
+        </h1>
       </div>
     </div>
+  ) : (
+    <SectionHeader title="CORE" onBack={onBack} backLabel="ホーム" action={<span style={{ width: 64, display: "flex", justifyContent: "flex-end" }}><SearchButton /></span>} />
   );
 
   /** 札を押したとき：名前を入れた状態で「足す」を開く */

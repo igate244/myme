@@ -8,7 +8,7 @@ import SearchSheet from "./SearchSheet";
 import { onSearchOpen, type SearchTab } from "./openSearch";
 
 const PLACE: Record<HitTarget["type"], [View, string?]> = {
-  todo: ["home"],
+  todo: ["todo"],
   day: ["hibi"],
   life: ["timeline"],
   growth: ["timeline"],

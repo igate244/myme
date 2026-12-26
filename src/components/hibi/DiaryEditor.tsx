@@ -53,7 +53,9 @@ const DiaryEditor: React.FC<{
   onClose: () => void;
   /** 開いたらすぐ録音を始める（長押しメニューの「話して日記」） */
   autoVoice?: boolean;
-}> = ({ entry, date: initialDate, allTags, onSave, onDelete, onClose, autoVoice }) => {
+  /** 開いたらすぐ写真を選ぶ画面を出す（ホームの「写真」） */
+  autoPhoto?: boolean;
+}> = ({ entry, date: initialDate, allTags, onSave, onDelete, onClose, autoVoice, autoPhoto }) => {
   const [draft] = useState(() => settleDraft(readDraft(entry, initialDate), entry, resolveRef));
   const [restored, setRestored] = useState(draft !== null);
   const [date, setDate] = useState(draft?.date ?? entry?.date ?? initialDate);
@@ -143,6 +145,11 @@ const DiaryEditor: React.FC<{
   const keyboardBox = useKeyboardViewport(); // キーボードの上に下の道具が乗るように
   const [menu, setMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (autoPhoto) fileRef.current?.click();
+    // 開いたときの1回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const voice = useVoiceWriter({
     onText: (t) => {

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MoneyImportError } from "../src/domain/money.ts";
 import {
-  balanceChange, browserUrl, changeSince, isBalanceCsv, mergeBalance, monthEnds, monthsBefore, NO_BALANCE, normalizeBalance, packBalance, parseBalanceCsv, series, spotAt, thin, unpackBalance,
+  balanceChange, browserUrl, changeSince, isBalanceCsv, lineScale, mergeBalance, monthEnds, monthsBefore, NO_BALANCE, normalizeBalance, outline, packBalance, parseBalanceCsv, series, spotAt, thin, unpackBalance,
 } from "../src/domain/moneyBalance.ts";
 
 const HEAD = '"日付","合計（円）","預金・現金・暗号資産（円）","株式(現物)（円）"';
@@ -66,4 +66,21 @@ test("見せ方：何か月前との差・月の終わり・点を減らす", ()
 test("Android では Chrome を名指しで開き、ほかはふつうのリンク", () => {
   assert.equal(browserUrl("example.com/a", "Mozilla/5.0 (Linux; Android 15)"), "intent://example.com/a#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fexample.com%2Fa;end");
   assert.equal(browserUrl("example.com/a", "Mozilla/5.0 (Windows NT 10.0)"), "https://example.com/a");
+});
+
+test("線の点：始めの日・月の終わり・最後の日だけにする。目もりは線の動く幅の中に", () => {
+  const list = Array.from({ length: 731 }, (_, i) => ({ date: new Date(Date.UTC(2025, 0, 1) + i * 86_400_000).toISOString().slice(0, 10), value: 1_000_000 + i * 100 }));
+  const year = outline(list, 12);
+  assert.equal(year[0].date, "2026-01-01");
+  assert.equal(year[1].date, "2026-01-31");
+  assert.equal(year.at(-1)?.date, list.at(-1)?.date);
+  assert.equal(year.length, 14);
+  assert.equal(outline(list, null).length, 26);
+  assert.deepEqual(outline([], 12), []);
+  assert.equal(outline(list.slice(-1), 12).length, 1);
+  for (const v of [[0], [5_000, 5_000], [-30_000, 80_000], [1_000_000, 1_850_000], [120_000_000, 150_000_000]]) {
+    const { lo, hi, ticks } = lineScale(v);
+    assert.ok(lo <= Math.min(...v) && hi > Math.max(...v), String(v));
+    assert.ok(ticks.length >= 1 && ticks.length <= 5 && ticks.every((t) => t >= lo && t <= hi), `${v} → ${ticks}`);
+  }
 });

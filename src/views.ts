@@ -1,13 +1,13 @@
 // src/views.ts — 画面の識別子とアドレス（#/〇〇）
 //
-// 2026-12-19（仕組み3・見た目C）。12-20 から開いたら最初に出るのは「やること」（ホーム）。下のタブは やること／年表（#/timeline）／これから／じぶん／からだ。
-// じぶん・これからは1ページ（自分の説明書・家族の未来年表）で、そこから今までの各画面を開く。
-//   #/jibun           自分の説明書
-//   #/jibun/strategy  真理図鑑（ほか favorites / quotes / profile）
-//   #/money           家計（年表の右上から）
-//   #/korekara        家族の未来年表
+// 2026-12-26 から開いたら最初に出るのは「ホーム」（日記・今日のToDo・残高の線・CORE）。下のタブは ホーム／日記／年表／お金／VISION。
+//   （なし）          ホーム
+//   #/hibi            日記　　#/timeline 年表　　#/money お金　　#/korekara VISION（家族の未来年表）
+//   #/todo            ToDoの全部（ホームから）
+//   #/jibun           CORE（自分の説明書。ホームから）
+//   #/jibun/strategy  真理図鑑（ほか favorites / quotes / profile / legacy）
 //   #/korekara/legacy 手紙の一覧（ほか bucketList）
-export type SectionView = "timeline" | "hibi" | "jibun" | "korekara" | "body" | "stats" | "photos" | "money" | "settings";
+export type SectionView = "todo" | "timeline" | "hibi" | "jibun" | "korekara" | "body" | "stats" | "photos" | "money" | "settings";
 
 export type View = "home" | SectionView;
 
@@ -27,7 +27,6 @@ export const SUB_SCREENS: Record<"jibun" | "korekara", Array<{ key: string; labe
 
 /** 前のアドレス（#/strategy、#/kiroku など）も、新しい場所で開けるようにする */
 const OLD_ROUTES: Record<string, Route> = {
-  todo: { view: "home" },
   kiroku: { view: "timeline" },
   lifeLog: { view: "timeline" },
   growth: { view: "timeline" },
@@ -41,7 +40,7 @@ const OLD_ROUTES: Record<string, Route> = {
 
 export const parseRoute = (hash: string): Route => {
   const [head, tab] = hash.replace(/^#\/?/, "").split("/");
-  if (head === "timeline" || head === "hibi" || head === "body" || head === "stats" || head === "photos" || head === "money" || head === "settings") return { view: head };
+  if (head === "todo" || head === "timeline" || head === "hibi" || head === "body" || head === "stats" || head === "photos" || head === "money" || head === "settings") return { view: head };
   if (head === "korekara" && tab === "legacy") return { view: "jibun", tab: "legacy" };
   if (head === "jibun" || head === "korekara") {
     return SUB_SCREENS[head].some((t) => t.key === tab) ? { view: head, tab } : { view: head };

@@ -143,9 +143,6 @@ const KirokuSection: React.FC<Props> = ({ onOpen }) => {
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <h1 style={{ ...pageTitleStyle, flex: 1 }}>家族の年表</h1>
-            <button type="button" onClick={() => onOpen("money")} style={smallButton}>
-              家計
-            </button>
             <SearchButton tab="timeline" />
             <button type="button" onClick={() => onOpen("settings")} style={smallButton}>
               設定

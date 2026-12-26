@@ -1,17 +1,18 @@
-// src/components/BottomNav.tsx — 下のタブ（やること／年表／これから／じぶん／日々）。からだは日々の中から開く。2026-12-19 見た目C、12-20 やること追加・一番左に
+// src/components/BottomNav.tsx — 下のタブ（ホーム／日記／年表／お金／VISION）。ToDoの全部とCOREはホームの中、からだは日記の中から開く（2026-12-26 本人と決めた並び）
 import React from "react";
 import { BG_COLOR, LINE, NAV_HEIGHT, TEXT_MAIN, TEXT_MUTED, ACCENT } from "./uiStyles";
 
-export type NavKey = "home" | "timeline" | "jibun" | "korekara" | "hibi";
+export type NavKey = "home" | "hibi" | "timeline" | "money" | "korekara";
 
 const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
   {
     key: "home",
-    label: "ToDo",
+    label: "ホーム",
     icon: (
       <>
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M8.5 12.2l2.4 2.4 4.6-5" />
+        <path d="M4 11.5L12 4.5l8 7" />
+        <path d="M6.5 10v9.5h11V10" />
+        <path d="M10 19.5v-5h4v5" />
       </>
     ),
   },
@@ -31,19 +32,19 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
     icon: <path d="M6 3v18M6 6h11M6 12h8M6 18h12" />,
   },
   {
+    key: "money",
+    label: "お金",
+    icon: (
+      <>
+        <path d="M3.5 20.5h17M4 15.5l5-5 4 3.5 7-8.5" />
+        <path d="M15.5 5.5H20V10" />
+      </>
+    ),
+  },
+  {
     key: "korekara",
     label: "VISION",
     icon: <path d="M5 21V4h11l-2 4 2 4H5" />,
-  },
-  {
-    key: "jibun",
-    label: "CORE",
-    icon: (
-      <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-      </>
-    ),
   },
 ];
 

@@ -162,6 +162,33 @@ export const thin = (list: Spot[], max: number): Spot[] => {
   return Array.from({ length: max }, (_, i) => list[Math.min(list.length - 1, Math.ceil((i + 1) * step) - 1)]);
 };
 
+/** 線に使う点：始めの日・月の終わり・最後の日。1日ごとに描くと給料日や引き落としでギザギザになって、流れが見えないため（2026-12-26） */
+export const outline = (list: Spot[], months: number | null): Spot[] => {
+  const inside = within(list, months);
+  if (inside.length < 3) return inside;
+  const ends = [...new Map(inside.map((s) => [s.date.slice(0, 7), s])).values()];
+  return ends[0] === inside[0] ? ends : [inside[0], ...ends];
+};
+/** いまから n か月の間の記録（null はぜんぶ） */
+export const within = (list: Spot[], months: number | null): Spot[] => {
+  const now = list.at(-1);
+  if (!now || months === null) return list;
+  const from = monthsBefore(now.date, months);
+  return list.filter((s) => s.date >= from);
+};
+/** 線の上下の幅と目もり。0からでなく、動きのある所を大きく見せる（目もりの金額を必ず添える） */
+export const lineScale = (values: number[]): { lo: number; hi: number; ticks: number[] } => {
+  const [min, max] = [Math.min(...values), Math.max(...values)];
+  const span = Math.max(max - min, Math.abs(max) * 0.05, 10_000);
+  const lo = min >= 0 ? Math.max(0, min - span * 0.35) : min - span * 0.35;
+  const hi = max + span * 0.12;
+  const base = 10 ** Math.floor(Math.log10((hi - lo) / 4));
+  const step = [1, 2, 5, 10].map((k) => k * base).find((s) => (hi - lo) / s <= 4) ?? base * 10;
+  const ticks: number[] = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) ticks.push(t);
+  return { lo, hi, ticks };
+};
+
 /** Android では Chrome を名指しで開く。ふつうのリンクだとマネフォのアプリが開いて、ダウンロードが出てこないことがあるため */
 export const browserUrl = (address: string, agent: string): string =>
   /Android/.test(agent) ? `intent://${address}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(`https://${address}`)};end` : `https://${address}`;

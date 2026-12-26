@@ -10,7 +10,7 @@
     - 書く：**「今の中身 → 次の中身」の関数で渡す**（`changeTodos((list) => [...list, x])` など）。一覧や設定を丸ごと渡して上書きする口は作らない（読み終わる前に押すと全部消える事故があった）。関数は2回呼ばれるので、新しい id・時刻は外で作る
     - 表・設定を足すとき：`store/tables.ts`（表だけ）、`queries.ts`、**`domain/backup.ts` の一覧**（足し忘れると戻したときに消える）
     - 確かめ：`tests/store.test.ts`（偽の Firestore は `tests/fakeFirestore.ts`）
-  - クラウドへの移しかえ：ホームの「記録をクラウドに移す」→ `CloudMigration.tsx`。書き出し（スマホ＋ドライブ）→ `migrateToCloud.ts` で写す → サーバーの件数とくらべる → 本人が「切り替える」。端末内の記録は消さない。「自分」から端末の記録に戻せる
+  - クラウドへの移しかえ：設定の「記録をクラウドに移す」→ `CloudMigration.tsx`。書き出し（スマホ＋ドライブ）→ `migrateToCloud.ts` で写す → サーバーの件数とくらべる → 本人が「切り替える」。端末内の記録は消さない。「自分」から端末の記録に戻せる
   - Firestore の置き場所：表は `users/{uid}/{Dexie と同じ表の名前}/{id}`（counterLogs の id は数字を文字にしたもの）、プロフィールと appSettings は `users/{uid}/settings/{名前}` の `value`。からだの `health`・`room`・`bodyRatings` とは別
   - Firestore のルールは `firestore.rules`（持ち主の uid だけ読み書きできる）。公開用のサービスアカウントにはルールを反映する権限が無いので、変えたら Firebase コンソールのルール画面に貼ってもらう
   - バックアップは `src/domain/backup.ts` の一覧（TABLE_SECTIONS・SETTING_SECTIONS）で書き出し・読み取り・置き換え・件数の確認が全部決まる。毎朝4時のサーバーの形（`kind: serverBackup`）も読める。戻すときは先に全部書いてから、無いものを消す
@@ -29,11 +29,17 @@
 
 ## 構成（2026-12-19 作り直し → 同日「仕組み3・見た目C」）
 - 前提：毎日の日記は別のアプリ（10年日記）で書いている。MYME は節目・家族の出来事・未来・自分の説明書の場所で、毎日書かせる仕組みは入れない
-- 見た目：暖かみのあるダーク（墨・生成り・砂色）。色は `uiStyles.ts` に集めてある。下のタブ（`BottomNav.tsx`）で やること（ホーム・開いたら最初に出る）／日記（2026-12-21 に「日々」から改名、本人の指定。中身は HibiSection のまま。からだは日記の中から開く）／年表／これから／じぶん（2026-12-20 本人の指定の並び）。右下の「＋」（`WriteButton.tsx`）で何を残すか選ぶと、開いた先ですぐ新規入力が出る（`src/navigation.ts` の setNewIntent / takeNewIntent）
+- 見た目：暖かみのあるダーク（墨・生成り・砂色）。色は `uiStyles.ts` に集めてある。下のタブ（`BottomNav.tsx`）は ホーム／日記／年表／お金／VISION（2026-12-26 本人と決めた並び。ToDoの全部と CORE はホームの中、からだは日記の中から開く）。右下の「＋」（`WriteButton.tsx`）で何を残すか選ぶと、開いた先ですぐ新規入力が出る（`src/navigation.ts` の setNewIntent / takeNewIntent）
 - **年表**（`#/timeline`、`KirokuSection.tsx`、`src/components/kiroku/`、集計は `src/domain/timeline.ts`）：旧ライフログ＋旧子どもの記録を1本の年表に。上の家族の丸いアイコン（`PersonRow.tsx`）で目線を切り替え（`isRelated`：出来事の `people`（無い古い記録は自分だけ）か、本文に名前が出てくるもの。子どもの記録はその子）。誕生と毎年の日の始まりは自動で出す（保存はしない）。上に「これから」（近い3つ）と「この日の過去」
   - 家族は `familyMembers`（`role`：partner / child / other。無い古いデータは child）。人物名鑑（画面なし）から名前と誕生日を持ってこられる
   - 毎年の日（結婚記念日など）は appSettings の `annualEvents`（バックアップにも入る）
-- **ToDo＝ホーム**（12-20 夜に「やること」から改名、本人の希望。重要 `important`（2段階）は同じ見出しの中で上・色つき、くり返しの次の回に引き継ぐ）（2026-12-20、`TodoSection.tsx`・`src/components/todo/`・並べ方は `src/domain/todos.ts`）：近いうちにやること（おむつを買う、など）。人生でやりたいこと（これから）とは分けた。上の1行で足し、期限は 今日／明日／今週末／今月中／日付 から選ぶ（選ばなければ「いつでも」）。丸で済み、済んだものは2週間「済んだこと」に見える。くり返し（`repeat`：毎週の曜日・毎月の日にち（31＝末日）・毎年の日付）は済みにすると次の回を足す（`completeTodo`、取り消すと次の回を消す `uncompleteTodo`）。データは appSettings の `todos`（1つの配列、バックアップ・書き出しにも入る）。年表の上に「今日やること」を出す
+- **ホーム**（v2.74、2026-12-26、本人の案「開いた時に日記・ToDo・お金の推移が見えるダッシュボード」。`components/home/`）：日記の欄・今日のToDo・残高の線・CORE。1画面に入れるため要点だけ、右下の＋は置かない
+  - 日記の欄（`DiaryCard`）は書く画面への近道。ホームの中では書かせない（書く場所が2つになると下書きや写真が外れる）。`setNewIntent("diary"|"voice"|"photo")` ＋ `markFromHome` で日記のタブの `DiaryEditor` を開き、書かずに閉じたらホームへ戻る。書いてとは言わない。書いた文は出さない（文字数と枚数だけ）
+  - ToDo（`TodayTodos`）は期限を過ぎた分と今日の分、5件まで。済みにしたものはホームを離れるまでその場に残す。部品は `todo/TodoParts`・`todo/useTodoList` を「ToDoの全部」と共有
+  - 残高（`BalanceCard`）は線だけ。押すと金額、もう一度押す・離れる・裏に回すと線だけに戻る（人の前で開くため）
+  - 行き来（`App.tsx`）：履歴の `depth`（ホームから何枚目か）で、ホームへはまとめて戻る。重なった画面からタブを押したときは1枚目まで戻ってから置きかえる（`jump`）。シートを同時に閉じるときは `useBackClose` が枚数分を `history.go(-n)` で1回で戻る（`back()` を続けて呼ぶと1回しか戻らないことがある）
+  - 戻し先：`keep/before-home`（v2.73）
+- **ToDo**（全部は `#/todo`、`TodoSection.tsx`。12-26 まではこれがホームだった。12-20 夜に「やること」から改名、本人の希望。重要 `important`（2段階）は同じ見出しの中で上・色つき、くり返しの次の回に引き継ぐ）（2026-12-20、`TodoSection.tsx`・`src/components/todo/`・並べ方は `src/domain/todos.ts`）：近いうちにやること（おむつを買う、など）。人生でやりたいこと（これから）とは分けた。上の1行で足し、期限は 今日／明日／今週末／今月中／日付 から選ぶ（選ばなければ「いつでも」）。丸で済み、済んだものは2週間「済んだこと」に見える。くり返し（`repeat`：毎週の曜日・毎月の日にち（31＝末日）・毎年の日付）は済みにすると次の回を足す（`completeTodo`、取り消すと次の回を消す `uncompleteTodo`）。データは appSettings の `todos`（1つの配列、バックアップ・書き出しにも入る）。年表の上に「今日やること」を出す
 - **日々**（2026-12-20、`HibiSection.tsx`・`src/components/hibi/`・読み取りと並べ方は `src/domain/diary.ts`）：毎日の日記（10年日記からの引っ越し先）＋その日のからだ。上で日付を動かす（押すとカレンダー）→ その日の日記 → からだ（睡眠・歩数、押すと `#/body`）→ 同じ月日の過去の日記。探す（言葉・タグ）。下の「10年日記から取り込む」で書き出しテキストを読む（`parseTenNikki`。id は `10n-日付-その日の何件目` なので何度取り込んでも二重にならない。MYMEで直した日記は `edited` で残す）
   - クラウドでは月ごとに1文書 `users/{uid}/diaryMonths/{YYYY-MM}` = `{ entries: DiaryEntry[] }`（読み込み回数を減らすため。最大の月で約11KB）。端末内 DB は v6 の `diary` 表。バックアップ・書き出しにも入る
   - 写真は Google ドライブの「MYME 日記写真」フォルダ（MYMEが作る。許可は drive.file のまま）。日記には写真の id だけ持つ（「大きい写真の id|小さい写真の id」。大きいのは長い辺1600px、小さいのは360pxで一覧用・端末の Cache Storage にも控える。画面に入ってから読む）。10年日記の書き出しには写真・時刻・天気マーク・メモ・記念日は入っていない
@@ -67,7 +73,7 @@
 - **自分についてAIに聞く**（2026-12-20 夜、`jibun/SelfAskPage.tsx`（じぶんの入口のカードから開く1ページ）、`src/domain/selfAsk.ts`）：`buildSelfContext` で MYME の記録（本人・家族・じぶんの答え（AI下書きは未確認と明記）・価値観・好きなもの・自己分析・真理・名言・読書記録・インプットと調子・からだの月平均・年表・これから・手紙の題名・ToDo）を1つの資料に。`askSelf`：ふつう＝資料＋日記（要約3割以上なら軽いモデルで日を選ぶ＋言葉で探す、少なければ `gatherDiary` で満遍なく足す）を Flash で／熟考＝資料＋要約ほぼ全部（なければ日記12万字）＋関係する本文4万字を上位モデル（`gemini.ts` の `model: "pro"`：gemini-pro-latest → 3.1-pro-preview → 2.5-pro、なければ普通）で。費用の目安 `estimateSelfAsk`（ふつう約20円、熟考約80円）を押す前に出す。見た目はチャット風（v2.25：質問は右、答えは✦付きの左、入力は下）。答えの下に実際の費用（`gemini.ts` の `trackUsage` が usageMetadata と modelVersion から計算、考えた部分のトークンも出力に含める。答えの文からは thought の部分を除く）。質問と答えは全部 Firestore の `users/{uid}/selfAsk/{id}`（`getSelfAskLog`/`saveSelfAskRecord`/`deleteSelfAskRecord`、生のコレクションなので復元・件数の対象外）に残し、日付と質問で畳んで並べる。v2.24 までの端末の控え（`myme.selfAsk`）は初回に移して消す。日記に聞く（`AskPanel`）も軽い資料（じぶん・読書）を `context` で渡し、言葉で見つかった日記が3万字未満なら満遍なく足す
 - **ドライブの自動つなぎ直し**（2026-12-20、`DriveAutoReconnect.tsx`、App に常駐）：アップ待ちがあって切れていたら、開いた・前に戻った・待ちが増えたときに `trySilent`（prompt none）。切れる5分前にも取り直す。取れなければ次に画面を触ったとき（pointerup）に `signIn`（触った流れでないとポップアップが出せないため。前に戻るごとに1回）。一度つないだ人だけ（`myme.driveLinked`）。トークンは sessionStorage→localStorage に変更（閉じても1時間以内は使える）
 - **設定**（`SettingsSection.tsx`、年表の右上）：記録の保存先、ドライブのバックアップ、ファイル書き出し・読み込み、ログアウト
-- アドレス：ホーム（やること）・`#/timeline`・`#/jibun`・`#/jibun/strategy`・`#/korekara`・`#/korekara/legacy`・`#/body`・`#/settings`（`src/views.ts`。前の `#/kiroku`・`#/strategy` なども新しい場所で開く）
+- アドレス：ホーム・`#/todo`・`#/hibi`・`#/money`・`#/timeline`・`#/jibun`・`#/jibun/strategy`・`#/korekara`・`#/korekara/legacy`・`#/body`・`#/settings`（`src/views.ts`。前の `#/kiroku`・`#/strategy` なども新しい場所で開く）
 - 戻すとき：作り直し前の公開版は GitHub の枝 `keep/before-redesign`、日記を入れる前は `keep/before-diary`。main をそこへ戻して push すれば前の見た目で公開される。足した項目（people・target・forPeople・openDate・selfReviewedAt・todos・diaryMonths）は前の版では無視されるだけで、記録は壊れない
 - `src/components/*Section.tsx` 各画面
   - ライフログ（YearlyGoals）・子どもの記録（Growth）・やりたいこと（BucketList）・真理図鑑（Strategy）・名言（Quote）・遺すもの（Legacy）・自分（Profile：プロフィール、ドライブのバックアップ、ファイル書き出し／読み込み）
@@ -129,7 +135,7 @@ npm run dev   # http://localhost:5173/?demo
 - 日付は toISOString で作らない（日本時間の朝9時前は前の日になる）。
 
 ## タブの名前（2026-12-21、v2.29〜2.30、本人の指定）
-- 下のタブは ToDo・日記・年表・VISION・CORE（v2.31 で英語の大文字に）。「日々」→日記、「これから」→VISION、「じぶん」→CORE。中身とコードの名前（HibiSection・KorekaraSection・JibunSection、#/hibi・#/korekara・#/jibun）はそのまま。
+- 名前は VISION・CORE が英語の大文字、日記は日本語（v2.31）。「日々」→日記、「これから」→VISION、「じぶん」→CORE。中身とコードの名前（HibiSection・KorekaraSection・JibunSection、#/hibi・#/korekara・#/jibun）はそのまま。
 
 ## 単語帳の意味（2026-12-21、v2.32）
 - 単語帳（`ai/WordBook.tsx`）は「書き方（よみ）：意味」の文字で保存（`parseWord`/`formatWord`、読み・意味はなくてもいい。前の形もそのまま読める）。`wordsHint` は意味があるとき1行ずつ「・言葉（よみ）：意味」で渡し、意味は日記に書き足さないよう指示。
@@ -204,7 +210,10 @@ npm run dev   # http://localhost:5173/?demo
 - ToDo の一番上の「もうすぐ来る日」（v2.66、`todo/SoonEvents.tsx`）：`upcomingEvents` で7日以内の家族の誕生日・毎年の日。ToDo には入れない（済みにしない）。自分の誕生日は出さない。
 - 全部まとめて検索（v2.67）：探す計算は `src/domain/search.ts`（`buildDocs` が記録を「探せる1件」にそろえ、`findDocs` が絞る。日記本文だけは `searchDiary`＋タグ・人）。画面は `components/search/`（App の `SearchHost` がどのタブの上にも出す。開くのは `openSearch(種類)`、見出しの虫めがねは `SearchButton`）。選ぶと `setTarget` してその画面へ移り、画面側の `useTarget` が読み込み後に受け取って1件を開く。探せる記録の種類を足すときは `HitTarget`・`buildDocs`・`SearchHost` の `PLACE`・開く側の `useTarget` の4か所。年表の中だけの「探す」はこれに置き換えた
 - 写真を大きく見る画面（v2.68）：指の動きは `hibi/usePhotoGestures.ts`（動かしている間は React を通さず transform を直接書く）、計算は `domain/photoZoom.ts`。ダブルタップ・2本指で拡大、拡大中はドラッグ（端まで来ても となりへは送らない。本人の指定、v2.68.1）、下に引くと閉じる、1回タップはボタンの出し入れ。左右の送りは1つの日記の中だけ（本人の指定）。矢印のボタンはマウスのときだけ
-- **家計**（v2.70、2026-12-26、`#/money`。年表の右上の「家計」から）：本人が画面案から「1年を見返す」を選んだ（「今月あといくら」はマネフォのアプリの役目なので作らない）。画面は `components/money/`（`MoneyPage`・`MoneyImport`・`common`）、読み取りと集計は `domain/money.ts`、保存は `users/{uid}/moneyMonths/{YYYY-MM}` = `{ rows: MoneyRow[] }`（バックアップにも入る）
+- **お金のタブの形**（v2.74、`#/money`。前は年表の右上の「家計」）：本人が3案から「残高が主役」を選んだ。最初の画面は `MoneyTop`（大きな残高と線＝`BalanceCurve`、下に入口4つ）、奥は `YearPage`（月を押しても画面は移らず中身が入れかわる）→ `ItemPage`、`BalancePage`（くわしく）、`FixedPage`、`EventPage`、`SummaryPage`。1年分の計算は `yearData.ts`。二重かもの知らせと家計簿の最初の年は「取り込む」の中
+  - 線は始めの日・月の終わり・最後の日だけをつなぐ（`outline`。1日ごとだと給料日でギザギザ）。なぞっている間だけ1日ごとの線も出す
+  - 色の役目：残高＝生成り、出費＝だいだい1色の濃さ3段、収入＝青緑だけ。ほかの色を足さない
+- **家計の中身**（v2.70、2026-12-26）：本人が画面案から「1年を見返す」を選んだ（「今月あといくら」はマネフォのアプリの役目なので作らない）。画面は `components/money/`（`MoneyPage`・`MoneyImport`・`common`）、読み取りと集計は `domain/money.ts`、保存は `users/{uid}/moneyMonths/{YYYY-MM}` = `{ rows: MoneyRow[] }`（バックアップにも入る）
   - 元はマネーフォワード ME のアプリの「入出金データをダウンロード」の CSV（1年1ファイル、UTF-8 BOM つき）。drive.file のままなので、出し直すたびに Picker（`pickDriveCsv`、複数可）か端末のファイル選びで選んでもらう
   - 取り込み（`planImport` → `store.importMoney`）：年は中の日付で見て、その年を丸ごと入れかえる。45日以下の範囲しか無いファイル（Web 版の1か月分）はその範囲だけ。書く前に増えた・直った・消えたを見せる。MYME の中で明細は直さない
   - 合計は計算対象だけ（振替は元から計算対象外）。家計簿として見る最初の年（設定 `moneyStartYear`、初期 2025。つけ始めは2026年だが、2025年もカードと銀行が1年分つながっている）より前は、口座の一部しか無いので「口座の出入り」を口座ごとに出すだけ。足し合わせない・年どうしを比べない
@@ -213,11 +222,11 @@ npm run dev   # http://localhost:5173/?demo
   - 家計は AI（日記に聞く・自分について聞く など）にも検索にも渡していない。渡すなら本人に聞いてから
   - **見せ方6つ**（v2.71、本人「全部やってみて、要らないのは消す」）。計算は `domain/moneyInsight.ts`、画面は `components/money/` に1つずつ。消すときはその1つだけ外せる
     1. 分け方（決まって出る・ふだん・特別）：`partReader`、`PartBars`、`RowSheet`（明細を押すと直せる。設定 `moneyMarks`）。特別＝決まって出るもの以外で3万円以上かマネフォの「特別な支出」（引き出しは除く）
-    2. 去年とくらべる：`compareItems`、`MoneyPage` の `Items`。年の途中は同じ月日まで。前の年が家計簿の年のときだけ
+    2. 去年とくらべる：`compareItems`、`YearPage` の `Items`。年の途中は同じ月日まで。前の年が家計簿の年のときだけ
     3. 毎月決まって出るお金：`findFixed`・`findYearly`、`FixedPage`。名前から数字と空白を抜いて同じ相手とみなす
     4. 項目の中：`ItemPage`。 5. できごとの合計：`EventPage`（設定 `moneyEvents`。日にちはずれるので明細は本人が選ぶ）。 6. 1年のまとめ：`SummaryPage`、年表に出す年は設定 `moneyOnTimeline`（`YearMoney` を `KirokuSection` が年の見出しの下に出す。年表の記録にはしないので AI や検索には渡らない）
-  - **残高の推移**（v2.72、本人「残高推移が一番欲しい」）：`domain/moneyBalance.ts`、`BalancePage`（家計の上の1枚は `BalanceCard`、いちばん新しい年だけ）。元はマネフォの Web 版「資産推移」の CSV（日付・合計・種類ごと。口座ごとは無い）。取り込みのシートは入出金の CSV と同じで、見出しを見て分ける（`isBalanceCsv`）。保存は設定 `moneyBalance` に年ごとの文字列でまとめる。つないだ口座だけで借りているお金は引かれていないので「財産」「資産」と呼ばない。全体の合計は入出金から逆算しない（株や投信の値動きが明細に無い）。本人は「やりたい時だけやる」→ 催促や「古い」の表示は出さない。出し口は `BalanceSource`（Android は intent で Chrome を名指し）
+  - **残高の推移**（v2.72、本人「残高推移が一番欲しい」）：`domain/moneyBalance.ts`、`BalancePage`。元はマネフォの Web 版「資産推移」の CSV（日付・合計・種類ごと。口座ごとは無い）。取り込みのシートは入出金の CSV と同じで、見出しを見て分ける（`isBalanceCsv`）。保存は設定 `moneyBalance` に年ごとの文字列でまとめる。つないだ口座だけで借りているお金は引かれていないので「財産」「資産」と呼ばない。全体の合計は入出金から逆算しない（株や投信の値動きが明細に無い）。本人は「やりたい時だけやる」→ 催促や「古い」の表示は出さない。出し口は `BalanceSource`（Android は intent で Chrome を名指し）
   - **銀行口座の残高**（v2.73、本人「株と投資信託除けば出来る？」）：`domain/moneyBank.ts`、`BalancePage` の「銀行口座」、入れる画面は `BankSheet`。本人が口座ごとに1回入れた残高（設定 `moneyBanks`）から、明細（計算対象外も含めてぜんぶ）で計算する。明細のある期間だけ、マイナスになる所から前は出さない。合計は口座がそろっている期間だけ。マネフォの「預金・現金」は証券口座の現金も入るので、くらべても合わない
   - 出費と収入は並べるだけで、足し引き（残り・差し引き）は出さない（本人の希望、2026-12-26）
-  - 画面の重なりは `MoneyPage` の `views`（3つまで）。日記へ移るときは積んだ履歴を1つずつ片付けてから（`toDiary`）
+  - 画面の重なりは `MoneyPage` の `views`（2つまで）。日記へ移るときは積んだ履歴を片付けてから（`toDiary`）。続きから開くのは日記から戻ったときと年表から来たときだけ（`takePlace`）
   - 戻し先：`keep/before-money-insight`（v2.70.6）、`keep/before-money`（v2.69）。本物の明細・金額・店名はコードにもテストにも書かない

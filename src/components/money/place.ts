@@ -1,8 +1,11 @@
-// src/components/money/place.ts — 家計の画面のどこを見ていたか（日記を見て戻ってきたときに、同じ所から続ける）
+// src/components/money/place.ts — お金のタブの、どの画面を開くか
 import type { Direction } from "../../domain/moneyInsight";
 
+/** 年の画面の下半分 */
+export type YearTab = "items" | "rows" | "big";
 export type MoneyView =
-  | { kind: "month"; month: number }
+  /** 1年の出入り。month を選ぶと、その場でその月になる */
+  | { kind: "year"; month: number | null; tab: YearTab }
   | { kind: "item"; item: string; dir: Direction; month: number | null }
   | { kind: "fixed" }
   | { kind: "balance"; of: "bank" | "all" }
@@ -16,8 +19,14 @@ export interface Place {
   views: MoneyView[];
 }
 
-let place: Place = { year: null, bank: null, views: [] };
-export const readPlace = (): Place => place;
+const TOP: Place = { year: null, bank: null, views: [] };
+let place: Place = TOP;
+/** 日記を見て戻ってきたとき・年表から来たときだけ、続きの画面を開く（1回読んだら消える。タブから開いたら、いつも最初の画面） */
+export const takePlace = (): Place => {
+  const p = place;
+  place = TOP;
+  return p;
+};
 export const keepPlace = (p: Place): void => {
   place = p;
 };

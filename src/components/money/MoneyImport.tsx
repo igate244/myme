@@ -58,7 +58,8 @@ const changeText = (y: YearChange): string => {
 };
 const looksOld = (y: YearChange): boolean => y.removed >= 10 && y.removed > y.added;
 
-const MoneyImport: React.FC<{ onClose: () => void; onDone: (year: number | null) => void }> = ({ onClose, onDone }) => {
+/** children は、取り込みと一緒に見直すもの（二重かもの知らせ・家計簿として見る最初の年）。最初の画面の下に出す */
+const MoneyImport: React.FC<{ onClose: () => void; onDone: (year: number | null) => void; children?: React.ReactNode }> = ({ onClose, onDone, children }) => {
   const store = useLifeStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>({ kind: "choose" });
@@ -144,6 +145,7 @@ const MoneyImport: React.FC<{ onClose: () => void; onDone: (year: number | null)
             <button type="button" onClick={() => fileRef.current?.click()} style={secondaryButtonStyle}>
               スマホのファイルから選ぶ
             </button>
+            {children}
             <button type="button" onClick={onClose} style={{ ...secondaryButtonStyle, border: "none", color: TEXT_MUTED }}>
               閉じる
             </button>

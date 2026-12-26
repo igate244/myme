@@ -56,6 +56,22 @@ export function isProgrammaticBack(): boolean {
 /** シートや詳細が1つでも開いているか */
 export const isSheetOpen = (): boolean => stack.length > 0;
 
+/** 画面ごと離れるとき：開いているシートや奥の画面の枚数を返して、数えるのをやめる（App がその分もまとめて戻る） */
+export const leaveSheets = (): number => stack.splice(0).length;
+
+/** 同時に閉じた枚数。1枚ずつ history.back() を続けて呼ぶと、まとめて1回しか戻らないことがあるので、一度に戻る */
+let closing = 0;
+function dropHistory(): void {
+  closing += 1;
+  if (closing > 1) return;
+  ignoreNextPopStateCount += 1; // まとめて戻っても、popstate は1回
+  queueMicrotask(() => {
+    const n = closing;
+    closing = 0;
+    window.history.go(-n);
+  });
+}
+
 export function useBackClose(isOpen: boolean, onClose: () => void): void {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -76,8 +92,7 @@ export function useBackClose(isOpen: boolean, onClose: () => void): void {
 
       // 戻るボタン以外で閉じられた場合: 積んでおいた履歴をこちらで片付ける。
       stack.splice(index, 1);
-      ignoreNextPopStateCount += 1;
-      window.history.back();
+      dropHistory();
     };
   }, [isOpen]);
 }
