@@ -41,7 +41,7 @@ const BirthdayCard: React.FC<{ today: string; onOpen: OpenFn; onPrepare: (title:
 
   const todayCount = rows.filter((r) => r.daysLeft === 0).length;
   const [first, ...rest] = rows.slice(0, Math.max(SHOWN, todayCount));
-  const connected = book.people.length > 0 || Boolean(link.data);
+  const connected = Boolean(link.data); // 端末のファイルから入れただけだと、自動では新しくならない
   const open = (r: BirthdayRow): (() => void) | undefined => (r.personId ? () => openPerson({ kind: "person", id: r.personId! }) : undefined);
   const plain: React.CSSProperties = { flex: 1, minWidth: 0, display: "flex", alignItems: "center", textAlign: "left", background: "transparent", border: "none", padding: 0, color: TEXT_MAIN };
   /** 図鑑の人は押すとその人のページ。家族だけの人は押せない */
@@ -141,7 +141,7 @@ const BirthdayCard: React.FC<{ today: string; onOpen: OpenFn; onPrepare: (title:
         </div>
       ))}
       {!connected
-        ? guide(first ? "設定で人間図鑑とつなぐと、知り合いの誕生日も出る" : "設定で人間図鑑とつなぐと、知り合いの誕生日が近い順に出る", () => onOpen("settings"), Boolean(first))
+        ? guide(book.people.length > 0 ? "設定で人間図鑑とつなぐと、誕生日が自動で新しくなる" : first ? "設定で人間図鑑とつなぐと、知り合いの誕生日も出る" : "設定で人間図鑑とつなぐと、知り合いの誕生日が近い順に出る", () => onOpen("settings"), Boolean(first))
         : !first && guide("人間図鑑に誕生日を入れると、近い順にここに出る", () => openPerson({ kind: "list" }), false)}
     </section>
   );
