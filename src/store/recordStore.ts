@@ -11,6 +11,7 @@ import type { DiaryIndex } from "../domain/diaryIndex";
 import type { DriveLink, ServerBackupConfig, ServerBackupLast } from "../domain/LifeStore";
 import { moneyByMonth, planImport, type MoneyFile, type MoneyPlan } from "../domain/money";
 import { mergeBalance, normalizeBalance, packBalance, unpackBalance, type Balance } from "../domain/moneyBalance";
+import { normalizeAnchors, type Anchors } from "../domain/moneyBank";
 import { normalizeEvents, normalizeMarks, normalizeYears, type MoneyEvent, type MoneyMarks } from "../domain/moneyInsight";
 import type { MonthPlan } from "../domain/monthPlan";
 import { normalizePeopleBook, type PeopleBook } from "../domain/people";
@@ -364,6 +365,10 @@ export class RecordStore {
   /** 残高の推移を足す（同じ日は新しいほうで上書き、ほかの日は残す） */
   importBalance(next: Balance): Promise<void> {
     return this.setting("moneyBalance", normalizeBalance, (now) => packBalance(mergeBalance(unpackBalance(now), next)));
+  }
+  /** 銀行口座ごとに本人が入れた残高 */
+  changeMoneyBanks(fn: (all: Anchors) => Anchors): Promise<void> {
+    return this.setting("moneyBanks", normalizeAnchors, fn);
   }
   /** 明細の分け方（毎月決まって出る・ふだん・特別）を本人が直したもの */
   changeMoneyMarks(fn: (marks: MoneyMarks) => MoneyMarks): Promise<void> {

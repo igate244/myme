@@ -5,7 +5,7 @@ export type MoneyView =
   | { kind: "month"; month: number }
   | { kind: "item"; item: string; dir: Direction; month: number | null }
   | { kind: "fixed" }
-  | { kind: "balance" }
+  | { kind: "balance"; of: "bank" | "all" }
   | { kind: "event"; id: string | null }
   | { kind: "summary" };
 

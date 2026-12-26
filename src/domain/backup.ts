@@ -23,6 +23,7 @@ import {
 } from "./models";
 import { moneyByMonth, normalizeMoneyRow, normalizeStartYear, type MoneyRow } from "./money";
 import { normalizeBalance } from "./moneyBalance";
+import { normalizeAnchors } from "./moneyBank";
 import { normalizeEvents, normalizeMarks, normalizeYears } from "./moneyInsight";
 import { normalizeMonthPlan } from "./monthPlan";
 import { normalizePeopleBook } from "./people";
@@ -127,6 +128,7 @@ export const SETTING_SECTIONS: Array<{ key: string; setting: string; read: (raw:
   { key: "geminiStyle", setting: "geminiStyle", read: rec(normalizeStyle) },
   { key: "moneyStartYear", setting: "moneyStartYear", read: (raw) => (typeof raw === "number" ? normalizeStartYear(raw) : undefined) },
   { key: "moneyBalance", setting: "moneyBalance", read: rec(normalizeBalance) },
+  { key: "moneyBanks", setting: "moneyBanks", read: rec(normalizeAnchors) },
   { key: "moneyMarks", setting: "moneyMarks", read: rec(normalizeMarks) },
   { key: "moneyEvents", setting: "moneyEvents", read: arr(normalizeEvents) },
   { key: "moneyOnTimeline", setting: "moneyOnTimeline", read: arr(normalizeYears) },

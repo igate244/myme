@@ -14,15 +14,17 @@ import {
 } from "../../domain/moneyInsight";
 import { useBackClose } from "../../hooks/useBackClose";
 import { useToday } from "../../hooks/useToday";
-import { NO_BALANCE } from "../../domain/moneyBalance";
-import { moneyBalanceQ, moneyEventsQ, moneyMarksQ, moneyQ, moneyStartYearQ } from "../../store/queries";
+import { NO_BALANCE, series } from "../../domain/moneyBalance";
+import { bankAccounts, bankBook, NO_ANCHORS } from "../../domain/moneyBank";
+import { moneyBalanceQ, moneyBanksQ, moneyEventsQ, moneyMarksQ, moneyQ, moneyStartYearQ } from "../../store/queries";
 import { useLive, useLiveOr } from "../../store/useLive";
 import { useSaving } from "../../store/useSaving";
 import LoadError from "../LoadError";
 import SectionHeader from "../SectionHeader";
 import { chipStyle, contentMaxWidth, emptyStateStyle, errorTextStyle, inputStyle, LINE, LINE_2, outerStyle, primaryButtonStyle, scrollAreaStyle, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { Card, cardBox, gapText, hintStyle, IN_COLOR, InOut, ItemList, MoneyRows, MonthBars, noteStyle, OUT_COLOR, PartBars, PartList, md, textButton } from "./common";
-import BalancePage, { BalanceCard } from "./BalancePage";
+import BalancePage, { BalanceLine } from "./BalancePage";
+import BankSheet from "./BankSheet";
 import EventPage from "./EventPage";
 import FixedPage from "./FixedPage";
 import ItemPage from "./ItemPage";
@@ -114,6 +116,7 @@ const MoneyPage: React.FC<{ onBack: () => void; onDiary: (date: string) => void 
   const marks = useLiveOr(moneyMarksQ, NO_MARKS);
   const events = useLiveOr(moneyEventsQ, NO_EVENTS);
   const balance = useLiveOr(moneyBalanceQ, NO_BALANCE);
+  const anchors = useLiveOr(moneyBanksQ, NO_ANCHORS);
   const today = useToday();
   const { error, run } = useSaving();
   const [pickedYear, setYear] = useState<number | null>(readPlace().year);
@@ -121,8 +124,16 @@ const MoneyPage: React.FC<{ onBack: () => void; onDiary: (date: string) => void 
   const [views, setViews] = useState<MoneyView[]>(readPlace().views);
   const [sheet, setSheet] = useState<MoneyRow | null>(null);
   const [importing, setImporting] = useState(false);
+  /** 残高を入れている口座 */
+  const [bankSheet, setBankSheet] = useState<string | null>(null);
   /** 日記へ移る途中：積んだ履歴を片付ける間、今の画面を出したままにする */
   const [leaving, setLeaving] = useState<MoneyView | null | undefined>(undefined);
+
+  // 残高：銀行口座は明細から、株なども入れた合計はマネフォの CSV から
+  const banks = useMemo(() => bankBook(rows, anchors), [rows, anchors]);
+  const bankList = useMemo(() => bankAccounts(rows), [rows]);
+  const allSpots = useMemo(() => series(balance, null), [balance]);
+  const sheetBank = bankList.find((a) => a.bank === bankSheet);
 
   const years = useMemo(() => [...new Set(rows.map(yearOf))].sort((a, b) => b - a), [rows]);
   const year = pickedYear !== null && years.includes(pickedYear) ? pickedYear : (years[0] ?? null);
@@ -198,11 +209,12 @@ const MoneyPage: React.FC<{ onBack: () => void; onDiary: (date: string) => void 
           onDone={(y) => {
             setImporting(false);
             // 残高だけを取り込んだときは、推移を開く（取り込みのシートの「戻る」が片付いてから）
-            if (y === null) setTimeout(() => go({ kind: "balance" }), 60);
+            if (y === null) setTimeout(() => (current?.kind === "balance" ? swap : go)({ kind: "balance", of: "all" }), 60);
             else setYear(y);
           }}
         />
       )}
+      {sheetBank && <BankSheet key={sheetBank.bank} account={sheetBank} anchors={anchors[sheetBank.bank] ?? []} spots={banks.items.find((x) => x.name === sheetBank.bank)?.spots ?? []} today={today} onClose={() => setBankSheet(null)} />}
       {sheet && <RowSheet row={sheet} part={book ? part : null} onDiary={() => void toDiary(sheet.date)} onClose={() => setSheet(null)} />}
     </>
   );
@@ -242,7 +254,11 @@ const MoneyPage: React.FC<{ onBack: () => void; onDiary: (date: string) => void 
     );
   }
 
-  if (current?.kind === "balance" && balance.points.length > 0) return page("残高の推移", <BalancePage balance={balance} onImport={() => setImporting(true)} />);
+  if (current?.kind === "balance")
+    return page(
+      "残高の推移",
+      <BalancePage of={current.of} onOf={(of) => swap({ kind: "balance", of })} balance={balance} onImport={() => setImporting(true)} book={banks} accounts={bankList} anchors={anchors} onBank={setBankSheet} />,
+    );
 
   const until = latest ? md(latest) : "";
   const prevLabel = `${year - 1}年${thisYear ? "の同じ時期" : ""}`;
@@ -333,13 +349,16 @@ const MoneyPage: React.FC<{ onBack: () => void; onDiary: (date: string) => void 
         <>
           {error && <p style={errorTextStyle}>{error}</p>}
           {year === years[0] &&
-            (balance.points.length > 0 ? (
-              <BalanceCard balance={balance} onOpen={() => go({ kind: "balance" })} />
-            ) : (
+            (
               <section style={{ ...cardBox, paddingTop: 4, paddingBottom: 4 }}>
-                <Go first label="残高の推移を入れる" value="CSVを選ぶ" onClick={() => setImporting(true)} />
+                {banks.total.length > 0 ? (
+                  <BalanceLine first label="銀行の残高" list={banks.total} onOpen={() => go({ kind: "balance", of: "bank" })} />
+                ) : (
+                  <Go first label="銀行の残高の推移" value="残高を1回入れる" onClick={() => go({ kind: "balance", of: "bank" })} />
+                )}
+                {allSpots.length > 0 && <BalanceLine label="株なども入れた合計" list={allSpots} onOpen={() => go({ kind: "balance", of: "all" })} />}
               </section>
-            ))}
+            )}
           {book ? (
             <>
               <InOut out={flow.out} in={flow.in} />

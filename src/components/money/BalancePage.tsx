@@ -2,6 +2,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { axisTicks, shortYen, yen } from "../../domain/money";
 import { changeSince, monthEnds, monthsBefore, series, thin, type Balance, type Spot } from "../../domain/moneyBalance";
+import type { Anchors, BankAccount, BankBook } from "../../domain/moneyBank";
 import { ACCENT, chipStyle, LINE, LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import BalanceSource from "./BalanceSource";
 import { Card, cardBox, hintStyle, md, textButton, Yen } from "./common";
@@ -73,9 +74,8 @@ const BalanceChart: React.FC<{ list: Spot[]; onSpot: (s: Spot | null) => void; s
   );
 };
 
-/** 家計のいちばん上の近くに出す1枚。押すと推移の画面へ */
-export const BalanceCard: React.FC<{ balance: Balance; onOpen: () => void }> = ({ balance, onOpen }) => {
-  const list = useMemo(() => series(balance, null), [balance]);
+/** 家計のいちばん上に出す残高。押すと推移の画面へ */
+export const BalanceLine: React.FC<{ label: string; list: Spot[]; first?: boolean; onOpen: () => void }> = ({ label, list, first, onOpen }) => {
   const now = list[list.length - 1];
   const year = thin(list.filter((s) => s.date >= monthsBefore(now.date, 12)), 60);
   const diff = changeSince(list, 1);
@@ -83,9 +83,9 @@ export const BalanceCard: React.FC<{ balance: Balance; onOpen: () => void }> = (
   const [lo, hi] = [Math.min(...values), Math.max(...values)];
   const line = year.map((s, i) => `${i ? "L" : "M"}${((i / Math.max(1, year.length - 1)) * 96 + 2).toFixed(1)} ${(30 - ((s.value - lo) / Math.max(1, hi - lo)) * 26).toFixed(1)}`).join("");
   return (
-    <button type="button" onClick={onOpen} style={{ ...cardBox, display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", color: "inherit" }}>
+    <button type="button" onClick={onOpen} style={{ background: "transparent", border: "none", borderTop: first ? "none" : `1px solid ${LINE}`, padding: "10px 0", display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", color: "inherit" }}>
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: "0.8rem", color: TEXT_MUTED }}>残高（{day(now.date)}）</span>
+        <span style={{ display: "block", fontSize: "0.8rem", color: TEXT_MUTED }}>{label}（{day(now.date)}）</span>
         <Yen value={now.value} size="1.35rem" />
         {diff !== null && <span style={{ display: "block", fontSize: "0.78rem", color: TEXT_SUB }}>{md(diff.from)}から {signed(diff.diff)}</span>}
       </span>
@@ -97,19 +97,23 @@ export const BalanceCard: React.FC<{ balance: Balance; onOpen: () => void }> = (
   );
 };
 
-const BalancePage: React.FC<{ balance: Balance; onImport: () => void }> = ({ balance, onImport }) => {
+interface Item {
+  name: string;
+  spots: Spot[];
+}
+/** 残高の推移（合計と、押して選ぶ1つずつ）。元が明細でも CSV でも同じ見せ方 */
+const Trend: React.FC<{ label: string; total: Spot[]; items: Item[]; listTitle: string }> = ({ label, total, items, listTitle }) => {
   const [range, setRange] = useState<number | null>(12);
   const [item, setItem] = useState<string | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [all, setAll] = useState(false);
-  const list = useMemo(() => series(balance, item), [balance, item]);
+  const list = items.find((x) => x.name === item)?.spots ?? total;
   const now = list[list.length - 1];
   const shown = useMemo(() => (range === null ? list : list.filter((s) => s.date >= monthsBefore(now.date, range))), [list, range, now]);
   const ends = useMemo(() => monthEnds(list), [list]);
   // いちばん古い記録より長い期間のボタンは出さない（「ぜんぶ」と同じになるため）
   const ranges = RANGES.filter(([, n]) => n === null || n === 12 || list[0].date < monthsBefore(now.date, n));
   const head = spot ?? now;
-  const held = balance.items.map((name) => ({ name, spots: series(balance, name) })).filter((x) => x.spots.some((s) => s.value !== 0)).sort((a, b) => (b.spots.at(-1)?.value ?? 0) - (a.spots.at(-1)?.value ?? 0));
   const pick = (name: string | null): void => {
     setItem(name);
     setSpot(null);
@@ -118,7 +122,7 @@ const BalancePage: React.FC<{ balance: Balance; onImport: () => void }> = ({ bal
     <>
       <div style={{ padding: "0 2px" }}>
         <div style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>
-          {item ?? "残高"}（{day(head.date)}）
+          {item ?? label}（{day(head.date)}）
         </div>
         <Yen value={head.value} />
         <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 16px", fontSize: "0.86rem", color: TEXT_SUB, minHeight: "1.5em" }}>
@@ -150,9 +154,9 @@ const BalancePage: React.FC<{ balance: Balance; onImport: () => void }> = ({ bal
         {shown.length > 1 ? <BalanceChart list={shown} spot={spot} onSpot={setSpot} /> : <p style={hintStyle}>この期間は記録が1つだけ。</p>}
         <p style={{ ...hintStyle, marginTop: 4 }}>線をなぞると、その日の金額が上に出る</p>
       </section>
-      {held.length > 0 && (
-        <Card title="いまの中身（押すとその推移）">
-          {[{ name: null, value: balance.points.at(-1)?.total ?? 0, spots: series(balance, null) }, ...held.map((x) => ({ ...x, value: x.spots.at(-1)?.value ?? 0 }))].map((x, i) => {
+      {items.length > 1 && (
+        <Card title={listTitle}>
+          {[{ name: null, spots: total }, ...items].map((x, i) => {
             const diff = changeSince(x.spots, 12);
             const on = item === x.name;
             return (
@@ -161,7 +165,7 @@ const BalancePage: React.FC<{ balance: Balance; onImport: () => void }> = ({ bal
                   {x.name ?? "ぜんぶ"}
                   {diff !== null && <span style={{ display: "block", fontSize: "0.74rem", fontWeight: 400, color: TEXT_MUTED }}>{day(diff.from)}から {signed(diff.diff)}</span>}
                 </span>
-                <span style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{yen(x.value)}円</span>
+                <span style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{yen(x.spots.at(-1)?.value ?? 0)}円</span>
               </button>
             );
           })}
@@ -181,7 +185,58 @@ const BalancePage: React.FC<{ balance: Balance; onImport: () => void }> = ({ bal
           </button>
         )}
       </Card>
-      <Card title={`新しい分を足す（いまは${day(balance.points.at(-1)?.date ?? "")}まで）`}>
+    </>
+  );
+};
+
+/** 銀行口座：本人が1回入れた残高から、明細で計算する */
+const BankPart: React.FC<{ book: BankBook; accounts: BankAccount[]; anchors: Anchors; onPick: (bank: string) => void }> = ({ book, accounts, anchors, onPick }) => {
+  const [every, setEvery] = useState(false);
+  const picked = accounts.filter((a) => anchors[a.bank] || a.likely);
+  const shown = every || picked.length === 0 ? accounts : picked;
+  const cuts = book.items.filter((x) => x.cut !== null);
+  const has = book.total.length > 0;
+  return (
+    <>
+      {has && <Trend label="銀行の残高" total={book.total} items={book.items} listTitle="口座ごと（押すとその推移）" />}
+      <Card title={has ? "残高を合わせる" : "銀行の残高を1回だけ入れる"}>
+        {!has && <p style={{ margin: "0 0 6px", fontSize: "0.86rem", color: TEXT_SUB, lineHeight: 1.7 }}>口座を押して、いまの残高を入れる。あとは取り込んだ明細から、前の残高もこれからの残高も出る。</p>}
+        {shown.map((a, i) => (
+          <button key={a.bank} type="button" onClick={() => onPick(a.bank)} style={{ display: "flex", gap: 10, alignItems: "baseline", width: "100%", textAlign: "left", background: "transparent", border: "none", borderTop: i === 0 ? "none" : `1px solid ${LINE}`, padding: "10px 0", color: TEXT_MAIN, fontSize: "0.88rem" }}>
+            <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{a.bank}</span>
+            <span style={{ color: TEXT_SUB, whiteSpace: "nowrap", fontSize: "0.82rem" }}>{anchors[a.bank] ? `${day(anchors[a.bank][anchors[a.bank].length - 1].date)}に合わせた` : has ? "まだ（合計に入っていない）" : "残高を入れる"}</span>
+            <span aria-hidden style={{ color: TEXT_MUTED }}>›</span>
+          </button>
+        ))}
+        {accounts.length > shown.length && (
+          <button type="button" onClick={() => setEvery(true)} style={{ ...textButton, paddingBottom: 0 }}>
+            ほかの口座も出す
+          </button>
+        )}
+        {has && <p style={hintStyle}>銀行のアプリとちがってきたら、口座を押して入れ直す。</p>}
+      </Card>
+      {cuts.map((x) => (
+        <p key={x.name} style={hintStyle}>
+          {x.name}は、{x.cut && day(x.cut)}より前がマイナスになるので出していない。明細が足りないか、入れた残高がちがうのかも。
+        </p>
+      ))}
+      <p style={hintStyle}>取り込んだ明細から計算した残高。明細がある期間だけで、株や投資信託、証券口座のお金は入っていない。銀行の明細がマネフォに届くまで、数日おくれることがある。</p>
+    </>
+  );
+};
+
+/** 株なども入れた合計：マネフォの「資産推移」の CSV */
+const AllPart: React.FC<{ balance: Balance; onImport: () => void }> = ({ balance, onImport }) => {
+  const total = useMemo(() => series(balance, null), [balance]);
+  const items = useMemo(
+    () => balance.items.map((name) => ({ name, spots: series(balance, name) })).filter((x) => x.spots.some((s) => s.value !== 0)).sort((a, b) => (b.spots.at(-1)?.value ?? 0) - (a.spots.at(-1)?.value ?? 0)),
+    [balance],
+  );
+  const last = total[total.length - 1]?.date;
+  return (
+    <>
+      {last && <Trend label="残高" total={total} items={items} listTitle="いまの中身（押すとその推移）" />}
+      <Card title={last ? `新しい分を足す（いまは${day(last)}まで）` : "マネフォのCSVを入れる"}>
         <BalanceSource />
         <button type="button" onClick={onImport} style={{ ...textButton, display: "block", width: "100%", textAlign: "left", borderTop: `1px solid ${LINE}`, marginTop: 8, paddingBottom: 0 }}>
           出したCSVを取り込む
@@ -192,5 +247,18 @@ const BalancePage: React.FC<{ balance: Balance; onImport: () => void }> = ({ bal
     </>
   );
 };
+
+const BalancePage: React.FC<{ of: "bank" | "all"; onOf: (of: "bank" | "all") => void; balance: Balance; onImport: () => void; book: BankBook; accounts: BankAccount[]; anchors: Anchors; onBank: (bank: string) => void }> = ({ of, onOf, balance, onImport, book, accounts, anchors, onBank }) => (
+  <>
+    <div style={{ display: "flex", gap: 6 }}>
+      {([["bank", "銀行口座"], ["all", "株なども入れた合計"]] as const).map(([k, name]) => (
+        <button key={k} type="button" aria-pressed={of === k} onClick={() => of !== k && onOf(k)} style={chipStyle(of === k)}>
+          {name}
+        </button>
+      ))}
+    </div>
+    {of === "bank" ? <BankPart book={book} accounts={accounts} anchors={anchors} onPick={onBank} /> : <AllPart balance={balance} onImport={onImport} />}
+  </>
+);
 
 export default BalancePage;

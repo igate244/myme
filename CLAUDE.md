@@ -216,7 +216,8 @@ npm run dev   # http://localhost:5173/?demo
     2. 去年とくらべる：`compareItems`、`MoneyPage` の `Items`。年の途中は同じ月日まで。前の年が家計簿の年のときだけ
     3. 毎月決まって出るお金：`findFixed`・`findYearly`、`FixedPage`。名前から数字と空白を抜いて同じ相手とみなす
     4. 項目の中：`ItemPage`。 5. できごとの合計：`EventPage`（設定 `moneyEvents`。日にちはずれるので明細は本人が選ぶ）。 6. 1年のまとめ：`SummaryPage`、年表に出す年は設定 `moneyOnTimeline`（`YearMoney` を `KirokuSection` が年の見出しの下に出す。年表の記録にはしないので AI や検索には渡らない）
-  - **残高の推移**（v2.72、本人「残高推移が一番欲しい」）：`domain/moneyBalance.ts`、`BalancePage`（家計の上の1枚は `BalanceCard`、いちばん新しい年だけ）。元はマネフォの Web 版「資産推移」の CSV（日付・合計・種類ごと。口座ごとは無い）。取り込みのシートは入出金の CSV と同じで、見出しを見て分ける（`isBalanceCsv`）。保存は設定 `moneyBalance` に年ごとの文字列でまとめる。つないだ口座だけで借りているお金は引かれていないので「財産」「資産」と呼ばない。入出金から残高を逆算しない（実データで試したら月によって大きくずれた）。本人は「やりたい時だけやる」→ 催促や「古い」の表示は出さない。出し口は `BalanceSource`（Android は intent で Chrome を名指し）
+  - **残高の推移**（v2.72、本人「残高推移が一番欲しい」）：`domain/moneyBalance.ts`、`BalancePage`（家計の上の1枚は `BalanceCard`、いちばん新しい年だけ）。元はマネフォの Web 版「資産推移」の CSV（日付・合計・種類ごと。口座ごとは無い）。取り込みのシートは入出金の CSV と同じで、見出しを見て分ける（`isBalanceCsv`）。保存は設定 `moneyBalance` に年ごとの文字列でまとめる。つないだ口座だけで借りているお金は引かれていないので「財産」「資産」と呼ばない。全体の合計は入出金から逆算しない（株や投信の値動きが明細に無い）。本人は「やりたい時だけやる」→ 催促や「古い」の表示は出さない。出し口は `BalanceSource`（Android は intent で Chrome を名指し）
+  - **銀行口座の残高**（v2.73、本人「株と投資信託除けば出来る？」）：`domain/moneyBank.ts`、`BalancePage` の「銀行口座」、入れる画面は `BankSheet`。本人が口座ごとに1回入れた残高（設定 `moneyBanks`）から、明細（計算対象外も含めてぜんぶ）で計算する。明細のある期間だけ、マイナスになる所から前は出さない。合計は口座がそろっている期間だけ。マネフォの「預金・現金」は証券口座の現金も入るので、くらべても合わない
   - 出費と収入は並べるだけで、足し引き（残り・差し引き）は出さない（本人の希望、2026-12-26）
   - 画面の重なりは `MoneyPage` の `views`（3つまで）。日記へ移るときは積んだ履歴を1つずつ片付けてから（`toDiary`）
   - 戻し先：`keep/before-money-insight`（v2.70.6）、`keep/before-money`（v2.69）。本物の明細・金額・店名はコードにもテストにも書かない
