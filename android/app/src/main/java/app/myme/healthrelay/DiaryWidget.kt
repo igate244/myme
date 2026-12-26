@@ -42,13 +42,13 @@ class DiaryWidget : AppWidgetProvider() {
 
     private fun build(ctx: Context, width: Float, app: ComponentName?): RemoteViews {
         val font = maxOf(1f, ctx.resources.configuration.fontScale)
-        val three = width >= 110 + 50 * font // 「書く・話す・写真」が並ぶ幅
+        val three = width >= 135 + 29 * font // 「書く・話す・写真」が並ぶ幅
         val room = width - 10 - if (three) 94 else 0 // 「書く」のボタンの幅
         val v = RemoteViews(ctx.packageName, R.layout.widget_diary)
         v.setViewVisibility(R.id.voice, if (three) View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.photo, if (three) View.VISIBLE else View.GONE)
         v.setTextViewText(R.id.label, if (room >= 45 + 72 * font) "日記を書く" else "書く")
-        v.setViewVisibility(R.id.label, if (room >= 33 + 29 * font) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.label, if (room >= 31 + 29 * font) View.VISIBLE else View.GONE)
         v.setOnClickPendingIntent(android.R.id.background, open(ctx, "diary", app))
         v.setOnClickPendingIntent(R.id.write, open(ctx, "diary", app))
         v.setOnClickPendingIntent(R.id.voice, open(ctx, "voice", app))
@@ -69,7 +69,10 @@ class DiaryWidget : AppWidgetProvider() {
         PendingIntent.getActivity(
             ctx,
             0,
-            Intent(Intent.ACTION_VIEW, page(what)).addCategory(Intent.CATEGORY_BROWSABLE).setComponent(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(Intent.ACTION_VIEW, page(what)).addCategory(Intent.CATEGORY_BROWSABLE)
+                .setComponent(app)
+                // 2回目からも、前に見ていた画面に戻るだけにせず、必ず書く画面から始める
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (app != null) Intent.FLAG_ACTIVITY_CLEAR_TASK else 0),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 }

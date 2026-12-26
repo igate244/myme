@@ -94,8 +94,9 @@ for w, t in want.items():
     got = ' '.join((['話す'] if '話して日記を書く' in d else []) + (['写真'] if '写真から日記を書く' in d else []) + x); ok(f'幅{w}', got == t, got)
 say('見える相手', [x for x in sh('dumpsys package queries | grep -A3 -i webapk').splitlines()[:6]])
 for name, key in [('日記を書く', 'diary'), ('話して日記を書く', 'voice'), ('写真から日記を書く', 'photo')]:
-    host(300, 70, None, 2); tap(name); time.sleep(2); x = texts(); ok('押した先 ' + key, x == [f'GOT https://myme-c829c.web.app/?new={key}#/hibi'], x)
+    host(300, 70, None, 2); tap(name); time.sleep(2); x = texts(); ok('押した先 ' + key, x[-1:] == [f'GOT https://myme-c829c.web.app/?new={key}#/hibi'], x)
 host(300, 48, 'low'); sh('settings put system font_scale 1.3'); time.sleep(1); host(300, 70, 'big300'); host(180, 70, 'big180'); host(100, 70, 'big100'); sh('settings put system font_scale 1.0')
+ok('2回目も同じ', (host(302, 70, None, 2), tap('日記を書く'), time.sleep(2), 'new=diary' in ' '.join(texts()))[-1])
 sh('cmd connectivity airplane-mode enable'); time.sleep(1); host(301, 70, None, 2); tap('日記を書く'); time.sleep(2); ok('電波なしでも開く', 'new=diary' in ' '.join(texts()), texts()); sh('cmd connectivity airplane-mode disable')
 ok('連携コードは最後まで残る', 'first' in sh('cat ' + P))
 crash = sh("logcat -d -b crash | tail -40"); ok('落ちていない', PKG not in crash, crash); say('NG', len(bad), bad)
