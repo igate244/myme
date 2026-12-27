@@ -74,5 +74,5 @@ const jobs=[
 ...[[320,1],[320,1.3]].map(([w,s])=>[`からだ_幅${w}字${s}`,async()=>{const p=await open(S,"body",w,s);await settle();await shot(p,`からだ_幅${w}字${s}`)}]),
 ["AIに渡す記録に、スイッチが無い",async()=>{const p=await open(S);const reads=await p.evaluate(()=>JSON.stringify(__fb.reads));assert.doesNotMatch(await txt(p),/undefined/);console.log("読んだ所",reads.slice(0,80))}],
 ];
-const only=jobs.filter(j=>j[0]==="動き");const q=[...only,...only,...only];await Promise.all([0,1,2,3].map(async()=>{while(q.length){const [n2,f]=q.shift();await step(n2,f)}}));
+const q=[...jobs];await Promise.all([0,1,2,3].map(async()=>{while(q.length){const [n2,f]=q.shift();await step(n2,f)}}));
 const real=errs.filter(e=>!/reading .update./.test(e)); console.log("エラー",JSON.stringify(real,null,1)); process.exit(real.length?1:0);
