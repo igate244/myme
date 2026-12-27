@@ -74,7 +74,10 @@ if API >= 33:
     say(sh(f'cmd appops set {PKG} ACCESS_RESTRICTED_SETTINGS ignore'), sh(f'cmd appops get {PKG}')[:600])
     usage(); shot('restricted-1'); say('制限', texts())
     permit(); shot('restricted-2'); say('押したあと', texts()); say('制限中に許可できた？', 'GET_USAGE_STATS: allow' in sh(f'cmd appops get {PKG}'))
-    sh('input keyevent 4'); time.sleep(1); sh('input keyevent 4'); time.sleep(2); ok('戻ると中継アプリ', any('⑤' in x or '④' in x for x in texts()), texts())
+    for _ in range(3):
+        sh('input keyevent 4'); time.sleep(2); x = texts()
+        if any('⑤' in y or '④' in y for y in x): break
+    ok('戻ると中継アプリ', any('⑤' in y or '④' in y for y in x), x)
     relay(); scroll(); tap('^アプリ情報を開く$'); time.sleep(2); say('︙', tap('その他のオプション|More options')); time.sleep(1); shot('menu'); say('メニュー', texts())
     say('押す', tap('制限|estricted')); time.sleep(2); shot('menu-after'); say('そのあと', texts(), sh(f'cmd appops get {PKG} ACCESS_RESTRICTED_SETTINGS'))
     sh(f'cmd appops set {PKG} GET_USAGE_STATS default')

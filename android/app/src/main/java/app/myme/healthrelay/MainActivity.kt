@@ -142,13 +142,13 @@ class MainActivity : ComponentActivity() {
         return ScrollView(this).apply { addView(root) }
     }
 
-    /** 設定の、このアプリのページを開く。開けない端末では一覧を開く。別の画面として開く（あとで中継アプリを開き直したとき、設定が上に残らないように） */
+    /** 設定の、このアプリのページを開く。開けない端末では一覧を開く。別の画面として開く（あとで中継アプリを開き直したとき設定が上に残らず、2つのボタンを順に押しても前のページが出ないように） */
     private fun openSettings(action: String) {
         try {
-            startActivity(Intent(action, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(Intent(action, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         } catch (e: ActivityNotFoundException) {
             try {
-                startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             } catch (e: ActivityNotFoundException) {
                 status.text = "設定を開けませんでした。スマホの設定から開いてください。"
             }
