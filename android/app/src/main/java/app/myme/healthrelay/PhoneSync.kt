@@ -78,12 +78,15 @@ object PhoneSync {
         val edit = kept.edit()
         val out = HashMap<String, String>()
         for (p in pkgs) {
+            val pm = ctx.packageManager
             val name = try {
-                ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(p, 0)).toString().trim().also { edit.putString(p, it) }
+                // アプリの一覧に出ないもの（許可の画面など、スマホの中の部品）は、合計には入れるが名前は出さない
+                if (pm.getLaunchIntentForPackage(p) == null) kept.getString(p, null)
+                else pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString().trim().takeIf { it.isNotEmpty() && it != p }?.also { edit.putString(p, it) }
             } catch (e: PackageManager.NameNotFoundException) {
                 kept.getString(p, null)
             }
-            if (!name.isNullOrEmpty()) out[p] = name
+            if (name != null) out[p] = name
         }
         edit.apply()
         return out

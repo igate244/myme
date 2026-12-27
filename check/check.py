@@ -37,6 +37,10 @@ def shot(n): k[0] += 1; open(f'{OUT}/{k[0]:02d}-{n}.png', 'wb').write(adb('exec-
 def relay(stop=True):
     if stop: sh('am force-stop ' + PKG)
     sh(f'am start -n {PKG}/.MainActivity'); time.sleep(4)
+def permit():
+    ns = nodes(); i = next((i for i, n in enumerate(ns) if label(n) == '1.7'), None); n = next((n for n in ns[i+1:] if n.get('text')), None) if i is not None else None
+    if not n: return False
+    say('押す所', label(n)); a = list(map(int, re.findall(r'\d+', n['bounds']))); sh(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); time.sleep(3); return True
 P = f'/data/data/{PKG}/shared_prefs/relay.xml'
 def prefs(**kv):
     sh('am force-stop ' + PKG); own = sh(f'stat -c %u:%g /data/data/{PKG}').strip()
@@ -45,8 +49,13 @@ def prefs(**kv):
 work = lambda: sorted(sh(f'sqlite3 /data/data/{PKG}/no_backup/androidx.work.workdb "select worker_class_name,interval_duration from workspec where interval_duration>0"').split())
 ver = lambda: re.findall(r'versionName=(\S+)', sh(f'dumpsys package {PKG}'))[:1]
 
-# ---- 前の版 → 公開するものを上書き
-say(adb('install', '/tmp/old.apk')); adb('root'); time.sleep(3); adb('wait-for-device'); sh('settings put system screen_off_timeout 1800000')
+# ---- 前の版 → 公開するものを上書き（日本語の画面にする）
+adb('root'); time.sleep(3); adb('wait-for-device'); sh('setprop persist.sys.locale ja-JP; setprop ctl.restart zygote'); time.sleep(20)
+for _ in range(60):
+    if sh('getprop sys.boot_completed').strip() == '1' and 'Service package: found' in sh('service check package') and 'Service activity: found' in sh('service check activity'): break
+    time.sleep(2)
+time.sleep(25); sh('input keyevent 82'); sh('wm dismiss-keyguard'); say('言葉', sh('getprop persist.sys.locale'))
+say(adb('install', '/tmp/old.apk')); sh('settings put system screen_off_timeout 1800000')
 relay(); prefs(uid=UID, refresh='first'); relay(); w0 = work(); say('前の版', ver(), w0)
 r = adb('install', '-r', '/tmp/new.apk'); ok('上書きで入る', 'Success' in r, r); ok('版', ver() == ['1.7'], ver()); ok('連携コードが残る', 'first' in sh('cat ' + P))
 relay(); shot('relay-new'); t = texts(); ok('連携コードは入ったまま', any('連携コード：入っています' in x for x in t), t); ok('使用時間はまだと出る', any('スマホの使用時間：まだです' in x for x in t), t); ok('自動の作業が同じ', w0 and w0 == work(), work())
@@ -64,14 +73,12 @@ if API >= 33:
     say('入れ方の指定', sh('pm help | grep -i -A2 package-source'))
     say(sh(f'cmd appops set {PKG} ACCESS_RESTRICTED_SETTINGS ignore'), sh(f'cmd appops get {PKG}')[:600])
     usage(); shot('restricted-1'); say('制限', texts())
-    tap('アクセスを許可|アクセスの許可|MYME 中継|Permit usage'); shot('restricted-2'); say('押したあと', texts())
-    allowed0 = 'GET_USAGE_STATS: allow' in sh(f'cmd appops get {PKG}'); say('制限中に許可できた？', allowed0)
-    sh('input keyevent 4'); relay(); scroll(); tap('^アプリ情報を開く$'); time.sleep(2); say('︙', tap('その他のオプション|More options')); time.sleep(1); shot('menu'); say('メニュー', texts())
-    say('押す', tap('制限付き設定|restricted settings')); time.sleep(2); shot('menu-after'); say('そのあと', texts())
-    sh(f'cmd appops set {PKG} ACCESS_RESTRICTED_SETTINGS allow'); sh(f'cmd appops set {PKG} GET_USAGE_STATS default')
-usage(); say('許可を押す', tap('使用状況へのアクセスを許可|アクセスを許可|Permit usage')); shot('allowed'); a = sh(f'cmd appops get {PKG} GET_USAGE_STATS'); say(a)
-if 'allow' not in a: tap('MYME 中継'); shot('allowed-2'); say(texts()); tap('アクセスを許可|Permit usage'); a = sh(f'cmd appops get {PKG} GET_USAGE_STATS'); say(a)
-ok('画面から許可できた', 'allow' in a, texts())
+    permit(); shot('restricted-2'); say('押したあと', texts()); say('制限中に許可できた？', 'GET_USAGE_STATS: allow' in sh(f'cmd appops get {PKG}'))
+    sh('input keyevent 4'); time.sleep(1); sh('input keyevent 4'); time.sleep(2); ok('戻ると中継アプリ', any('⑤' in x or '④' in x for x in texts()), texts())
+    relay(); scroll(); tap('^アプリ情報を開く$'); time.sleep(2); say('︙', tap('その他のオプション|More options')); time.sleep(1); shot('menu'); say('メニュー', texts())
+    say('押す', tap('制限|estricted')); time.sleep(2); shot('menu-after'); say('そのあと', texts(), sh(f'cmd appops get {PKG} ACCESS_RESTRICTED_SETTINGS'))
+    sh(f'cmd appops set {PKG} GET_USAGE_STATS default')
+usage(); permit(); shot('allowed'); a = sh(f'cmd appops get {PKG} GET_USAGE_STATS'); say(a, texts()); ok('画面から許可できた', 'allow' in a, texts())
 sh(f'cmd appops set {PKG} GET_USAGE_STATS default')
 
 # ---- 手元の Firestore につないだもの
@@ -88,7 +95,8 @@ if API >= 34: ok('からだは許可なしでも最後まで', '失敗' not in '
 # 使う：設定20秒 → ホーム10秒 → 連絡先15秒 → 画面を消して10秒 → 点けて10秒
 sh(f'cmd appops set {PKG} GET_USAGE_STATS allow'); sh('locksettings set-disabled true')
 other = 'com.android.contacts' if 'com.android.contacts' in sh('pm list packages') and 'google' not in sh('pm list packages contacts') else None
-sh('input keyevent 3'); time.sleep(2); t0 = time.time()
+prefs(uid=UID, refresh='first'); relay(); time.sleep(8); D = datetime.datetime.now(JST).date().isoformat(); A = {a['n']: a['s'] for a in json.loads(docs('phone').get(D, {}).get('apps', '[]'))}; say('使う前', A)
+sh('am force-stop com.android.settings'); sh('input keyevent 3'); time.sleep(2)
 sh('am start -a android.settings.SETTINGS'); time.sleep(20); sh('input keyevent 3'); time.sleep(10)
 sh("am start -a android.intent.action.VIEW -d content://contacts/people || am start -a android.intent.action.MAIN -c android.intent.category.APP_CONTACTS"); time.sleep(15); top = re.findall(r'(?:topResumedActivity|mResumedActivity).*? u0 (\S+?)/', sh('dumpsys activity activities'))[:1]; say('開いた', top)
 sh('input keyevent 26'); time.sleep(10); sh('input keyevent 224'); time.sleep(1); sh('input keyevent 82'); time.sleep(10); sh('input keyevent 3'); time.sleep(3)
@@ -96,16 +104,11 @@ bed = int(time.time() * 1000); d = datetime.datetime.now(JST).date().isoformat()
 prefs(uid=UID, refresh='first', sleepStarts=json.dumps({d: bed})); relay(); time.sleep(10)
 x = sh('cat ' + P); say('許可して開いただけ', re.findall(r'"(?:lastSync|phoneSync)">([^<]*)', x)); shot('sent'); ok('画面に送ったと出る', any(re.search('スマホの使用時間：\\d+日分を送信', y) for y in texts()), texts())
 got = docs('phone'); say('届いた', json.dumps(got, ensure_ascii=False)); g = got.get(d, {}); apps = {a['n']: a['s'] for a in json.loads(g.get('apps', '[]'))}
-say('アプリ', apps); ok('寝る前の分が入る', g.get('bedAtMs') == bed and g.get('bedSec', 0) >= 40, g); ok('送る項目はこれだけ', set(g) <= {'totalSec', 'untilMs', 'apps', 'bedSec', 'bedAtMs', 'updatedAt'}, g)
-ev = sh("dumpsys usagestats | grep -a 'type=ACTIVITY_RESUMED\\|type=ACTIVITY_PAUSED\\|type=SCREEN_\\|type=KEYGUARD\\|type=DEVICE' | grep -v ACTIVITY_STOPPED | awk '!s[$0]++' | tail -45"); print(ev)
-sec = json.loads(sh(f'cat /data/data/{PKG}/files/uses.json') or '{}') if False else {}
-# 自動の作業からも送られる。通信できない時・許可を外した時も、からだの作業は変わらない
-wipe(); prefs(uid=UID, refresh='first', sleepStarts=json.dumps({d: bed}), phoneSync='前の結果'); relay(); time.sleep(2)
-def jobs():
-    for i in re.findall(r'JOB #u0a\d+/(\d+)', sh(f'dumpsys jobscheduler {PKG}')) + re.findall(r'JOB [^\n]*?/(\d+): \w+ ' + PKG, sh(f'dumpsys jobscheduler {PKG}')): sh(f'cmd jobscheduler run -f {PKG} {i}')
-    time.sleep(12)
-sh(f'sqlite3 /data/data/{PKG}/no_backup/androidx.work.workdb "select state,last_enqueue_time from workspec"'); jobs(); g2 = docs('phone'); say('自動の作業のあと', list(g2), sh(f'dumpsys jobscheduler {PKG} | grep -c "JOB #"')); say('自動で届いた' if g2 else '自動の作業は動かせなかった')
-sh(f'cmd appops set {PKG} GET_USAGE_STATS ignore'); wipe(); relay(); sync(); ok('許可を外すと送らない', docs('phone') == {}, docs('phone')); ok('外しても落ちない・からだは同じ', re.findall(r'"lastSync">([^<]*)', sh('cat ' + P)) == a0, sh('cat ' + P))
+say('アプリ', apps); used = {k: v - A.get(k, 0) for k, v in apps.items() if v - A.get(k, 0) > 1}; say('この間に増えた', used); ok('設定は20秒くらい', any(k in ('設定', 'Settings') and 17 <= v <= 23 for k, v in used.items()), used); ok('連絡先は25秒くらい（画面を消した10秒は入らない）', any(k in ('連絡帳', '連絡先', 'Contacts') and 21 <= v <= 30 for k, v in used.items()), used); ok('名前の無いものは出ない', not any('.' in k for k in apps), apps); ok('寝る前の分が入る', g.get('bedAtMs') == bed and g.get('bedSec', 0) >= 40, g); ok('送る項目はこれだけ', set(g) <= {'totalSec', 'untilMs', 'apps', 'bedSec', 'bedAtMs', 'updatedAt'}, g)
+# 自動の作業だけで送られるか。入れ直したての形にして、からだの許可が無くて止まっても、使用時間は送られるか
+wipe(); sh('pm clear ' + PKG); prefs(uid=UID, refresh='first', sleepStarts=json.dumps({d: bed}), phoneSync='前の結果'); sh(f'cmd appops set {PKG} GET_USAGE_STATS allow'); relay(); time.sleep(25)
+x = sh('cat ' + P); ok('自動の作業だけで届く', d in docs('phone'), (list(docs('phone')), x)); say('そのときのからだ', re.findall(r'"lastSync">([^<]*)', x)); ok('からだは前と同じ断り', '許可が足りません' in x or 'ヘルスコネクトが使えません' in x, x)
+sh(f'cmd appops set {PKG} GET_USAGE_STATS ignore'); wipe(); relay(); sync(); ok('許可を外すと送らない', docs('phone') == {}, docs('phone')); 
 crash = sh('logcat -d -b crash | tail -40'); ok('落ちていない', PKG not in crash, crash)
-say('保存の日数', sh("dumpsys usagestats | grep -a -i 'database\\|daily' | head -5")); say('NG', len(bad), bad)
+say('NG', len(bad), bad)
 sys.exit(1 if bad else 0)
