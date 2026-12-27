@@ -7,7 +7,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { createServer } from 'node:http';
 import { extname, join, relative } from 'node:path';
 
-const LOOK = process.env.LOOK ?? 'b';
+const LOOK = process.env.LOOK ?? 'c';
 const DIST = process.env.OUT ?? 'dist';
 const serve = process.argv.includes('--serve');
 

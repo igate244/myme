@@ -12,7 +12,7 @@ import { DRAFT_EVENT } from "../hibi/DiaryEditor";
 import { resolveRef } from "../hibi/uploadQueue";
 import { useDiary } from "../hibi/useDiary";
 import SearchButton from "../search/SearchButton";
-import { ACCENT, contentMaxWidth, fixedHeaderStyle, IS_A, LINE, lit, LIT_TEXT, NUM, SURFACE_2, TEXT_MAIN, TEXT_SUB } from "../uiStyles";
+import { ACCENT, contentMaxWidth, fixedHeaderStyle, IS_A, IS_C, LINE, lit, LIT_TEXT, NUM, SURFACE_2, TEXT_MAIN, TEXT_SUB } from "../uiStyles";
 import { Icon } from "./parts";
 
 const WEEK = "日月火水木金土";
@@ -49,7 +49,7 @@ const DiaryKeys: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen 
   const facts = [count > 0 && `${count.toLocaleString("ja-JP")}字`, photos.length > videos && `写真${photos.length - videos}枚`, videos > 0 && `動画${videos}本`].filter((f): f is string => Boolean(f));
   const done = written.length > 0 && !draft;
   return (
-    <div role="group" aria-label="今日の日記" style={{ display: "flex", alignItems: "center", minWidth: 0, width: done ? undefined : `calc(${PILL} + ${KEY} + ${KEY} + 8px)`, height: 46, boxSizing: "border-box", padding: 4, borderRadius: 99, background: SURFACE_2, boxShadow: `inset 0 0 0 1px ${LINE}` }}>
+    <div role="group" aria-label="今日の日記" style={{ display: "flex", alignItems: "center", minWidth: 0, width: done ? undefined : `calc(${PILL} + ${KEY} + ${KEY} + 8px)`, height: 46, boxSizing: "border-box", padding: 4, borderRadius: 99, background: SURFACE_2, boxShadow: IS_C ? undefined : `inset 0 0 0 1px ${LINE}` }}>
       {/* 読み終わるまでは、書いた日か分からないので押せない（場所だけ取る） */}
       <button
         type="button"

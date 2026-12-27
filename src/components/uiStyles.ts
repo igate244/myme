@@ -13,30 +13,33 @@ import type { CSSProperties } from "react";
 
 /** 見くらべ用：a＝もらった仕様どおり（Obsidian）、b＝MYMEに合わせた案 */
 declare const __LOOK__: string;
-export const LOOK: "a" | "b" = typeof __LOOK__ === "string" && __LOOK__ === "a" ? "a" : "b";
+export const LOOK: "a" | "b" | "c" = typeof __LOOK__ === "string" && (__LOOK__ === "a" || __LOOK__ === "b") ? __LOOK__ : "c";
 const A = LOOK === "a";
 export const IS_A = A;
+/** c＝Bの枠線をごく薄くして、今のMYMEの色と印象に寄せた形（2026-12-27 21:12 本人の希望） */
+const C = LOOK === "c";
+export const IS_C = C;
 
-export const BG_COLOR: string = A ? "#07080a" : "#09090a";
+export const BG_COLOR: string = A ? "#07080a" : C ? "#11100d" : "#09090a";
 /** 図の点の中や、下から出るシートなど、透けては困る所 */
-export const SOLID: string = A ? "#121316" : "#171718";
-export const SURFACE: string = A ? "rgba(255,255,255,0.05)" : "rgba(255,250,242,0.045)";
-export const SURFACE_2: string = A ? "rgba(255,255,255,0.06)" : "rgba(255,250,242,0.06)";
-export const LINE: string = A ? "rgba(255,255,255,0.15)" : "rgba(255,250,242,0.09)";
-export const LINE_2: string = A ? "rgba(255,255,255,0.22)" : "rgba(255,250,242,0.18)";
-export const TEXT_MAIN: string = A ? "rgba(255,255,255,0.95)" : "#f5f2ec";
-export const TEXT_SUB: string = A ? "rgba(255,255,255,0.78)" : "#cbc7bf";
-export const TEXT_MUTED: string = A ? "rgba(255,255,255,0.57)" : "#a19d95";
-export const ACCENT: string = A ? "#f2f2f3" : "#e8c79c";
+export const SOLID: string = A ? "#121316" : C ? "#1f1d18" : "#171718";
+export const SURFACE: string = A ? "rgba(255,255,255,0.05)" : C ? "rgba(255,244,224,0.04)" : "rgba(255,250,242,0.045)";
+export const SURFACE_2: string = A ? "rgba(255,255,255,0.06)" : C ? "rgba(255,244,224,0.055)" : "rgba(255,250,242,0.06)";
+export const LINE: string = A ? "rgba(255,255,255,0.15)" : C ? "rgba(255,244,224,0.06)" : "rgba(255,250,242,0.09)";
+export const LINE_2: string = A ? "rgba(255,255,255,0.22)" : C ? "rgba(255,244,224,0.10)" : "rgba(255,250,242,0.18)";
+export const TEXT_MAIN: string = A ? "rgba(255,255,255,0.95)" : C ? "#efe9dd" : "#f5f2ec";
+export const TEXT_SUB: string = A ? "rgba(255,255,255,0.78)" : C ? "#c7bfb0" : "#cbc7bf";
+export const TEXT_MUTED: string = A ? "rgba(255,255,255,0.57)" : C ? "#a0978a" : "#a19d95";
+export const ACCENT: string = A ? "#f2f2f3" : C ? "#e4c59c" : "#e8c79c";
 export const ACCENT_STRONG: string = A ? "#c9ccd3" : "#d4ad7c";
-export const DANGER_COLOR: string = A ? "#d99a94" : "#e5786d";
-export const OK_COLOR: string = A ? "#f2f2f3" : "#8fc7a6";
+export const DANGER_COLOR: string = A ? "#d99a94" : C ? "#e5786d" : "#e5786d";
+export const OK_COLOR: string = A ? "#f2f2f3" : C ? "#86c3a0" : "#8fc7a6";
 export const WARN_COLOR = "#d9b26f";
 
 /** 大きい数字の太さ */
-export const NUM: CSSProperties = { fontWeight: A ? 200 : 300, fontVariantNumeric: "tabular-nums", letterSpacing: A ? "-0.01em" : "-0.015em" };
+export const NUM: CSSProperties = { fontWeight: A ? 200 : C ? 500 : 300, fontVariantNumeric: "tabular-nums", letterSpacing: A ? "-0.01em" : "-0.015em" };
 /** 線の絵の太さ */
-export const STROKE = A ? 1.5 : 1.6;
+export const STROKE = A ? 1.5 : C ? 1.7 : 1.6;
 export const RADIUS = A ? 26 : 22;
 
 /** ガラスの枠。b は本物のぼかしを使わず、左上から入る縁の光で見せる（スクロールが重くならない） */
@@ -49,6 +52,8 @@ export const glass: CSSProperties = A
       backdropFilter: "blur(40px) saturate(150%)",
       WebkitBackdropFilter: "blur(40px) saturate(150%)",
     }
+  : C
+    ? { background: "linear-gradient(180deg, #211f1a, #1d1b16)", border: "1px solid rgba(255,244,224,0.04)", borderRadius: RADIUS }
   : {
       background:
         "linear-gradient(180deg, rgba(30,30,31,0.70), rgba(19,19,20,0.76)) padding-box, linear-gradient(155deg, rgba(255,249,240,0.46) 0%, rgba(255,250,242,0.15) 22%, rgba(255,250,242,0.08) 62%, rgba(255,249,240,0.20) 100%) border-box",
@@ -66,13 +71,20 @@ export const barGlass: CSSProperties = A
       backdropFilter: "blur(40px) saturate(150%)",
       WebkitBackdropFilter: "blur(40px) saturate(150%)",
     }
-  : { background: "rgba(20,20,21,0.84)", border: "1px solid rgba(255,250,242,0.15)", backdropFilter: "blur(22px) saturate(140%)", WebkitBackdropFilter: "blur(22px) saturate(140%)" };
+  : C
+    ? { background: "rgba(29,27,22,0.88)", border: "1px solid rgba(255,244,224,0.05)", backdropFilter: "blur(22px) saturate(140%)", WebkitBackdropFilter: "blur(22px) saturate(140%)" }
+    : { background: "rgba(20,20,21,0.84)", border: "1px solid rgba(255,250,242,0.15)", backdropFilter: "blur(22px) saturate(140%)", WebkitBackdropFilter: "blur(22px) saturate(140%)" };
 
 /** 選んでいるもの。塗りつぶさず、縁の光で浮かせる */
 export const lit: CSSProperties = A
   ? { background: "rgba(255,255,255,0.12)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.25), inset 0 1.5px 1px rgba(255,255,255,0.28), 0 4px 16px rgba(0,0,0,0.35)" }
-  : { background: "linear-gradient(180deg, rgba(240,204,156,0.25), rgba(240,204,156,0.09))", boxShadow: "inset 0 0 0 1px rgba(240,206,160,0.40), inset 0 1px 0 rgba(255,236,208,0.50)" };
-export const LIT_TEXT: string = A ? "rgba(255,255,255,0.95)" : "#fbe9cd";
+  : C
+    ? { background: "#e4c59c" }
+    : { background: "linear-gradient(180deg, rgba(240,204,156,0.25), rgba(240,204,156,0.09))", boxShadow: "inset 0 0 0 1px rgba(240,206,160,0.40), inset 0 1px 0 rgba(255,236,208,0.50)" };
+export const LIT_TEXT: string = A ? "rgba(255,255,255,0.95)" : C ? "#1a160f" : "#fbe9cd";
+
+/** 選んでいないほうのボタン。c は線を引かず、うすい面だけで見せる */
+export const choice: CSSProperties = C ? { background: SURFACE_2, border: "1px solid transparent" } : { background: "transparent", border: `1px solid ${LINE_2}` };
 
 /** セクションごとの差し色（彩度を落とした色） */
 export const SECTION_COLORS = {
@@ -83,7 +95,7 @@ export const SECTION_COLORS = {
   quotes: "#c9b48a",
   legacy: "#d1a0c4",
   profile: "#8cc5c0",
-  body: A ? "#d5d8df" : "#e3bd95",
+  body: A ? "#d5d8df" : C ? "#dba68c" : "#e3bd95",
   favorites: "#d99a9a",
 } as const;
 
@@ -110,14 +122,14 @@ export const fixedHeaderStyle: CSSProperties = {
   flexDirection: "column",
   alignItems: "center",
   // 半透明だけだと下の文字が透けて見えた（2026-10-21）ので、濃いめの色＋ぼかし
-  background: A ? "rgba(7,8,10,0.55)" : "rgba(10,10,11,0.84)",
+  background: A ? "rgba(7,8,10,0.55)" : C ? "rgba(17,16,13,0.86)" : "rgba(10,10,11,0.84)",
   backdropFilter: A ? "blur(40px) saturate(150%)" : "blur(22px) saturate(140%)",
   WebkitBackdropFilter: A ? "blur(40px) saturate(150%)" : "blur(22px) saturate(140%)",
   zIndex: 100,
   flexShrink: 0,
   // 左右に消えていく細い線
   borderBottom: "1px solid transparent",
-  borderImage: `linear-gradient(90deg, transparent, ${A ? "rgba(255,255,255,0.45)" : "rgba(255,249,240,0.28)"} 50%, transparent) 1`,
+  borderImage: `linear-gradient(90deg, transparent, ${A ? "rgba(255,255,255,0.45)" : C ? "rgba(255,244,224,0.09)" : "rgba(255,249,240,0.28)"} 50%, transparent) 1`,
   padding: "calc(10px + env(safe-area-inset-top)) 16px 10px",
   position: "sticky",
   top: 0,

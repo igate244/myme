@@ -1,6 +1,6 @@
 // src/components/Fab.tsx — 右下の丸い「＋」（全ページ共通の入力ボタン。2026-12-22 本人「丸にプラスで統一、もう少し小さく」）
 import React from "react";
-import { barGlass, IS_A, lit, LIT_TEXT, NAV_HEIGHT } from "./uiStyles";
+import { barGlass, IS_A, IS_C, lit, LIT_TEXT, NAV_HEIGHT } from "./uiStyles";
 
 const Fab: React.FC<{ onClick: () => void; label: string }> = ({ onClick, label }) => (
   <button
@@ -17,7 +17,7 @@ const Fab: React.FC<{ onClick: () => void; label: string }> = ({ onClick, label 
       borderRadius: 999,
       ...barGlass,
       ...(IS_A ? {} : lit),
-      backgroundColor: IS_A ? undefined : "rgba(42,39,36,0.94)",
+      ...(IS_C ? { border: "none", boxShadow: "0 8px 20px -6px rgba(0,0,0,0.6)" } : { backgroundColor: IS_A ? undefined : "rgba(42,39,36,0.94)" }),
       display: "flex",
       alignItems: "center",
       justifyContent: "center",

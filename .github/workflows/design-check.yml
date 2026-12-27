@@ -22,7 +22,7 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright-core @fontsource-variable/roboto > /dev/null
           git fetch -q --depth=1 origin main && git worktree add -q /tmp/now FETCH_HEAD && ln -s $PWD/node_modules /tmp/now/node_modules
           cp check/fb.ts src/infrastructure/firebaseClient.ts && cp check/fb.ts /tmp/now/src/infrastructure/firebaseClient.ts
-          LOOK=a OUT=/tmp/dist-a node build.mjs && LOOK=b OUT=/tmp/dist-b node build.mjs && (cd /tmp/now && node build.mjs && cp -r dist /tmp/dist-now)
+          LOOK=c OUT=/tmp/dist-c node build.mjs && LOOK=b OUT=/tmp/dist-b node build.mjs && (cd /tmp/now && node build.mjs && cp -r dist /tmp/dist-now)
       - name: 写す
         run: cp check/look.mjs . && OTHERS=1 TZ=Asia/Tokyo node look.mjs
       - if: always()

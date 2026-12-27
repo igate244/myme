@@ -1,6 +1,6 @@
 // 見た目の見くらべ：今・A（仕様どおり）・B（案）の3つを、作りものの記録で写す
 import assert from "node:assert/strict"; import { chromium } from "playwright-core"; import { createServer } from "node:http"; import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs"; import { extname, join } from "node:path";
-const T={".html":"text/html",".js":"text/javascript",".css":"text/css",".woff2":"font/woff2"}; const LOOKS=["now","a","b"];
+const T={".html":"text/html",".js":"text/javascript",".css":"text/css",".woff2":"font/woff2"}; const LOOKS=["now","b","c"];
 LOOKS.forEach((l,i)=>createServer((q,r)=>{const p=new URL(q.url,"http://x").pathname;const f=p.startsWith("/_font/")?"node_modules/@fontsource-variable/roboto/files/"+p.slice(7):join(`/tmp/dist-${l}`,p==="/"?"index.html":p);if(!existsSync(f)){r.statusCode=404;return r.end()}r.setHeader("content-type",T[extname(f)]??"application/octet-stream");r.end(readFileSync(f))}).listen(5180+i));
 const jpg=n=>"data:image/jpeg;base64,"+readFileSync(`check/${n}.jpg`).toString("base64"); const photos={p1t:jpg("sea"),p2t:jpg("snow"),p3t:jpg("sea"),p4t:jpg("snow")};
 mkdirSync("/tmp/look",{recursive:true}); mkdirSync("/tmp/snap",{recursive:true}); const b=await chromium.launch({channel:"chrome",args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]});

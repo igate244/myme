@@ -1,6 +1,6 @@
 // src/components/BottomNav.tsx — 下のタブ（ホーム／日記／年表／VISION／資産）。ToDoの全部と「知る」「遺す」はホームの中、からだは日記の中から開く（2026-12-26 本人と決めた並び）
 import React from "react";
-import { ACCENT, barGlass, IS_A, lit, LIT_TEXT, STROKE, TEXT_MAIN, TEXT_MUTED } from "./uiStyles";
+import { ACCENT, barGlass, IS_A, IS_C, lit, LIT_TEXT, STROKE, TEXT_MAIN, TEXT_MUTED } from "./uiStyles";
 
 export type NavKey = "home" | "hibi" | "timeline" | "korekara" | "money";
 
@@ -91,11 +91,11 @@ const BottomNav: React.FC<{ active: NavKey; joined?: boolean; onSelect: (key: Na
               alignItems: "center",
               justifyContent: "center",
               gap: 2,
-              color: on ? (IS_A ? TEXT_MAIN : LIT_TEXT) : TEXT_MUTED,
+              color: on ? (IS_A || IS_C ? TEXT_MAIN : LIT_TEXT) : TEXT_MUTED,
               fontSize: "0.66rem",
               lineHeight: 1.3,
               fontWeight: on ? 600 : 400,
-              ...(on ? lit : {}),
+              ...(on && !IS_C ? lit : {}),
             }}
           >
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke={on ? ACCENT : "currentColor"} strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
