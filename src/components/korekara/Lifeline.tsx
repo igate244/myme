@@ -8,7 +8,7 @@ import { isOverdue, type FutureEntry } from "../../domain/future";
 import type { LifeColumn } from "../../domain/lifeline";
 import type { BucketItem } from "../../domain/models";
 import type { FamilyPerson } from "../kiroku/useFamily";
-import { TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, DANGER_COLOR, OK_COLOR } from "../uiStyles";
+import { TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, DANGER_COLOR, OK_COLOR, BG_COLOR, soft, SURFACE_2 } from "../uiStyles";
 
 const SAGE = "#9cb8a4";
 
@@ -86,9 +86,10 @@ const Lifeline: React.FC<{
           padding: "2px 8px",
           borderRadius: 999,
           whiteSpace: "nowrap",
-          color: near ? "#1a160f" : TEXT_MUTED,
-          background: near ? ACCENT : "rgba(236,230,218,0.06)",
-          fontWeight: near ? 700 : 500,
+          color: TEXT_MUTED,
+          background: SURFACE_2,
+          fontWeight: near ? 600 : 400,
+          ...(near ? soft : {}),
         }}
       >
         {text}
@@ -127,9 +128,9 @@ const Lifeline: React.FC<{
                 width: now ? 10 : 7,
                 height: now ? 10 : 7,
                 borderRadius: 999,
-                background: now ? ACCENT : "#14130f",
+                background: now ? ACCENT : BG_COLOR,
                 border: now ? "none" : "1.5px solid rgba(226,195,155,0.55)",
-                boxShadow: now ? "0 0 0 4px rgba(226,195,155,0.15), 0 0 14px rgba(226,195,155,0.55)" : "none",
+                boxShadow: now ? "0 0 0 4px rgba(226,195,155,0.15)" : "none",
               }}
             />
             <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>

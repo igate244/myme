@@ -12,7 +12,7 @@ import { slideIn, useSwipeDays } from "../../hooks/useSwipeDays";
 import { useToday } from "../../hooks/useToday";
 import type { BodyStart } from "../../navigation";
 import { BODY_SHOW_DAYS, type BodyView, useRatings } from "../hibi/BodyRow";
-import { ACCENT, lit, LIT_TEXT, LINE, LINE_2, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { ACCENT, LINE, LINE_2, NUM, soft, SOFT_TEXT, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { homeCard, Icon } from "./parts";
 import Spark from "./Spark";
 
@@ -97,9 +97,9 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
               aria-pressed={on}
               aria-label={`調子：${RATING_LABELS[n]}`}
               onClick={() => changeRating(date, on ? null : n)}
-              style={{ flex: 1, minWidth: 0, height: 44, padding: 0, border: "none", borderRadius: 99, background: "transparent", ...(on ? lit : {}), color: on ? LIT_TEXT : TEXT_SUB, fontSize: "0.8rem", fontWeight: on ? 600 : 400, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, whiteSpace: "nowrap" }}
+              style={{ flex: 1, minWidth: 0, height: 44, padding: 0, border: "none", borderRadius: 99, background: "transparent", color: TEXT_SUB, ...(on ? soft : {}), fontSize: "0.8rem", fontWeight: on ? 600 : 400, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, whiteSpace: "nowrap" }}
             >
-              <Icon color={on ? LIT_TEXT : TEXT_MUTED} size={22}>
+              <Icon color={on ? SOFT_TEXT : TEXT_MUTED} size={22}>
                 <circle cx="12" cy="12" r="9.2" />
                 <path d={`M9 9.6v.8M15 9.6v.8${MOUTH[n]}`} />
               </Icon>

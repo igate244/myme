@@ -51,7 +51,7 @@ import {
   pageTitleStyle,
   cardLabelStyle,
   secondaryButtonStyle,
-  glass, IS_A, lit, LIT_TEXT, NUM,
+  glass, lit, LIT_TEXT, NUM,
   LINE,
   LINE_2,
   TEXT_MAIN,
@@ -230,7 +230,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       <div style={fixedHeaderStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <h1 style={pageTitleStyle}>{IS_A ? "DIARY" : "日記"}</h1>
+            <h1 style={pageTitleStyle}>{"日記"}</h1>
             {diary.entries.length > 0 && (
               <span style={{ fontSize: "0.75rem", color: TEXT_MUTED, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {diary.entries.length.toLocaleString()}件{first ? `・${first}年から` : ""}
@@ -250,7 +250,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           <div style={{ display: "flex", alignItems: "center" }}>
             <button type="button" onClick={() => move(-1)} style={nav} aria-label="前の日">‹</button>
             <button type="button" onClick={() => setCalendar(true)} style={{ flex: 1, background: "transparent", border: "none", color: TEXT_MAIN, padding: "4px 0" }}>
-              <span style={{ fontSize: "1.4rem", ...NUM, fontWeight: IS_A ? 200 : 400 }}>{d.getMonth() + 1}月{d.getDate()}日</span>
+              <span style={{ fontSize: "1.4rem", ...NUM, fontWeight: 400 }}>{d.getMonth() + 1}月{d.getDate()}日</span>
               <span style={{ fontSize: "0.85rem", color: wd(date) === "日" ? DANGER_COLOR : TEXT_SUB, marginLeft: 6 }}>（{wd(date)}）</span>
               {date.slice(0, 4) !== today.slice(0, 4) && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED, marginLeft: 6 }}>{date.slice(0, 4)}年</span>}
             </button>
@@ -338,7 +338,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 return (
                   <div key={e.id} onClick={onDoubleTap(e.id, () => setEditing({ entry: e, date: e.date }))} style={{ ...glass, padding: "13px 16px 15px", marginBottom: 14 }}>
                     <div style={{ display: "flex", gap: 8, alignItems: "baseline", paddingBottom: 8, marginBottom: 10, borderBottom: `1px solid ${LINE}` }}>
-                      <span style={{ ...NUM, fontWeight: IS_A ? 200 : 400, fontSize: "1.2rem", color: TEXT_MAIN }}>{e.date.slice(0, 4)}年</span>
+                      <span style={{ ...NUM, fontWeight: 400, fontSize: "1.2rem", color: TEXT_MAIN }}>{e.date.slice(0, 4)}年</span>
                       <span style={{ fontSize: "0.75rem", color: wd(e.date) === "日" ? DANGER_COLOR : TEXT_MUTED }}>{wd(e.date)}曜日</span>
                       <span style={{ fontSize: "0.72rem", color: ACCENT }}>{ago > 0 ? `${ago}年前` : `${-ago}年後`}</span>
                     </div>

@@ -4,7 +4,7 @@
 import React, { useState } from "react";
 import { RATING_LABELS, formatClock, workoutName, type BodyDay } from "../../domain/body";
 import { phoneBeforeBed, phoneUntil, useText } from "../../domain/phone";
-import { cardStyle, choice, LINE_2, lit, LIT_TEXT, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { cardStyle, choice, LINE_2, NUM, soft, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY, StageBar, sleepText, stepsText } from "./charts";
 import { metricOf, type Ctx } from "./metrics";
 import { PHONE_HINT } from "./PhoneCard";
@@ -18,7 +18,7 @@ export const RatingRow: React.FC<{ rating: number | null; onChange: (r: number |
     {[1, 2, 3].map((n) => {
       const on = rating === n;
       return (
-        <button key={n} type="button" aria-pressed={on} onClick={() => onChange(on ? null : n)} style={{ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 99, fontSize: "0.84rem", fontWeight: on ? 600 : 400, cursor: "pointer", fontFamily: "inherit", color: on ? LIT_TEXT : TEXT_SUB, ...choice, ...(on ? { ...lit, borderColor: "transparent" } : {}) }}>
+        <button key={n} type="button" aria-pressed={on} onClick={() => onChange(on ? null : n)} style={{ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 99, fontSize: "0.84rem", fontWeight: on ? 600 : 400, cursor: "pointer", fontFamily: "inherit", color: TEXT_SUB, ...choice, ...(on ? soft : {}) }}>
           {RATING_LABELS[n]}
         </button>
       );

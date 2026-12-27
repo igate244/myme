@@ -1,7 +1,7 @@
 // src/components/home/Spark.tsx — ホームの小さい折れ線（14日分）。押すと、その日に切りかわる
 import React from "react";
 import { lineRuns } from "../../domain/body";
-import { ACCENT, IS_A, LINE_2, SECTION_COLORS, SOLID, TEXT_MUTED } from "../uiStyles";
+import { ACCENT, LINE_2, SECTION_COLORS, SOLID, TEXT_MUTED } from "../uiStyles";
 
 const H = 38;
 
@@ -34,7 +34,7 @@ const Spark: React.FC<{ values: Array<number | null>; open: boolean[]; picked: n
       {values.map((v, i) => {
         if (v === null) return null;
         const on = i === picked;
-        const size = on || open[i] ? 8 : IS_A ? 4 : 3;
+        const size = on || open[i] ? 8 : 3;
         return <span key={i} style={{ position: "absolute", left: `${x(i)}%`, top: y(v), width: size, height: size, margin: `${-size / 2}px 0 0 ${-size / 2}px`, boxSizing: "border-box", borderRadius: 99, background: open[i] ? SOLID : on ? ACCENT : SECTION_COLORS.body, border: open[i] ? `2px solid ${on ? ACCENT : SECTION_COLORS.body}` : undefined }} />;
       })}
       {known.length === 0 && <span style={{ fontSize: "0.72rem", color: TEXT_MUTED }}>–</span>}

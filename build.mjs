@@ -7,8 +7,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { createServer } from 'node:http';
 import { extname, join, relative } from 'node:path';
 
-const LOOK = process.env.LOOK ?? 'c';
-const DIST = process.env.OUT ?? 'dist';
+const DIST = 'dist';
 const serve = process.argv.includes('--serve');
 
 const jst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
@@ -32,7 +31,6 @@ const result = await esbuild.build({
   define: {
     'process.env.NODE_ENV': '"production"',
     __BUILD_TIME__: JSON.stringify(jst),
-    __LOOK__: JSON.stringify(LOOK),
   },
 });
 
@@ -40,7 +38,6 @@ const outputs = Object.keys(result.metafile.outputs).map((p) => relative(DIST, p
 const js = outputs.find((p) => p.endsWith('.js'));
 const css = outputs.find((p) => p.endsWith('.css'));
 
-writeFileSync(join(DIST, css), readFileSync(join(DIST, css), 'utf8') + readFileSync(`check/${LOOK}.css`, 'utf8'));
 if (existsSync('public')) cpSync('public', DIST, { recursive: true });
 
 writeFileSync(

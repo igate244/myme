@@ -2,7 +2,7 @@
 import React from "react";
 import { axisTicks, shortYen, yen, type Flow, type MoneyRow } from "../../domain/money";
 import { PART_LABEL, outOf, type Compared, type Part, type Parts } from "../../domain/moneyInsight";
-import { cardLabelStyle, cardStyle, LINE, LINE_2, NUM, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, ACCENT } from "../uiStyles";
+import { cardLabelStyle, cardStyle, LINE, LINE_2, NUM, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, ACCENT, LIT_TEXT } from "../uiStyles";
 
 // 色の役目（2026-12-26 に整理）：残高は生成り、出費はだいだい1色の濃さで3つに分ける、収入は青緑だけ。となりどうしの見分けは確かめてある
 export const BALANCE_COLOR = "#f0ede7";
@@ -89,7 +89,7 @@ const MonthChart: React.FC<{
         {Array.from({ length: 12 }, (_, i) => (
           <button key={i} type="button" disabled={!has(i)} onClick={() => onPick(i + 1)} aria-label={label(i)} aria-pressed={picked === undefined ? undefined : picked === i + 1} style={{ background: "transparent", border: "none", padding: 0, opacity: 1 }}>
             <span style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 2, height: CHART_H, opacity: picked === undefined || picked === null || picked === i + 1 ? 1 : 0.35, borderBottom: `1px solid ${LINE_2}` }}>{draw(i, h)}</span>
-            <span style={{ display: "block", textAlign: "center", fontSize: "0.75rem", lineHeight: "20px", margin: "4px 1px 0", borderRadius: 6, background: picked === i + 1 ? ACCENT : "transparent", color: !has(i) ? "#6a6357" : picked === i + 1 ? "#1a160f" : TEXT_SUB, fontWeight: picked === i + 1 ? 800 : 400 }}>{i + 1}</span>
+            <span style={{ display: "block", textAlign: "center", fontSize: "0.75rem", lineHeight: "20px", margin: "4px 1px 0", borderRadius: 6, background: picked === i + 1 ? ACCENT : "transparent", color: !has(i) ? TEXT_MUTED : picked === i + 1 ? LIT_TEXT : TEXT_SUB, fontWeight: picked === i + 1 ? 800 : 400 }}>{i + 1}</span>
           </button>
         ))}
       </div>

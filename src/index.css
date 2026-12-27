@@ -9,8 +9,8 @@
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
-  background-color: #09090a;
-  color: #f5f2ec;
+  background-color: #0d0c0b;
+  color: #efe9dd;
   font-size: 15px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -95,7 +95,7 @@ input[type="date"] {
 
 input::placeholder,
 textarea::placeholder {
-  color: #6a6357;
+  color: #7d7569;
 }
 
 /* スマホ前提：何かが横にはみ出しても画面全体が横に揺れないようにする（はみ出しの本体は各画面で直す） */
@@ -124,4 +124,10 @@ html:has(.under-top-bar) {
   scroll-padding-top: calc(100px + env(safe-area-inset-top));
 }
 
-/*LOOK*/
+/* 背景：右上からほんのり明るいだけ。目の細かい粒は、暗い色の移り変わりが段に見えないようにするため。ぼかしの計算（filter）は使わない */
+body::before { content: ""; position: fixed; inset: 0; height: 100lvh; z-index: -1; pointer-events: none; background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .96 0 0 0 0 .88 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+  linear-gradient(114deg, transparent 38%, rgba(255,238,214,.030) 52%, rgba(255,238,214,.045) 60%, rgba(255,238,214,.012) 74%, transparent 84%),
+  radial-gradient(130% 60% at 80% -8%, rgba(206,184,158,.20) 0%, rgba(140,124,106,.085) 42%, transparent 80%); }
+/* 浮いている下のタブの下で、中身をとけこませる */
+.nav-fade { position: fixed; left: 0; right: 0; bottom: 0; height: calc(96px + env(safe-area-inset-bottom)); z-index: 140; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(13,12,11,.82) 60%, #0d0c0b); }

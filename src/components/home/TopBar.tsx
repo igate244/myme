@@ -12,7 +12,7 @@ import { DRAFT_EVENT } from "../hibi/DiaryEditor";
 import { resolveRef } from "../hibi/uploadQueue";
 import { useDiary } from "../hibi/useDiary";
 import SearchButton from "../search/SearchButton";
-import { ACCENT, contentMaxWidth, fixedHeaderStyle, IS_A, IS_C, LINE, lit, LIT_TEXT, NUM, SURFACE_2, TEXT_MAIN, TEXT_SUB } from "../uiStyles";
+import { ACCENT, contentMaxWidth, fixedHeaderStyle, lit, LIT_TEXT, NUM, SURFACE_2, TEXT_MAIN, TEXT_SUB } from "../uiStyles";
 import { Icon } from "./parts";
 
 const WEEK = "日月火水木金土";
@@ -49,7 +49,7 @@ const DiaryKeys: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen 
   const facts = [count > 0 && `${count.toLocaleString("ja-JP")}字`, photos.length > videos && `写真${photos.length - videos}枚`, videos > 0 && `動画${videos}本`].filter((f): f is string => Boolean(f));
   const done = written.length > 0 && !draft;
   return (
-    <div role="group" aria-label="今日の日記" style={{ display: "flex", alignItems: "center", minWidth: 0, width: done ? undefined : `calc(${PILL} + ${KEY} + ${KEY} + 8px)`, height: 46, boxSizing: "border-box", padding: 4, borderRadius: 99, background: SURFACE_2, boxShadow: IS_C ? undefined : `inset 0 0 0 1px ${LINE}` }}>
+    <div role="group" aria-label="今日の日記" style={{ display: "flex", alignItems: "center", minWidth: 0, width: done ? undefined : `calc(${PILL} + ${KEY} + ${KEY} + 8px)`, height: 46, boxSizing: "border-box", padding: 4, borderRadius: 99, background: SURFACE_2 }}>
       {/* 読み終わるまでは、書いた日か分からないので押せない（場所だけ取る） */}
       <button
         type="button"
@@ -90,9 +90,9 @@ const TopBar: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen }) 
       <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", alignItems: "center" }}>
         <h1 aria-label={`${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`} style={{ flex: "1 0 auto", margin: 0, display: "flex", alignItems: "center", gap: 7 }}>
           <span style={{ fontSize: "2.5rem", lineHeight: 1, ...NUM }}>{d.getDate()}</span>
-          <span style={{ fontSize: "0.72rem", lineHeight: 1.4, fontWeight: IS_A ? 300 : 500, letterSpacing: IS_A ? "0.14em" : "0.04em", whiteSpace: "nowrap", color: TEXT_SUB }}>
-            <span style={{ display: "block" }}>{IS_A ? d.toLocaleString("en-US", { month: "short" }).toUpperCase() : `${d.getMonth() + 1}月`}</span>
-            <span style={{ display: "block" }}>{IS_A ? d.toLocaleString("en-US", { weekday: "short" }).toUpperCase() : `${WEEK[d.getDay()]}曜`}</span>
+          <span style={{ fontSize: "0.72rem", lineHeight: 1.4, fontWeight: 500, letterSpacing: "0.04em", whiteSpace: "nowrap", color: TEXT_SUB }}>
+            <span style={{ display: "block" }}>{d.getMonth() + 1}月</span>
+            <span style={{ display: "block" }}>{WEEK[d.getDay()]}曜</span>
           </span>
         </h1>
         <DiaryKeys today={today} onOpen={onOpen} />

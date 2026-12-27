@@ -29,6 +29,9 @@ import {
   TEXT_MUTED,
   DANGER_COLOR,
   errorTextStyle,
+  SOLID,
+  lit,
+  LIT_TEXT,
 } from "../uiStyles";
 
 /** 画面を閉じたあとで下書きに写真が足されたことを、日記の画面に知らせる */
@@ -280,7 +283,7 @@ const DiaryEditor: React.FC<{
         </button>
       </div>
       {menu && onDelete && (
-        <div style={{ position: "absolute", top: "calc(56px + env(safe-area-inset-top))", right: 12, zIndex: 2, background: SURFACE, border: `1px solid ${LINE_2}`, borderRadius: 12, padding: 4, boxShadow: "0 8px 24px #0008" }}>
+        <div style={{ position: "absolute", top: "calc(56px + env(safe-area-inset-top))", right: 12, zIndex: 2, background: SOLID, border: `1px solid ${LINE_2}`, borderRadius: 12, padding: 4, boxShadow: "0 8px 24px #0008" }}>
           <button
             type="button"
             onClick={() => {
@@ -334,7 +337,7 @@ const DiaryEditor: React.FC<{
             </div>
           ))}
         {askPhoto && photos.length === 0 && uploading === 0 && (
-          <button type="button" onClick={() => fileRef.current?.click()} style={{ alignSelf: "flex-start", background: ACCENT, border: "none", borderRadius: 999, color: BG_COLOR, fontSize: "0.9rem", fontWeight: 700, padding: "11px 20px" }}>
+          <button type="button" onClick={() => fileRef.current?.click()} style={{ alignSelf: "flex-start", ...lit, border: "none", borderRadius: 999, color: LIT_TEXT, fontSize: "0.9rem", fontWeight: 700, padding: "11px 20px" }}>
             写真・動画を選ぶ
           </button>
         )}

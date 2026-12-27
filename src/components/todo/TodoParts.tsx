@@ -17,7 +17,7 @@ import {
   TEXT_SUB,
   TEXT_MUTED,
   ACCENT,
-  DANGER_COLOR,
+  DANGER_COLOR, LIT_TEXT,
 } from "../uiStyles";
 
 type DueChoice = "none" | "today" | "tomorrow" | "weekend" | "month" | "date";
@@ -201,7 +201,7 @@ const Check: React.FC<{ done: boolean; onClick: () => void; label: string }> = (
       }}
     >
       {done && (
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#1a160f" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={LIT_TEXT} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M5 12l5 5 9-10" />
         </svg>
       )}

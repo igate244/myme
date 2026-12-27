@@ -1,6 +1,6 @@
 // src/components/BottomNav.tsx — 下のタブ（ホーム／日記／年表／VISION／資産）。ToDoの全部と「知る」「遺す」はホームの中、からだは日記の中から開く（2026-12-26 本人と決めた並び）
 import React from "react";
-import { ACCENT, barGlass, IS_A, IS_C, lit, LIT_TEXT, STROKE, TEXT_MAIN, TEXT_MUTED } from "./uiStyles";
+import { ACCENT, barGlass, STROKE, TEXT_MAIN, TEXT_MUTED } from "./uiStyles";
 
 export type NavKey = "home" | "hibi" | "timeline" | "korekara" | "money";
 
@@ -51,24 +51,24 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
 /** joined：ホームでは、すぐ上の「AIに聞く」と1枚の続きに見せる */
 const BottomNav: React.FC<{ active: NavKey; joined?: boolean; onSelect: (key: NavKey) => void }> = ({ active, joined, onSelect }) => (
   <>
-    {!IS_A && <div aria-hidden="true" className="hide-on-kb nav-fade" />}
+    <div aria-hidden="true" className="hide-on-kb nav-fade" />
     <nav
       className="hide-on-kb"
       style={{
         position: "fixed",
         left: 0,
         right: 0,
-        bottom: `calc(${IS_A ? 12 : 8}px + env(safe-area-inset-bottom))`,
+        bottom: `calc(${8}px + env(safe-area-inset-bottom))`,
         margin: "0 auto",
         width: "calc(100% - 24px)",
         maxWidth: 560,
         boxSizing: "border-box",
         zIndex: 200,
         ...barGlass,
-        borderRadius: IS_A ? 999 : joined ? "0 0 26px 26px" : 26,
-        ...(joined && !IS_A ? { borderTop: "none" } : {}),
-        height: IS_A ? 62 : 58,
-        padding: IS_A ? 5 : 4,
+        borderRadius: joined ? "0 0 26px 26px" : 26,
+        ...(joined ? { borderTop: "none" } : {}),
+        height: 58,
+        padding: 4,
         display: "grid",
         gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
       }}
@@ -84,18 +84,16 @@ const BottomNav: React.FC<{ active: NavKey; joined?: boolean; onSelect: (key: Na
             style={{
               background: "transparent",
               border: "none",
-              borderRadius: IS_A ? 999 : 21,
               padding: 0,
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
               gap: 2,
-              color: on ? (IS_A || IS_C ? TEXT_MAIN : LIT_TEXT) : TEXT_MUTED,
+              color: on ? TEXT_MAIN : TEXT_MUTED,
               fontSize: "0.66rem",
               lineHeight: 1.3,
               fontWeight: on ? 600 : 400,
-              ...(on && !IS_C ? lit : {}),
             }}
           >
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke={on ? ACCENT : "currentColor"} strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

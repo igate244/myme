@@ -22,7 +22,7 @@ import { CURRENT_VERSION } from "../changelog";
 import {
   outerStyle, scrollAreaStyle, contentMaxWidth, cardStyle,
   primaryButtonStyle, secondaryButtonStyle, errorTextStyle,
-  DANGER_COLOR, ACCENT, TEXT_MAIN, SECTION_COLORS,
+  DANGER_COLOR, ACCENT, TEXT_MAIN, SECTION_COLORS, TEXT_MUTED, TEXT_SUB,
 } from "./uiStyles";
 
 type Props = { onBack: () => void };
@@ -77,7 +77,7 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
               <div style={{ color: TEXT_MAIN, fontWeight: 700, fontSize: "0.95rem", marginBottom: 6 }}>記録の保存先</div>
               {cloud ? (
                 <>
-                  <p style={{ fontSize: "0.82rem", color: "#c2baab", margin: "0 0 10px", lineHeight: 1.7 }}>
+                  <p style={{ fontSize: "0.82rem", color: TEXT_SUB, margin: "0 0 10px", lineHeight: 1.7 }}>
                     クラウド（Firestore）に自動で保存中{migratedAt ? `（${new Date(migratedAt).toLocaleDateString()}に移した）` : ""}。移す前のスマホの記録も消さずに残してある。
                   </p>
                   <button
@@ -92,14 +92,14 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                         window.location.reload();
                       }
                     }}
-                    style={{ ...secondaryButtonStyle, width: "100%", fontSize: "0.78rem", color: "#8f877a" }}
+                    style={{ ...secondaryButtonStyle, width: "100%", fontSize: "0.78rem", color: TEXT_MUTED }}
                   >
                     スマホの記録に戻す
                   </button>
                 </>
               ) : (
                 <>
-                  <p style={{ fontSize: "0.82rem", color: "#c2baab", margin: "0 0 10px", lineHeight: 1.7 }}>
+                  <p style={{ fontSize: "0.82rem", color: TEXT_SUB, margin: "0 0 10px", lineHeight: 1.7 }}>
                     今はこのスマホの中だけ。クラウドに移すと保存が自動になる。
                   </p>
                   <button type="button" onClick={() => setMigrating(true)} style={{ ...secondaryButtonStyle, width: "100%", color: ACCENT, borderColor: ACCENT }}>
@@ -118,14 +118,14 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                 <span>Googleドライブのバックアップ</span>
               </div>
 
-              {drive.message && <p style={{ fontSize: "0.8rem", color: "#8f877a", marginTop: 0 }}>{drive.message}</p>}
+              {drive.message && <p style={{ fontSize: "0.8rem", color: TEXT_MUTED, marginTop: 0 }}>{drive.message}</p>}
 
               {!drive.configured ? (
-                <p style={{ fontSize: "0.8rem", color: "#8f877a", margin: 0 }}>
+                <p style={{ fontSize: "0.8rem", color: TEXT_MUTED, margin: 0 }}>
                   ドライブ連携の設定が見つからないため利用できません。
                 </p>
               ) : !drive.ready ? (
-                <p style={{ fontSize: "0.8rem", color: "#8f877a", margin: 0 }}>Google の読み込み中...</p>
+                <p style={{ fontSize: "0.8rem", color: TEXT_MUTED, margin: 0 }}>Google の読み込み中...</p>
               ) : !drive.signedIn ? (
                 <button
                   type="button"
@@ -157,7 +157,7 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                   <button
                     type="button"
                     onClick={drive.disconnect}
-                    style={{ ...secondaryButtonStyle, fontSize: "0.7rem", color: "#8f877a" }}
+                    style={{ ...secondaryButtonStyle, fontSize: "0.7rem", color: TEXT_MUTED }}
                   >
                     連携を解除
                   </button>
@@ -199,10 +199,10 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
               style={{ ...cardStyle, margin: "16px 0 0", padding: "14px 16px", display: "flex", alignItems: "center", textAlign: "left", color: TEXT_MAIN, cursor: "pointer" }}
             >
               <span style={{ fontWeight: 700, fontSize: "0.95rem" }}>改訂履歴</span>
-              <span style={{ marginLeft: 8, fontSize: "0.8rem", color: "#8f877a" }}>v{CURRENT_VERSION}</span>
-              <span style={{ marginLeft: "auto", color: "#8f877a" }}>›</span>
+              <span style={{ marginLeft: 8, fontSize: "0.8rem", color: TEXT_MUTED }}>v{CURRENT_VERSION}</span>
+              <span style={{ marginLeft: "auto", color: TEXT_MUTED }}>›</span>
             </button>
-            <p style={{ textAlign: "center", fontSize: "0.7rem", color: "#6a6357", marginTop: 20 }}>MYME v{CURRENT_VERSION}・ビルド {__BUILD_TIME__}</p>
+            <p style={{ textAlign: "center", fontSize: "0.7rem", color: TEXT_MUTED, marginTop: 20 }}>MYME v{CURRENT_VERSION}・ビルド {__BUILD_TIME__}</p>
             {changelog && <ChangelogPage onClose={() => setChangelog(false)} />}
         </div>
       </div>
@@ -239,7 +239,7 @@ function PastBackups({ drive, busy }: { drive: ReturnType<typeof useDriveSync>; 
       </button>
     );
   }
-  if (list.length === 0) return <p style={{ fontSize: "0.8rem", color: "#8f877a", margin: 0 }}>バックアップが見つかりませんでした</p>;
+  if (list.length === 0) return <p style={{ fontSize: "0.8rem", color: TEXT_MUTED, margin: 0 }}>バックアップが見つかりませんでした</p>;
 
   const label = (f: DriveBackupFile) => {
     const d = new Date(f.createdTime);
@@ -260,7 +260,7 @@ function PastBackups({ drive, busy }: { drive: ReturnType<typeof useDriveSync>; 
       <button type="button" onClick={() => target && void drive.restoreFrom(target)} disabled={busy || !target} style={secondaryButtonStyle}>
         この日のバックアップで戻す
       </button>
-      <p style={{ fontSize: "0.72rem", color: "#8f877a", margin: 0 }}>直近1日は全部、7日までは1日1つ、それより前は1か月に1つ残しています。写真と動画は元々ドライブにあるので、バックアップは文字のデータだけです。</p>
+      <p style={{ fontSize: "0.72rem", color: TEXT_MUTED, margin: 0 }}>直近1日は全部、7日までは1日1つ、それより前は1か月に1つ残しています。写真と動画は元々ドライブにあるので、バックアップは文字のデータだけです。</p>
     </div>
   );
 }

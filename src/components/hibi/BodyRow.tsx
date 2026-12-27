@@ -8,7 +8,7 @@ import { sleepGoalQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { getTodayString } from "../../utils/dateUtils";
 import { cacheRating, fetchBodyDays, fetchPhoneDays, fetchRatings, loadCachedBodyDays, loadCachedPhoneDays, loadCachedRatings, saveRating, type RatingMap } from "../../infrastructure/bodyRemote";
-import { choice, glass, lit, LIT_TEXT, SECTION_COLORS, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle } from "../uiStyles";
+import { choice, glass, SECTION_COLORS, soft, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle } from "../uiStyles";
 
 const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 
@@ -155,7 +155,7 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
               aria-pressed={on}
               aria-label={`調子：${RATING_LABELS[n]}`}
               onClick={() => changeRating(date, on ? null : n)}
-              style={{ flexShrink: 0, padding: "7px 9px", borderRadius: 99, ...choice, ...(on ? { ...lit, borderColor: "transparent" } : {}), color: on ? LIT_TEXT : TEXT_SUB, fontSize: "0.78rem", fontWeight: on ? 600 : 400 }}
+              style={{ flexShrink: 0, padding: "7px 9px", borderRadius: 99, ...choice, color: TEXT_SUB, ...(on ? soft : {}), fontSize: "0.78rem", fontWeight: on ? 600 : 400 }}
             >
               {RATING_LABELS[n]}
             </button>

@@ -9,7 +9,6 @@ import {
   fixedHeaderStyle,
   contentMaxWidth,
   sectionTitleStyle,
-  IS_A,
   backButtonStyle,
 } from "./uiStyles";
 
@@ -70,8 +69,8 @@ const SectionHeader: React.FC<Props> = ({
           gap: 8,
         }}
       >
-        {accentColor && !IS_A && <span style={{ width: 8, height: 8, borderRadius: 999, background: accentColor }} />}
-        {IS_A && title === "からだ" ? "BODY" : title}
+        {accentColor && <span style={{ width: 8, height: 8, borderRadius: 999, background: accentColor }} />}
+        {title}
       </h2>
 
       {action ?? <div style={{ width: 64 }} />}

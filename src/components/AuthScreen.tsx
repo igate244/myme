@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { outerStyle, cardStyle, primaryButtonStyle, sectionTitleStyle, errorTextStyle } from "./uiStyles";
+import { outerStyle, cardStyle, primaryButtonStyle, sectionTitleStyle, errorTextStyle, LIT_TEXT, TEXT_MUTED } from "./uiStyles";
 
 const AuthScreen: React.FC = () => {
   const { login, error } = useAuth();
@@ -28,7 +28,7 @@ const AuthScreen: React.FC = () => {
         >
           MYME
         </h1>
-        <p style={{ color: "#8f877a", marginBottom: 32, lineHeight: 1.6 }}>
+        <p style={{ color: TEXT_MUTED, marginBottom: 32, lineHeight: 1.6 }}>
           人生を記録して振り返る
           <br />
           自分用のライフログ
@@ -41,7 +41,7 @@ const AuthScreen: React.FC = () => {
           style={{
             ...primaryButtonStyle,
             background: "#fff",
-            color: "#1d1b16",
+            color: LIT_TEXT,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
