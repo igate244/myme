@@ -7,8 +7,8 @@ import { ACCENT_BODY, AXIS_W, NavButton } from "./charts";
 /** 左に目盛りの字、右に図 */
 export const GRID = { display: "grid", gridTemplateColumns: `${AXIS_W} minmax(0, 1fr)`, gap: 6 } as const;
 
-/** strong＝大きい緑の点（7時間以上）、open＝まだ途中の日（中の抜けた点） */
-export type Point = { v: number | null; strong?: boolean; open?: boolean };
+/** strong＝大きい緑の点（7時間以上）、open＝まだ途中の日（中の抜けた点）、label＝点の上の数字（点が少ない「週」だけ） */
+export type Point = { v: number | null; strong?: boolean; open?: boolean; label?: string };
 
 const Dot: React.FC<{ x: number; y: number; size: number; color: string; open?: boolean; ring?: boolean }> = ({ x, y, size, color, open, ring }) => (
   <span
@@ -55,6 +55,13 @@ export const Line: React.FC<{ points: Point[]; floor: number; top: number; ticks
         </svg>
         {points.map((p, i) =>
           p.v === null || (quiet && i !== picked && inLine.has(i)) ? null : <Dot key={i} x={x(i)} y={y(p.v)} size={p.strong || p.open ? 8 : i === picked ? 7 : 4} color={p.strong ? OK_COLOR : ACCENT_BODY} open={p.open} ring={i === picked} />,
+        )}
+        {points.map((p, i) =>
+          p.v === null || !p.label ? null : (
+            <span key={`t${i}`} style={{ position: "absolute", left: `${x(i)}%`, top: y(p.v) - 21, transform: "translateX(-50%)", fontSize: "0.64rem", lineHeight: "14px", whiteSpace: "nowrap", color: i === picked ? TEXT_MAIN : TEXT_MUTED, textShadow: `0 0 3px ${SURFACE}, 0 0 3px ${SURFACE}` }}>
+              {p.label}
+            </span>
+          ),
         )}
       </div>
     </div>
@@ -144,7 +151,7 @@ export const Readout: React.FC<{ title: string; open: string; aria: string; disa
       <span>{title}</span>
       {!disabled && <span style={{ fontSize: "0.72rem", fontWeight: 400, color: TEXT_SUB, whiteSpace: "nowrap" }}>{open} ›</span>}
     </span>
-    <span style={{ display: "grid", gridTemplateColumns: `repeat(${parts.length}, minmax(0, 1fr))`, gap: 8, marginTop: 7 }}>
+    <span style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(4, parts.length)}, minmax(0, 1fr))`, gap: 8, marginTop: 7 }}>
       {parts.map((p) => (
         <span key={p.label} style={{ minWidth: 0 }}>
           <span style={{ display: "block", fontSize: "0.66rem", color: TEXT_MUTED, whiteSpace: "nowrap" }}>{p.label}</span>
