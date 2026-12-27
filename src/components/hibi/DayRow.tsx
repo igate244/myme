@@ -17,6 +17,9 @@ import { choice, errorTextStyle, LIT_TEXT, pickedGold, TEXT_MUTED, TEXT_SUB } fr
 
 /** オフのトグルのつまみ。名前より前に出ない暗さ */
 const KNOB = "#857c70";
+const SIDE = localStorage.getItem("slide") === "side"; // 絵のため
+/** 名前。長ければ2行まで */
+const label: React.CSSProperties = { minWidth: 0, overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, wordBreak: "break-all", fontSize: "0.66rem", lineHeight: 1.2 };
 const FAILED = "保存できなかった。電波の良いところでもう一度押してみて";
 
 const DayRow: React.FC<{ date: string; moods: ReturnType<typeof useRatings>; style?: React.CSSProperties }> = ({ date, moods, style }) => {
@@ -37,15 +40,24 @@ const DayRow: React.FC<{ date: string; moods: ReturnType<typeof useRatings>; sty
         onDay={(v) => void run(() => store.saveDayRating(date, v), FAILED)}
       />
       {themes.length > 0 && (
-        <div role="group" aria-label="スイッチ" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, marginTop: 4 }}>
+        <div role="group" aria-label="スイッチ" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 7, marginTop: 0 }}>
           {themes.map((t) => {
             const on = isOn(switches, date, t.id);
             return (
-              <button key={t.id} type="button" role="switch" aria-checked={on} aria-label={t.name} onClick={() => void run(() => store.changeSwitches((s) => setDay(s, date, t.id, !on)), FAILED)} style={{ minWidth: 0, minHeight: 52, padding: "4px 0 6px", textAlign: "left", background: "transparent", border: "none", WebkitTapHighlightColor: "transparent" }}>
-                <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "0.7rem", lineHeight: 1.3, color: on ? TEXT_SUB : TEXT_MUTED }}>{t.name}</span>
-                <span style={{ display: "block", position: "relative", width: 44, height: 26, marginTop: 5, boxSizing: "border-box", borderRadius: 99, ...choice, ...(on ? pickedGold : {}), transition: "background 0.18s" }}>
-                  <span style={{ position: "absolute", top: 2, left: on ? 20 : 2, width: 20, height: 20, borderRadius: 99, background: on ? LIT_TEXT : KNOB, transition: "left 0.18s" }} />
-                </span>
+              <button key={t.id} type="button" role="switch" aria-checked={on} aria-label={t.name} onClick={() => void run(() => store.changeSwitches((s) => setDay(s, date, t.id, !on)), FAILED)} style={{ minWidth: 0, height: 46, padding: "6px 0", background: "transparent", border: "none", WebkitTapHighlightColor: "transparent" }}>
+                {SIDE ? (
+                  <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                    <span style={{ ...label, flex: 1, textAlign: "left", color: on ? TEXT_SUB : TEXT_MUTED }}>{t.name}</span>
+                    <span style={{ position: "relative", flexShrink: 0, width: 34, height: 20, boxSizing: "border-box", borderRadius: 99, ...choice, ...(on ? pickedGold : {}) }}>
+                      <span style={{ position: "absolute", top: 3, left: on ? 17 : 3, width: 14, height: 14, borderRadius: 99, background: on ? LIT_TEXT : KNOB }} />
+                    </span>
+                  </span>
+                ) : (
+                  <span style={{ position: "relative", display: "flex", alignItems: "center", height: 34, boxSizing: "border-box", borderRadius: 99, ...choice, ...(on ? pickedGold : {}), padding: on ? "0 23px 0 9px" : "0 9px 0 23px", transition: "background 0.18s" }}>
+                    <span style={{ position: "absolute", top: 9, left: on ? "calc(100% - 20px)" : 6, width: 14, height: 14, borderRadius: 99, background: on ? LIT_TEXT : KNOB, transition: "left 0.18s" }} />
+                    <span style={{ ...label, flex: 1, textAlign: "center", color: on ? LIT_TEXT : TEXT_SUB, fontWeight: on ? 600 : 400 }}>{t.name}</span>
+                  </span>
+                )}
               </button>
             );
           })}
