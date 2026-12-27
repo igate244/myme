@@ -1,7 +1,7 @@
 // 「からだ」のデータ変換（Firestore の REST の形 → 画面で使う形）を確かめる
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { withDays, withEmptyDaysUpTo, kcalByWeekday, kcalSummary, medianOf, splitByKcal, splitByWorkout, bedtimeSpread, bedtimesOf, formatBedtime, shiftDate, sleepDebt, sleepStreaks, sleepVsRating, stepsVsNextNight, weekCompare, buildMonthGrid, judgeSleep, summarizeMonth, decodeFsValue, encodePairingCode, formatMinutes, normalizeBodyDay, normalizeBodyDayPlain } from "../src/domain/body.ts";
+import { goodShares, lineRuns, withDays, withEmptyDaysUpTo, kcalByWeekday, kcalSummary, medianOf, splitByKcal, splitByWorkout, bedtimeSpread, bedtimesOf, formatBedtime, shiftDate, sleepDebt, sleepStreaks, sleepVsRating, stepsVsNextNight, weekCompare, buildMonthGrid, judgeSleep, summarizeMonth, decodeFsValue, encodePairingCode, formatMinutes, normalizeBodyDay, normalizeBodyDayPlain } from "../src/domain/body.ts";
 
 test("Firestore の値：整数は文字列で来るので数値にする", () => {
   assert.equal(decodeFsValue({ integerValue: "8229" }), 8229);
@@ -145,6 +145,21 @@ test("月の集計：今日より後の日は数えない", () => {
   assert.equal(s.none, 2); // 4日・5日
   assert.equal(Math.round(s.avgSleepMin ?? 0), 390);
   assert.deepEqual(s.ratingCounts, { 1: 1, 2: 0, 3: 1 });
+});
+
+test("折れ線：記録の無い日で線を切る", () => {
+  assert.deepEqual(lineRuns([null, 1, 2, null, 3, null, null, 0, 5]), [[1, 2], [4], [7, 8]]);
+  assert.deepEqual(lineRuns([null, null]), []);
+  assert.deepEqual(lineRuns([]), []);
+});
+
+test("「いい」の割合をくらべる：日数が足りない・「いい」が無い・差が無いときは出さない", () => {
+  const s = (bad: number, mid: number, good: number) => ({ n: bad + mid + good, counts: { 1: bad, 2: mid, 3: good } });
+  assert.deepEqual(goodShares(s(1, 1, 2), s(2, 1, 1), 3), { a: 50, b: 25 });
+  assert.deepEqual(goodShares(s(0, 3, 0), s(1, 1, 1), 3), { a: 0, b: 33 });
+  assert.equal(goodShares(s(5, 0, 0), s(0, 5, 0), 3), null); // 0% と 0%
+  assert.equal(goodShares(s(1, 1, 2), s(0, 2, 2), 3), null); // 50% と 50%
+  assert.equal(goodShares(s(0, 0, 2), s(3, 0, 0), 3), null); // 2日だけ
 });
 
 const mk = (date: string, o: Record<string, unknown> = {}) => normalizeBodyDayPlain(date, o);

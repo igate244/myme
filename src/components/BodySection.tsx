@@ -30,7 +30,7 @@ import { toDateStr, WeekBars } from "./body/WeekBars";
 import { type Ctx, type Period, type Item, type MetricKey, VIEW_PERIODS, ITEM_TABS, metricOf } from "./body/metrics";
 import { MetricDetail, SleepPage, ActivityPage } from "./body/MetricPages";
 import AnalysisPage from "./body/AnalysisPage";
-import MonthCalendar from "./body/MonthCalendar";
+import MonthLines from "./body/MonthLines";
 import { useSlideIn, useSwipeDays } from "../hooks/useSwipeDays";
 import { sleepGoalQ } from "../store/queries";
 import { useLiveOr } from "../store/useLive";
@@ -188,7 +188,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  /** 月カレンダーで昔の月を開いたとき、その月の1日まで読み込み範囲を広げる */
+  /** 「週」「月」で昔の分を開いたとき、その月の1日まで読み込み範囲を広げる */
   const needFrom = (date: string): void => {
     const [y, m, d] = date.split("-").map(Number);
     const diff = Math.ceil((Date.now() - new Date(y, m - 1, d).getTime()) / 86400000) + 1;
@@ -260,7 +260,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
               <TabBar equal tabs={VIEW_PERIODS} value={period} onChange={setPeriod} />
 
               {period === "month" ? (
-                <MonthCalendar days={days} ratings={ratings} selected={day.date} loading={loading} onOpenDay={openDay} onNeedFrom={needFrom} />
+                <MonthLines days={days} ratings={ratings} phone={phone} phoneFailed={phoneFailed} selected={day.date} loading={loading} onOpenDay={openDay} onNeedFrom={needFrom} />
               ) : period === "analysis" ? (
                 <AnalysisPage days={days} ratings={ratings} stepsTarget={STEPS_TARGET} />
               ) : period === "week" ? (

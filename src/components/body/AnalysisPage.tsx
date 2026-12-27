@@ -11,6 +11,7 @@ import {
   bedtimesOf,
   formatBedtime,
   formatMinutes,
+  goodShares,
   kcalByWeekday,
   kcalSummary,
   shiftDate,
@@ -47,7 +48,7 @@ const CardTitle: React.FC<{ title: string; note?: string }> = ({ title, note }) 
   </div>
 );
 
-/** 調子の内訳を横1本の帯で。濃いほど調子がいい（月カレンダーの3本棒と同じ向き） */
+/** 調子の内訳を横1本の帯で。濃いほど調子がいい */
 const RATING_SHADES: { r: 3 | 2 | 1; label: string; alpha: string }[] = [
   { r: 3, label: "いい", alpha: "ff" },
   { r: 2, label: "ふつう", alpha: "88" },
@@ -210,9 +211,9 @@ const AnalysisPage: React.FC<Props> = ({ days, ratings, stepsTarget }) => {
 
   // 気づき（文章）。比べられるだけ記録がたまっているものだけ出す
   const insights: string[] = [];
-  if (split.enough.n >= MIN_N && split.short.n >= MIN_N) {
-    const a = pct(split.enough.counts[3], split.enough.n);
-    const b = pct(split.short.counts[3], split.short.n);
+  const goodBySleep = goodShares(split.enough, split.short, MIN_N);
+  if (goodBySleep) {
+    const { a, b } = goodBySleep;
     const tail = a - b >= 15 ? "睡眠時間と調子に関係がありそう。" : a - b <= -15 ? "長く寝た日の方が調子がいい、とは出ていない。" : "睡眠時間だけでは、調子に大きな差は出ていない。";
     insights.push(`7時間以上寝た日は「いい」が${a}%、未満の日は${b}%。${tail}`);
   }
@@ -234,11 +235,8 @@ const AnalysisPage: React.FC<Props> = ({ days, ratings, stepsTarget }) => {
           : `活動カロリーが多い日と少ない日で、その夜の睡眠時間に大きな差は出ていない。`,
       );
     }
-    if (kSplit.high.rating.n >= MIN_N && kSplit.low.rating.n >= MIN_N) {
-      const a = pct(kSplit.high.rating.counts[3], kSplit.high.rating.n);
-      const b = pct(kSplit.low.rating.counts[3], kSplit.low.rating.n);
-      insights.push(`活動カロリーが多い日は「いい」が${a}%、少ない日は${b}%。`);
-    }
+    const good = goodShares(kSplit.high.rating, kSplit.low.rating, MIN_N);
+    if (good) insights.push(`活動カロリーが多い日は「いい」が${good.a}%、少ない日は${good.b}%。`);
   }
   if (wSplit.withWorkout.n >= MIN_N && wSplit.without.n >= MIN_N && wSplit.withWorkout.nextSleepN >= MIN_N && wSplit.without.nextSleepN >= MIN_N && wSplit.withWorkout.nextSleepAvg !== null && wSplit.without.nextSleepAvg !== null) {
     const d = wSplit.withWorkout.nextSleepAvg - wSplit.without.nextSleepAvg;
