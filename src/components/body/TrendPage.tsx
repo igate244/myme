@@ -90,7 +90,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
 
   const lastWith = slots.reduce((a, _, i) => (sleep[i] !== null || use[i] !== null || mood[i] !== null ? i : a), -1);
   const wanted = pick === null || pick > today ? -1 : slots.findIndex((s) => s.includes(pick));
-  const at = wanted >= 0 ? wanted : lastWith >= 0 ? lastWith : Math.max(0, slots.findLastIndex((s) => s[0] <= today));
+  const at = wanted >= 0 ? wanted : lastWith >= 0 ? lastWith : Math.max(0, slots.filter((s) => s[0] <= today).length - 1);
   const slot = slots[at];
   const day = slot[slot.length - 1];
   const until = !year && ctx.phone[day] ? phoneUntil(ctx.phone[day]) : "";
@@ -116,7 +116,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
     setPick(null);
   };
 
-  const title = span === "week" ? `${md(from)}〜${md(to)}` : span === "month" ? ym(to) : `${ym(from)}〜${ym(to)}`;
+  const title = span === "week" ? `${md(from)}〜${md(to)}` : span === "month" ? ym(to) : `${from.slice(0, 4)}/${Number(from.slice(5, 7))}〜${to.slice(0, 4)}/${Number(to.slice(5, 7))}`;
   const label = (f: (v: number) => string) => (v: number | null): string | undefined => (span === "week" && v !== null ? f(v) : undefined);
   const points = (list: Array<number | null>, f: (v: number) => string): Point[] => list.map((v) => ({ v, label: label(f)(v) }));
   const line = (name: string, list: Array<number | null>, chart: { points: Point[]; floor: number; top: number; ticks: number[]; tickText: (v: number) => string; target?: number; plotH: number }, empty: string, side?: React.ReactNode): React.ReactNode => (
