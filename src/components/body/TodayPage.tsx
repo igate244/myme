@@ -75,10 +75,11 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
   );
   return (
     <>
+      {/* 点は、開いている間はすぐ下の輪のまん中に出るので、ここには出さない（同じ数字を2つ並べない） */}
       <Block
         title="睡眠"
         value={sleepText(day)}
-        side={score?.total == null ? undefined : <span style={{ fontSize: "1.4rem", fontWeight: 600, color: ACCENT_BODY, whiteSpace: "nowrap" }}>{score.total}<span style={{ fontSize: "0.74rem", fontWeight: 400, color: TEXT_MUTED, marginLeft: 3 }}>点</span></span>}
+        side={score?.total == null || open === "sleep" ? undefined : <span style={{ fontSize: "1.4rem", fontWeight: 600, color: ACCENT_BODY, whiteSpace: "nowrap" }}>{score.total}<span style={{ fontSize: "0.74rem", fontWeight: 400, color: TEXT_MUTED, marginLeft: 3 }}>点</span></span>}
         sub={day.sleepStartMs === null ? undefined : `${formatClock(day.sleepStartMs)} 〜 ${formatClock(day.sleepEndMs)}${deep === null ? "" : `　深い睡眠 ${Math.round(deep)}%`}`}
         open={open === "sleep"}
         onToggle={day.sleepMin === null ? undefined : toggle("sleep")}
