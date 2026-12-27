@@ -1,6 +1,6 @@
 // src/components/body/AnalysisPage.tsx — 分析：睡眠・調子・歩数の関係を、記録からまとめて見る1ページ
 //
-// 上から：気づき（文章）→ 先週との比較と睡眠負債・連続 → 睡眠と調子 → 歩数と睡眠 → 就寝時刻のばらつき。
+// 上から：今夜の一手・調子の差・この7日（TonightCards）→「くわしい数字」（閉じてある）に、7時間に足りない分と連続・睡眠と調子・歩数・カロリー・運動・寝た時刻。
 // 集計は domain/body.ts の純粋な関数（テスト済み）。ここは見せるだけ。
 // 記録が少ないうちは数字を出さず「あと◯日」と出す（少ない日数での差は偶然のことが多いので）。
 import React, { useMemo, useState } from "react";
@@ -11,7 +11,6 @@ import {
   bedtimesOf,
   formatBedtime,
   formatMinutes,
-  goodShares,
   kcalByWeekday,
   kcalSummary,
   shiftDate,
@@ -24,7 +23,10 @@ import {
   weekCompare,
 } from "../../domain/body";
 import type { RatingMap } from "../../infrastructure/bodyRemote";
+import type { PhoneMap } from "../../domain/phone";
+import type { SleepGoal } from "../../domain/sleepScore";
 import { cardStyle, LINE, LINE_2, SECTION_COLORS, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import TonightCards from "./TonightCards";
 
 const ACCENT = SECTION_COLORS.body;
 /** この日数に満たないグループは比べない */
@@ -184,9 +186,10 @@ const BedtimeChart: React.FC<{ list: Bedtime[]; from: string; to: string; avg: n
   );
 };
 
-type Props = { days: BodyDay[]; ratings: RatingMap; stepsTarget: number };
+type Props = { days: BodyDay[]; ratings: RatingMap; phone: PhoneMap; goal: SleepGoal; stepsTarget: number };
 
-const AnalysisPage: React.FC<Props> = ({ days, ratings, stepsTarget }) => {
+/** くわしい数字：期間を選んで、項目ごとにくらべる（閉じておいて、見たいときに開く） */
+const Details: React.FC<Pick<Props, "days" | "ratings" | "stepsTarget">> = ({ days, ratings, stepsTarget }) => {
   const today = localDate(new Date());
   const [windowDays, setWindowDays] = useState(30);
 
@@ -204,65 +207,21 @@ const AnalysisPage: React.FC<Props> = ({ days, ratings, stepsTarget }) => {
   const weekdayKcal = useMemo(() => kcalByWeekday(inWindow), [inWindow]);
   const kSplit = useMemo(() => splitByKcal(inWindow, (d) => ratings[d] ?? null), [inWindow, ratings]);
   const wSplit = useMemo(() => splitByWorkout(inWindow, (d) => ratings[d] ?? null), [inWindow, ratings]);
-  // 「いまの状態」は期間の選択に関係なく、いまを基準にする
+  // 期間の選択に関係なく、いまを基準にする
   const debt = useMemo(() => sleepDebt(days, today, 7), [days, today]);
   const streak = useMemo(() => sleepStreaks(days, today), [days, today]);
-  const week = useMemo(() => weekCompare(days, (d) => ratings[d] ?? null, today), [days, ratings, today]);
-
-  // 気づき（文章）。比べられるだけ記録がたまっているものだけ出す
-  const insights: string[] = [];
-  const goodBySleep = goodShares(split.enough, split.short, MIN_N);
-  if (goodBySleep) {
-    const { a, b } = goodBySleep;
-    const tail = a - b >= 15 ? "睡眠時間と調子に関係がありそう。" : a - b <= -15 ? "長く寝た日の方が調子がいい、とは出ていない。" : "睡眠時間だけでは、調子に大きな差は出ていない。";
-    insights.push(`7時間以上寝た日は「いい」が${a}%、未満の日は${b}%。${tail}`);
-  }
-  if (night.active.n >= MIN_N && night.quiet.n >= MIN_N && night.active.sleepAvg !== null && night.quiet.sleepAvg !== null) {
-    const d = night.active.sleepAvg - night.quiet.sleepAvg;
-    insights.push(
-      Math.abs(d) >= 15
-        ? `${stepsTarget.toLocaleString("ja-JP")}歩以上歩いた日の夜は、そうでない日より睡眠が${formatMinutes(Math.abs(d))}${d > 0 ? "長い" : "短い"}。`
-        : "歩数が多い日と少ない日で、その夜の睡眠時間に大きな差は出ていない。",
-    );
-  }
-  if (kSplit.threshold !== null && kSplit.high.n >= MIN_N && kSplit.low.n >= MIN_N) {
-    const thr = `${Math.round(kSplit.threshold).toLocaleString("ja-JP")}kcal`;
-    if (kSplit.high.nextSleepAvg !== null && kSplit.low.nextSleepAvg !== null && kSplit.high.nextSleepN >= MIN_N && kSplit.low.nextSleepN >= MIN_N) {
-      const d = kSplit.high.nextSleepAvg - kSplit.low.nextSleepAvg;
-      insights.push(
-        Math.abs(d) >= 15
-          ? `活動カロリーが多い日（${thr}以上）の夜は、少ない日より睡眠が${formatMinutes(Math.abs(d))}${d > 0 ? "長い" : "短い"}。`
-          : `活動カロリーが多い日と少ない日で、その夜の睡眠時間に大きな差は出ていない。`,
-      );
-    }
-    const good = goodShares(kSplit.high.rating, kSplit.low.rating, MIN_N);
-    if (good) insights.push(`活動カロリーが多い日は「いい」が${good.a}%、少ない日は${good.b}%。`);
-  }
-  if (wSplit.withWorkout.n >= MIN_N && wSplit.without.n >= MIN_N && wSplit.withWorkout.nextSleepN >= MIN_N && wSplit.without.nextSleepN >= MIN_N && wSplit.withWorkout.nextSleepAvg !== null && wSplit.without.nextSleepAvg !== null) {
-    const d = wSplit.withWorkout.nextSleepAvg - wSplit.without.nextSleepAvg;
-    insights.push(
-      Math.abs(d) >= 15
-        ? `運動した日の夜は、しなかった日より睡眠が${formatMinutes(Math.abs(d))}${d > 0 ? "長い" : "短い"}。`
-        : "運動した日としなかった日で、その夜の睡眠時間に大きな差は出ていない。",
-    );
-  }
-  if (debt.recorded >= 3) {
-    insights.push(debt.debtMin === 0 ? "直近7日は、7時間に足りない日がない。" : `直近7日の睡眠不足は、合計${formatMinutes(debt.debtMin)}。`);
-  }
-  if (spread && bedtimes.length >= MIN_N) {
-    const sd = Math.round(spread.sd);
-    insights.push(`就寝は平均${formatBedtime(spread.avg)}、ばらつきは±${sd}分。${sd >= 60 ? "寝る時刻がかなりばらついている。" : sd <= 30 ? "規則的に寝られている。" : ""}`);
-  }
-
-  const ratingAvgText = (v: number | null): string => (v === null ? "—" : v.toFixed(1));
-  const wk = week;
-  const sleepDelta = wk.thisWeek.sleepAvg !== null && wk.lastWeek.sleepAvg !== null ? Math.round(wk.thisWeek.sleepAvg - wk.lastWeek.sleepAvg) : null;
-  const stepsDelta = wk.thisWeek.stepsAvg !== null && wk.lastWeek.stepsAvg !== null ? Math.round(wk.thisWeek.stepsAvg - wk.lastWeek.stepsAvg) : null;
-  const kcalDelta = wk.thisWeek.kcalActiveAvg !== null && wk.lastWeek.kcalActiveAvg !== null ? Math.round(wk.thisWeek.kcalActiveAvg - wk.lastWeek.kcalActiveAvg) : null;
-  const ratingDelta = wk.thisWeek.ratingAvg !== null && wk.lastWeek.ratingAvg !== null ? Math.round((wk.thisWeek.ratingAvg - wk.lastWeek.ratingAvg) * 10) / 10 : null;
+  const week = useMemo(() => weekCompare(days, () => null, today), [days, today]);
+  const [kcalNow, kcalBefore] = [week.thisWeek.kcalActiveAvg, week.lastWeek.kcalActiveAvg];
 
   return (
     <>
+      <div style={{ ...cardStyle, marginBottom: 0 }}>
+        <CardTitle title="足りない分と、続いた日" note="今日までの7日。先週は、その前の7日" />
+        <Row first label="睡眠負債" value={debt.recorded === 0 ? "—" : debt.debtMin === 0 ? "なし" : `${formatMinutes(debt.debtMin)} 不足`} sub={`7時間（${formatMinutes(SLEEP_TARGET_MIN)}）に足りなかった分の合計`} />
+        <Row label="7時間以上の連続" value={`${streak.current}日`} sub={`期間内の最長 ${streak.longest}日`} />
+        <Row label="活動カロリー（平均）" value={kcalNow === null ? "—" : `${Math.round(kcalNow).toLocaleString("ja-JP")} kcal`} sub={kcalNow === null || kcalBefore === null ? undefined : `先週比 ${signed(Math.round(kcalNow - kcalBefore), (x) => `${x.toLocaleString("ja-JP")} kcal`)}`} />
+      </div>
+
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${WINDOWS.length}, minmax(0, 1fr))`, gap: 6 }}>
         {WINDOWS.map((w) => {
           const on = w.n === windowDays;
@@ -278,31 +237,6 @@ const AnalysisPage: React.FC<Props> = ({ days, ratings, stepsTarget }) => {
             </button>
           );
         })}
-      </div>
-
-      <div style={{ ...cardStyle, marginBottom: 0 }}>
-        <CardTitle title="気づき" note={`${windowDays === 0 ? "読み込んでいる分すべて" : `直近${windowDays}日`}の記録から。因果ではなく「そう見える」という目安です。`} />
-        {insights.length === 0 ? (
-          <div style={{ fontSize: "0.82rem", color: TEXT_MUTED, lineHeight: 1.8 }}>記録がたまると、ここに気づきが出ます。睡眠と調子の記録がそれぞれ{MIN_N}日分以上いります。</div>
-        ) : (
-          <div style={{ display: "grid", gap: 10 }}>
-            {insights.map((t) => (
-              <div key={t} style={{ fontSize: "0.86rem", color: TEXT_MAIN, lineHeight: 1.75, paddingLeft: 10, borderLeft: `2px solid ${ACCENT}` }}>
-                {t}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div style={{ ...cardStyle, marginBottom: 0 }}>
-        <CardTitle title="いまの状態" note="今日までの7日。先週は、その前の7日" />
-        <Row first label="睡眠（平均）" value={wk.thisWeek.sleepAvg === null ? "—" : formatMinutes(wk.thisWeek.sleepAvg)} sub={sleepDelta === null ? undefined : `先週比 ${signed(sleepDelta, (x) => formatMinutes(x))}`} />
-        <Row label="歩数（平均）" value={wk.thisWeek.stepsAvg === null ? "—" : `${Math.round(wk.thisWeek.stepsAvg).toLocaleString("ja-JP")}歩`} sub={stepsDelta === null ? undefined : `先週比 ${signed(stepsDelta, (x) => `${x.toLocaleString("ja-JP")}歩`)}`} />
-        <Row label="活動カロリー（平均）" value={wk.thisWeek.kcalActiveAvg === null ? "—" : `${Math.round(wk.thisWeek.kcalActiveAvg).toLocaleString("ja-JP")} kcal`} sub={kcalDelta === null ? undefined : `先週比 ${signed(kcalDelta, (x) => `${x.toLocaleString("ja-JP")} kcal`)}`} />
-        <Row label="調子（平均）" value={`${ratingAvgText(wk.thisWeek.ratingAvg)} / 3`} sub={ratingDelta === null ? undefined : `先週比 ${signed(ratingDelta, (x) => x.toFixed(1))}`} />
-        <Row label="睡眠負債" value={debt.recorded === 0 ? "—" : debt.debtMin === 0 ? "なし" : `${formatMinutes(debt.debtMin)} 不足`} sub={`7時間（${formatMinutes(SLEEP_TARGET_MIN)}）に足りなかった分の合計`} />
-        <Row label="7時間以上の連続" value={`${streak.current}日`} sub={`期間内の最長 ${streak.longest}日`} />
       </div>
 
       <div style={{ ...cardStyle, marginBottom: 0 }}>
@@ -395,6 +329,23 @@ const AnalysisPage: React.FC<Props> = ({ days, ratings, stepsTarget }) => {
           <div style={{ fontSize: "0.82rem", color: TEXT_MUTED, lineHeight: 1.8 }}>寝た時刻の記録が2日分以上たまると出ます。</div>
         )}
       </div>
+    </>
+  );
+};
+
+const AnalysisPage: React.FC<Props> = ({ days, ratings, phone, goal, stepsTarget }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <TonightCards days={days} ratings={ratings} phone={phone} goal={goal} today={localDate(new Date())} />
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...cardStyle, marginBottom: 0, display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", padding: "14px 16px", textAlign: "left", color: TEXT_SUB, fontSize: "0.84rem", fontFamily: "inherit" }}>
+        <span>
+          くわしい数字
+          <span style={{ display: "block", fontSize: "0.7rem", color: TEXT_MUTED, marginTop: 3 }}>睡眠負債・歩数・カロリー・運動・寝た時刻</span>
+        </span>
+        <span aria-hidden="true">{open ? "閉じる" : "開く"}</span>
+      </button>
+      {open && <Details days={days} ratings={ratings} stepsTarget={stepsTarget} />}
     </>
   );
 };
