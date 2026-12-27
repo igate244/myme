@@ -58,9 +58,11 @@ time.sleep(25); sh('input keyevent 82'); sh('wm dismiss-keyguard'); say('言葉'
 
 # 許可を画面で押したあと、「戻る」／「ホームへ行って中継に戻らない」のどちらでも届くか。1.7（公開中）と1.8
 def fresh(apk):
-    adb('uninstall', PKG); r = adb('install', apk); assert 'Success' in r, r
+    r = adb('install', '-r', apk); assert 'Success' in r, r
+    sh('pm clear ' + PKG); sh(f'cmd appops set {PKG} GET_USAGE_STATS default')
     for p in ['READ_STEPS', 'READ_HEART_RATE', 'READ_SLEEP', 'READ_OXYGEN_SATURATION', 'READ_EXERCISE', 'READ_DISTANCE']: sh(f'pm grant {PKG} android.permission.health.{p}')
     prefs(uid=UID, refresh='first'); wipe(); relay()
+    x = texts(); assert any('連携コード：入っています' in y for y in x), (x, sh(f'ls -lZ {P}; cat {P}'))
     for _ in range(3): sh('input swipe 500 1700 500 500 300'); time.sleep(.5)
     assert tap('^使用状況へのアクセスを開く$'), texts()
 def wait(sec=40):
