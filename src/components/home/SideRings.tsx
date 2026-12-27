@@ -2,7 +2,7 @@
 //
 // 前は数字と14日分の折れ線だった（2026-12-27 本人「その横は格好悪いな」→ 絵2つから「小さい輪で公開」）。日ごとの動きは、からだの「推移」で見る。
 // 1周＝1日の目標（domain/dayGoals.ts、2026-12-27 本人「睡眠もスマホも目標を入れよう」「それで円グラフは作ろう」。前は14日の平均）。
-// 睡眠は届いたら輪がつながって、目標の横に ✓ が付く。長く寝た分は足さない。スマホは、超えた分だけ別の色を上に重ねる。
+// 睡眠は届いたら輪がつながって、目標の横に ✓ が付く。長く寝た分は足さない。スマホは「むだ」に分けたアプリの時間だけで（domain/appKind.ts）、超えた分だけ別の色を上に重ねる。
 import React from "react";
 import { goalRing } from "../../domain/dayGoals";
 import { CONDITION_LOOK } from "../body/ConditionCard";
@@ -46,7 +46,7 @@ export const SideRings: React.FC<{ items: SideItem[] }> = ({ items }) => (
           </span>
           <span style={{ marginTop: 6, fontSize: "min(0.74rem, 3.4vw)", lineHeight: 1.2, color: TEXT_SUB, whiteSpace: "nowrap" }}>{x.name}</span>
           <span style={{ marginTop: 3, fontSize: "min(0.64rem, 3vw)", lineHeight: 1.35, color: TEXT_MUTED, whiteSpace: "nowrap", textAlign: "center" }}>
-            {ring.reached && <span style={{ color: CONDITION_LOOK.sleep.color }}>✓ </span>}目標 {hm(x.goal)}
+            {ring.reached && <span style={{ color: CONDITION_LOOK.sleep.color }}>✓ </span>}{x.key === "sleep" ? `目標 ${hm(x.goal)}` : `${hm(x.goal)} まで`}
             {(x.min === null || x.open) && <span style={{ display: "block" }}>{x.min === null ? "まだ" : "今のところ"}</span>}
           </span>
         </button>

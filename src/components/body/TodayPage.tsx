@@ -3,11 +3,12 @@
 // 前は「すべて・睡眠・活動・調子（体調）」の4つのタブに分かれていた。1ページにして、くわしい分はその場で開く（2026-12-27）。推移は「推移」にだけ置く。
 import React, { useState } from "react";
 import { formatClock, formatMinutes, workoutName, type BodyDay } from "../../domain/body";
-import { countedMin } from "../../domain/condition";
+import { wasteMin } from "../../domain/appKind";
 import { phoneGoalOn } from "../../domain/dayGoals";
 import { phoneBeforeBed, phoneUntil, useText } from "../../domain/phone";
-import { cardStyle, LINE_2, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { cardStyle, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY, StageBar, sleepText } from "./charts";
+import { AppKinds, KindBar, TopApps } from "./AppKinds";
 import { ConditionCard } from "./ConditionCard";
 import GoalStep from "./GoalStep";
 import { metricOf, type Ctx } from "./metrics";
@@ -40,11 +41,10 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
   const score = ctx.scores[day.date];
   const room = ctx.room[day.date];
   const phone = ctx.phone[day.date];
-  const counted = countedMin(phone, ctx.skip);
-  const phoneSub = phone && [phone.totalMin !== null && `目標 ${formatMinutes(phoneGoalOn(ctx.goals, day.date))}`, phoneUntil(phone), counted !== null && counted !== phone.totalMin && `数えないアプリを引くと ${formatMinutes(counted)}`].filter((x): x is string => typeof x === "string" && x !== "").map((x) => <span key={x} style={{ display: "inline-block", marginRight: 12 }}>{x}</span>);
+  const waste = wasteMin(phone, ctx.skip);
+  const phoneSub = phone && [waste !== null && `むだ ${formatMinutes(waste)} / ${formatMinutes(phoneGoalOn(ctx.goals, day.date))} まで`, phoneUntil(phone)].filter((x): x is string => typeof x === "string" && x !== "").map((x) => <span key={x} style={{ display: "inline-block", marginRight: 12 }}>{x}</span>);
   const bedPhone = phoneBeforeBed(day, phone);
   const deep = metricOf("deepPct").value(day, ctx);
-  const apps = phone ? (open === "phone" ? phone.apps : phone.apps.slice(0, 3)) : [];
   const vitals = [
     { label: "心拍", value: day.hrSleepAvg == null ? "—" : String(Math.round(day.hrSleepAvg)), unit: "" },
     { label: "血中酸素", value: day.spo2Avg === null ? "—" : String(Math.round(day.spo2Avg)), unit: "%" },
@@ -66,7 +66,7 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
   );
   return (
     <>
-      <ConditionCard condition={ctx.conditions[day.date]} phone={ctx.phone} skip={ctx.skip} />
+      <ConditionCard condition={ctx.conditions[day.date]} />
       {/* 点は、開いている間はすぐ下の輪のまん中に出るので、ここには出さない（同じ数字を2つ並べない） */}
       <Block
         title="睡眠"
@@ -93,17 +93,9 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
         open={open === "phone"}
         onToggle={Object.keys(ctx.phone).length > 0 ? toggle("phone") : undefined}
       >
-        {apps.map((a) => (
-          <div key={a.name} style={{ marginTop: 11 }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 10, fontSize: "0.84rem", color: TEXT_MAIN }}>
-              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.name}</span>
-              <span style={{ whiteSpace: "nowrap", color: TEXT_SUB }}>{useText(a.min)}</span>
-            </div>
-            <div style={{ height: 2, borderRadius: 2, background: LINE_2, marginTop: 5, overflow: "hidden" }}>
-              <div style={{ height: 2, width: `${(a.min / apps[0].min) * 100}%`, background: ACCENT_BODY, opacity: 0.85 }} />
-            </div>
-          </div>
-        ))}
+        {phone && <KindBar day={phone} skip={ctx.skip} />}
+        {phone && open !== "phone" && <TopApps day={phone} skip={ctx.skip} onOpen={toggle("phone")} />}
+        {open === "phone" && <AppKinds day={phone} phone={ctx.phone} skip={ctx.skip} />}
         {open === "phone" && (
           <div style={{ marginTop: 16, display: "grid", gap: 8 }}>
             <GoalStep goal="phoneMin" />

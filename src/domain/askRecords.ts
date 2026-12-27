@@ -5,7 +5,7 @@
 import type { BodyDay } from "./body";
 import { DEFAULT_GOALS, type DayGoals } from "./dayGoals";
 import { DEFAULT_SLEEP_GOAL, type SleepGoal } from "./sleepScore";
-import { NO_SKIP, type PhoneSkip } from "./condition";
+import { NO_SKIP, type PhoneSkip } from "./appKind";
 import type { DayRatings } from "./dayRating";
 import type { DailyInputs, Ratings } from "./dailyInput";
 import type { DiaryIndex } from "./diaryIndex";

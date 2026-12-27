@@ -18,7 +18,7 @@ import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../doma
 import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal } from "../domain/sleepScore";
-import { normalizePhoneSkip } from "../domain/condition";
+import { normalizePhoneSkip } from "../domain/appKind";
 import { normalizeDayGoals } from "../domain/dayGoals";
 import { normalizeSwitches } from "../domain/switches";
 import { mergeDayMarks, middleDays, normalizeDayMarks, normalizeDayRatings } from "../domain/dayRating";

@@ -11,7 +11,7 @@
 import { normalizeHomePhoto } from "./homePhoto";
 import { normalizeShopMemo } from "./shopMemo";
 import { normalizeSleepGoal } from "./sleepScore";
-import { normalizePhoneSkip } from "./condition";
+import { normalizePhoneSkip } from "./appKind";
 import { normalizeDayMarks, normalizeDayRatings } from "./dayRating";
 import { normalizeDayGoals } from "./dayGoals";
 import { normalizeSwitches, packSwitches } from "./switches";

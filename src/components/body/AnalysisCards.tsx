@@ -45,7 +45,7 @@ const Strip: React.FC<{ groups: MoodGroup[]; target: number }> = ({ groups, targ
         <div style={{ position: "relative", height: 14 }}>
           <span style={{ position: "absolute", left: 0 }}>{lo / 60}時間</span>
           <span style={{ position: "absolute", left: x(target), transform: "translateX(-50%)", color: OK_COLOR }}>{formatMinutes(target)}</span>
-          <span style={{ position: "absolute", right: 0 }}>{hi / 60}時間</span>
+          {hi - target > 90 && <span style={{ position: "absolute", right: 0 }}>{hi / 60}時間</span>}
         </div>
         <span style={{ textAlign: "right" }}>平均</span>
       </div>
