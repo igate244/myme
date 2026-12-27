@@ -1,6 +1,6 @@
 // src/components/home/HomeSection.tsx — 開いたら最初に出る画面（2026-12-26 本人の案のダッシュボード → 写真の案 → 12-27 写真を外して情報を増やした）
 //
-// 上から、日付と日記の入口（1段。下に送っても残る）・調子と睡眠の点と歩数（届いていれば使用時間も）・ToDoと買い物メモ・誕生日・睡眠の点・スマホの使用時間・残高（横いっぱい）・知ると遺す。いちばん下に「AIに聞く」の帯を固定（2026-12-26 夜、3案から本人が選んだ「手もとで聞く」）。どれも要点だけ（くわしくは押した先）。
+// 上から、日付と日記の入口（1段。下に送っても残る）・からだ（調子と、睡眠・スマホの数字と14日分の線）・ToDoと買い物メモ・誕生日（1行）・残高（横いっぱい）・知ると遺す。いちばん下に「AIに聞く」の帯を固定（2026-12-26 夜、3案から本人が選んだ「手もとで聞く」）。どれも要点だけ（くわしくは押した先）。
 // 飾りの写真は 2026-12-27 に外した（本人「ホームの写真のとこは消して情報量を増やそう」）。
 // 用事が無い日も下が空かないように、先の ToDo を出す。右下の＋は置かない（足すのは欄の中から）。
 import React, { useCallback, useState } from "react";
@@ -13,9 +13,7 @@ import { ACCENT, contentMaxWidth, LINE, outerStyle, scrollAreaStyle, TEXT_MUTED 
 import BalanceCard from "./BalanceCard";
 import BirthdayCard from "./BirthdayCard";
 import MoodPanel from "./MoodPanel";
-import PhoneChart from "./PhoneChart";
 import { homeCard, Icon } from "./parts";
-import SleepScoreChart from "./SleepScoreChart";
 import TodayTodos from "./TodayTodos";
 import TopBar from "./TopBar";
 
@@ -35,7 +33,7 @@ const Tile: React.FC<{ title: string; sub: string; onClick: () => void; children
 const HomeSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const today = useToday(); // 開いたまま日をまたいでも、今日に変わる
   const body = useBodyDays();
-  const [phone, phoneState] = usePhoneDays();
+  const [phone] = usePhoneDays();
   const openBody = (date: string, what: BodyStart["what"]): void => {
     setBodyStart({ date, what });
     onOpen("body");
@@ -53,8 +51,6 @@ const HomeSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             <ShopMemo style={{ borderRadius: 0, background: "transparent", borderTop: `1px solid ${LINE}`, margin: "3px 0 -6px" }} />
           </TodayTodos>
           <BirthdayCard today={today} onOpen={onOpen} onPrepare={(title, due) => setPrepare({ title, due })} />
-          <SleepScoreChart today={today} data={body} onOpen={(date) => openBody(date, "sleep")} />
-          <PhoneChart today={today} phone={phone} state={phoneState} hasBody={body.body.length > 0} onOpen={(date) => openBody(date, "phone")} />
           <BalanceCard onOpen={onOpen} />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <Tile title="知る" sub="自分の説明書" onClick={() => onOpen("jibun")}>

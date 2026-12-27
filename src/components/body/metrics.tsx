@@ -11,9 +11,7 @@ export type Ctx = { ratings: RatingMap; room: Record<string, RoomSummary>; sampl
 
 export type MetricKey = "steps" | "sleep" | "sleepScore" | "deepPct" | "sleepHr" | "spo2" | "kcal" | "roomTemp" | "roomHum" | "rating" | "phone";
 /** 上のタブ。睡眠に関わる項目（睡眠時間・深い睡眠・心拍・血中酸素・室温・湿度）は「睡眠」の1ページにまとめてある */
-export type Period = "day" | "week" | "month" | "year" | "analysis";
-/** 「日」の中で見る項目。睡眠（睡眠・部屋・血中酸素…）と活動（歩数・カロリー・運動）はそれぞれ1ページにまとめてある */
-export type Item = "all" | "sleep" | "activity" | "rating";
+export type Period = "day" | "trend" | "analysis";
 
 export type Metric = {
   key: MetricKey;
@@ -178,43 +176,9 @@ const METRICS: Metric[] = [
 
 /** 1段目：見る時間の幅 */
 export const VIEW_PERIODS: { key: Period; label: string }[] = [
-  { key: "day", label: "日" },
-  { key: "week", label: "週" },
-  { key: "month", label: "月" },
-  { key: "year", label: "年" },
+  { key: "day", label: "今日" },
+  { key: "trend", label: "推移" },
   { key: "analysis", label: "分析" },
-];
-/** 2段目（「日」のときだけ）：見る項目 */
-export const ITEM_TABS: { key: Item; label: string }[] = [
-  { key: "all", label: "すべて" },
-  { key: "sleep", label: "睡眠" },
-  { key: "activity", label: "活動" },
-  { key: "rating", label: "調子" },
-];
-
-/** 活動ページの中で切り替える項目 */
-export const ACTIVITY_ITEMS: { key: MetricKey; label: string }[] = [
-  { key: "steps", label: "歩数" },
-  { key: "kcal", label: "カロリー" },
-  { key: "phone", label: "スマホ" },
 ];
 
 export const metricOf = (key: MetricKey): Metric => METRICS.find((m) => m.key === key) as Metric;
-
-/** 睡眠ページの中で切り替える項目と、ボタンの名前 */
-export const SLEEP_ITEMS: { key: MetricKey; label: string }[] = [
-  { key: "sleep", label: "睡眠時間" },
-  { key: "sleepScore", label: "点" },
-  { key: "deepPct", label: "深い睡眠" },
-  { key: "sleepHr", label: "心拍" },
-  { key: "roomTemp", label: "室温" },
-  { key: "roomHum", label: "湿度" },
-  { key: "spo2", label: "血中酸素" },
-];
-
-export const PERIODS: { n: number; label: string }[] = [
-  { n: 7, label: "7日" },
-  { n: 30, label: "30日" },
-  { n: 90, label: "90日" },
-  { n: 100000, label: "全部" },
-];
