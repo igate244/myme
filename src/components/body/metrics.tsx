@@ -2,12 +2,13 @@
 import type { BodyDay, RoomSample, RoomSummary } from "../../domain/body";
 import type { Condition, PhoneSkip } from "../../domain/condition";
 import type { DayRatings } from "../../domain/dayRating";
+import type { DayGoals } from "../../domain/dayGoals";
 import type { PhoneMap } from "../../domain/phone";
 import type { SleepScore } from "../../domain/sleepScore";
 import type { RatingMap } from "../../infrastructure/bodyRemote";
 
 /** 日ごとの付け足しデータ */
-export type Ctx = { ratings: RatingMap; room: Record<string, RoomSummary>; samples: RoomSample[]; scores: Record<string, SleepScore>; phone: PhoneMap; conditions: Record<string, Condition>; skip: PhoneSkip; dayRatings: DayRatings };
+export type Ctx = { ratings: RatingMap; room: Record<string, RoomSummary>; samples: RoomSample[]; scores: Record<string, SleepScore>; phone: PhoneMap; conditions: Record<string, Condition>; skip: PhoneSkip; goals: DayGoals; dayRatings: DayRatings };
 
 export type Period = "day" | "trend" | "analysis";
 export const VIEW_PERIODS: { key: Period; label: string }[] = [

@@ -2,7 +2,7 @@
 //
 // 計算は domain/tonight.ts。スマホの多い少ないは責めない（色も言葉も付けない）。
 import React from "react";
-import { RATING_LABELS, SLEEP_TARGET_MIN, bedtimesOf, formatBedtime, formatMinutes, shiftDate, weekCompare, type BodyDay } from "../../domain/body";
+import { RATING_LABELS, bedtimesOf, formatBedtime, formatMinutes, shiftDate, weekCompare, type BodyDay } from "../../domain/body";
 import { FEW, bedLimit, moodGroups, moodSleepGap, sevenNights, tonightOf, weekPhone, type MoodGroup } from "../../domain/tonight";
 import { useText, type PhoneMap } from "../../domain/phone";
 import type { SleepGoal } from "../../domain/sleepScore";
@@ -11,7 +11,7 @@ import { cardStyle, LINE, LINE_2, OK_COLOR, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SOL
 import { ACCENT_BODY, WEEK } from "./charts";
 import { PHONE_HINT } from "./PhoneCard";
 
-type Props = { days: BodyDay[]; ratings: RatingMap; phone: PhoneMap; goal: SleepGoal; today: string };
+type Props = { days: BodyDay[]; ratings: RatingMap; phone: PhoneMap; goal: SleepGoal; target: number; today: string };
 
 const card: React.CSSProperties = { ...cardStyle, marginBottom: 0 };
 const small: React.CSSProperties = { fontSize: "0.72rem", color: TEXT_MUTED, lineHeight: 1.6 };
@@ -72,10 +72,10 @@ const TonightCard: React.FC<Props> = ({ days, phone, goal, today }) => {
 };
 
 /** 睡眠の長さを、1日1つの点で横に並べる。縦の棒は平均 */
-const Strip: React.FC<{ groups: MoodGroup[] }> = ({ groups }) => {
+const Strip: React.FC<{ groups: MoodGroup[]; target: number }> = ({ groups, target }) => {
   const all = groups.flatMap((g) => g.sleeps);
-  const lo = Math.min(300, Math.floor(Math.min(...all) / 60) * 60);
-  const hi = Math.max(540, Math.ceil(Math.max(...all) / 60) * 60);
+  const lo = Math.min(300, Math.floor(Math.min(...all, target - 60) / 60) * 60);
+  const hi = Math.max(540, Math.ceil(Math.max(...all, target + 60) / 60) * 60);
   const x = (v: number): string => `${((v - lo) / (hi - lo)) * 100}%`;
   const row: React.CSSProperties = { display: "grid", gridTemplateColumns: "3.4rem minmax(0, 1fr) 2.6rem", gap: 10, alignItems: "center" };
   return (
@@ -85,7 +85,7 @@ const Strip: React.FC<{ groups: MoodGroup[] }> = ({ groups }) => {
           <span style={{ fontSize: "0.78rem", color: TEXT_SUB }}>{RATING_LABELS[g.rating]}</span>
           <div aria-hidden="true" style={{ position: "relative", height: 30 }}>
             <span style={{ position: "absolute", left: 0, right: 0, top: 15, height: 1, background: LINE }} />
-            <span style={{ position: "absolute", left: x(SLEEP_TARGET_MIN), top: 0, bottom: 0, width: 1, background: OK_COLOR, opacity: 0.6 }} />
+            <span style={{ position: "absolute", left: x(target), top: 0, bottom: 0, width: 1, background: OK_COLOR, opacity: 0.6 }} />
             {g.sleeps.map((v, i) => (
               <span key={i} style={{ position: "absolute", left: x(v), top: 11, width: 9, height: 9, marginLeft: -4.5, borderRadius: 99, background: ACCENT_BODY, opacity: 0.6 }} />
             ))}
@@ -98,7 +98,7 @@ const Strip: React.FC<{ groups: MoodGroup[] }> = ({ groups }) => {
         <span />
         <div style={{ position: "relative", height: 14 }}>
           <span style={{ position: "absolute", left: 0 }}>{lo / 60}時間</span>
-          <span style={{ position: "absolute", left: x(SLEEP_TARGET_MIN), transform: "translateX(-50%)", color: OK_COLOR }}>7時間</span>
+          <span style={{ position: "absolute", left: x(target), transform: "translateX(-50%)", color: OK_COLOR }}>{formatMinutes(target)}</span>
           <span style={{ position: "absolute", right: 0 }}>{hi / 60}時間</span>
         </div>
         <span style={{ textAlign: "right" }}>平均</span>
@@ -107,7 +107,7 @@ const Strip: React.FC<{ groups: MoodGroup[] }> = ({ groups }) => {
   );
 };
 
-const MoodCard: React.FC<Props> = ({ days, ratings, phone, today }) => {
+const MoodCard: React.FC<Props> = ({ days, ratings, phone, target, today }) => {
   const from = shiftDate(today, -29);
   const all = moodGroups(days.filter((d) => d.date >= from && d.date <= today), (d) => ratings[d] ?? null, phone);
   const gap = moodSleepGap(all);
@@ -134,7 +134,7 @@ const MoodCard: React.FC<Props> = ({ days, ratings, phone, today }) => {
               : `「${RATING_LABELS[gap.good.rating]}」の日と「${RATING_LABELS[gap.bad.rating]}」の日で、睡眠の長さはほとんど同じ。`}
           </div>
           <div style={{ marginTop: 10 }}>
-            <Strip groups={shown} />
+            <Strip groups={shown} target={target} />
           </div>
           <div style={{ marginTop: 12, borderTop: `1px solid ${LINE}` }}>
             <div style={{ display: "grid", gridTemplateColumns: `minmax(0, 1fr) repeat(${shown.length}, 3.6rem)`, gap: "0 6px" }}>

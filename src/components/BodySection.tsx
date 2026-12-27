@@ -7,7 +7,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAuth } from "../auth/AuthContext";
 import type { BodyDay, RoomSummary } from "../domain/body";
 import { shiftDate, withDays, withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
-import { CONDITION, conditionsOf, NO_SKIP } from "../domain/condition";
+import { DEFAULT_GOALS } from "../domain/dayGoals";
+import { conditionsOf, NO_SKIP } from "../domain/condition";
 import { NO_DAYS, NO_MIDDLE } from "../domain/dayRating";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import type { PhoneMap } from "../domain/phone";
@@ -34,7 +35,7 @@ import TodayPage from "./body/TodayPage";
 import DaySliders from "./hibi/SlidePick";
 import TrendPage from "./body/TrendPage";
 import { useSlideIn, useSwipeDays } from "../hooks/useSwipeDays";
-import { dayMiddleQ, dayRatingsQ, phoneSkipQ, sleepGoalQ } from "../store/queries";
+import { dayGoalsQ, dayMiddleQ, dayRatingsQ, phoneSkipQ, sleepGoalQ } from "../store/queries";
 import { useLiveOr } from "../store/useLive";
 import { takeBodyStart } from "../navigation";
 import SectionHeader from "./SectionHeader";
@@ -104,7 +105,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
         fetchBodyDays(user.uid, range + SLEEP_SCORE_BACK_DAYS),
         fetchRatings(user.uid).catch(() => null),
         fetchRoomDocs(user.uid, range).catch(() => null),
-        fetchPhoneDays(user.uid, range + CONDITION.phone.backDays).catch((e: unknown) => {
+        fetchPhoneDays(user.uid, range).catch((e: unknown) => {
           console.error(e);
           return null;
         }),
@@ -152,10 +153,11 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     return out;
   }, [samples, days]);
   const skip = useLiveOr(phoneSkipQ, NO_SKIP);
+  const goals = useLiveOr(dayGoalsQ, DEFAULT_GOALS);
   const dayRatings = useLiveOr(dayRatingsQ, NO_DAYS);
   const middle = useLiveOr(dayMiddleQ, NO_MIDDLE);
-  const conditions = useMemo(() => conditionsOf(ratings, scores, phone, skip), [ratings, scores, phone, skip]);
-  const ctx: Ctx = useMemo(() => ({ ratings, room, samples, scores, phone, conditions, skip, dayRatings }), [ratings, room, samples, scores, phone, conditions, skip, dayRatings]);
+  const conditions = useMemo(() => conditionsOf(ratings, scores, phone, skip, goals), [ratings, scores, phone, skip, goals]);
+  const ctx: Ctx = useMemo(() => ({ ratings, room, samples, scores, phone, conditions, skip, goals, dayRatings }), [ratings, room, samples, scores, phone, conditions, skip, goals, dayRatings]);
 
   const index = Math.max(0, days.findIndex((d) => d.date === selected)); // 未選択・見つからないときは最新日
   const day: BodyDay | undefined = days[index];

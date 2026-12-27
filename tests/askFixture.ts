@@ -25,6 +25,7 @@ export const fullRecords = (): AskRecords => {
   r.dayRatings = { "2026-12-20": 2, "2026-12-21": 4, "2026-12-22": 3 };
   r.dayMiddle = ["2026-12-19"];
   r.phoneSkip = { apps: ["数えないアプリの印"] };
+  r.dayGoals = { sleepMin: 435, phoneMin: 135, phoneOffMin: 285 };
   r.sleepGoal = { bed: "23:45" };
   r.room = { "2026-12-20": { temp: 18.24, hum: 51 } };
   r.moodLogs = [{ id: "m", date: "2026-05-01", emotion: "e1", text: "気持ちの記録の印", createdAt: 0 }];

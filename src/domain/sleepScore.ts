@@ -3,7 +3,7 @@
 // バンドの記録（BodyDay）から、見るたびに計算する。点はどこにも保存しない＝配点を直せば、前の日の点も全部いっしょに変わる。
 // 寝る時刻は、本人の目標（設定 sleepGoal。はじめは22:00）とくらべる。早く寝た日は減らさない（v2.87。前はいつもの平均とのずれで、早く寝た日も減っていた）。減り方は v2.88 でゆるめた（本人「結構厳しい」）。
 // 深い睡眠は点に入れない（バンドの段階分けは当てになりにくいので、表示だけ）。
-// 月の折れ線や連続日数の「7時間」（SLEEP_TARGET_MIN）とは別物。
+// 睡眠の長さの目標（dayGoals.ts。輪・推移の線・連続日数が使う）とは別物。目標を変えても、時間の配点（7:30で満点）は変わらない。
 import { formatBedtime, formatMinutes, shiftDate, type BodyDay, type SleepSegment } from "./body";
 
 export type SleepItemKey = "time" | "bed" | "wake" | "heart";

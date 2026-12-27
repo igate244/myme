@@ -8,7 +8,7 @@ import { ACCENT_BODY, AXIS_W, NavButton } from "./charts";
 /** 左に目盛りの字、右に図 */
 export const GRID = { display: "grid", gridTemplateColumns: `${AXIS_W} minmax(0, 1fr)`, gap: 6 } as const;
 
-/** strong＝大きい緑の点（7時間以上）、open＝まだ途中の日（中の抜けた点）、label＝点の上の数字（点が少ない「週」だけ） */
+/** strong＝大きい緑の点（睡眠の目標に届いた日）、open＝まだ途中の日（中の抜けた点）、label＝点の上の数字（点が少ない「週」だけ） */
 export type Point = { v: number | null; strong?: boolean; open?: boolean; label?: string };
 
 const Dot: React.FC<{ x: number; y: number; size: number; color: string; open?: boolean; ring?: boolean }> = ({ x, y, size, color, open, ring }) => (

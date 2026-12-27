@@ -5,7 +5,7 @@
 // 月は、いちばん上に今日の一日とコンディションを重ねたグラフ（DayMonth.tsx）。選んでいる日は、下の睡眠などの線と同じ。
 import React, { useEffect, useMemo, useState } from "react";
 import type { BodyDay } from "../../domain/body";
-import { RATING_LABELS, SLEEP_TARGET_MIN, buildMonthGrid, formatDayLabel, formatMinutes, judgeSleep, shiftDate } from "../../domain/body";
+import { RATING_LABELS, buildMonthGrid, formatDayLabel, formatMinutes, judgeSleep, shiftDate } from "../../domain/body";
 import { phoneAverage, phoneChartTop, phoneUntil } from "../../domain/phone";
 import { WEEK_NEED, YEAR_WEEKS, monthMarks, weekMeans, weeksUpTo } from "../../domain/year";
 import { LINE, LINE_2, OK_COLOR, SURFACE_2, TEXT_MAIN, TEXT_MUTED } from "../uiStyles";
@@ -76,7 +76,8 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
 
   const past = dates.filter((d) => d <= today);
   const slept = known(past.map((d) => byDate.get(d)?.sleepMin ?? null));
-  const enough = slept.filter((v) => judgeSleep(v) === "enough").length;
+  const target = ctx.goals.sleepMin;
+  const enough = slept.filter((v) => judgeSleep(v, target) === "enough").length;
   const phoneAvg = phoneAverage(past.map((d) => ctx.phone[d]));
 
   const lastWith = slots.reduce((a, _, i) => (sleep[i] !== null || use[i] !== null || mood[i] !== null || (span === "month" && ctx.dayRatings[slots[i][0]] !== undefined) ? i : a), -1);
@@ -121,8 +122,8 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
   );
   const few = year ? `1週間に${WEEK_NEED}日分たまると、線が出る` : "この間は、記録がない";
   const scoreFloor = Math.min(40, Math.floor(Math.min(...known(score), 40) / 20) * 20);
-  const sleepFloor = Math.min(300, Math.floor(Math.min(...known(sleep), 300) / 60) * 60);
-  const sleepTop = Math.max(year ? 480 : 540, Math.ceil(Math.max(...known(sleep), 0) / 60) * 60);
+  const sleepFloor = Math.min(300, Math.floor(Math.min(...known(sleep), target - 60) / 60) * 60);
+  const sleepTop = Math.max(year ? 480 : 540, Math.ceil(Math.max(...known(sleep), target + 45) / 60) * 60);
   const useTop = phoneChartTop(Math.max(...known(use), 0));
   const moreTop = metric ? niceTop(Math.max(metric.scaleMax, ...known(more))) : 1;
   const axis =
@@ -156,14 +157,14 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
         <Chips
           items={[
             { label: "平均睡眠", value: slept.length === 0 ? "—" : formatMinutes(slept.reduce((a, b) => a + b, 0) / slept.length) },
-            { label: `${formatMinutes(SLEEP_TARGET_MIN)}以上の日`, value: slept.length === 0 ? "—" : `${enough} / ${slept.length}`, color: OK_COLOR },
+            { label: `${formatMinutes(target)}以上の日`, value: slept.length === 0 ? "—" : `${enough} / ${slept.length}`, color: OK_COLOR },
             { label: "スマホの平均", value: phoneAvg === null ? "—" : formatMinutes(phoneAvg.min) },
           ]}
         />
         {loading && <div style={{ marginTop: 8, textAlign: "center", fontSize: "0.72rem", color: TEXT_MUTED }}>読み込み中…</div>}
         <Scrub count={slots.length} at={at} label="睡眠の点・睡眠・スマホの使用時間・体調の推移。左右で選ぶ" text={`${year ? `${md(slot[0])}〜${md(day)}` : formatDayLabel(day)} ${parts.map((p) => `${p.label} ${p.value === "—" ? "記録なし" : p.value}`).join("、")}`} onPick={pickAt}>
           {line("睡眠の点", score, { points: points(score, (v) => String(Math.round(v))), floor: scoreFloor, top: 100, ticks: [scoreFloor, (scoreFloor + 100) / 2, 100], tickText: String, plotH: 60 }, few, year ? "1点が1週間の平均" : undefined)}
-          {line("睡眠", sleep, { points: points(sleep, formatMinutes).map((p) => ({ ...p, strong: !year && judgeSleep(p.v) === "enough" })), floor: sleepFloor, top: sleepTop, ticks: [sleepFloor, SLEEP_TARGET_MIN, sleepTop], tickText: formatMinutes, target: SLEEP_TARGET_MIN, plotH: 84 }, few)}
+          {line("睡眠", sleep, { points: points(sleep, formatMinutes).map((p) => ({ ...p, strong: !year && judgeSleep(p.v, target) === "enough" })), floor: sleepFloor, top: sleepTop, ticks: [sleepFloor, target, sleepTop], tickText: formatMinutes, target, plotH: 84 }, few)}
           {line("スマホの使用時間", use, { points: points(use, formatMinutes).map((p, i) => ({ ...p, open: !year && Boolean(ctx.phone[slots[i][0]] && phoneUntil(ctx.phone[slots[i][0]])) })), floor: 0, top: useTop, ticks: [0, useTop / 2, useTop], tickText: hour, plotH: 60 }, phoneFailed ? "読み込めなかった。電波の良いところで開き直してみて" : Object.keys(ctx.phone).length === 0 ? PHONE_HINT : few)}
           {line("体調", mood, { points: points(mood, () => "").map((p) => ({ v: p.v })), floor: 1, top: 3, ticks: [1, 2, 3], tickText: (v) => RATING_LABELS[v], plotH: 40 }, few)}
           {metric && line(metric.label, more, { points: points(more, metric.text), floor: metric.floor, top: moreTop, ticks: [metric.floor, (metric.floor + moreTop) / 2, moreTop], tickText: (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ","), plotH: 60 }, few)}

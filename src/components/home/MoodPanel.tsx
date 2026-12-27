@@ -1,4 +1,4 @@
-// src/components/home/MoodPanel.tsx — ホームのからだ：コンディションの輪と、睡眠・スマホの小さい輪。その下で、体調（良・並・悪）と一日（1〜4）を押す
+// src/components/home/MoodPanel.tsx — ホームのからだ：コンディションの輪と、睡眠・スマホの小さい輪（1周＝目標、SideRings）。その下で、体調（良・並・悪）と一日（1〜4）を押す
 //
 // 前は「今日の一日」が別のカードだった。日記と同じ1行（hibi/DayRow）にして、輪と同じ日のものとしてここに入れた（2026-12-27 本人が絵を見て「小さい輪で公開」）。前の日の分は ‹ で戻って押す。
 // 点はコンディションの1つだけで、体調を付けた日だけ出る。睡眠は時間で出す（本人「からだの点とコンディションの点が分からん」）。輪を押すと、からだのその日。
@@ -6,8 +6,9 @@
 // 歩数は出さない（2026-12-27 本人「あまり重要視してない」）。
 import React, { useEffect, useMemo, useState } from "react";
 import { formatDayLabel, shiftDate } from "../../domain/body";
-import { CONDITION, conditionsOf, NO_SKIP } from "../../domain/condition";
-import { phoneAverage, phoneUntil, type PhoneMap } from "../../domain/phone";
+import { CONDITION, conditionsOf, countedMin, NO_SKIP } from "../../domain/condition";
+import { DEFAULT_GOALS, phoneGoalOn } from "../../domain/dayGoals";
+import { phoneUntil, type PhoneMap } from "../../domain/phone";
 import { slideIn, useSwipeDays } from "../../hooks/useSwipeDays";
 import { useToday } from "../../hooks/useToday";
 import type { BodyStart } from "../../navigation";
@@ -15,7 +16,7 @@ import { BODY_SHOW_DAYS, useRatings, type BodyView } from "../../hooks/useBodyDa
 import { ACCENT, LINE, LINE_2, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { CONDITION_LOOK } from "../body/ConditionCard";
 import { Ring } from "../body/ScoreRing";
-import { phoneSkipQ } from "../../store/queries";
+import { dayGoalsQ, phoneSkipQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { homeCard } from "./parts";
 import DayRow from "../hibi/DayRow";
@@ -35,7 +36,8 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
   const moods = useRatings();
   const { ratings } = moods;
   const skip = useLiveOr(phoneSkipQ, NO_SKIP);
-  const conditions = useMemo(() => conditionsOf(ratings, data.scores, phone, skip), [ratings, data.scores, phone, skip]);
+  const goals = useLiveOr(dayGoalsQ, DEFAULT_GOALS);
+  const conditions = useMemo(() => conditionsOf(ratings, data.scores, phone, skip, goals), [ratings, data.scores, phone, skip, goals]);
   const [picked, setPicked] = useState<string | null>(null); // null は今日
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
   const reset = (): void => {
@@ -58,16 +60,10 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
   const swipe = useSwipeDays(move);
   const day = data.body.find((d) => d.date === date);
   const min = day?.sleepMin || null; // 0分は、付けて寝なかった日
-  const used = phone[date]?.totalMin ?? null;
-  const dates = Array.from({ length: 14 }, (_, i) => shiftDate(today, i - 13));
-  const sleeps = dates.map((d) => data.body.find((b) => b.date === d)?.sleepMin || null);
-  const known = sleeps.filter((v): v is number => v !== null);
-  const uses = dates.map((d) => phone[d]?.totalMin ?? null);
-  const useAverage = phoneAverage(dates.map((d) => phone[d]));
-  const sleepAverage = known.length === 0 ? null : known.reduce((a, b) => a + b, 0) / known.length;
+  const used = countedMin(phone[date], skip);
   const items: SideItem[] = [
-    ...(data.body.length > 0 ? [{ key: "sleep" as const, name: "睡眠", color: CONDITION_LOOK.sleep.color, min, average: sleepAverage, open: false, onOpen: () => onOpen(date, "sleep") }] : []),
-    ...(uses.some((v) => v !== null) ? [{ key: "phone" as const, name: "スマホ", color: CONDITION_LOOK.phone.color, min: used, average: useAverage?.min ?? null, open: phone[date] !== undefined && phoneUntil(phone[date]) !== "", onOpen: () => onOpen(date, "phone") }] : []),
+    ...(data.body.length > 0 ? [{ key: "sleep" as const, name: "睡眠", min, goal: goals.sleepMin, open: false, onOpen: () => onOpen(date, "sleep") }] : []),
+    ...(Object.values(phone).some((p) => p.totalMin !== null) ? [{ key: "phone" as const, name: "スマホ", min: used, goal: phoneGoalOn(goals, date), open: phone[date] !== undefined && phoneUntil(phone[date]) !== "", onOpen: () => onOpen(date, "phone") }] : []),
   ];
   const condition = conditions[date];
   return (

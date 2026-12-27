@@ -56,6 +56,7 @@ const MARKS: Record<string, { always?: string[]; chosen?: string[] }> = {
   selfAsk: { chosen: ["前の質問の印", "AIの答え（本人の記録ではない）：前の答えのAIの印"] },
   readingLog: { always: ["本の印／作者の印／90点"], chosen: ["感想の印", "引用の印"] },
   "settings/todos": { always: ["ToDoの印【重要】"], chosen: ["済んだToDoの印"] },
+  "settings/dayGoals": { chosen: ["平日2:15・土日4:45", "睡眠の長さの目標は7:15"] },
   "settings/sleepGoal": { chosen: ["目標23:45"] },
   "settings/shopMemo": { always: ["買い物メモの印"] },
   bucketList: { always: ["VISIONの印"], chosen: ["VISIONのくわしい印", "段取りの印"] },
