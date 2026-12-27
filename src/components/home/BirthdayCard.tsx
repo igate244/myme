@@ -118,7 +118,7 @@ const BirthdayCard: React.FC<{ today: string; onOpen: OpenFn; onPrepare: (title:
     // ふだんは1行。1週間以内の人がいる間だけ、面を付けて目立たせる
     const near = shown[0].daysLeft <= NEAR;
     const left = (r: BirthdayRow): string => (r.daysLeft === 0 ? "今日" : r.daysLeft === 1 ? "明日" : `あと${r.daysLeft}日`);
-    const one = (r: BirthdayRow, i: number): React.ReactNode => {
+    const one = (r: BirthdayRow): React.ReactNode => {
       const hot = r.daysLeft <= NEAR;
       const inner = (
         <>
@@ -127,7 +127,7 @@ const BirthdayCard: React.FC<{ today: string; onOpen: OpenFn; onPrepare: (title:
           {hot && <span style={{ marginLeft: 6, color: TEXT_MUTED, fontSize: "0.74rem" }}>{dayText(r.date)}{r.turns ? ` ${r.turns}歳` : ""}</span>}
         </>
       );
-      const style: React.CSSProperties = { background: "transparent", border: "none", padding: "9px 0", color: TEXT_SUB, fontSize: hot ? "0.88rem" : "0.8rem", whiteSpace: "nowrap", flexShrink: i === 0 ? 0 : 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" };
+      const style: React.CSSProperties = { background: "transparent", border: "none", height: "2.5rem", padding: 0, display: "flex", alignItems: "center", color: TEXT_SUB, fontSize: hot ? "0.88rem" : "0.8rem", whiteSpace: "nowrap", flexShrink: 0, maxWidth: "100%", overflow: "hidden" };
       return r.personId ? (
         <button key={r.id} type="button" onClick={() => openPerson({ kind: "person", id: r.personId! })} style={style}>
           {inner}
@@ -145,15 +145,16 @@ const BirthdayCard: React.FC<{ today: string; onOpen: OpenFn; onPrepare: (title:
         {hot.map((r) => (
           <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
             <Cake />
-            {one(r, 0)}
+            {one(r)}
             <span style={{ flex: 1 }} />
             {prepare(r)}
           </div>
         ))}
         {rest.length > 0 && (
-          <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0, overflow: "hidden", paddingLeft: near ? 26 : 0, marginTop: near ? -6 : 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 9, paddingLeft: near ? 26 : 0, marginTop: near ? -6 : 0 }}>
             {!near && <Cake />}
-            {rest.map(one)}
+            {/* 1行に入りきらない人は、途中で切らずに隠す（2段目に回ったものは見えない） */}
+            <div style={{ flex: 1, minWidth: 0, display: "flex", flexWrap: "wrap", columnGap: 14, height: "2.5rem", overflow: "hidden" }}>{rest.map(one)}</div>
           </div>
         )}
       </section>

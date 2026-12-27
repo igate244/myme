@@ -22,7 +22,7 @@ const Spark: React.FC<{ values: Array<number | null>; open: boolean[]; picked: n
         const box = e.currentTarget.getBoundingClientRect();
         onPick(Math.min(values.length - 1, Math.max(0, Math.floor(((e.clientX - box.left) / box.width) * values.length))));
       }}
-      style={{ position: "relative", height: H, minWidth: 0, cursor: "pointer" }}
+      style={{ position: "relative", height: H, minWidth: 0, cursor: "pointer", WebkitTapHighlightColor: "transparent" }}
     >
       {average !== null && <span style={{ position: "absolute", left: 0, right: 0, top: y(average), borderTop: `1px dashed ${LINE_2}` }} />}
       {picked >= 0 && <span style={{ position: "absolute", left: `${x(picked)}%`, top: -4, bottom: -4, width: 1, background: LINE_2 }} />}
