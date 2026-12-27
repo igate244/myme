@@ -10,7 +10,7 @@ import { WEEK_NEED, YEAR_WEEKS, monthMarks, weekMeans, weeksUpTo } from "../../d
 import { LINE, LINE_2, OK_COLOR, SURFACE_2, TEXT_MAIN, TEXT_MUTED } from "../uiStyles";
 import { niceTop, WEEK } from "./charts";
 import { Chips, GRID, Head, Line, LinesCard, noneStyle, Readout, Scrub, type Point } from "./lines";
-import { metricOf, type Ctx, type MetricKey } from "./metrics";
+import { METRICS, metricOf, type Ctx, type MetricKey } from "./metrics";
 import { PHONE_HINT } from "./PhoneCard";
 
 type Span = "week" | "month" | "year";
@@ -19,17 +19,6 @@ const SPANS: { key: Span; label: string }[] = [
   { key: "month", label: "月" },
   { key: "year", label: "年" },
 ];
-/** いつもの4つの下に、1つだけ足して見られる項目 */
-const EXTRAS: { key: MetricKey; label: string }[] = [
-  { key: "steps", label: "歩数" },
-  { key: "kcal", label: "カロリー" },
-  { key: "deepPct", label: "深い睡眠" },
-  { key: "sleepHr", label: "心拍" },
-  { key: "spo2", label: "血中酸素" },
-  { key: "roomTemp", label: "室温" },
-  { key: "roomHum", label: "湿度" },
-];
-
 type Props = {
   today: string;
   days: BodyDay[];
@@ -100,7 +89,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
     { label: "睡眠", value: text(sleep[at], formatMinutes) },
     { label: "スマホ", value: text(use[at], formatMinutes), sub: until },
     { label: "調子", value: text(mood[at], (v) => (year ? `${v.toFixed(1)} / 3` : RATING_LABELS[v])) },
-    ...(metric && extra ? [{ label: EXTRAS.find((e) => e.key === extra)?.label ?? "", value: text(more[at], (v) => `${metric.text(v)}${metric.unit && metric.unit !== "回/分" ? metric.unit : ""}`) }] : []),
+    ...(metric ? [{ label: metric.label, value: text(more[at], (v) => `${metric.text(v)}${metric.unit}`) }] : []),
   ];
 
   const go = (next: Span, date: string): void => {
@@ -130,7 +119,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
   const sleepFloor = Math.min(300, Math.floor(Math.min(...known(sleep), 300) / 60) * 60);
   const sleepTop = Math.max(year ? 480 : 540, Math.ceil(Math.max(...known(sleep), 0) / 60) * 60);
   const useTop = phoneChartTop(Math.max(...known(use), 0));
-  const moreTop = metric ? (metric.top ? metric.top(Math.max(...known(more), 0)) : niceTop(Math.max(metric.scaleMax, ...known(more)))) : 1;
+  const moreTop = metric ? niceTop(Math.max(metric.scaleMax, ...known(more))) : 1;
   const axis =
     span === "week"
       ? slots.map(([d], i) => ({ at: i, text: `${Number(d.slice(8))} ${WEEK[new Date(`${d}T00:00:00`).getDay()]}` }))
@@ -164,7 +153,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
           {line("睡眠", sleep, { points: points(sleep, formatMinutes).map((p) => ({ ...p, strong: !year && judgeSleep(p.v) === "enough" })), floor: sleepFloor, top: sleepTop, ticks: [sleepFloor, SLEEP_TARGET_MIN, sleepTop], tickText: formatMinutes, target: SLEEP_TARGET_MIN, plotH: 84 }, few)}
           {line("スマホの使用時間", use, { points: points(use, formatMinutes).map((p, i) => ({ ...p, open: !year && Boolean(ctx.phone[slots[i][0]] && phoneUntil(ctx.phone[slots[i][0]])) })), floor: 0, top: useTop, ticks: [0, useTop / 2, useTop], tickText: hour, plotH: 60 }, phoneFailed ? "読み込めなかった。電波の良いところで開き直してみて" : Object.keys(ctx.phone).length === 0 ? PHONE_HINT : few)}
           {line("調子", mood, { points: points(mood, () => "").map((p) => ({ v: p.v })), floor: 1, top: 3, ticks: [1, 2, 3], tickText: (v) => RATING_LABELS[v], plotH: 40 }, few)}
-          {metric && line(metric.label, more, { points: points(more, metric.text), floor: metric.floor, top: moreTop, ticks: [metric.floor, (metric.floor + moreTop) / 2, moreTop], tickText: (v) => (metric.axis ? metric.axis(v) : metric.text(v)), plotH: 60 }, few)}
+          {metric && line(metric.label, more, { points: points(more, metric.text), floor: metric.floor, top: moreTop, ticks: [metric.floor, (metric.floor + moreTop) / 2, moreTop], tickText: (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ","), plotH: 60 }, few)}
           <div aria-hidden="true" style={{ ...GRID, fontSize: "0.64rem", lineHeight: 1.2, color: TEXT_MUTED }}>
             <span style={{ textAlign: "right" }}>{year ? "月" : "日"}</span>
             <div style={{ position: "relative", height: 14 }}>
@@ -181,7 +170,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
 
         <div style={{ marginTop: 14, fontSize: "0.72rem", color: TEXT_MUTED }}>ほかの項目も並べる</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-          {EXTRAS.map((e) => {
+          {METRICS.map((e) => {
             const on = e.key === extra;
             return (
               <button key={e.key} type="button" aria-pressed={on} onClick={() => setExtra(on ? null : e.key)} style={{ all: "unset", boxSizing: "border-box", padding: "7px 12px", borderRadius: 999, fontSize: "0.78rem", cursor: "pointer", fontFamily: "inherit", color: on ? TEXT_MAIN : TEXT_MUTED, background: on ? SURFACE_2 : "transparent", border: `1px solid ${on ? LINE_2 : LINE}` }}>

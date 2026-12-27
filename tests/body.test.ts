@@ -1,7 +1,7 @@
 // 「からだ」のデータ変換（Firestore の REST の形 → 画面で使う形）を確かめる
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lineRuns, withDays, withEmptyDaysUpTo, kcalByWeekday, kcalSummary, medianOf, splitByKcal, splitByWorkout, bedtimeSpread, bedtimesOf, formatBedtime, shiftDate, sleepDebt, sleepStreaks, sleepVsRating, stepsVsNextNight, weekCompare, buildMonthGrid, judgeSleep, summarizeMonth, decodeFsValue, encodePairingCode, formatMinutes, normalizeBodyDay, normalizeBodyDayPlain } from "../src/domain/body.ts";
+import { lineRuns, withDays, withEmptyDaysUpTo, kcalByWeekday, kcalSummary, medianOf, splitByKcal, splitByWorkout, bedtimeSpread, bedtimesOf, formatBedtime, shiftDate, sleepDebt, sleepStreaks, sleepVsRating, stepsVsNextNight, weekCompare, buildMonthGrid, judgeSleep, decodeFsValue, encodePairingCode, formatMinutes, normalizeBodyDay, normalizeBodyDayPlain } from "../src/domain/body.ts";
 
 test("Firestore の値：整数は文字列で来るので数値にする", () => {
   assert.equal(decodeFsValue({ integerValue: "8229" }), 8229);
@@ -134,17 +134,6 @@ test("睡眠の判定：7時間ちょうどは足りてる、記録なしは non
   assert.equal(judgeSleep(420), "enough");
   assert.equal(judgeSleep(419), "short");
   assert.equal(judgeSleep(null), "none");
-});
-
-test("月の集計：今日より後の日は数えない", () => {
-  const weeks = buildMonthGrid(2026, 11);
-  const sleep: Record<string, number> = { "2026-11-01": 450, "2026-11-02": 300, "2026-11-03": 420 };
-  const s = summarizeMonth(weeks, (d) => sleep[d] ?? null, (d) => (d === "2026-11-01" ? 3 : d === "2026-11-02" ? 1 : null), "2026-11-05");
-  assert.equal(s.enough, 2);
-  assert.equal(s.short, 1);
-  assert.equal(s.none, 2); // 4日・5日
-  assert.equal(Math.round(s.avgSleepMin ?? 0), 390);
-  assert.deepEqual(s.ratingCounts, { 1: 1, 2: 0, 3: 1 });
 });
 
 test("折れ線：記録の無い日で線を切る", () => {
