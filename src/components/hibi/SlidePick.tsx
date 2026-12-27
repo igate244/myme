@@ -11,6 +11,9 @@ import { choice, LIT_TEXT, NUM, pickedGold, TEXT_MUTED, TEXT_SUB } from "../uiSt
 /** これだけ横に動いたら、押したのでなく、すべらせている（px） */
 const START = 6;
 
+/** 1つ分の幅は、これより狭くしない（px）。入らない時（せまい画面で文字を大きくした時）は、一日が次の行に下りる */
+const CELL = 24;
+
 type Props = { name: string; items: { value: number; text: string }[]; picked: number | undefined; onPick: (v: number | null) => void };
 
 const SlidePick: React.FC<Props> = ({ name, items, picked, onPick }) => {
@@ -38,8 +41,8 @@ const SlidePick: React.FC<Props> = ({ name, items, picked, onPick }) => {
   };
   const moving = { transition: drag === null ? "left 0.2s ease-out" : "none" };
   return (
-    <div role="group" aria-label={name} style={{ flex: `${n} 1 0`, minWidth: 0 }}>
-      <div aria-hidden style={{ fontSize: "0.7rem", lineHeight: 1.2, color: TEXT_MUTED }}>{name}</div>
+    <div role="group" aria-label={name} style={{ flex: `${n} 1 calc(1.4rem + ${8 + n * CELL}px)`, minWidth: 0, display: "flex", alignItems: "center", gap: 8 }}>
+      <div aria-hidden style={{ flexShrink: 0, fontSize: "0.7rem", lineHeight: 1.2, color: TEXT_MUTED }}>{name}</div>
       <div
         ref={box}
         onPointerDown={(e) => {
@@ -61,7 +64,7 @@ const SlidePick: React.FC<Props> = ({ name, items, picked, onPick }) => {
         onPointerUp={(e) => end(e, true)}
         onPointerCancel={(e) => end(e, false)}
         onTouchEnd={(e) => slid.current && e.stopPropagation()} // すべらせた分で、日付が動かないように
-        style={{ position: "relative", height: 46, touchAction: "pan-y", userSelect: "none" }}
+        style={{ position: "relative", flex: 1, minWidth: 0, height: 46, touchAction: "pan-y", userSelect: "none" }}
       >
         <span aria-hidden style={{ position: "absolute", left: 0, right: 0, top: 6, height: 34, borderRadius: 99, boxSizing: "border-box", ...choice }} />
         {pos >= 0 && <span aria-hidden style={{ position: "absolute", left: `calc(${(pos / n) * 100}% + 3px)`, top: 9, width: `calc(${100 / n}% - 6px)`, height: 28, borderRadius: 99, ...pickedGold, boxShadow: "0 1px 6px rgba(0,0,0,0.35)", ...moving }} />}
@@ -86,7 +89,7 @@ const LEVELS = DAY_LEVELS.map((value) => ({ value, text: String(value) }));
 /** 体調と一日の1行。middle＝5段階の頃のまん中（3）のまま、押し直していない日 */
 const DaySliders: React.FC<{ mood: number | undefined; day: number | undefined; middle: boolean; onMood: (v: number | null) => void; onDay: (v: number | null) => void }> = ({ mood, day, middle, onMood, onDay }) => (
   <>
-    <div style={{ display: "flex", gap: 14 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", columnGap: 12 }}>
       <SlidePick name="体調" items={MOODS} picked={mood} onPick={onMood} />
       <SlidePick name="一日" items={LEVELS} picked={day} onPick={onDay} />
     </div>
