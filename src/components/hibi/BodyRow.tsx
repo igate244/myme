@@ -116,11 +116,11 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
   const score = bd ? scores[date]?.total : null;
   if (date > today && !(bd && (bd.sleepMin !== null || bd.steps !== null))) return null;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 6, ...glass, padding: "8px 10px 8px 18px", marginBottom: 18 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, ...glass, padding: "8px 10px 8px 18px", marginBottom: 18 }}>
       <button
         type="button"
         onClick={onOpen}
-        style={{ flex: 1, minWidth: 0, textAlign: "left", display: "flex", gap: 10, alignItems: "center", background: "transparent", border: "none", padding: "6px 0", color: TEXT_MAIN, overflow: "hidden", whiteSpace: "nowrap" }}
+        style={{ flex: "1 0 auto", maxWidth: "100%", textAlign: "left", display: "flex", gap: 10, alignItems: "center", background: "transparent", border: "none", padding: "6px 0", color: TEXT_MAIN, overflow: "hidden", whiteSpace: "nowrap" }}
       >
         <span style={{ ...cardLabelStyle, marginBottom: 0, color: SECTION_COLORS.body, flexShrink: 0 }}>からだ</span>
         {/* 睡眠・睡眠の点・歩数を重ねる（1行だと調子のボタンに押されて切れる） */}
@@ -146,8 +146,10 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
         </span>
         <span style={{ color: TEXT_MUTED, flexShrink: 0 }}>›</span>
       </button>
-      {date <= today &&
-        [1, 2, 3].map((n) => {
+      {/* 字が大きい・画面がせまいときは、ボタンごと次の段へ（左の数字が切れないように） */}
+      {date <= today && (
+        <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
+          {[1, 2, 3].map((n) => {
           const on = ratings[date] === n;
           return (
             <button
@@ -161,7 +163,9 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
               {RATING_LABELS[n]}
             </button>
           );
-        })}
+          })}
+        </div>
+      )}
     </div>
   );
 };

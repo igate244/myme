@@ -95,7 +95,7 @@ input[type="date"] {
 
 input::placeholder,
 textarea::placeholder {
-  color: #7d7569;
+  color: #8d8578;
 }
 
 /* スマホ前提：何かが横にはみ出しても画面全体が横に揺れないようにする（はみ出しの本体は各画面で直す） */
