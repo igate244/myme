@@ -6,7 +6,7 @@ import { RATING_LABELS, formatClock, workoutName, type BodyDay } from "../../dom
 import { DAY_LEVELS, DAY_WORDS } from "../../domain/dayRating";
 import { phoneBeforeBed, phoneUntil, useText } from "../../domain/phone";
 import { cardStyle, choice, LINE_2, NUM, soft, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
-import { ACCENT_BODY, StageBar, sleepText, stepsText } from "./charts";
+import { ACCENT_BODY, StageBar, sleepText } from "./charts";
 import { ConditionCard } from "./ConditionCard";
 import { metricOf, type Ctx } from "./metrics";
 import { PHONE_HINT } from "./PhoneCard";
@@ -134,7 +134,6 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
       </Block>
       <div style={{ ...cardStyle, marginBottom: 0, padding: "15px 18px" }}>
         {cells([
-          { label: "歩数", value: stepsText(day), unit: "" },
           { label: "活動カロリー", value: day.kcalActive == null ? "—" : day.kcalActive.toLocaleString("ja-JP"), unit: "kcal" },
           { label: "運動", value: day.workouts.length === 0 ? "—" : `${day.workouts.length}`, unit: "回" },
         ])}

@@ -175,7 +175,6 @@ const WeekCard: React.FC<Props> = ({ days, ratings, phone, today }) => {
   };
   const [bed, bedBefore] = [bedAvg(today), bedAvg(shiftDate(today, -7))];
   const use = weekPhone(phone, today);
-  const count = (v: number): string => Math.round(v).toLocaleString("ja-JP");
   const row = (label: string, now: number | null, was: number | null, text: (v: number) => string, sign: (v: number) => string = text): [string, string, string] => {
     const diff = now === null || was === null ? null : Math.round(now) - Math.round(was);
     return [label, now === null ? "—" : text(now), diff === null ? "" : signed(diff, sign)];
@@ -184,7 +183,6 @@ const WeekCard: React.FC<Props> = ({ days, ratings, phone, today }) => {
     row("睡眠", a.sleepAvg, b.sleepAvg, formatMinutes),
     row("寝た時刻", bed, bedBefore, formatBedtime, (v) => `${v}分`),
     ["スマホ", use.now ? formatMinutes(use.now.min) : "—", use.delta === null ? (use.now ? `${use.now.days}日分` : "") : signed(use.delta, formatMinutes)],
-    row("歩数", a.stepsAvg, b.stepsAvg, count),
     ["調子", a.ratingAvg === null ? "—" : `${a.ratingAvg.toFixed(1)} / 3`, a.ratingAvg === null || b.ratingAvg === null ? "" : signed(Math.round((a.ratingAvg - b.ratingAvg) * 10) / 10, (v) => v.toFixed(1))],
   ];
   const compared = rows.some(([, , diff]) => diff !== "");

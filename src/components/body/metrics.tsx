@@ -16,7 +16,7 @@ export const VIEW_PERIODS: { key: Period; label: string }[] = [
   { key: "analysis", label: "分析" },
 ];
 
-export type MetricKey = "steps" | "kcal" | "deepPct" | "sleepHr" | "spo2" | "roomTemp" | "roomHum";
+export type MetricKey = "kcal" | "deepPct" | "sleepHr" | "spo2" | "roomTemp" | "roomHum";
 export type Metric = {
   key: MetricKey;
   label: string;
@@ -31,7 +31,6 @@ export type Metric = {
 const count = (v: number): string => Math.round(v).toLocaleString("ja-JP");
 /** 並びはボタンの順。floor は、差が見えるように0より上から始めるものがある */
 export const METRICS: Metric[] = [
-  { key: "steps", label: "歩数", unit: "歩", value: (d) => d.steps, text: count, floor: 0, scaleMax: 9000 },
   { key: "kcal", label: "カロリー", unit: "kcal", value: (d) => d.kcalActive, text: count, floor: 0, scaleMax: 1 },
   { key: "deepPct", label: "深い睡眠", unit: "%", value: (d) => (d.deepMin !== null && d.sleepMin !== null && d.sleepMin > 0 ? (d.deepMin / d.sleepMin) * 100 : null), text: count, floor: 0, scaleMax: 40 },
   { key: "sleepHr", label: "心拍", unit: "", value: (d) => d.hrSleepAvg, text: count, floor: 30, scaleMax: 80 },

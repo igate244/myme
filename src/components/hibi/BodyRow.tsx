@@ -114,7 +114,7 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
   const { body, scores, ratings, changeRating } = data;
   const bd = body.find((b) => b.date === date);
   const score = bd ? scores[date]?.total : null;
-  if (date > today && !(bd && (bd.sleepMin !== null || bd.steps !== null))) return null;
+  if (date > today && bd?.sleepMin == null) return null;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, ...glass, padding: "8px 10px 8px 18px", marginBottom: 18 }}>
       <button
@@ -123,7 +123,7 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
         style={{ flex: "1 0 auto", maxWidth: "100%", textAlign: "left", display: "flex", gap: 10, alignItems: "center", background: "transparent", border: "none", padding: "6px 0", color: TEXT_MAIN, overflow: "hidden", whiteSpace: "nowrap" }}
       >
         <span style={{ ...cardLabelStyle, marginBottom: 0, color: SECTION_COLORS.body, flexShrink: 0 }}>からだ</span>
-        {/* 睡眠・睡眠の点・歩数を重ねる（1行だと調子のボタンに押されて切れる） */}
+        {/* 睡眠・睡眠の点を重ねる（1行だと調子のボタンに押されて切れる）。歩数は出さない（2026-12-27 本人「からだの歩数いらん」。記録は残している） */}
         <span style={{ display: "flex", flexDirection: "column", fontSize: "0.82rem", lineHeight: 1.35, minWidth: 0 }}>
           {bd?.sleepMin != null && (
             <span>
@@ -135,12 +135,6 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
             <span>
               {score}
               <span style={{ color: TEXT_MUTED, fontSize: "0.68rem" }}> 点</span>
-            </span>
-          )}
-          {bd?.steps != null && (
-            <span>
-              {bd.steps.toLocaleString()}
-              <span style={{ color: TEXT_MUTED, fontSize: "0.68rem" }}> 歩</span>
             </span>
           )}
         </span>
