@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "2.95",
+    date: "2026-12-27",
+    title: "ホームの歩数を外す",
+    changes: ["ホームの調子の横から、歩数を外した。からだと日記には今までどおり出る"],
+  },
+  {
     version: "2.94",
     date: "2026-12-27",
     title: "今夜どうするかが分かる分析",
