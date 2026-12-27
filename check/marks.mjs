@@ -48,12 +48,12 @@ const jobs=[
 ["ホーム",async()=>{let p=await open(F);await settle();let r=await rings(p);assert.match(r[1],/むだ時間：2:30（今のところ）、目標 3:00/);await shot(p,"ホーム");await panel(p,"中");
   await p.evaluate(()=>{for(const e of document.querySelectorAll("section span"))if(e.children.length===0){if(e.textContent==="むだ時間")e.textContent="スマホ"}});await p.getByRole("group",{name:/のからだ$/}).screenshot({path:"/tmp/line/90-R_名前スマホ.png"});
   p=await open({...F,used:460});await settle();assert.match((await rings(p))[1],/3:50.*0:50長い/);await panel(p,"超えた");p=await open(P);await settle();assert.match((await rings(p))[1],/目標 5:00/);await panel(p,"日曜")}],
-["からだと分け方",async()=>{const p=await open(F,"body");await settle();let t=await txt(p);clean(t);assert.match(t,/むだ 2:30 \/ 3:00 まで/);assert.match(t,/決めていないアプリ 2つ/);await shot(p,"からだ");
+["からだと分け方",async()=>{const p=await open(F,"body");await settle();let t=await txt(p);clean(t);assert.match(t,/むだは 3:00 まで.*むだ 2:30/);assert.match(t,/決めていないアプリ 2つ/);await shot(p,"からだ");
   await p.getByRole("button",{name:/決めていないアプリ/}).click();await p.clock.runFor(500);await shot(p,"分け方");
-  await pick(p,"LINE","数えない");await pick(p,LONG,"むだ");assert.deepEqual(await skipOf(p),{apps:["LINE"],waste:[LONG]});t=await txt(p);assert.match(t,/むだ 2:55 \/ 3:00/);assert.doesNotMatch(t,/どっち？/);
-  await pick(p,"YouTube","数えない");assert.match(await txt(p),/むだ 1:10 \/ 3:00/);await p.getByRole("button",{name:/ほかの日に使ったアプリ/}).click();await p.clock.runFor(300);await pick(p,"前に使ったアプリ","むだ");await shot(p,"分けた後");
+  await pick(p,"LINE","数えない");await pick(p,LONG,"むだ");assert.deepEqual(await skipOf(p),{apps:["LINE"],waste:[LONG]});t=await txt(p);assert.match(t,/むだ 2:55 数えない/);assert.doesNotMatch(t,/どっち？/);
+  await pick(p,"YouTube","数えない");assert.match(await txt(p),/むだ 1:10 数えない/);await p.getByRole("button",{name:/ほかの日に使ったアプリ/}).click();await p.clock.runFor(300);await pick(p,"前に使ったアプリ","むだ");await shot(p,"分けた後");
   await press(p,"平日の目標を15分短く");await p.evaluate(()=>{location.hash="#/"});await p.clock.runFor(1500);await settle();assert.match((await rings(p))[1],/むだ時間：1:10（今のところ）、目標 2:45/)}],
-["前の設定を引き継ぐ",async()=>{const p=await open({...F,map:1,skip:["Google マップ","Chrome"]},"body");await settle();assert.match(await txt(p),/むだ 1:45 \/ 3:00/);await more(p,1);await pick(p,"LINE","むだ");assert.deepEqual(await skipOf(p),{apps:["Google マップ","Chrome"],waste:["LINE"]})}],
+["前の設定を引き継ぐ",async()=>{const p=await open({...F,map:1,skip:["Google マップ","Chrome"]},"body");await settle();assert.match(await txt(p),/むだ 1:45 数えない/);await more(p,1);await pick(p,"LINE","むだ");assert.deepEqual(await skipOf(p),{apps:["Google マップ","Chrome"],waste:["LINE"]})}],
 ["名前が無い・少ない・朝",async()=>{let p=await open({...F,noNames:1});await settle();await panel(p,"名前なし");p=await open({...F,noNames:1},"body");await settle();await shot(p,"からだ_名前なし");
   p=await open({...F,used:3,now:MORNING},"body");await settle();await more(p,1);await shot(p,"からだ_朝");p=await open({...F,used:0});await settle();assert.match((await rings(p))[1],/0:00/);await panel(p,"0分")}],
 ["保存できない",async()=>{const p=await open({...F,failWrites:1},"body");await settle();await more(p,1);await pick(p,"LINE","むだ");await p.clock.runFor(9000);assert.match(await txt(p),/保存できなかった/)}],

@@ -43,7 +43,7 @@ const AppRow: React.FC<{ name: string; min?: number; skip: PhoneSkip; onPick: (k
         {(min !== undefined || kind === null) && (
           <span style={{ display: "block", marginTop: 1, fontSize: "0.72rem", color: TEXT_MUTED }}>
             {min !== undefined && useText(min)}
-            {kind === null && <span style={{ marginLeft: min === undefined ? 0 : 8, color: COLOR.unknown }}>どっち？</span>}
+            {kind === null && <span style={{ display: "inline-block", marginLeft: min === undefined ? 0 : 8, color: COLOR.unknown }}>どっち？</span>}
           </span>
         )}
       </span>

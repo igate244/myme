@@ -79,5 +79,5 @@ test("スマホは「むだ」の時間だけを、目標とくらべる", () =>
   assert.equal(got(one(2, 68, day, normalizePhoneSkip({ waste: ["地図"] })), "phone"), 1);
   assert.equal(got(one(2, 68, day, normalizePhoneSkip({ apps: ["YouTube"] })), "phone"), 20);
   const noNames = { [D]: { ...used(D, 200), apps: [] } };
-  assert.deepEqual([got(one(2, 68, noNames), "phone"), one(2, 68, noNames).items[2].note], [null, "使用時間の記録なし"]);
+  assert.deepEqual([got(one(2, 68, noNames), "phone"), one(2, 68, noNames).items[2].note], [null, "アプリの内訳なし"]);
 });

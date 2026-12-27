@@ -42,7 +42,7 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
   const room = ctx.room[day.date];
   const phone = ctx.phone[day.date];
   const waste = wasteMin(phone, ctx.skip);
-  const phoneSub = phone && [waste !== null && `むだ ${formatMinutes(waste)} / ${formatMinutes(phoneGoalOn(ctx.goals, day.date))} まで`, phoneUntil(phone)].filter((x): x is string => typeof x === "string" && x !== "").map((x) => <span key={x} style={{ display: "inline-block", marginRight: 12 }}>{x}</span>);
+  const phoneSub = phone && [waste !== null && `むだは ${formatMinutes(phoneGoalOn(ctx.goals, day.date))} まで`, phoneUntil(phone)].filter((x): x is string => typeof x === "string" && x !== "").map((x) => <span key={x} style={{ display: "inline-block", marginRight: 12 }}>{x}</span>);
   const bedPhone = phoneBeforeBed(day, phone);
   const deep = metricOf("deepPct").value(day, ctx);
   const vitals = [

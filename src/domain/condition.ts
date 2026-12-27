@@ -52,7 +52,7 @@ const partial = (p: PhoneDay): { text: string; early: boolean } | null => {
 
 const phoneItem = (p: PhoneDay | undefined, skip: PhoneSkip, goal: number): { got: number | null; note: string; open: boolean } => {
   const used = wasteMin(p, skip);
-  if (!p || used === null) return { got: null, note: "使用時間の記録なし", open: false };
+  if (!p || used === null) return { got: null, note: p?.totalMin == null ? "使用時間の記録なし" : "アプリの内訳なし", open: false };
   const now = partial(p);
   if (now?.early) return { got: null, note: `${now.text}。${PHONE_COUNT_FROM}時すぎの分から点に入る`, open: true };
   const got = Math.round(pointsAt(CONDITION.phone.points, used - goal));
