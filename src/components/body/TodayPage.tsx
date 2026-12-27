@@ -15,7 +15,7 @@ import { PHONE_HINT } from "./PhoneCard";
 import { ScoreCard } from "./SleepScoreCard";
 import { SleepTimeline } from "./SleepTimeline";
 
-const Block: React.FC<{ title: string; value: string; side?: React.ReactNode; sub?: string; open?: boolean; onToggle?: () => void; children?: React.ReactNode }> = ({ title, value, side, sub, open, onToggle, children }) => (
+const Block: React.FC<{ title: string; value: string; side?: React.ReactNode; sub?: React.ReactNode; open?: boolean; onToggle?: () => void; children?: React.ReactNode }> = ({ title, value, side, sub, open, onToggle, children }) => (
   <div style={{ ...cardStyle, marginBottom: 0, padding: "14px 18px 18px" }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 32 }}>
       <span style={{ fontSize: "0.8rem", color: TEXT_SUB, fontWeight: 600 }}>{title}</span>
@@ -89,7 +89,7 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
         title="スマホ"
         value={phone?.totalMin == null ? "—" : `${Math.floor(phone.totalMin / 60)}:${String(Math.round(phone.totalMin) % 60).padStart(2, "0")}`}
         side={bedPhone === null ? undefined : <span style={{ fontSize: "0.78rem", color: TEXT_SUB, whiteSpace: "nowrap" }}>寝る前1時間 {useText(bedPhone)}</span>}
-        sub={phone ? phoneSub : phoneFailed ? "読み込めなかった。電波の良いところで開き直してみて" : Object.keys(ctx.phone).length === 0 ? PHONE_HINT : undefined}
+        sub={phone ? (phoneSub?.length ? phoneSub : undefined) : phoneFailed ? "読み込めなかった。電波の良いところで開き直してみて" : Object.keys(ctx.phone).length === 0 ? PHONE_HINT : undefined}
         open={open === "phone"}
         onToggle={Object.keys(ctx.phone).length > 0 ? toggle("phone") : undefined}
       >
