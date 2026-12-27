@@ -94,7 +94,7 @@ const reader = <T,>(cached: () => T, fetch: (uid: string) => Promise<T>): (() =>
   };
 };
 const useBody = reader<BodyDay[]>(loadCachedBodyDays, (uid) => fetchBodyDays(uid, BODY_SHOW_DAYS + SLEEP_SCORE_BACK_DAYS));
-/** スマホの使用時間（中継アプリ1.7〜）。ホームだけが読む */
+/** スマホの使用時間（中継アプリ1.7〜）。ホームと、日記の下の1行が読む */
 export const usePhoneDays = reader<PhoneMap>(loadCachedPhoneDays, (uid) => fetchPhoneDays(uid, BODY_SHOW_DAYS + CONDITION.phone.backDays));
 
 /** からだの計測と睡眠の点（ホームと日記で同じ） */
