@@ -1,6 +1,6 @@
-// src/components/body/AnalysisPage.tsx — 分析：睡眠・調子・歩数の関係を、記録からまとめて見る1ページ
+// src/components/body/AnalysisPage.tsx — 分析：睡眠・調子・動いた量の関係を、記録からまとめて見る1ページ
 //
-// 上から：今夜の一手・調子の差・この7日（TonightCards）→「くわしい数字」（閉じてある）に、7時間に足りない分と連続・睡眠と調子・歩数・カロリー・運動・寝た時刻。
+// 上から：今夜の一手・調子の差・この7日（TonightCards）→「くわしい数字」（閉じてある）に、7時間に足りない分と連続・睡眠と調子・カロリー・運動・寝た時刻。
 // 集計は domain/body.ts の純粋な関数（テスト済み）。ここは見せるだけ。
 // 記録が少ないうちは数字を出さず「あと◯日」と出す（少ない日数での差は偶然のことが多いので）。
 import React, { useMemo, useState } from "react";
@@ -19,7 +19,6 @@ import {
   sleepVsRating,
   splitByKcal,
   splitByWorkout,
-  stepsVsNextNight,
   weekCompare,
 } from "../../domain/body";
 import type { RatingMap } from "../../infrastructure/bodyRemote";
@@ -187,10 +186,10 @@ const BedtimeChart: React.FC<{ list: Bedtime[]; from: string; to: string; avg: n
   );
 };
 
-type Props = { days: BodyDay[]; ctx: Ctx; goal: SleepGoal; stepsTarget: number };
+type Props = { days: BodyDay[]; ctx: Ctx; goal: SleepGoal };
 
 /** くわしい数字：期間を選んで、項目ごとにくらべる（閉じておいて、見たいときに開く） */
-const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx, stepsTarget }) => {
+const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx }) => {
   const ratings: RatingMap = ctx.ratings;
   const today = localDate(new Date());
   const [windowDays, setWindowDays] = useState(30);
@@ -202,7 +201,6 @@ const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx, stepsTarget }) => {
   }, [days, windowDays, today]);
 
   const split = useMemo(() => sleepVsRating(inWindow, (d) => ratings[d] ?? null), [inWindow, ratings]);
-  const night = useMemo(() => stepsVsNextNight(inWindow, stepsTarget), [inWindow, stepsTarget]);
   const bedtimes = useMemo(() => bedtimesOf(inWindow), [inWindow]);
   const spread = bedtimeSpread(bedtimes);
   const kcal = useMemo(() => kcalSummary(inWindow), [inWindow]);
@@ -246,30 +244,6 @@ const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx, stepsTarget }) => {
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16 }}>
           <RatingBar title="7時間以上" split={split.enough} />
           <RatingBar title="7時間未満" split={split.short} />
-        </div>
-      </div>
-
-      <div style={{ ...cardStyle, marginBottom: 0 }}>
-        <CardTitle title="歩数と睡眠" note={`${stepsTarget.toLocaleString("ja-JP")}歩以上歩いた日の「その夜」の睡眠（翌朝の記録）`} />
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16 }}>
-          {([
-            { title: "歩いた日", s: night.active },
-            { title: "少なかった日", s: night.quiet },
-          ] as const).map(({ title, s }) => (
-            <div key={title} style={{ minWidth: 0 }}>
-              <div style={{ fontSize: "0.72rem", color: TEXT_MUTED }}>
-                {title}の夜（{s.n}日）
-              </div>
-              {s.n < MIN_N ? (
-                <div style={{ marginTop: 10, fontSize: "0.74rem", color: TEXT_MUTED, lineHeight: 1.6 }}>あと{MIN_N - s.n}日分たまると出ます</div>
-              ) : (
-                <>
-                  <div style={{ marginTop: 6, fontSize: "1.3rem", fontWeight: 600, color: TEXT_MAIN }}>{formatMinutes(s.sleepAvg)}</div>
-                  <div style={{ marginTop: 2, fontSize: "0.76rem", color: TEXT_SUB }}>深い睡眠 {s.deepPctAvg === null ? "—" : `${Math.round(s.deepPctAvg)}%`}</div>
-                </>
-              )}
-            </div>
-          ))}
         </div>
       </div>
 
@@ -336,7 +310,7 @@ const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx, stepsTarget }) => {
   );
 };
 
-const AnalysisPage: React.FC<Props> = ({ days, ctx, goal, stepsTarget }) => {
+const AnalysisPage: React.FC<Props> = ({ days, ctx, goal }) => {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -344,11 +318,11 @@ const AnalysisPage: React.FC<Props> = ({ days, ctx, goal, stepsTarget }) => {
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...cardStyle, marginBottom: 0, display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", padding: "14px 16px", textAlign: "left", color: TEXT_SUB, fontSize: "0.84rem", fontFamily: "inherit" }}>
         <span>
           くわしい数字
-          <span style={{ display: "block", fontSize: "0.7rem", color: TEXT_MUTED, marginTop: 3 }}>睡眠負債・歩数・カロリー・運動・寝た時刻・室温</span>
+          <span style={{ display: "block", fontSize: "0.7rem", color: TEXT_MUTED, marginTop: 3 }}>睡眠負債・カロリー・運動・寝た時刻・室温</span>
         </span>
         <span aria-hidden="true">{open ? "閉じる" : "開く"}</span>
       </button>
-      {open && <Details days={days} ctx={ctx} stepsTarget={stepsTarget} />}
+      {open && <Details days={days} ctx={ctx} />}
     </>
   );
 };

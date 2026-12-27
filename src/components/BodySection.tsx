@@ -27,7 +27,7 @@ import {
   makePairingCode,
   saveRating,
 } from "../infrastructure/bodyRemote";
-import { STEPS_TARGET, TabBar, NavButton } from "./body/charts";
+import { TabBar, NavButton } from "./body/charts";
 import { type Ctx, type Period, VIEW_PERIODS } from "./body/metrics";
 import AnalysisPage from "./body/AnalysisPage";
 import TodayPage, { DayRatingRow, RatingRow } from "./body/TodayPage";
@@ -71,7 +71,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const [phone, setPhone] = useState<PhoneMap>(() => loadCachedPhoneDays());
   const [phoneFailed, setPhoneFailed] = useState(false);
   const loadedAt = useRef(0);
-  // ホームの睡眠の点・歩数・使用時間から来たときは、そのページの、その日から始める
+  // ホームの睡眠の点・使用時間から来たときは、そのページの、その日から始める
   const [fromHome] = useState(takeBodyStart);
   const [selected, setSelected] = useState<string | null>(fromHome?.date ?? null);
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
@@ -268,7 +268,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
               {period === "trend" ? (
                 <TrendPage today={todayStr} days={days} ctx={ctx} phoneFailed={phoneFailed} selected={day.date} loading={loading} onOpenDay={openDay} onNeedFrom={needFrom} />
               ) : period === "analysis" ? (
-                <AnalysisPage days={days} ctx={ctx} goal={goal} stepsTarget={STEPS_TARGET} />
+                <AnalysisPage days={days} ctx={ctx} goal={goal} />
               ) : (
                 <div {...swipe} style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0, touchAction: "pan-y" }}>
                   <div style={{ ...cardStyle, marginBottom: 0, padding: "6px 14px 14px" }}>
