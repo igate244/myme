@@ -34,7 +34,7 @@ const MARKS: Record<string, { always?: string[]; chosen?: string[] }> = {
   diaryMonths: { always: ["4件、2016-04-02〜2026-12-20", "場所の印市", "タグの印"], chosen: ["日記の印"] },
   diaryIndex: { chosen: ["要約の印"] },
   "settings/dailyInputs": { always: ["インプットの印"] },
-  bodyRatings: { always: ["いい 2日・ふつう 0日・いまいち 1日"], chosen: ["調子いい"] },
+  bodyRatings: { always: ["良 2日・並 0日・悪 1日"], chosen: ["体調が「良」の日（2日）"] },
   "settings/dayMarks": { always: ["4が1日・3が1日・2が1日・1が0日", "今日の一日（1〜4） 平均3.0（3日）"], chosen: ["一日2/4、コンディション", "今日の一日が3・4の日（2日）"] },
   "settings/dayRatings": { always: ["今日の一日（1〜4） 平均3.0（3日）"], chosen: ["一日3/5（前の5段階のまま）"] },
   "settings/phoneSkip": { chosen: ["数えないアプリ：数えないアプリの印"] },

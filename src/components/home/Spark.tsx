@@ -1,7 +1,6 @@
 // src/components/home/Spark.tsx — ホームの小さい折れ線（14日分）。押すと、その日に切りかわる
 import React from "react";
 import { lineRuns } from "../../domain/body";
-import { Curve } from "../body/Curve";
 import { ACCENT, LINE_2, SECTION_COLORS, SOLID, TEXT_MUTED } from "../uiStyles";
 
 const H = 38;
@@ -27,11 +26,14 @@ const Spark: React.FC<{ values: Array<number | null>; open: boolean[]; picked: n
     >
       {average !== null && <span style={{ position: "absolute", left: 0, right: 0, top: y(average), borderTop: `1px dashed ${LINE_2}` }} />}
       {picked >= 0 && <span style={{ position: "absolute", left: `${x(picked)}%`, top: -4, bottom: -4, width: 1, background: LINE_2 }} />}
-      <Curve runs={runs.filter((r) => r.length > 1).map((r) => r.map((i) => [x(i), y(values[i] ?? 0)] as const))} height={H} color={SECTION_COLORS.body} width={1.6} />
+      <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible" }}>
+        {runs.map((r) => (
+          <polyline key={r[0]} points={r.map((i) => `${x(i)},${y(values[i] ?? 0)}`).join(" ")} fill="none" stroke={SECTION_COLORS.body} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        ))}
+      </svg>
       {values.map((v, i) => {
         if (v === null) return null;
         const on = i === picked;
-        if (!on && !open[i] && runs.some((r) => r.length > 1 && r.includes(i))) return null;
         const size = on || open[i] ? 8 : 3;
         return <span key={i} style={{ position: "absolute", left: `${x(i)}%`, top: y(v), width: size, height: size, margin: `${-size / 2}px 0 0 ${-size / 2}px`, boxSizing: "border-box", borderRadius: 99, background: open[i] ? SOLID : on ? ACCENT : SECTION_COLORS.body, border: open[i] ? `2px solid ${on ? ACCENT : SECTION_COLORS.body}` : undefined }} />;
       })}

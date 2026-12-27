@@ -1,11 +1,10 @@
-// src/domain/dayRating.ts — 今日の一日：自分で付ける1〜4（4がいちばん良い。2026-12-27 本人「1,2,3,4で良い」「中立の日はないはず」）
+// src/domain/dayRating.ts — 今日の一日：自分で付けるその日の総評。1〜4（4がいちばん良い。2026-12-27 本人「1,2,3,4で良い」「中立の日はないはず」）
 //
 // 保存は設定 dayMarks（{ "YYYY-MM-DD": 1〜4、消した日は0 }）。1回押すだけ。催促はしない。付けない日があっても困らない。
-// 前は3段階の調子（bodyRatings）と5段階の満足度（設定 dayRatings）の2つだった。どちらの記録も書きかえず、読むときに合わせる（「前に戻して」で元の形に戻れるように）。
-//   5段階：5→4、4→3（本人の言葉）、2と1はそのまま。まん中の3は、どちらにも寄せずに、付けていない日として出す（押し直してもらう）
-//   3段階：1〜4には直さない。字で残し、分析で「3・4の日」「1・2の日」に分けるときだけ、いい・いまいちを入れる（ふつうは入れない）
-// 計算の点（condition.ts のコンディション）とは混ぜない。
-import { RATING_LABELS, shiftDate } from "./body";
+// 前は5段階の満足度（設定 dayRatings）だった。その記録は書きかえず、読むときに合わせる（「前に戻して」で元の形に戻れるように）：
+//   5→4、4→3（本人の言葉）、2と1はそのまま。まん中の3は、どちらにも寄せずに、付けていない日として出す（押し直してもらう）
+// 体調（bodyRatings の良・並・悪）は別のもの。計算の点（condition.ts のコンディション）とも混ぜない。
+import { shiftDate } from "./body";
 import type { DiaryEntry, FamilyMember, TodoItem } from "./models";
 import { namesOf, type Person } from "./people";
 import type { ReadBook } from "./readingLog";
@@ -41,21 +40,6 @@ export const mergeDayMarks = (five: DayRatings, marks: DayRatings): DayRatings =
 };
 /** 5段階のまん中（3）のまま、まだ押し直していない日 */
 export const middleDays = (five: DayRatings, marks: DayRatings): string[] => Object.keys(five).filter((d) => five[d] === 3 && marks[d] === undefined).sort();
-
-/** 1〜4を付けていない日の横に出す、前の記録 */
-export const oldWord = (date: string, days: DayRatings, middle: string[], moods: Record<string, number>): string | null =>
-  days[date] !== undefined ? null : middle.includes(date) ? "前は 3 / 5" : moods[date] ? `前の調子：${RATING_LABELS[moods[date]]}` : null;
-
-/** 2＝3・4の日、1＝1・2の日 */
-export type DaySide = 1 | 2;
-export const SIDE_LABELS: Record<DaySide, string> = { 2: "3・4の日", 1: "1・2の日" };
-/** 分析でくらべる2つのグループ。1〜4の無い昔の日は、3段階の「いい」「いまいち」だけ入れる */
-export const daySides = (days: DayRatings, moods: Record<string, number>): Record<string, DaySide> => {
-  const out: Record<string, DaySide> = {};
-  for (const [d, v] of Object.entries(moods)) if (v !== 2) out[d] = v === 3 ? 2 : 1;
-  for (const [d, v] of Object.entries(days)) out[d] = v >= GOOD_FROM ? 2 : 1;
-  return out;
-};
 
 /** この時刻から「今日」を付けられるようにする */
 export const EVENING = 18;

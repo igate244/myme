@@ -55,7 +55,7 @@ export const barGlass: CSSProperties = {
 export const lit: CSSProperties = { background: "linear-gradient(180deg, #ecd0aa, #dcbb8f)" };
 /** 金の塗りの上の文字と絵 */
 export const LIT_TEXT = "#1a160f";
-/** 選んだもの（調子・期間など）：うすい金の面と金の文字 */
+/** 選んだもの（体調・期間など）：うすい金の面と金の文字 */
 export const soft: CSSProperties = { background: "rgba(228,197,156,0.17)", color: "#f0d5ad" };
 export const SOFT_TEXT = "#f0d5ad";
 /** 選んでいないほうのボタン。線は引かず、うすい面だけ */

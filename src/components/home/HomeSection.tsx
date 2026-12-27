@@ -7,7 +7,7 @@ import React, { useCallback, useState } from "react";
 import { useToday } from "../../hooks/useToday";
 import { setBodyStart, type BodyStart, type OpenFn } from "../../navigation";
 import { AskDock, DOCK_HEIGHT } from "../ask/parts";
-import { useBodyDays, usePhoneDays } from "../hibi/BodyRow";
+import { useBodyDays, usePhoneDays } from "../../hooks/useBodyDays";
 import ShopMemo from "../todo/ShopMemo";
 import { ACCENT, contentMaxWidth, LINE, outerStyle, scrollAreaStyle, TEXT_MUTED } from "../uiStyles";
 import BalanceCard from "./BalanceCard";

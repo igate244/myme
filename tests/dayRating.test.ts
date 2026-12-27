@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { familyDates, familyWords, firstDayToRate, daySides, goodDays, mergeDayMarks, middleDays, normalizeDayMarks, normalizeDayRatings, oldWord, readDates, todoDates } from "../src/domain/dayRating.ts";
+import { familyDates, familyWords, firstDayToRate, goodDays, mergeDayMarks, middleDays, normalizeDayMarks, normalizeDayRatings, readDates, todoDates } from "../src/domain/dayRating.ts";
 import type { DiaryEntry, FamilyMember } from "../src/domain/models.ts";
 import type { Person } from "../src/domain/people.ts";
 
@@ -24,12 +24,6 @@ test("5段階の頃の分：5→4、4→3、2と1はそのまま。3は寄せず
   const middle = middleDays(five, marks);
   assert.deepEqual(middle, ["d3"]);
   assert.equal(five.d2, 4);
-  const moods = { d1: 3, d3: 2, d9: 2 };
-  assert.deepEqual(["d1", "d3", "d9", "d0"].map((d) => oldWord(d, days, middle, moods)), [null, "前は 3 / 5", "前の調子：ふつう", null]);
-});
-
-test("分析の2つのグループ：3・4と1・2。昔の調子は、いい・いまいちだけ入れて、ふつうは入れない。1〜4があればそちら", () => {
-  assert.deepEqual(daySides({ a: 4, b: 3, c: 2, d: 1, e: 1 }, { e: 3, f: 3, g: 2, h: 1 }), { a: 2, b: 2, c: 1, d: 1, e: 1, f: 2, h: 1 });
 });
 
 test("ホームで先に出す日：夜は今日、付け忘れた翌朝は昨日。昨日があれば昼までは出さない", () => {

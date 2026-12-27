@@ -28,10 +28,10 @@ export const ASK_SOURCES: AskSource[] = [
   s("diaryMonths", "日記（本文・タグ・場所の名前・気温）", "always"),
   s("diaryIndex", "日記の要約", "chosen", "軽いモデルが読む日を選ぶのに使う"),
   s("settings/dailyInputs", "インプットの1行（前の記録）", "always"),
-  /* 調子・からだ */
+  /* 体調・からだ */
   s("settings/dayMarks", "今日の一日（1〜4）", "always"),
   s("settings/dayRatings", "今日の一日の、5段階だった頃の記録", "always", "5→4、4→3に直して、1〜4と一緒に渡す。まん中の3はそのまま"),
-  s("bodyRatings", "その日の調子（3段階。2026-12-27 までの記録）", "always"),
+  s("bodyRatings", "その日の体調（良・並・悪）", "always"),
   s("settings/phoneSkip", "コンディションに数えないアプリ", "chosen", "コンディションを日ごとに並べるときだけ"),
   s("health", "睡眠・歩数・心拍・血中酸素・運動", "always", "1年分まで"),
   s("phone", "スマホの使用時間（合計・よく使ったアプリ・寝る前1時間）", "always", "1年分まで。毎回渡すのは月ごとの平均だけ"),

@@ -24,7 +24,7 @@ export const TABLES = [
   "diaryIndex",
   "readingLog",
   "selfAsk",
-  /** その日の調子（id は YYYY-MM-DD）。読み書きは「からだ」（bodyRemote）が持つ。ここではバックアップのときだけ使う */
+  /** その日の体調（id は YYYY-MM-DD）。読み書きは「からだ」（bodyRemote）が持つ。ここではバックアップのときだけ使う */
   "bodyRatings",
   /** 家計（マネーフォワード ME の明細）。月ごとに1文書（{ rows: MoneyRow[] }、id は YYYY-MM） */
   "moneyMonths",

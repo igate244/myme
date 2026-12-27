@@ -50,7 +50,7 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string):
       q("日記", diaryQ, none.entries),
       q("日記の要約", diaryIndexQ, none.idx),
       q("インプット", dailyInputsQ, none.inputs),
-      read("調子", fetchRatings(uid), loadCachedRatings),
+      read("体調", fetchRatings(uid), loadCachedRatings),
       read("睡眠・歩数", fetchBodyDays(uid, BODY_DAYS), loadCachedBodyDays),
       read("スマホの使用時間", fetchPhoneDays(uid, BODY_DAYS), loadCachedPhoneDays),
       read("部屋の温度", fetchRoomDocs(uid, BODY_DAYS), loadCachedRoomDocs),

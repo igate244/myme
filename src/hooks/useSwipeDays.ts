@@ -1,4 +1,4 @@
-// src/hooks/useSwipeDays.ts — 横に払って前の日・次の日（ホームの調子の所と、からだの「今日」。2026-12-27 本人の希望）
+// src/hooks/useSwipeDays.ts — 横に払って前の日・次の日（ホームのからだの所と、からだの「今日」。2026-12-27 本人の希望）
 //
 // 払う向きと強さは日記の画面と同じ（右へ払うと前の日、左へ払うと次の日）。使う側の要素には touchAction: "pan-y" を付ける。
 import React, { useLayoutEffect, useRef } from "react";

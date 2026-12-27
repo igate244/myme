@@ -31,6 +31,6 @@ const tap=async(p,name,exact=false,k=0)=>{await p.getByRole("button",{name,exact
 
 const crop=async(p,name,from,to)=>{await go(p,300);const c=await p.evaluate(([f,t])=>{const q=x=>[...document.querySelectorAll("#root *")].filter(e=>e.children.length===0&&e.textContent.trim()===x)[0].getBoundingClientRect();return [q(f).top+scrollY-30,q(t).bottom+scrollY+34]},[from,to]);await p.screenshot({path:`/tmp/line/${name}.png`,fullPage:true,clip:{x:0,y:c[0],width:412,height:c[1]-c[0]}})};
 
-const month=async(o,name,w=412,s=1,pick=1)=>step(name,async()=>{const p=await open("body",o,w,820,s);await tap(p,"推移");await shot(p,name,1)});
-await Promise.all([month({},"A"),month({graph:"B"},"B"),step("home",async()=>{const p=await open("",{},412,820);await shot(p,"home")})]);
+const month=async(o,name,w=412,s=1,day=0)=>step(name,async()=>{const p=await open("body",o,w,820,s);await tap(p,"推移");if(day){const g=p.getByRole("slider").first();const b=await g.boundingBox();await g.click({position:{x:b.width*(0.06+0.86*(day-0.5)/31),y:90}}).catch(()=>{});await go(p)}await shot(p,name,1)});
+await Promise.all([month({},"月"),month({},"月_20日",412,1,20),month({ratings:9,marks:6},"月_始めたばかり"),month({marks:0},"月_点だけ"),month({ratings:0},"月_一日だけ"),month({},"月_幅320",320,1.3)]);
 const real=errs.filter(e=>!/reading .update./.test(e)); console.log("エラー",JSON.stringify(real,null,1)); process.exit(0);

@@ -102,7 +102,7 @@ export class LocalBackend extends Mirror implements Backend {
         for (const [month, list] of Object.entries(obj(await setting("moneyMonths")))) rows.set(month, { rows: list });
         return rows;
       case "bodyRatings":
-        return rows; // 調子は端末だけの保存には無い
+        return rows; // 体調は端末だけの保存には無い
       default: {
         const all: Doc[] = OWNED.has(table) ? await plain(table).where("userId").equals(this.uid).toArray() : await plain(table).toArray();
         for (const r of all) rows.set(String(r.id), r);

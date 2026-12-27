@@ -95,7 +95,7 @@ export const TABLE_SECTIONS: TableSection[] = [
   {
     key: "bodyRatings",
     table: "bodyRatings",
-    label: "その日の調子",
+    label: "その日の体調",
     pack: (rows) => Object.fromEntries(rows),
     unpack: (raw) => (isObj(raw) ? new Map(Object.entries(raw).map(([d, r]) => [d, readRating(r)] as const).filter((x): x is [string, Doc] => x[1] !== null)) : null),
   },

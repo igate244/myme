@@ -1,6 +1,6 @@
 // src/components/home/MoodPanel.tsx — ホームのからだ：コンディションの輪と、睡眠・スマホの使用時間の数字と14日分の線を1枚に
 //
-// 自分で付けるのは「今日の一日」（DayCard）だけ。ここは見るだけ（2026-12-27 に、3段階の調子のボタンを外した）。数字を押すと、からだのその日。線を押すと、その日に切りかわる。
+// ここは見るだけ。コンディションの点は、体調（日記かからだで付ける 良・並・悪）を付けた日だけ出る。数字を押すと、からだのその日。線を押すと、その日に切りかわる。
 // 点はコンディションの1つだけ。睡眠は時間で出す（本人「からだの点とコンディションの点が分からん」）。睡眠の点は、からだの中だけ。
 // 横に払うか ‹ › で前の日も見られる。今日でない間は色を変えて「今日へ」を出す。ホームを離れる・5分より長く裏に置く・日をまたぐと、今日に戻る。
 // 歩数は出さない（2026-12-27 本人「あまり重要視してない」）。スマホの多い少ないは、色や言葉で決めつけない。
@@ -11,7 +11,7 @@ import { phoneAverage, phoneUntil, type PhoneMap } from "../../domain/phone";
 import { slideIn, useSwipeDays } from "../../hooks/useSwipeDays";
 import { useToday } from "../../hooks/useToday";
 import type { BodyStart } from "../../navigation";
-import { BODY_SHOW_DAYS, type BodyView } from "../hibi/BodyRow";
+import { BODY_SHOW_DAYS, useRatings, type BodyView } from "../../hooks/useBodyDays";
 import { ACCENT, LINE, LINE_2, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { CONDITION_LOOK } from "../body/ConditionCard";
 import { Ring } from "../body/ScoreRing";
@@ -20,8 +20,8 @@ import { useLiveOr } from "../../store/useLive";
 import { homeCard } from "./parts";
 import Spark from "./Spark";
 
-/** 記録の無い日の輪（どこも塗らない） */
-const NO_ITEMS = (["sleep", "phone"] as const).map((key) => ({ key, label: CONDITION[key].label, max: CONDITION[key].max, got: 0 }));
+/** 体調を付けていない日の輪（どこも塗らない） */
+const NO_ITEMS = (["mood", "sleep", "phone"] as const).map((key) => ({ key, label: CONDITION[key].label, max: CONDITION[key].max, got: 0 }));
 const AWAY_MS = 5 * 60_000;
 
 const Arrow: React.FC<{ label: string; mark: string; disabled: boolean; onClick: () => void }> = ({ label, mark, disabled, onClick }) => (
@@ -34,8 +34,9 @@ const Arrow: React.FC<{ label: string; mark: string; disabled: boolean; onClick:
 const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 
 const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: string, what: BodyStart["what"]) => void }> = ({ data, phone, onOpen }) => {
+  const { ratings } = useRatings();
   const skip = useLiveOr(phoneSkipQ, NO_SKIP);
-  const conditions = useMemo(() => conditionsOf(data.scores, phone, skip), [data.scores, phone, skip]);
+  const conditions = useMemo(() => conditionsOf(ratings, data.scores, phone, skip), [ratings, data.scores, phone, skip]);
   const [picked, setPicked] = useState<string | null>(null); // null は今日
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
   const reset = (): void => {
@@ -94,7 +95,7 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
         <Arrow label="次の日のからだ" mark="›" disabled={!past} onClick={() => move(1)} />
       </div>
       <div key={date} style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 4px", animation: slideIn(slide) }}>
-        <button type="button" aria-label={`コンディション：${condition?.total ?? "まだ出ない"}`} onClick={() => onOpen(date, "condition")} style={{ flexShrink: 0, minWidth: 72, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "0 4px 0 0", background: "transparent", border: "none" }}>
+        <button type="button" aria-label={`コンディション：${condition === undefined ? "体調を付けると出る" : (condition.total ?? "点なし")}`} onClick={() => onOpen(date, "condition")} style={{ flexShrink: 0, minWidth: 72, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "0 4px 0 0", background: "transparent", border: "none" }}>
           <Ring mini={62} total={condition?.total ?? null} items={condition?.items ?? NO_ITEMS} look={CONDITION_LOOK} />
           <span style={{ fontSize: "min(0.64rem, 3vw)", lineHeight: 1.2, color: TEXT_MUTED, whiteSpace: "nowrap" }}>コンディション</span>
         </button>

@@ -46,16 +46,17 @@ test("今夜の一手：早く寝ていれば、寝る前のスマホが少な�
   assert.equal(tonightOf(days, {}, limit, TODAY).kind, "keep");
 });
 
-test("3・4の日と1・2の日の差：3日に足りないグループは平均を出さず、くらべない", () => {
+test("体調の差：3日に足りないグループは平均を出さず、くらべない", () => {
   const days = [0, 1, 2, 3, 4, 5, 6].map((n) => night(back(n), n < 3 ? "22:40" : "23:40", n < 3 ? 420 : 350));
-  const side = (d: string): 1 | 2 | null => (d === back(6) ? null : d >= back(2) ? 2 : 1);
-  const groups = moodGroups(days, side, {});
-  assert.deepEqual(groups.map((g) => [g.side, g.n, g.sleep, g.bed, g.bedPhone]), [[2, 3, 420, 640, null], [1, 3, 350, 700, null]]);
+  const rate = (d: string): number | null => (d === back(6) ? 3 : d >= back(2) ? 2 : 1);
+  const groups = moodGroups(days, rate, {});
+  assert.deepEqual(groups.map((g) => [g.rating, g.n, g.sleep, g.bed, g.bedPhone]), [[3, 1, null, null, null], [2, 3, 420, 640, null], [1, 3, 350, 700, null]]);
   const gap = moodSleepGap(groups);
-  assert.deepEqual([gap?.good.side, gap?.bad.side, gap?.diff, gap?.clear], [2, 1, 70, true]);
-  const few = moodGroups(days, (d) => (d === back(6) ? 2 : 1), {});
-  assert.deepEqual([few[0].n, few[0].sleep], [1, null]);
-  assert.equal(moodSleepGap(few), null);
+  assert.equal(gap?.good.rating, 2);
+  assert.equal(gap?.bad.rating, 1);
+  assert.equal(gap?.diff, 70);
+  assert.equal(gap?.clear, true);
+  assert.equal(moodSleepGap(moodGroups(days, () => 2, {})), null);
 });
 
 test("スマホの7日平均：途中までの今日は入れない。前の7日との差は、どちらも3日分あるときだけ", () => {
