@@ -7,6 +7,7 @@ import { normalizeShopMemo, type ShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal, type SleepGoal } from "../domain/sleepScore";
 import { normalizePhoneSkip } from "../domain/condition";
 import { normalizeDayMarks } from "../domain/dayRating";
+import { normalizeSwitches, packSwitches, type DaySwitches } from "../domain/switches";
 import { backupOps, exportFrom, parseBackup, type ParsedBackup } from "../domain/backup";
 import type { DiaryStyle } from "../domain/aiDiary";
 import { normalizeInputs } from "../domain/dailyInput";
@@ -175,6 +176,10 @@ export class RecordStore {
   /** 今日の一日（1〜4）。null で消す。前の5段階（dayRatings）は書きかえない */
   saveDayRating(date: string, value: number | null): Promise<void> {
     return this.setting("dayMarks", normalizeDayMarks, (cur) => ({ ...cur, [date]: value ?? 0 }));
+  }
+  /** 日ごとのスイッチ（印・名前・枠と、付けた日） */
+  changeSwitches(fn: (s: DaySwitches) => DaySwitches): Promise<void> {
+    return this.setting<unknown>("daySwitches", (raw) => raw, (raw) => packSwitches(fn(normalizeSwitches(raw))));
   }
   /** コンディションに数えないアプリの出し入れ */
   setPhoneSkip(app: string, on: boolean): Promise<void> {

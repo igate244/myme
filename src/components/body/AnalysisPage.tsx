@@ -26,6 +26,7 @@ import type { SleepGoal } from "../../domain/sleepScore";
 import { cardStyle, LINE, LINE_2, SECTION_COLORS, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import type { Ctx } from "./metrics";
 import RoomLink from "./RoomLink";
+import SwitchCard from "./SwitchCard";
 import TonightCards from "./TonightCards";
 
 const ACCENT = SECTION_COLORS.body;
@@ -315,6 +316,7 @@ const AnalysisPage: React.FC<Props> = ({ days, ctx, goal }) => {
   return (
     <>
       <TonightCards days={days} ratings={ctx.ratings} phone={ctx.phone} goal={goal} today={localDate(new Date())} />
+      <SwitchCard days={days} ctx={ctx} today={localDate(new Date())} />
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...cardStyle, marginBottom: 0, display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", padding: "14px 16px", textAlign: "left", color: TEXT_SUB, fontSize: "0.84rem", fontFamily: "inherit" }}>
         <span>
           くわしい数字

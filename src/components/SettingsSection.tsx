@@ -17,6 +17,7 @@ import GeminiSettings from "./ai/GeminiSettings";
 import ReadingImportCard from "./ReadingImportCard";
 import PeopleImportCard from "./people/PeopleImportCard";
 import ServerBackupCard from "./ServerBackupCard";
+import SwitchSettingsCard from "./SwitchSettingsCard";
 import ChangelogPage from "./ChangelogPage";
 import { CURRENT_VERSION } from "../changelog";
 import {
@@ -109,6 +110,7 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
               )}
             </div>
 
+            <SwitchSettingsCard />
             <GeminiSettings />
             <ReadingImportCard />
             <PeopleImportCard />
