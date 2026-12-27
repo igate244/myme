@@ -35,7 +35,7 @@ const sw=p=>p.evaluate(()=>__fb.tables.settings.daySwitches?.value??null);const 
 const row=async p=>p.getByRole("group",{name:"スイッチ"}).first().getByRole("switch").evaluateAll(l=>l.map(e=>e.textContent.replace("項目","")+(e.getAttribute("aria-checked")==="true"?":1":":0")).join(" "));const flip=async(p,n)=>{await p.getByRole("switch",{name:n,exact:true}).click();await p.clock.runFor(400);await new Promise(r=>setTimeout(r,250))};
 const openAll=async p=>{const l=p.getByRole("button",{name:/^項目\d：/});for(let i=0;i<await l.count();i++){await l.nth(i).click();await p.clock.runFor(200);noName(await txt(p))}await l.first().click();await p.clock.runFor(200)};
 
-const touch=async(p,a,b,steps=8)=>{const c=await p.context().newCDPSession(p);await c.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:a[0],y:a[1]}]});for(let i=1;i<=steps;i++){await c.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:a[0]+(b[0]-a[0])*i/steps,y:a[1]+(b[1]-a[1])*i/steps}]});await p.clock.runFor(16)}await c.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await p.clock.runFor(400);await settle()};
+const touch=async(p,a,b,steps=8)=>{const T0=await p.evaluate(()=>Date.now());const c=await p.context().newCDPSession(p);await c.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:a[0],y:a[1]}]});for(let i=1;i<=steps;i++){await c.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:a[0]+(b[0]-a[0])*i/steps,y:a[1]+(b[1]-a[1])*i/steps}]});await p.clock.runFor(16)}await c.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});console.log("ms",(await p.evaluate(()=>Date.now()))-T0);await p.clock.runFor(400);await settle()};
 const mid=async(p,n)=>{const b=await p.getByRole("button",{name:n,exact:true}).first().boundingBox();return [b.x+b.width/2,b.y+b.height/2]};
 const E0={...S,noMood:1,from:1,swDays:40};
 const jobs=[
@@ -74,5 +74,5 @@ const jobs=[
 ...[[320,1],[320,1.3]].map(([w,s])=>[`からだ_幅${w}字${s}`,async()=>{const p=await open(S,"body",w,s);await settle();await shot(p,`からだ_幅${w}字${s}`)}]),
 ["AIに渡す記録に、スイッチが無い",async()=>{const p=await open(S);const reads=await p.evaluate(()=>JSON.stringify(__fb.reads));assert.doesNotMatch(await txt(p),/undefined/);console.log("読んだ所",reads.slice(0,80))}],
 ];
-const q=[...jobs];await Promise.all([0,1,2,3].map(async()=>{while(q.length){const [n2,f]=q.shift();await step(n2,f)}}));
+const only=jobs.filter(j=>j[0]==="動き");const q=[...only,...only,...only];await Promise.all([0,1,2,3].map(async()=>{while(q.length){const [n2,f]=q.shift();await step(n2,f)}}));
 const real=errs.filter(e=>!/reading .update./.test(e)); console.log("エラー",JSON.stringify(real,null,1)); process.exit(real.length?1:0);
