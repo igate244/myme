@@ -93,9 +93,15 @@ data class Pairing(val uid: String, val refreshToken: String) {
             }
 
         /** スマホの使用時間を最後に送った結果（一度も送っていなければ null） */
-        fun savePhoneSync(ctx: Context, text: String) {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("phoneSync", text).apply()
+        fun savePhoneSync(ctx: Context, text: String, sent: Boolean) {
+            val edit = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("phoneSync", text)
+            if (sent) edit.putLong("phoneSentAt", System.currentTimeMillis())
+            edit.apply()
         }
+
+        /** 使用時間を最後に送れた時刻（一度も送れていなければ 0） */
+        fun phoneSentAt(ctx: Context): Long =
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("phoneSentAt", 0L)
 
         fun phoneSync(ctx: Context): String? =
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("phoneSync", null)

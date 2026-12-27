@@ -51,7 +51,7 @@ object PhoneSync {
             FirestoreClient.mergeDocs(session, "phone", days.associate { it.date to fields(it, names) })
             "${days.count { it.totalSec != null }}日分を送信"
         }
-        Pairing.savePhoneSync(ctx, text)
+        Pairing.savePhoneSync(ctx, text, days.isNotEmpty())
         text
     }
 

@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -46,6 +48,29 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
             WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        }
+    }
+}
+
+/** 使用状況へのアクセスを許可したときに、使用時間だけをすぐ1回送る（中継アプリに戻らず、ほかのアプリへ行っても届くように） */
+class PhoneWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+
+    override suspend fun doWork(): Result =
+        try {
+            PhoneSync.run(applicationContext)
+            Result.success()
+        } catch (e: IOException) {
+            Result.retry()
+        } catch (e: Exception) {
+            Result.success()
+        }
+
+    companion object {
+        fun now(ctx: Context) {
+            val request = OneTimeWorkRequestBuilder<PhoneWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(ctx).enqueueUniqueWork("myme-phone-now", ExistingWorkPolicy.KEEP, request)
         }
     }
 }

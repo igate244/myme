@@ -28,6 +28,7 @@ const BedGoal: React.FC<{ note: string }> = ({ note }) => {
         目標
         <input
           type="time"
+          data-kept
           aria-label="寝る時刻の目標"
           value={goal.bed}
           onChange={(e) => {

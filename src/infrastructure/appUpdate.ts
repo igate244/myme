@@ -7,8 +7,8 @@ import { isSheetOpen } from "../hooks/useBackClose";
 
 const AWAY_MS = 5 * 60_000;
 
-/** 開き直しても、書きかけや作業の途中を消さないか */
-const nothingInProgress = (): boolean => !isSheetOpen() && !isUploading() && !document.querySelector("textarea, input:not([type=checkbox]):not([type=file])");
+/** 開き直しても、書きかけや作業の途中を消さないか。data-kept は、打った分をその場で控えている欄（ホームの買い物メモなど）。いつも出ている欄を数えると、いつまでも新しい版にならない */
+const nothingInProgress = (): boolean => !isSheetOpen() && !isUploading() && !document.querySelector("textarea:not([data-kept]), input:not([type=checkbox]):not([type=file]):not([data-kept])");
 
 export const watchAppUpdate = (): void => {
   const sw = navigator.serviceWorker;

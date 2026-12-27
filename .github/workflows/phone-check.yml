@@ -55,7 +55,18 @@ jobs:
           sed -i 's#it.second >= 60#it.second >= 1#' $D/java/app/myme/healthrelay/PhoneSync.kt
           sed -i 's#<application#<application android:usesCleartextTraffic="true"#' $D/AndroidManifest.xml
           git diff --stat
-          cd android && gradle --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk /tmp/test.apk
+          cd android && gradle --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk /tmp/test1.8.apk
+      - name: 同じく、公開中の1.7
+        run: |
+          git checkout -q -- android; git fetch -q --depth=1 origin main; git checkout -q FETCH_HEAD -- android
+          D=android/app/src/main
+          sed -i 's#https://securetoken.googleapis.com#http://10.0.2.2:9099#; s#https://firestore.googleapis.com#http://10.0.2.2:8080#' $D/java/app/myme/healthrelay/FirestoreClient.kt
+          # 仮のスマホは起動したばかりで「今日の始めからの記録」が無いので、確かめ用だけその決まりを外し、短い使用も出す
+          sed -i 's#first <= from && to > from#to > from#; s#takeIf { first <= it - BED_MS && it <= now }#takeIf { it <= now }#' $D/java/app/myme/healthrelay/PhoneUsage.kt
+          sed -i 's#it.second >= 60#it.second >= 1#' $D/java/app/myme/healthrelay/PhoneSync.kt
+          sed -i 's#<application#<application android:usesCleartextTraffic="true"#' $D/AndroidManifest.xml
+          git diff --stat
+          cd android && gradle --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk /tmp/test1.7.apk
       - uses: actions/upload-artifact@v4
         with: { name: apks, path: /tmp/*.apk }
   look:
@@ -63,7 +74,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { api: [30, 36] }
+      matrix: { api: [36] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

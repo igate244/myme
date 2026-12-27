@@ -1,5 +1,6 @@
 package app.myme.healthrelay
 
+import android.app.AppOpsManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
@@ -35,6 +36,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var sbSecret: EditText
     private var syncing = false
 
+    /** 設定の画面で許可された瞬間に知らせが来る。ここに戻ってこなくても送る */
+    private val onPermit = AppOpsManager.OnOpChangedListener { _, _ -> if (PhoneSync.allowed(this) && Pairing.load(this) != null) PhoneWorker.now(applicationContext) }
+
     private val permissionContract = PermissionController.createRequestPermissionResultContract()
 
     private val corePermissionLauncher = registerForActivityResult(permissionContract) { granted ->
@@ -67,15 +71,29 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         SyncWorker.schedule(this)
         RoomWorker.schedule(this)
+        getSystemService(AppOpsManager::class.java).startWatchingMode(AppOpsManager.OPSTR_GET_USAGE_STATS, packageName, onPermit)
         setContentView(buildView())
         refreshStatus()
+    }
+
+    override fun onDestroy() {
+        getSystemService(AppOpsManager::class.java).stopWatchingMode(onPermit)
+        super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
         refreshStatus()
-        // 使用状況へのアクセスを許可して戻ってきたら、そのまま最初の分を送る
-        if (!syncing && Pairing.phoneSync(this) == null && Pairing.load(this) != null && PhoneSync.allowed(this)) syncNow()
+        // 許可してあるのに、まだ送れていない・しばらく送っていないなら、開いただけで送る（前に失敗していても、また試す）
+        if (!syncing && Pairing.load(this) != null && PhoneSync.allowed(this) && System.currentTimeMillis() - Pairing.phoneSentAt(this) > 10 * 60_000L) syncNow()
+    }
+
+    private suspend fun sendPhone() {
+        try {
+            PhoneSync.run(this)
+        } catch (e: Exception) {
+            Pairing.savePhoneSync(this, "失敗（${e.message}）", false)
+        }
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -200,6 +218,11 @@ class MainActivity : ComponentActivity() {
         status.text = "同期中…"
         syncing = true
         lifecycleScope.launch {
+            // 使用時間はすぐ終わるので先に送る。からだを送って寝た時刻が新しくなったら、寝る前の分のためにもう一度
+            val nights = Pairing.sleepStarts(this@MainActivity)
+            sendPhone()
+            refreshStatus()
+            status.append("\nからだを同期中…")
             val message = try {
                 val health = Syncer.run(this@MainActivity)
                 val room = try { RoomSampler.run(this@MainActivity) } catch (e: Exception) { "失敗（${e.message}）" }
@@ -208,11 +231,7 @@ class MainActivity : ComponentActivity() {
                 "失敗：${e.message}"
             }
             Pairing.saveLastSync(this@MainActivity, message)
-            try {
-                PhoneSync.run(this@MainActivity)
-            } catch (e: Exception) {
-                Pairing.savePhoneSync(this@MainActivity, "失敗（${e.message}）")
-            }
+            if (Pairing.sleepStarts(this@MainActivity) != nights) sendPhone()
             syncing = false
             refreshStatus()
         }
