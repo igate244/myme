@@ -63,3 +63,12 @@ export const useText = (min: number): string => {
   const [h, m] = [Math.floor(min / 60), Math.round(min) % 60];
   return h === 0 ? `${m}分` : m === 0 ? `${h}時間` : `${h}時間${m}分`;
 };
+
+/** 1日分そろっている日だけの平均（途中までの今日を入れると、少なく見える）。そろった日が無ければ null */
+export const phoneAverage = (days: Array<PhoneDay | undefined>): { days: number; min: number } | null => {
+  const full = days.flatMap((p) => (p && p.totalMin !== null && phoneUntil(p) === "" ? [p.totalMin] : []));
+  return full.length === 0 ? null : { days: full.length, min: full.reduce((a, b) => a + b, 0) / full.length };
+};
+
+/** 棒グラフのいちばん上（分）。半分の目もりも切りのいい時間になるように、2時間か、4時間ごと */
+export const phoneChartTop = (max: number): number => (max <= 120 ? 120 : Math.ceil(max / 240) * 240);
