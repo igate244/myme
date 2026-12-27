@@ -271,7 +271,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
               {period === "trend" ? (
                 <TrendPage today={todayStr} days={days} ctx={ctx} phoneFailed={phoneFailed} selected={day.date} loading={loading} onOpenDay={openDay} onNeedFrom={needFrom} />
               ) : period === "analysis" ? (
-                <AnalysisPage days={days} ctx={ctx} goal={goal} />
+                <AnalysisPage days={days} ctx={ctx} />
               ) : (
                 <div {...swipe} style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0, touchAction: "pan-y" }}>
                   <div style={{ ...cardStyle, marginBottom: 0, padding: "8px 18px 16px" }}>
