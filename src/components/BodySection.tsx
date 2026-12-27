@@ -25,12 +25,10 @@ import {
   saveRating,
 } from "../infrastructure/bodyRemote";
 import { STEPS_TARGET, TabBar, NavButton } from "./body/charts";
-import { DayView, RatingCard } from "./body/DayView";
-import { toDateStr, WeekBars } from "./body/WeekBars";
-import { type Ctx, type Period, type Item, type MetricKey, VIEW_PERIODS, ITEM_TABS, metricOf } from "./body/metrics";
-import { MetricDetail, SleepPage, ActivityPage } from "./body/MetricPages";
+import { type Ctx, type Period, VIEW_PERIODS } from "./body/metrics";
 import AnalysisPage from "./body/AnalysisPage";
-import MonthLines from "./body/MonthLines";
+import TodayPage, { RatingRow } from "./body/TodayPage";
+import TrendPage from "./body/TrendPage";
 import { useSlideIn, useSwipeDays } from "../hooks/useSwipeDays";
 import { sleepGoalQ } from "../store/queries";
 import { useLiveOr } from "../store/useLive";
@@ -52,6 +50,9 @@ import {
   SECTION_COLORS,
 } from "./uiStyles";
 
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+const toDateStr = (d: Date): string => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
 type Props = { onBack: () => void };
 
 const BodySection: React.FC<Props> = ({ onBack }) => {
@@ -70,9 +71,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const [selected, setSelected] = useState<string | null>(fromHome?.date ?? null);
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
   const [period, setPeriod] = useState<Period>("day");
-  const [item, setItem] = useState<Item>(!fromHome ? "all" : fromHome.what === "sleep" ? "sleep" : "activity");
-  /** 活動のページで最初に開く項目（「すべて」のスマホの欄を押したときはスマホ） */
-  const [metric, setMetric] = useState<MetricKey | undefined>(fromHome && fromHome.what !== "sleep" ? fromHome.what : undefined);
+  const [linking, setLinking] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState(90);
@@ -154,7 +153,10 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   /** 前の日・次の日へ。‹ › と、横に払うのと同じ（days は新しい順） */
   const move = (n: 1 | -1): void => {
     const next = days[index - n];
-    if (!next) return;
+    if (!next) {
+      if (n === -1) setRange((r) => r + 180); // 読み込んだいちばん古い日まで来たら、その先を読む
+      return;
+    }
     setSlide(n);
     setSelected(next.date);
   };
@@ -173,32 +175,19 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     });
   };
 
-  const openItem = (i: Item, m?: MetricKey): void => {
-    setItem(i);
-    setMetric(m);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
   /** 週・月から、その日の「日」画面（すべて）へ */
   const openDay = (date: string): void => {
     setSlide(0);
     setSelected(date);
     setPeriod("day");
-    setItem("all");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  /** 「週」「月」で昔の分を開いたとき、その月の1日まで読み込み範囲を広げる */
+  /** 「週」「月」「年」で昔の分を開いたとき、その月の1日まで読み込み範囲を広げる */
   const needFrom = (date: string): void => {
     const [y, m, d] = date.split("-").map(Number);
     const diff = Math.ceil((Date.now() - new Date(y, m - 1, d).getTime()) / 86400000) + 1;
     setRange((r) => Math.max(r, diff));
-  };
-
-  const pick = (date: string): void => {
-    setSlide(0);
-    setSelected(date);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const importCsv = async (file: File | undefined): Promise<void> => {
@@ -259,57 +248,42 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
             <>
               <TabBar equal tabs={VIEW_PERIODS} value={period} onChange={setPeriod} />
 
-              {period === "month" ? (
-                <MonthLines days={days} ratings={ratings} phone={phone} phoneFailed={phoneFailed} selected={day.date} loading={loading} onOpenDay={openDay} onNeedFrom={needFrom} />
+              {period === "trend" ? (
+                <TrendPage today={todayStr} days={days} ctx={ctx} phoneFailed={phoneFailed} selected={day.date} loading={loading} onOpenDay={openDay} onNeedFrom={needFrom} />
               ) : period === "analysis" ? (
-                <AnalysisPage days={days} ratings={ratings} phone={phone} goal={goal} stepsTarget={STEPS_TARGET} />
-              ) : period === "week" ? (
-                <WeekBars days={days} ratings={ratings} selected={day.date} loading={loading} onPick={openDay} onNeedFrom={needFrom} />
+                <AnalysisPage days={days} ctx={ctx} goal={goal} stepsTarget={STEPS_TARGET} />
               ) : (
                 <div {...swipe} style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0, touchAction: "pan-y" }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0, 1fr) 44px", alignItems: "center" }}>
-                    <NavButton label="‹" disabled={index >= days.length - 1} onClick={() => move(-1)} />
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
-                      <span style={{ fontSize: "1.25rem", fontWeight: 600 }}>{formatDayLabel(day.date)}</span>
-                      {index > 0 && (
-                        <button type="button" onClick={() => { setSlide(1); setSelected(null); }} style={{ background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 99, padding: "5px 12px", fontSize: "0.76rem", color: TEXT_SUB, whiteSpace: "nowrap" }}>
-                          {days[0].date === todayStr ? "今日へ" : "最新へ"}
-                        </button>
-                      )}
+                  <div style={{ ...cardStyle, marginBottom: 0, padding: "6px 14px 14px" }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0, 1fr) 44px", alignItems: "center", margin: "0 -8px 4px" }}>
+                      <NavButton label="‹" disabled={index >= days.length - 1 && loading} onClick={() => move(-1)} />
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+                        <span style={{ fontSize: "1.15rem", fontWeight: 600 }}>{formatDayLabel(day.date)}</span>
+                        {index > 0 && (
+                          <button type="button" onClick={() => { setSlide(1); setSelected(null); }} style={{ background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 99, padding: "5px 12px", fontSize: "0.76rem", color: TEXT_SUB, whiteSpace: "nowrap" }}>
+                            {days[0].date === todayStr ? "今日へ" : "最新へ"}
+                          </button>
+                        )}
+                      </div>
+                      <NavButton label="›" disabled={index <= 0} onClick={() => move(1)} />
                     </div>
-                    <NavButton label="›" disabled={index <= 0} onClick={() => move(1)} />
+                    <RatingRow rating={ratings[day.date] ?? null} onChange={changeRating} />
                   </div>
-
-                  <TabBar tabs={ITEM_TABS} value={item} onChange={(i) => { setItem(i); setMetric(undefined); }} />
-
                   <div ref={sliding} style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
-                  {item === "all" ? (
-                    <>
-                      <RatingCard rating={ratings[day.date] ?? null} onChange={changeRating} />
-                      <DayView day={day} room={room[day.date]} score={scores[day.date]} phone={phone[day.date]} hasPhone={Object.keys(phone).length > 0} phoneFailed={phoneFailed} onOpen={openItem} />
-                    </>
-                  ) : item === "sleep" ? (
-                    <SleepPage days={days} ctx={ctx} day={day} onPick={pick} />
-                  ) : item === "activity" ? (
-                    <ActivityPage days={days} ctx={ctx} day={day} onPick={pick} first={metric} />
-                  ) : (
-                    <>
-                      <RatingCard rating={ratings[day.date] ?? null} onChange={changeRating} />
-                      <MetricDetail metric={metricOf("rating")} days={days} ctx={ctx} day={day} onPick={pick} />
-                    </>
-                  )}
+                    <TodayPage day={day} ctx={ctx} phoneFailed={phoneFailed} first={fromHome?.date === day.date && fromHome.what !== "steps" ? fromHome.what : null} />
                   </div>
                 </div>
               )}
-
-              <button type="button" disabled={loading} onClick={() => setRange((r) => r + 180)} style={{ ...secondaryButtonStyle, width: "100%" }}>
-                {loading ? "読み込み中…" : "さらに前を見る"}
-              </button>
             </>
           )}
 
-          <section style={{ marginTop: 20 }}>
-            <div style={{ fontSize: "0.75rem", color: TEXT_MUTED, fontWeight: 600, margin: "0 4px 8px" }}>バンド連携</div>
+          {day && period !== "day" ? null : (
+          <section style={{ marginTop: 6 }}>
+            <button type="button" aria-expanded={linking || !day} onClick={() => setLinking(!linking)} style={{ background: "transparent", border: "none", padding: "10px 4px", fontSize: "0.76rem", color: TEXT_MUTED, fontFamily: "inherit" }}>
+              バンド連携・温湿度の取り込み {linking || !day ? "" : "›"}
+            </button>
+            {(linking || !day) && (
+            <>
             <div style={{ ...cardStyle, marginBottom: 0 }}>
               <p style={{ margin: 0, fontSize: "0.85rem", color: TEXT_SUB, lineHeight: 1.7 }}>
                 中継アプリに貼る連携コードを出します。最初の1回だけでOK。
@@ -351,7 +325,10 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
               </label>
               {importMessage && <p style={{ margin: "10px 0 0", fontSize: "0.8rem", color: TEXT_MUTED }}>{importMessage}</p>}
             </div>
+            </>
+            )}
           </section>
+          )}
         </div>
       </div>
     </div>

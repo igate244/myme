@@ -23,9 +23,10 @@ import {
   weekCompare,
 } from "../../domain/body";
 import type { RatingMap } from "../../infrastructure/bodyRemote";
-import type { PhoneMap } from "../../domain/phone";
 import type { SleepGoal } from "../../domain/sleepScore";
 import { cardStyle, LINE, LINE_2, SECTION_COLORS, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import type { Ctx } from "./metrics";
+import RoomLink from "./RoomLink";
 import TonightCards from "./TonightCards";
 
 const ACCENT = SECTION_COLORS.body;
@@ -186,10 +187,11 @@ const BedtimeChart: React.FC<{ list: Bedtime[]; from: string; to: string; avg: n
   );
 };
 
-type Props = { days: BodyDay[]; ratings: RatingMap; phone: PhoneMap; goal: SleepGoal; stepsTarget: number };
+type Props = { days: BodyDay[]; ctx: Ctx; goal: SleepGoal; stepsTarget: number };
 
 /** くわしい数字：期間を選んで、項目ごとにくらべる（閉じておいて、見たいときに開く） */
-const Details: React.FC<Pick<Props, "days" | "ratings" | "stepsTarget">> = ({ days, ratings, stepsTarget }) => {
+const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx, stepsTarget }) => {
+  const ratings: RatingMap = ctx.ratings;
   const today = localDate(new Date());
   const [windowDays, setWindowDays] = useState(30);
 
@@ -329,23 +331,24 @@ const Details: React.FC<Pick<Props, "days" | "ratings" | "stepsTarget">> = ({ da
           <div style={{ fontSize: "0.82rem", color: TEXT_MUTED, lineHeight: 1.8 }}>寝た時刻の記録が2日分以上たまると出ます。</div>
         )}
       </div>
+      <RoomLink days={inWindow} ctx={ctx} />
     </>
   );
 };
 
-const AnalysisPage: React.FC<Props> = ({ days, ratings, phone, goal, stepsTarget }) => {
+const AnalysisPage: React.FC<Props> = ({ days, ctx, goal, stepsTarget }) => {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <TonightCards days={days} ratings={ratings} phone={phone} goal={goal} today={localDate(new Date())} />
+      <TonightCards days={days} ratings={ctx.ratings} phone={ctx.phone} goal={goal} today={localDate(new Date())} />
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...cardStyle, marginBottom: 0, display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", padding: "14px 16px", textAlign: "left", color: TEXT_SUB, fontSize: "0.84rem", fontFamily: "inherit" }}>
         <span>
           くわしい数字
-          <span style={{ display: "block", fontSize: "0.7rem", color: TEXT_MUTED, marginTop: 3 }}>睡眠負債・歩数・カロリー・運動・寝た時刻</span>
+          <span style={{ display: "block", fontSize: "0.7rem", color: TEXT_MUTED, marginTop: 3 }}>睡眠負債・歩数・カロリー・運動・寝た時刻・室温</span>
         </span>
         <span aria-hidden="true">{open ? "閉じる" : "開く"}</span>
       </button>
-      {open && <Details days={days} ratings={ratings} stepsTarget={stepsTarget} />}
+      {open && <Details days={days} ctx={ctx} stepsTarget={stepsTarget} />}
     </>
   );
 };

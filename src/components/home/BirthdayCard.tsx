@@ -13,6 +13,8 @@ import { ACCENT, LINE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { Chevron, homeCard, Icon } from "./parts";
 
 const SHOWN = 3;
+/** この日数より近くなったら目立たせる */
+const NEAR = 7;
 const WEEK = "日月火水木金土";
 const dayText = (date: string): string => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}（${WEEK[new Date(`${date}T00:00:00`).getDay()]}）`;
 const Cake: React.FC = () => (
@@ -112,6 +114,52 @@ const BirthdayCard: React.FC<{ today: string; onOpen: OpenFn; onPrepare: (title:
       <Chevron />
     </button>
   );
+  if (connected && shown.length > 0) {
+    // ふだんは1行。1週間以内の人がいる間だけ、面を付けて目立たせる
+    const near = shown[0].daysLeft <= NEAR;
+    const left = (r: BirthdayRow): string => (r.daysLeft === 0 ? "今日" : r.daysLeft === 1 ? "明日" : `あと${r.daysLeft}日`);
+    const one = (r: BirthdayRow): React.ReactNode => {
+      const hot = r.daysLeft <= NEAR;
+      const inner = (
+        <>
+          <strong style={{ fontWeight: hot ? 700 : 500, color: hot ? TEXT_MAIN : TEXT_SUB }}>{r.name}</strong>
+          <span style={{ marginLeft: 5, color: hot ? ACCENT : TEXT_MUTED, fontWeight: hot ? 700 : 400 }}>{left(r)}</span>
+          {hot && <span style={{ marginLeft: 6, color: TEXT_MUTED, fontSize: "0.74rem" }}>{dayText(r.date)}{r.turns ? ` ${r.turns}歳` : ""}</span>}
+        </>
+      );
+      const style: React.CSSProperties = { background: "transparent", border: "none", height: "2.5rem", padding: 0, display: "flex", alignItems: "center", color: TEXT_SUB, fontSize: hot ? "0.88rem" : "0.8rem", whiteSpace: "nowrap", flexShrink: 0, maxWidth: "100%", overflow: "hidden" };
+      return r.personId ? (
+        <button key={r.id} type="button" onClick={() => openPerson({ kind: "person", id: r.personId! })} style={style}>
+          {inner}
+        </button>
+      ) : (
+        <span key={r.id} style={style}>
+          {inner}
+        </span>
+      );
+    };
+    const hot = shown.filter((r) => r.daysLeft <= NEAR);
+    const rest = shown.filter((r) => r.daysLeft > NEAR);
+    return (
+      <section aria-label="誕生日" style={near ? { ...homeCard, padding: "3px 16px" } : { padding: "0 16px" }}>
+        {hot.map((r) => (
+          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+            <Cake />
+            {one(r)}
+            <span style={{ flex: 1 }} />
+            {prepare(r)}
+          </div>
+        ))}
+        {rest.length > 0 && (
+          <div style={{ display: "flex", alignItems: "center", gap: 9, paddingLeft: near ? 26 : 0, marginTop: near ? -6 : 0 }}>
+            {!near && <Cake />}
+            {/* 1行に入りきらない人は、途中で切らずに隠す（2段目に回ったものは見えない） */}
+            <div style={{ flex: 1, minWidth: 0, display: "flex", flexWrap: "wrap", columnGap: 14, height: "2.5rem", overflow: "hidden" }}>{rest.map(one)}</div>
+          </div>
+        )}
+      </section>
+    );
+  }
   return (
     <section aria-label="誕生日" style={card}>
       <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "0 16px" }}>
