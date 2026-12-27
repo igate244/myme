@@ -57,7 +57,7 @@ export const takeHibiDate = (): string | null => {
 };
 
 /** からだを、その日の睡眠・歩数・スマホのページから始める（ホームの睡眠の点・歩数・使用時間から）。1回読んだら消える */
-export type BodyStart = { date: string; what: "sleep" | "steps" | "phone" };
+export type BodyStart = { date: string; what: "sleep" | "steps" | "phone" | "condition" };
 let pendingBody: BodyStart | null = null;
 export const setBodyStart = (start: BodyStart): void => {
   pendingBody = start;

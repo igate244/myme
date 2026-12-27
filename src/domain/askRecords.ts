@@ -4,6 +4,8 @@
 // ③を忘れると tests/askSources.test.ts が落ちる。
 import type { BodyDay } from "./body";
 import { DEFAULT_SLEEP_GOAL, type SleepGoal } from "./sleepScore";
+import { NO_SKIP, type PhoneSkip } from "./condition";
+import type { DayRatings } from "./dayRating";
 import type { DailyInputs, Ratings } from "./dailyInput";
 import type { DiaryIndex } from "./diaryIndex";
 import type {
@@ -41,6 +43,10 @@ export interface AskRecords {
   body: BodyDay[];
   /** スマホの使用時間（日付ごと） */
   phone: PhoneMap;
+  /** 一日の満足度（1〜5） */
+  dayRatings: DayRatings;
+  /** コンディションの計算に入れないアプリ */
+  phoneSkip: PhoneSkip;
   /** 寝る時刻の目標（睡眠の点の計算に使う） */
   sleepGoal: SleepGoal;
   /** 日付 → その日の部屋の平均 */
@@ -89,7 +95,7 @@ export interface AskRecords {
 }
 
 export const emptyRecords = (today: string): AskRecords => ({
-  today, entries: [], idx: {}, inputs: {}, ratings: {}, body: [], phone: {}, room: {}, moodLogs: [], emotions: [], lifeLogs: [], growthLogs: [], family: [], annualEvents: [],
+  today, entries: [], idx: {}, inputs: {}, ratings: {}, dayRatings: {}, phoneSkip: NO_SKIP, body: [], phone: {}, room: {}, moodLogs: [], emotions: [], lifeLogs: [], growthLogs: [], family: [], annualEvents: [],
   people: { people: [], relations: [] }, companions: [], profile: null, qa: emptySelfQA(), strategies: [], truthFields: [], favorites: [], favoriteGenres: [], favoriteInsights: [],
   selfBook: undefined, pastAsks: [], books: [], todos: [], shopMemo: "", sleepGoal: DEFAULT_SLEEP_GOAL, buckets: [], letters: [], monthPlan: null, money: [], moneyStart: DEFAULT_START_YEAR, moneyMarks: NO_MARKS,
   moneyEvents: [], balance: NO_BALANCE, banks: NO_ANCHORS, counterItems: [], counterLogs: [], experiments: [], failed: [],

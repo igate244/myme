@@ -2,6 +2,7 @@
 //
 // 前は、週（棒）・月（折れ線）・項目ごとのページ（棒と一覧）に分かれていた。ここ1か所にまとめる（2026-12-27 本人「あちこちに散らばっていてデザインは微妙」）。
 // 週と月は1点が1日、年は1点が1週間の平均。押すか横になぞるとその数字が出て、それを押すとその日（年はその月）が開く。
+// 月は、いちばん上に満足度とコンディションを重ねたグラフ（DayMonth.tsx）。選んでいる日は、下の睡眠などの線と同じ。
 import React, { useEffect, useMemo, useState } from "react";
 import type { BodyDay } from "../../domain/body";
 import { RATING_LABELS, SLEEP_TARGET_MIN, buildMonthGrid, formatDayLabel, formatMinutes, judgeSleep, shiftDate } from "../../domain/body";
@@ -9,6 +10,7 @@ import { phoneAverage, phoneChartTop, phoneUntil } from "../../domain/phone";
 import { WEEK_NEED, YEAR_WEEKS, monthMarks, weekMeans, weeksUpTo } from "../../domain/year";
 import { LINE, LINE_2, OK_COLOR, SURFACE_2, TEXT_MAIN, TEXT_MUTED } from "../uiStyles";
 import { niceTop, WEEK } from "./charts";
+import { DayChart, GoodDays } from "./DayMonth";
 import { Chips, GRID, Head, Line, LinesCard, noneStyle, Readout, Scrub, type Point } from "./lines";
 import { METRICS, metricOf, type Ctx, type MetricKey } from "./metrics";
 import { PHONE_HINT } from "./PhoneCard";
@@ -77,7 +79,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
   const enough = slept.filter((v) => judgeSleep(v) === "enough").length;
   const phoneAvg = phoneAverage(past.map((d) => ctx.phone[d]));
 
-  const lastWith = slots.reduce((a, _, i) => (sleep[i] !== null || use[i] !== null || mood[i] !== null ? i : a), -1);
+  const lastWith = slots.reduce((a, _, i) => (sleep[i] !== null || use[i] !== null || mood[i] !== null || (span === "month" && ctx.dayRatings[slots[i][0]] !== undefined) ? i : a), -1);
   const wanted = pick === null || pick > today ? -1 : slots.findIndex((s) => s.includes(pick));
   const at = wanted >= 0 ? wanted : lastWith >= 0 ? lastWith : Math.max(0, slots.filter((s) => s[0] <= today).length - 1);
   const slot = slots[at];
@@ -105,6 +107,9 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
     setPick(null);
   };
 
+  const pickAt = (i: number): void => setPick(slots[i][slots[i].length - 1] > today ? today : slots[i][slots[i].length - 1]);
+  const word = span === "week" ? "週" : year ? "1年" : "月";
+  const nav = { prev: `前の${word}`, next: `次の${word}`, atLatest: span === "month" ? to >= today : end >= today, onMove: move };
   const title = span === "week" ? `${md(from)}〜${md(to)}` : span === "month" ? ym(to) : `${from.slice(0, 4)}/${Number(from.slice(5, 7))}〜${to.slice(0, 4)}/${Number(to.slice(5, 7))}`;
   const label = (f: (v: number) => string) => (v: number | null): string | undefined => (span === "week" && v !== null ? f(v) : undefined);
   const points = (list: Array<number | null>, f: (v: number) => string): Point[] => list.map((v) => ({ v, label: label(f)(v) }));
@@ -139,7 +144,15 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
           );
         })}
       </div>
-      <LinesCard title={title} prev={`前の${span === "week" ? "週" : year ? "1年" : "月"}`} next={`次の${span === "week" ? "週" : year ? "1年" : "月"}`} atLatest={span === "month" ? to >= today : end >= today} onMove={move}>
+      {span === "month" && (
+        <>
+          <LinesCard title={title} {...nav}>
+            <DayChart dates={dates} at={at} ratings={ctx.dayRatings} conditions={ctx.conditions} label="満足度とコンディションの推移。左右で選ぶ" dayText={formatDayLabel(day)} onPick={pickAt} onOpen={() => onOpenDay(day)} />
+          </LinesCard>
+          <GoodDays dates={dates} ratings={ctx.dayRatings} />
+        </>
+      )}
+      <LinesCard title={span === "month" ? "睡眠・スマホ・調子" : title} {...(span === "month" ? {} : nav)}>
         <Chips
           items={[
             { label: "平均睡眠", value: slept.length === 0 ? "—" : formatMinutes(slept.reduce((a, b) => a + b, 0) / slept.length) },
@@ -148,7 +161,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
           ]}
         />
         {loading && <div style={{ marginTop: 8, textAlign: "center", fontSize: "0.72rem", color: TEXT_MUTED }}>読み込み中…</div>}
-        <Scrub count={slots.length} at={at} label="睡眠の点・睡眠・スマホの使用時間・調子の推移。左右で選ぶ" text={`${year ? `${md(slot[0])}〜${md(day)}` : formatDayLabel(day)} ${parts.map((p) => `${p.label} ${p.value === "—" ? "記録なし" : p.value}`).join("、")}`} onPick={(i) => setPick(slots[i][slots[i].length - 1] > today ? today : slots[i][slots[i].length - 1])}>
+        <Scrub count={slots.length} at={at} label="睡眠の点・睡眠・スマホの使用時間・調子の推移。左右で選ぶ" text={`${year ? `${md(slot[0])}〜${md(day)}` : formatDayLabel(day)} ${parts.map((p) => `${p.label} ${p.value === "—" ? "記録なし" : p.value}`).join("、")}`} onPick={pickAt}>
           {line("睡眠の点", score, { points: points(score, (v) => String(Math.round(v))), floor: scoreFloor, top: 100, ticks: [scoreFloor, (scoreFloor + 100) / 2, 100], tickText: String, plotH: 60 }, few, year ? "1点が1週間の平均" : undefined)}
           {line("睡眠", sleep, { points: points(sleep, formatMinutes).map((p) => ({ ...p, strong: !year && judgeSleep(p.v) === "enough" })), floor: sleepFloor, top: sleepTop, ticks: [sleepFloor, SLEEP_TARGET_MIN, sleepTop], tickText: formatMinutes, target: SLEEP_TARGET_MIN, plotH: 84 }, few)}
           {line("スマホの使用時間", use, { points: points(use, formatMinutes).map((p, i) => ({ ...p, open: !year && Boolean(ctx.phone[slots[i][0]] && phoneUntil(ctx.phone[slots[i][0]])) })), floor: 0, top: useTop, ticks: [0, useTop / 2, useTop], tickText: hour, plotH: 60 }, phoneFailed ? "読み込めなかった。電波の良いところで開き直してみて" : Object.keys(ctx.phone).length === 0 ? PHONE_HINT : few)}

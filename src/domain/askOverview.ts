@@ -104,6 +104,9 @@ export const buildSelfContext = (r: AskRecords, money: MoneyView, opts: { deep?:
     sec("その日の調子（3段階、最近120日）", [`- いい ${n(3)}日・ふつう ${n(2)}日・いまいち ${n(1)}日`]);
   }
 
+  const marked = Object.entries(r.dayRatings).filter(([k]) => k >= shiftDay(r.today, -120));
+  if (marked.length) sec("一日の満足度（本人が付けた1〜5、5が最高。最近120日）", [`- ${[5, 4, 3, 2, 1].map((v) => `${v}が${marked.filter(([, x]) => x === v).length}日`).join("・")}`]);
+
   // 年表・子ども
   const logs = [...r.lifeLogs].sort((a, b) => a.date.localeCompare(b.date));
   const life = deep ? 400 : 100;

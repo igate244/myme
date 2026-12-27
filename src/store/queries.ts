@@ -18,6 +18,8 @@ import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../doma
 import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal } from "../domain/sleepScore";
+import { normalizePhoneSkip } from "../domain/condition";
+import { normalizeDayRatings } from "../domain/dayRating";
 import {
   normalizeAnnualEvents, normalizeBucketItem, normalizeCompanion, normalizeCounterItem, normalizeCounterLog, normalizeCustomEmotions, normalizeDiaryEntry, normalizeExperiment, normalizeFamilyMember, normalizeFavoriteGenres,
   normalizeFavoriteInsights, normalizeFavoriteItem, normalizeGrowthLog, normalizeLegacyItem, normalizeLifeLog, normalizeMoodLog,
@@ -98,6 +100,10 @@ export const todosQ = query(["settings/todos"], (s) => normalizeTodos(s.setting(
 export const shopMemoQ = query(["settings/shopMemo"], (s) => normalizeShopMemo(s.setting("shopMemo")));
 /** 寝る時刻の目標（睡眠の点でくらべる） */
 export const sleepGoalQ = query(["settings/sleepGoal"], (s) => normalizeSleepGoal(s.setting("sleepGoal")));
+/** 一日の満足度（1〜5） */
+export const dayRatingsQ = query(["settings/dayRatings"], (s) => normalizeDayRatings(s.setting("dayRatings")));
+/** コンディションに数えないアプリ */
+export const phoneSkipQ = query(["settings/phoneSkip"], (s) => normalizePhoneSkip(s.setting("phoneSkip")));
 export const bucketListQ = query(["bucketList"], (s) => s.all("bucketList").map((r) => normalizeBucketItem(r, s.uid)));
 export const legaciesQ = query(["legacies"], (s) => s.all("legacies").map((r) => normalizeLegacyItem(r, s.uid)));
 export const monthPlanQ = query(["settings/monthPlan"], (s) => normalizeMonthPlan(s.setting("monthPlan")));

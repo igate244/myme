@@ -4,19 +4,27 @@
 // 調子は1回押すと付き、同じものをもう一度押すと消える（日記・からだの画面と同じ記録）。数字を押すと、からだのその日。線を押すと、その日に切りかわる。
 // 横に払うか ‹ › で前の日も見て付けられる（本人の希望）。どの日に付けているかを間違えないよう、上に日付を出し、今日でない間は色を変えて「今日へ」を出す。
 // ホームを離れる・5分より長く裏に置く・日をまたぐと、今日に戻る（前の日のまま押して、違う日に付けないように）。
+// コンディションの輪（調子・睡眠・スマホ。domain/condition.ts）は、調子を付けた日だけ点が入る。押すと、からだの内訳へ。
 // 歩数は出さない（2026-12-27 本人「あまり重要視してない」）。スマホの多い少ないは、色や言葉で決めつけない。
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { RATING_LABELS, formatDayLabel, shiftDate } from "../../domain/body";
+import { CONDITION, conditionsOf, NO_SKIP } from "../../domain/condition";
 import { phoneAverage, phoneUntil, type PhoneMap } from "../../domain/phone";
 import { slideIn, useSwipeDays } from "../../hooks/useSwipeDays";
 import { useToday } from "../../hooks/useToday";
 import type { BodyStart } from "../../navigation";
 import { BODY_SHOW_DAYS, type BodyView, useRatings } from "../hibi/BodyRow";
 import { ACCENT, LINE, LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { CONDITION_LOOK } from "../body/ConditionCard";
+import { Ring } from "../body/ScoreRing";
+import { phoneSkipQ } from "../../store/queries";
+import { useLiveOr } from "../../store/useLive";
 import { homeCard, Icon } from "./parts";
 import Spark from "./Spark";
 
 const MOUTH: Record<number, string> = { 1: "M8.5 16.5c1.8-2 5.2-2 7 0", 2: "M8.8 15.5h6.4", 3: "M8 14.2c1.8 2.9 6.2 2.9 8 0" };
+/** 調子を付ける前の輪（どこも塗らない） */
+const NO_ITEMS = (["mood", "sleep", "phone"] as const).map((key) => ({ key, label: CONDITION[key].label, max: CONDITION[key].max, got: 0 }));
 const AWAY_MS = 5 * 60_000;
 
 const Arrow: React.FC<{ label: string; mark: string; disabled: boolean; onClick: () => void }> = ({ label, mark, disabled, onClick }) => (
@@ -30,6 +38,8 @@ const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round
 
 const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: string, what: BodyStart["what"]) => void }> = ({ data, phone, onOpen }) => {
   const { ratings, changeRating } = useRatings();
+  const skip = useLiveOr(phoneSkipQ, NO_SKIP);
+  const conditions = useMemo(() => conditionsOf(ratings, data.scores, phone, skip), [ratings, data.scores, phone, skip]);
   const [picked, setPicked] = useState<string | null>(null); // null は今日
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
   const reset = (): void => {
@@ -68,6 +78,7 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
     ...(uses.some((v) => v !== null) ? [{ what: "phone" as const, name: "スマホ", value: used === null ? null : hm(used), note: until ? "今のところ" : "", values: uses, average: useAverage?.min ?? null, averageText: useAverage ? `平均 ${hm(useAverage.min)}` : "" }] : []),
   ];
   const alone = rows.length === 0;
+  const condition = conditions[date];
   const go = (i: number): void => {
     const next = dates[i];
     setSlide(next > date ? 1 : next < date ? -1 : 0);
@@ -87,7 +98,14 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
         </div>
         <Arrow label="次の日の調子" mark="›" disabled={!past} onClick={() => move(1)} />
       </div>
-      <div key={date} style={{ display: "flex", gap: 6, padding: "0 4px", animation: slideIn(slide) }}>
+      <div key={date} style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 4px", animation: slideIn(slide) }}>
+        {/* 調子を付ける前から場所を取っておく（押したとたんにボタンが動かないように） */}
+        {!alone && (
+          <button type="button" aria-label={`コンディション：${condition === undefined ? "調子を付けると出る" : (condition.total ?? "点なし")}`} onClick={() => onOpen(date, "condition")} style={{ flexShrink: 0, minWidth: 72, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "0 4px 0 0", background: "transparent", border: "none" }}>
+            <Ring mini={62} total={condition?.total ?? null} items={condition?.items ?? NO_ITEMS} look={CONDITION_LOOK} />
+            <span style={{ fontSize: "min(0.64rem, 3vw)", lineHeight: 1.2, color: TEXT_MUTED, whiteSpace: "nowrap" }}>コンディション</span>
+          </button>
+        )}
         {[1, 2, 3].map((n) => {
           const on = ratings[date] === n;
           return (
@@ -97,12 +115,14 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
               aria-pressed={on}
               aria-label={`調子：${RATING_LABELS[n]}`}
               onClick={() => changeRating(date, on ? null : n)}
-              style={{ flex: 1, minWidth: 0, height: 44, padding: 0, border: "none", borderRadius: 13, background: on ? ACCENT : "transparent", color: on ? "#1a160f" : TEXT_SUB, fontSize: "0.8rem", fontWeight: on ? 800 : 500, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, whiteSpace: "nowrap" }}
+              style={{ flex: 1, minWidth: 0, height: 44, padding: 0, border: "none", borderRadius: 13, background: on ? ACCENT : alone ? "transparent" : LINE, color: on ? "#1a160f" : TEXT_SUB, fontSize: "min(0.8rem, 3.6vw)", fontWeight: on ? 800 : 500, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, whiteSpace: "nowrap" }}
             >
-              <Icon color={on ? "#1a160f" : TEXT_SUB} size={23}>
-                <circle cx="12" cy="12" r="9.2" />
-                <path d={`M9 9.6v.8M15 9.6v.8${MOUTH[n]}`} />
-              </Icon>
+              {alone && (
+                <Icon color={on ? "#1a160f" : TEXT_SUB} size={23}>
+                  <circle cx="12" cy="12" r="9.2" />
+                  <path d={`M9 9.6v.8M15 9.6v.8${MOUTH[n]}`} />
+                </Icon>
+              )}
               {RATING_LABELS[n]}
             </button>
           );
