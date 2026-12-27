@@ -9,8 +9,6 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
-<<<<<<< HEAD
-=======
     version: "2.100",
     date: "2026-12-27",
     title: "日記とからだの画面から、歩数を外した",
@@ -20,7 +18,6 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
->>>>>>> no-steps
     version: "2.99",
     date: "2026-12-27",
     title: "日記の下に、コンディションと今日の一日",
