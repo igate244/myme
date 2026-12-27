@@ -41,7 +41,7 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
   const room = ctx.room[day.date];
   const phone = ctx.phone[day.date];
   const counted = countedMin(phone, ctx.skip);
-  const phoneSub = phone && [phone.totalMin !== null && `目標 ${formatMinutes(phoneGoalOn(ctx.goals, day.date))}`, phoneUntil(phone), counted !== null && counted !== phone.totalMin && `数えないアプリを引くと ${formatMinutes(counted)}`].filter(Boolean).join("　");
+  const phoneSub = phone && [phone.totalMin !== null && `目標 ${formatMinutes(phoneGoalOn(ctx.goals, day.date))}`, phoneUntil(phone), counted !== null && counted !== phone.totalMin && `数えないアプリを引くと ${formatMinutes(counted)}`].filter((x): x is string => typeof x === "string" && x !== "").map((x) => <span key={x} style={{ display: "inline-block", marginRight: 12 }}>{x}</span>);
   const bedPhone = phoneBeforeBed(day, phone);
   const deep = metricOf("deepPct").value(day, ctx);
   const apps = phone ? (open === "phone" ? phone.apps : phone.apps.slice(0, 3)) : [];

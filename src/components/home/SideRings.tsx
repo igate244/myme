@@ -21,7 +21,7 @@ export type SideItem = {
 };
 const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 const press: React.CSSProperties = { padding: 0, background: "transparent", border: "none", color: TEXT_MAIN, minWidth: 0 };
-const spoken = (x: SideItem): string => `${x.name}：${x.min === null ? "まだ届いていない" : hm(x.min)}${x.open ? "（今のところ）" : ""}、目標 ${hm(x.goal)}${x.min === null || x.min === x.goal ? "" : x.key === "sleep" ? (x.min > x.goal ? "に届いた" : "") : x.min > x.goal ? `より${hm(x.min - x.goal)}長い` : "まで"}`;
+const spoken = (x: SideItem): string => `${x.name}：${x.min === null ? "まだ届いていない" : hm(x.min)}${x.open ? "（今のところ）" : ""}、目標 ${hm(x.goal)}${x.min === null || x.min === x.goal ? "" : x.key === "sleep" ? (x.min > x.goal ? "に届いた" : "") : x.min > x.goal ? `より${hm(x.min - x.goal)}長い` : ""}`;
 
 /** 左のコンディションの輪の大きさ。小さい輪も、この高さのまん中にそろえる */
 export const BIG_RING = "min(84px, 23vw)";

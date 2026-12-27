@@ -7,7 +7,7 @@ import { useLiveOr } from "../../store/useLive";
 import { useSaving } from "../../store/useSaving";
 import { errorTextStyle, NUM, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 
-const LABEL: Record<GoalKey, string> = { sleepMin: "睡眠の目標", phoneMin: "スマホの目標（平日）", phoneOffMin: "スマホの目標（土日）" };
+const LABEL: Record<GoalKey, string> = { sleepMin: "睡眠の目標", phoneMin: "平日の目標", phoneOffMin: "土日の目標" };
 
 const GoalStep: React.FC<{ goal: GoalKey; style?: React.CSSProperties }> = ({ goal, style }) => {
   const store = useLifeStore();
