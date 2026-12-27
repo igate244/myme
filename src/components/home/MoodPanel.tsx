@@ -1,4 +1,6 @@
-// src/components/home/MoodPanel.tsx — ホームの、その日のからだ：調子・睡眠の点・歩数（届いていればスマホの使用時間も）を1列に
+// src/components/home/MoodPanel.tsx — ホームの、その日のからだ：調子・睡眠の点（届いていればスマホの使用時間も）を1列に
+//
+// 歩数は v2.95 で外した（2026-12-27 本人「夜になっても出ないので、ここになくてもいい。あまり重要視してない」）。
 //
 // 調子は1回押すと付き、同じものをもう一度押すと消える（日記・からだの画面と同じ記録）。数字を押すと、からだのそのページ。
 // 横に払うか ‹ › で前の日も見て付けられる（本人の希望）。どの日に付けているかを間違えないよう、上に日付を出し、今日でない間は色を変えて「今日へ」を出す。
@@ -51,7 +53,6 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
   const day = data.body.find((d) => d.date === date);
   const min = day?.sleepMin || null; // 0分は、付けて寝なかった日
   const total = data.scores[date]?.total ?? null;
-  const steps = day?.steps ?? null;
   const used = phone[date]?.totalMin ?? null;
   // スマホの枠は、この1週間に届いているときだけ
   const hasPhone = Object.keys(phone).some((d) => d > shiftDate(today, -7));
@@ -59,13 +60,11 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
     ...(data.body.length > 0
       ? [
           { what: "sleep" as const, name: "睡眠", value: total !== null ? String(total) : min === null ? null : hm(min), unit: total !== null ? "点" : undefined, note: total !== null && min ? `睡眠 ${hm(min)}` : "睡眠" },
-          { what: "steps" as const, name: "歩数", value: steps === null ? null : steps.toLocaleString("ja-JP"), note: "歩" },
         ]
       : []),
     ...(hasPhone ? [{ what: "phone" as const, name: "スマホの使用時間", value: used === null ? null : hm(used), note: "スマホ" }] : []),
   ];
   const alone = cells.length === 0;
-  const face = cells.length > 2 ? "2.8rem" : "3.05rem"; // 「いまいち」が入る幅
   return (
     <section role="group" aria-label={past ? `${formatDayLabel(date)}の調子` : "今日の調子"} {...swipe} style={{ ...homeCard, padding: "0 8px 9px", touchAction: "pan-y", overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", margin: "0 -8px" }}>
@@ -81,7 +80,7 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
         <Arrow label="次の日の調子" mark="›" disabled={!past} onClick={() => move(1)} />
       </div>
       <div key={date} style={{ display: "flex", alignItems: "stretch", animation: slideIn(slide) }}>
-        <div style={{ flex: alone ? 1 : undefined, flexShrink: 0, width: alone ? undefined : `calc(${face} * 3)`, display: "flex", gap: alone ? 8 : 0 }}>
+        <div style={{ flex: alone ? 1 : undefined, flexShrink: 0, width: alone ? undefined : "calc(3.05rem * 3)", display: "flex", gap: alone ? 8 : 0 }}>
           {[1, 2, 3].map((n) => {
             const on = ratings[date] === n;
             return (
@@ -111,7 +110,7 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
             onClick={() => onOpen(date, c.what)}
             style={{ flex: 1, minWidth: 0, height: 54, padding: 0, marginLeft: i === 0 ? 7 : 0, background: "transparent", border: "none", borderLeft: `1px solid ${LINE}`, color: c.value === null ? TEXT_MUTED : TEXT_MAIN, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}
           >
-            <span style={{ fontSize: cells.length > 2 ? "1.08rem" : "1.25rem", lineHeight: 1.25, fontWeight: 700, letterSpacing: "-0.01em" }}>
+            <span style={{ fontSize: "1.25rem", lineHeight: 1.25, fontWeight: 700, letterSpacing: "-0.01em" }}>
               {c.value ?? "–"}
               {c.value !== null && c.unit && <span style={{ fontSize: "0.7rem", fontWeight: 500, color: TEXT_SUB, marginLeft: 1 }}>{c.unit}</span>}
             </span>

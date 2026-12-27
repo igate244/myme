@@ -11,7 +11,7 @@ export type Ctx = { ratings: RatingMap; room: Record<string, RoomSummary>; sampl
 
 export type MetricKey = "steps" | "sleep" | "sleepScore" | "deepPct" | "sleepHr" | "spo2" | "kcal" | "roomTemp" | "roomHum" | "rating" | "phone";
 /** 上のタブ。睡眠に関わる項目（睡眠時間・深い睡眠・心拍・血中酸素・室温・湿度）は「睡眠」の1ページにまとめてある */
-export type Period = "day" | "week" | "month" | "analysis";
+export type Period = "day" | "week" | "month" | "year" | "analysis";
 /** 「日」の中で見る項目。睡眠（睡眠・部屋・血中酸素…）と活動（歩数・カロリー・運動）はそれぞれ1ページにまとめてある */
 export type Item = "all" | "sleep" | "activity" | "rating";
 
@@ -181,6 +181,7 @@ export const VIEW_PERIODS: { key: Period; label: string }[] = [
   { key: "day", label: "日" },
   { key: "week", label: "週" },
   { key: "month", label: "月" },
+  { key: "year", label: "年" },
   { key: "analysis", label: "分析" },
 ];
 /** 2段目（「日」のときだけ）：見る項目 */

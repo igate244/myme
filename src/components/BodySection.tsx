@@ -31,6 +31,7 @@ import { type Ctx, type Period, type Item, type MetricKey, VIEW_PERIODS, ITEM_TA
 import { MetricDetail, SleepPage, ActivityPage } from "./body/MetricPages";
 import AnalysisPage from "./body/AnalysisPage";
 import MonthLines from "./body/MonthLines";
+import YearLines from "./body/YearLines";
 import { useSlideIn, useSwipeDays } from "../hooks/useSwipeDays";
 import { sleepGoalQ } from "../store/queries";
 import { useLiveOr } from "../store/useLive";
@@ -70,6 +71,8 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const [selected, setSelected] = useState<string | null>(fromHome?.date ?? null);
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
   const [period, setPeriod] = useState<Period>("day");
+  /** 「年」から開いた月の日付。タブで「月」を押したときは、開いている日の月 */
+  const [monthOf, setMonthOf] = useState<string | null>(null);
   const [item, setItem] = useState<Item>(!fromHome ? "all" : fromHome.what === "sleep" ? "sleep" : "activity");
   /** 活動のページで最初に開く項目（「すべて」のスマホの欄を押したときはスマホ） */
   const [metric, setMetric] = useState<MetricKey | undefined>(fromHome && fromHome.what !== "sleep" ? fromHome.what : undefined);
@@ -188,7 +191,14 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  /** 「週」「月」で昔の分を開いたとき、その月の1日まで読み込み範囲を広げる */
+  /** 年から、その日の月へ */
+  const openMonth = (date: string): void => {
+    setMonthOf(date);
+    setPeriod("month");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  /** 「週」「月」「年」で昔の分を開いたとき、その月の1日まで読み込み範囲を広げる */
   const needFrom = (date: string): void => {
     const [y, m, d] = date.split("-").map(Number);
     const diff = Math.ceil((Date.now() - new Date(y, m - 1, d).getTime()) / 86400000) + 1;
@@ -257,10 +267,12 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
             </p>
           ) : (
             <>
-              <TabBar equal tabs={VIEW_PERIODS} value={period} onChange={setPeriod} />
+              <TabBar equal tabs={VIEW_PERIODS} value={period} onChange={(p) => { setMonthOf(null); setPeriod(p); }} />
 
               {period === "month" ? (
-                <MonthLines days={days} ratings={ratings} phone={phone} phoneFailed={phoneFailed} selected={day.date} loading={loading} onOpenDay={openDay} onNeedFrom={needFrom} />
+                <MonthLines days={days} ratings={ratings} phone={phone} phoneFailed={phoneFailed} selected={monthOf ?? day.date} loading={loading} onOpenDay={openDay} onNeedFrom={needFrom} />
+              ) : period === "year" ? (
+                <YearLines today={todayStr} days={days} scores={scores} ratings={ratings} phone={phone} phoneFailed={phoneFailed} loading={loading} onOpenMonth={openMonth} onNeedFrom={needFrom} />
               ) : period === "analysis" ? (
                 <AnalysisPage days={days} ratings={ratings} phone={phone} goal={goal} stepsTarget={STEPS_TARGET} />
               ) : period === "week" ? (
