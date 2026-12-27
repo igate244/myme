@@ -15,7 +15,7 @@ export type Theme = { id: number; mark: string; name: string };
 export type SlotSpan = { from: string; theme: number };
 export type DaySwitches = { themes: Theme[]; slots: SlotSpan[][]; days: Record<string, number[]> };
 export const NO_SWITCHES: DaySwitches = { themes: [], slots: [[], [], [], []], days: {} };
-export const SWITCH_MARKS = ["◆", "●", "▲", "■", "★", "＋"];
+export const SWITCH_MARKS = ["◆", "●", "▲", "■", "★"];
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
@@ -95,8 +95,8 @@ export const onCount = (s: DaySwitches, theme: number): number => Object.values(
 export const SWITCH_NEED = 7;
 /** 今日の体調・一日・コンディション／その夜の睡眠と、次の日の体調。朝にすることも夜にすることもあるので、いつも両方出す */
 export type SwitchRowKey = "mood" | "day" | "condition" | "sleep" | "score" | "nextMood";
-/** few＝日数が足りない、same＝はっきりした差は無い、diff＝差がある。weight は、ぶれとくらべた差の大きさ */
-export type SwitchRow = { key: SwitchRowKey; on: number | null; off: number | null; state: "few" | "same" | "diff"; weight: number };
+/** few＝日数が足りない、same＝ほとんど同じ、vague＝差はあるが、たまたまかもしれない、diff＝はっきり差がある。weight は、ぶれとくらべた差の大きさ */
+export type SwitchRow = { key: SwitchRowKey; on: number | null; off: number | null; state: "few" | "same" | "vague" | "diff"; weight: number };
 export type SwitchCompare = { on: number; off: number; ready: boolean; rows: SwitchRow[]; top: SwitchRow | null };
 export type SwitchFacts = Record<"mood" | "day" | "condition" | "sleep" | "score", (date: string) => number | null>;
 
@@ -127,7 +127,7 @@ export const compareSwitch = (s: DaySwitches, theme: number, facts: SwitchFacts,
     if (a.length < SWITCH_NEED || b.length < SWITCH_NEED) return { key, on: null, off: null, state: "few", weight: 0 };
     const gap = Math.abs(mean(a) - mean(b));
     const weight = gap / Math.max(1e-9, Math.sqrt(wobble(a) + wobble(b)));
-    return { key, on: mean(a), off: mean(b), state: gap >= GAP[key] && weight > SURE ? "diff" : "same", weight };
+    return { key, on: mean(a), off: mean(b), state: gap < GAP[key] ? "same" : weight > SURE ? "diff" : "vague", weight };
   });
   const top = rows.filter((r) => r.state === "diff").sort((x, y) => y.weight - x.weight)[0] ?? null;
   return { on: on.length, off: off.length, ready: rows.some((r) => r.state !== "few"), rows, top };

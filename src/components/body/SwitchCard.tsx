@@ -31,9 +31,9 @@ const gapOf = (r: SwitchRow): number => {
   return LOOK[r.key].text === one ? (Math.round(a * 10) - Math.round(b * 10)) / 10 : Math.round(a) - Math.round(b);
 };
 const gapText = (r: SwitchRow): string => `${LOOK[r.key].gap(Math.abs(gapOf(r)))}${LOOK[r.key].more[gapOf(r) > 0 ? 0 : 1]}`;
-const headline = (c: SwitchCompare): string => (!c.ready ? "まだ分からない" : c.top === null ? "はっきりしたちがいは無い" : `${LOOK[c.top.key].full ?? LOOK[c.top.key].label}が${gapText(c.top)}`);
+const headline = (c: SwitchCompare): string => (!c.ready ? "まだ分からない" : c.top === null ? "はっきりしたちがいは、まだ無い" : `${LOOK[c.top.key].full ?? LOOK[c.top.key].label}が${gapText(c.top)}`);
 const muted: React.CSSProperties = { fontSize: "0.7rem", lineHeight: 1.6, color: TEXT_MUTED };
-const GRID: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(0, 0.75fr) minmax(0, 0.75fr) minmax(0, 1.2fr)", gap: 8, alignItems: "baseline", textAlign: "right" };
+const GRID: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 0.72fr) minmax(0, 0.72fr) minmax(0, 1.2fr)", gap: 8, alignItems: "baseline", textAlign: "right" };
 
 const Detail: React.FC<{ c: SwitchCompare }> = ({ c }) =>
   !c.ready ? (
@@ -43,7 +43,7 @@ const Detail: React.FC<{ c: SwitchCompare }> = ({ c }) =>
       {GROUPS.map((g, i) => (
         <div key={g.name} style={{ marginTop: i === 0 ? 0 : 12 }}>
           <div style={{ ...GRID, ...muted }}>
-            <span style={{ textAlign: "left", color: TEXT_SUB, fontWeight: 600 }}>{g.name}</span>
+            <span style={{ textAlign: "left", color: TEXT_SUB, fontWeight: 600, whiteSpace: "nowrap" }}>{g.name}</span>
             <span>{i === 0 && "オン"}</span>
             <span>{i === 0 && "オフ"}</span>
             <span>{i === 0 && "ちがい"}</span>
@@ -56,7 +56,7 @@ const Detail: React.FC<{ c: SwitchCompare }> = ({ c }) =>
               </span>
               <span style={{ fontSize: "0.94rem", color: TEXT_MAIN, ...NUM }}>{r.on === null ? "—" : LOOK[r.key].text(r.on)}</span>
               <span style={{ fontSize: "0.94rem", color: TEXT_SUB, ...NUM }}>{r.off === null ? "—" : LOOK[r.key].text(r.off)}</span>
-              <span style={{ fontSize: "0.74rem", color: r.state === "diff" ? ACCENT : TEXT_MUTED, fontWeight: r.state === "diff" ? 600 : 400 }}>{r.state === "few" ? "まだ" : r.state === "same" ? "ほぼ同じ" : gapText(r)}</span>
+              <span style={{ fontSize: "0.74rem", color: r.state === "diff" ? ACCENT : TEXT_MUTED, fontWeight: r.state === "diff" ? 600 : 400 }}>{r.state === "few" ? "まだ" : r.state === "same" ? "ほぼ同じ" : r.state === "vague" ? "たまたまかも" : gapText(r)}</span>
             </div>
           ))}
         </div>
