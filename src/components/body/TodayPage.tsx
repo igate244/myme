@@ -15,7 +15,7 @@ import { SleepTimeline } from "./SleepTimeline";
 
 /** 名前の幅をそろえて、調子と満足度のボタンの始まりを合わせる */
 const PICK_NAME: React.CSSProperties = { width: "3.1rem", fontSize: "0.8rem", color: TEXT_MUTED, whiteSpace: "nowrap" };
-const pickButton = (on: boolean): React.CSSProperties => ({ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 8, fontSize: "0.86rem", fontWeight: on ? 700 : 500, cursor: "pointer", fontFamily: "inherit", color: on ? "#14130f" : TEXT_SUB, background: on ? ACCENT_BODY : SURFACE_2, border: `1px solid ${on ? ACCENT_BODY : LINE}` });
+const pickButton = (on: boolean): React.CSSProperties => ({ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 8, fontSize: "min(0.86rem, 3.8vw)", whiteSpace: "nowrap", fontWeight: on ? 700 : 500, cursor: "pointer", fontFamily: "inherit", color: on ? "#14130f" : TEXT_SUB, background: on ? ACCENT_BODY : SURFACE_2, border: `1px solid ${on ? ACCENT_BODY : LINE}` });
 
 /** その一日の満足度（1〜5）。ホームに出るのは今日と昨日だけなので、もっと前の日や押しまちがいはここで直す */
 export const DayRatingRow: React.FC<{ rating: number | null; onChange: (r: number | null) => void }> = ({ rating, onChange }) => (
