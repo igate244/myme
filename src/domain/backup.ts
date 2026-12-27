@@ -13,6 +13,7 @@ import { normalizeShopMemo } from "./shopMemo";
 import { normalizeSleepGoal } from "./sleepScore";
 import { normalizePhoneSkip } from "./condition";
 import { normalizeDayMarks, normalizeDayRatings } from "./dayRating";
+import { normalizeDayGoals } from "./dayGoals";
 import { normalizeSwitches, packSwitches } from "./switches";
 import { newId } from "../utils/id";
 import { clean, type BatchOp, type Doc, type Rows, type Table } from "../store/tables";
@@ -129,6 +130,7 @@ export const SETTING_SECTIONS: Array<{ key: string; setting: string; read: (raw:
   { key: "dayMarks", setting: "dayMarks", read: rec(normalizeDayMarks) },
   { key: "dayRatings", setting: "dayRatings", read: rec(normalizeDayRatings) },
   { key: "daySwitches", setting: "daySwitches", read: rec((r) => packSwitches(normalizeSwitches(r))) },
+  { key: "dayGoals", setting: "dayGoals", read: rec(normalizeDayGoals) },
   { key: "phoneSkip", setting: "phoneSkip", read: rec(normalizePhoneSkip) },
   { key: "homePhoto", setting: "homePhoto", read: rec(normalizeHomePhoto) }, // 写真そのものは入らない（photoThumbs と同じ）
   { key: "people", setting: "people", read: rec(normalizePeopleBook) },

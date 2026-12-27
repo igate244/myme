@@ -1,7 +1,7 @@
 // src/domain/phone.ts — スマホの使用時間のデータの形と変換（v2.89、中継アプリ1.7〜）
 //
 // スマホの標準の使用記録 → 中継アプリ（android/ の PhoneUsage.kt・PhoneSync.kt）→ Firestore（users/{uid}/phone/{日付}）→ ここ。
-// 届くのは、1日の合計・よく使ったアプリの名前と時間・寝る前1時間に使った時間だけ。使いすぎの判定や目標は作らない。
+// 届くのは、1日の合計・よく使ったアプリの名前と時間・寝る前1時間に使った時間だけ。1日の目標は dayGoals.ts（2026-12-27 本人の希望。前は「目標は作らない」だった）。責める言葉は付けない。
 import { formatClock, shiftDate, type BodyDay } from "./body";
 
 export type PhoneApp = { name: string; min: number };

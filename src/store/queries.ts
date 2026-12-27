@@ -19,6 +19,7 @@ import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal } from "../domain/sleepScore";
 import { normalizePhoneSkip } from "../domain/condition";
+import { normalizeDayGoals } from "../domain/dayGoals";
 import { normalizeSwitches } from "../domain/switches";
 import { mergeDayMarks, middleDays, normalizeDayMarks, normalizeDayRatings } from "../domain/dayRating";
 import {
@@ -101,6 +102,8 @@ export const todosQ = query(["settings/todos"], (s) => normalizeTodos(s.setting(
 export const shopMemoQ = query(["settings/shopMemo"], (s) => normalizeShopMemo(s.setting("shopMemo")));
 /** 寝る時刻の目標（睡眠の点でくらべる） */
 export const sleepGoalQ = query(["settings/sleepGoal"], (s) => normalizeSleepGoal(s.setting("sleepGoal")));
+/** 睡眠の長さとスマホの、1日の目標 */
+export const dayGoalsQ = query(["settings/dayGoals"], (s) => normalizeDayGoals(s.setting("dayGoals")));
 /** 今日の一日（1〜4）。5段階だった頃の分も合わせてある */
 export const dayRatingsQ = query(["settings/dayRatings", "settings/dayMarks"], (s) => mergeDayMarks(normalizeDayRatings(s.setting("dayRatings")), normalizeDayMarks(s.setting("dayMarks"))));
 /** 5段階のまん中（3）のまま、まだ押し直していない日 */

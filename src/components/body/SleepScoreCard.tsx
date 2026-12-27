@@ -5,6 +5,7 @@ import { DEFAULT_SLEEP_GOAL, coverNote, isClock, type SleepItemKey, type SleepSc
 import { sleepGoalQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { cardStyle, errorTextStyle, LINE, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import GoalStep from "./GoalStep";
 import { BeforeBed } from "./PhoneCard";
 import { Ring, RingRows, ringBox, type RingLook } from "./ScoreRing";
 
@@ -79,6 +80,7 @@ export const ScoreCard: React.FC<{ score?: SleepScore; bedPhone?: number | null 
         </div>
       )}
       {score && <BedGoal />}
+      {score && <GoalStep goal="sleepMin" style={{ marginTop: 8 }} />}
       <BeforeBed min={bedPhone} />
     </div>
   );
