@@ -118,3 +118,9 @@ body {
 html.kb-open .hide-on-kb {
   display: none !important;
 }
+
+/* ホーム：書く欄に入ったとき、上に残る段（日付と日記）の下に隠れないようにする */
+.under-top-bar input,
+.under-top-bar textarea {
+  scroll-margin-top: calc(100px + env(safe-area-inset-top));
+}
