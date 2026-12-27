@@ -5,14 +5,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { shiftDate } from "../src/domain/body.ts";
 import { ASK_SOURCES } from "../src/domain/askSources.ts";
-import { compareSwitch, fixTheme, isOn, newTheme, normalizeSwitches, NO_SWITCHES, oneMark, onCount, packSwitches, pastThemes, setDay, themesOn, putTheme, type DaySwitches } from "../src/domain/switches.ts";
+import { compareSwitch, fixTheme, isOn, newTheme, normalizeSwitches, NO_SWITCHES, onCount, packSwitches, pastThemes, setDay, themesOn, putTheme, type DaySwitches } from "../src/domain/switches.ts";
 
 const T = "2026-12-27";
 const at = (i: number): string => shiftDate(T, -i);
-const A = { mark: "◆", name: "" };
-const B = { mark: "●", name: "" };
+const A = "A";
+const B = "B";
 const none = { mood: () => null, day: () => null, condition: () => null, sleep: () => null, score: () => null };
-const marks = (s: DaySwitches, d: string): string => themesOn(s, d).map((t) => t.mark).join("");
+const marks = (s: DaySwitches, d: string): string => themesOn(s, d).map((t) => t.name).join("");
 
 test("押すと付き、もう一度で消える。ほかのスイッチはそのまま", () => {
   let s = setDay(setDay(NO_SWITCHES, T, 1, true), T, 2, true);
@@ -27,11 +27,11 @@ test("別のテーマに変えると、前の記録は分けて残り、過去�
   for (const i of [18, 12, 11]) s = setDay(s, at(i), 1, true);
   s = newTheme(s, 0, B, at(10));
   s = setDay(s, at(5), 2, true);
-  assert.equal(marks(s, at(11)) + marks(s, at(10)) + marks(s, at(30)), "◆●◆"); // 使い始める前の日は、はじめのテーマ
+  assert.equal(marks(s, at(11)) + marks(s, at(10)) + marks(s, at(30)), "ABA"); // 使い始める前の日は、はじめのテーマ
   assert.equal(onCount(s, 1), 3);
   assert.deepEqual(pastThemes(s, T).map((t) => t.id), [1]);
   s = putTheme(s, 0, 1, at(3));
-  assert.equal(marks(s, at(4)) + marks(s, T), "●◆");
+  assert.equal(marks(s, at(4)) + marks(s, T), "BA");
   assert.equal(onCount(s, 1), 3);
   // オフに数えるのは、そのテーマを使っていた間だけ（はじめの11〜20日前と、戻した後の4日。オンの3日はのぞく）
   const c = compareSwitch(s, 1, { ...none, mood: () => 2 }, T);
@@ -40,8 +40,8 @@ test("別のテーマに変えると、前の記録は分けて残り、過去�
 
 test("直すだけなら、記録はそのまま続く", () => {
   let s = setDay(newTheme(NO_SWITCHES, 2, A, at(5)), at(4), 1, true);
-  s = fixTheme(s, 1, { mark: "★", name: "" });
-  assert.equal(marks(s, at(4)), "★");
+  s = fixTheme(s, 1, "C");
+  assert.equal(marks(s, at(4)), "C");
   assert.equal(onCount(s, 1), 1);
   assert.equal(s.themes.length, 1);
 });
@@ -51,17 +51,16 @@ test("枠を使わなくしても記録は残る。その日のうちにやめ�
   s = newTheme(s, 0, B, T);
   s = putTheme(s, 0, 0, T);
   assert.equal(marks(s, T), "");
-  assert.equal(marks(s, at(1)), "◆");
+  assert.equal(marks(s, at(1)), "A");
   assert.deepEqual(s.themes.map((t) => t.id), [1]);
   assert.deepEqual(putTheme(s, 0, 1, T).slots[0], [{ from: at(5), theme: 1 }]);
 });
 
-test("保存の形（配列の中に配列が無い）から元に戻る。読めない形は落とす。印は1文字だけ", () => {
+test("保存の形（配列の中に配列が無い）から元に戻る。読めない形は落とす", () => {
   const s = setDay(newTheme(newTheme(NO_SWITCHES, 0, A, at(9)), 3, B, at(2)), T, 2, true);
   assert.deepEqual(normalizeSwitches(JSON.parse(JSON.stringify(packSwitches(s)))), s);
   assert.deepEqual(normalizeSwitches(null), NO_SWITCHES);
-  assert.deepEqual(normalizeSwitches({ themes: [{ id: 1, mark: "★★" }, { id: 2, mark: "" }], slots: { 0: [{ from: "いつか", theme: 1 }, { from: T, theme: 9 }] }, days: { [T]: [1, 9, "x"], bad: [1] } }), { themes: [{ id: 1, mark: "★", name: "" }], slots: [[], [], [], []], days: { [T]: [1] } });
-  assert.equal(oneMark(" 👨‍👩‍👧と"), "👨‍👩‍👧");
+  assert.deepEqual(normalizeSwitches({ themes: [{ id: 1, name: " C " }, { id: 2, name: "" }], slots: { 0: [{ from: "いつか", theme: 1 }, { from: T, theme: 9 }] }, days: { [T]: [1, 9, "x"], bad: [1] } }), { themes: [{ id: 1, name: "C" }], slots: [[], [], [], []], days: { [T]: [1] } });
 });
 
 test("その日とその夜から次の日の両方をくらべる。はっきりした差だけを差と言う", () => {

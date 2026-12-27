@@ -177,7 +177,7 @@ export class RecordStore {
   saveDayRating(date: string, value: number | null): Promise<void> {
     return this.setting("dayMarks", normalizeDayMarks, (cur) => ({ ...cur, [date]: value ?? 0 }));
   }
-  /** 日ごとのスイッチ（印・名前・枠と、付けた日） */
+  /** 日ごとのスイッチ（名前・枠と、付けた日） */
   changeSwitches(fn: (s: DaySwitches) => DaySwitches): Promise<void> {
     return this.setting<unknown>("daySwitches", (raw) => raw, (raw) => packSwitches(fn(normalizeSwitches(raw))));
   }

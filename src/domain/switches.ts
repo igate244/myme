@@ -1,28 +1,26 @@
 // src/domain/switches.ts — 1日ごとに付ける、自分だけのスイッチ4つ（2026-12-27 本人「任意を4つで、テーマは変えられる」）
 //
 // ・何のスイッチかは本人しか知らない。コード・試験・更新の説明・見本の記録・画面に、中身や名前の例を書かないこと（このリポジトリは公開）。
-// ・画面に出すのは本人が決めた印（1文字）だけ。名前は書かなくてもよく、書いた分も設定の中だけに出す。
+// ・名前は本人がアプリの中で書いたものを、そのままスイッチの上に出す（本人「スイッチの上に小さい文字で項目名入れて」）。
 // ・AI・朝のToDo・ウィジェットには渡さない（tests/switches.test.ts で確かめている）。
 //
 // 保存は設定 daySwitches の1つだけ：
-//   themes … テーマ（印・名前）。枠のテーマを変えても消さない。記録はテーマごとなので、混ざらないし、戻せばまた続きから使える
+//   themes … テーマ（名前）。枠のテーマを変えても消さない。記録はテーマごとなので、混ざらないし、戻せばまた続きから使える
 //   slots  … 4つの枠それぞれの、いつからどのテーマか（theme 0 は使っていない）
 //   days   … { "YYYY-MM-DD": オンにしたテーマの番号 }。オフの日は書かない
 import { shiftDate } from "./body";
 
 export const SLOTS = [0, 1, 2, 3] as const;
-export type Theme = { id: number; mark: string; name: string };
+export type Theme = { id: number; name: string };
 export type SlotSpan = { from: string; theme: number };
 export type DaySwitches = { themes: Theme[]; slots: SlotSpan[][]; days: Record<string, number[]> };
 export const NO_SWITCHES: DaySwitches = { themes: [], slots: [[], [], [], []], days: {} };
-export const SWITCH_MARKS = ["◆", "●", "▲", "■", "★"];
+export const NAME_MAX = 20;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isId = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-/** はじめの1文字だけ（絵文字は、つながったままで1文字） */
-export const oneMark = (text: string): string => [...new Intl.Segmenter("ja", { granularity: "grapheme" }).segment(text.trim())][0]?.segment ?? "";
 
 /** Firestore は配列の中に配列を入れられないので、枠は { "0": [...], … } で持つ */
 export const packSwitches = (s: DaySwitches): unknown => ({ themes: s.themes, slots: Object.fromEntries(s.slots.map((x, i) => [i, x])), days: s.days });
@@ -30,8 +28,8 @@ export const normalizeSwitches = (raw: unknown): DaySwitches => {
   const r = obj(raw);
   const themes = list(r.themes).flatMap((x) => {
     const t = obj(x);
-    const mark = typeof t.mark === "string" ? oneMark(t.mark) : "";
-    return isId(t.id) && mark ? [{ id: t.id, mark, name: typeof t.name === "string" ? t.name.slice(0, 60) : "" }] : [];
+    const name = typeof t.name === "string" ? t.name.trim().slice(0, NAME_MAX) : "";
+    return isId(t.id) && name ? [{ id: t.id, name }] : [];
   });
   const known = new Set(themes.map((t) => t.id));
   const slots = SLOTS.map((i) =>
@@ -66,8 +64,8 @@ export const setDay = (s: DaySwitches, date: string, theme: number, on: boolean)
   const { [date]: _, ...rest } = s.days;
   return { ...s, days: on || ids.length ? { ...rest, [date]: on ? [...ids, theme] : ids } : rest };
 };
-/** 印や名前を直すだけ。記録はそのまま続く */
-export const fixTheme = (s: DaySwitches, id: number, patch: { mark: string; name: string }): DaySwitches => ({ ...s, themes: s.themes.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+/** 名前を直すだけ。記録はそのまま続く */
+export const fixTheme = (s: DaySwitches, id: number, name: string): DaySwitches => ({ ...s, themes: s.themes.map((t) => (t.id === id ? { ...t, name } : t)) });
 /** 枠のテーマを today から替える（0 で使わない）。前のテーマと、その記録は残る */
 export const putTheme = (s: DaySwitches, slot: number, theme: number, today: string): DaySwitches => {
   const before = s.slots[slot].filter((p) => p.from < today);
@@ -78,9 +76,9 @@ export const putTheme = (s: DaySwitches, slot: number, theme: number, today: str
   return { ...next, themes: s.themes.filter((t) => used.has(t.id)) };
 };
 /** 新しいテーマを作って、枠に入れる */
-export const newTheme = (s: DaySwitches, slot: number, made: { mark: string; name: string }, today: string): DaySwitches => {
+export const newTheme = (s: DaySwitches, slot: number, name: string, today: string): DaySwitches => {
   const id = Math.max(0, ...s.themes.map((t) => t.id)) + 1;
-  return putTheme({ ...s, themes: [...s.themes, { id, ...made }] }, slot, id, today);
+  return putTheme({ ...s, themes: [...s.themes, { id, name }] }, slot, id, today);
 };
 /** 今はどの枠でも使っていない、前のテーマ */
 export const pastThemes = (s: DaySwitches, today: string): Theme[] => {

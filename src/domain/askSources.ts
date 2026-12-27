@@ -76,7 +76,7 @@ export const ASK_SOURCES: AskSource[] = [
   s("counterLogs", "カウンターの記録（前の形）", "chosen"),
   s("settings/selfBook", "昔のテーマ別の自分の説明書（前の形）", "chosen"),
   /* 渡さない */
-  s("settings/daySwitches", "日ごとのスイッチ（印・名前・付けた日）", "never", "本人だけのもの"),
+  s("settings/daySwitches", "日ごとのスイッチ（名前・付けた日）", "never", "本人だけのもの"),
   s("photoThumbs", "写真と動画そのもの", "never", "枚数だけ伝える"),
   s("settings/widget", "ホーム画面のウィジェット用の写し", "never", "ほかの記録から作ったもの"),
   s("settings/homePhoto", "ホームの写真の位置", "never", "記録ではない"),

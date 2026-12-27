@@ -1,12 +1,12 @@
-// src/components/body/SwitchCard.tsx — 分析：自分だけのスイッチの、オンの日とオフの日（計算は domain/switches.ts）
+// src/components/body/SwitchCard.tsx — 分析：自分で名前を付けたスイッチの、オンの日とオフの日（計算は domain/switches.ts）
 //
-// 1つ1行。押すとくわしく。出すのは印だけで、何のスイッチかは、ここにも読み上げにも出さない。日数はいつも出し、少ないうちは数字を出さない。
+// 1つ1行。押すとくわしく。日数はいつも出し、少ないうちは数字を出さない。
 import React, { useState } from "react";
 import { formatMinutes, type BodyDay } from "../../domain/body";
 import { compareSwitch, SWITCH_NEED, themesOn, type SwitchCompare, type SwitchRow, type SwitchRowKey } from "../../domain/switches";
 import { daySwitchesQ } from "../../store/queries";
 import { useLive } from "../../store/useLive";
-import { ACCENT, cardStyle, LINE, LIT_TEXT, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { ACCENT, cardStyle, LINE, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import type { Ctx } from "./metrics";
 
 const one = (v: number): string => v.toFixed(1);
@@ -37,7 +37,7 @@ const GRID: React.CSSProperties = { display: "grid", gridTemplateColumns: "minma
 
 const Detail: React.FC<{ c: SwitchCompare }> = ({ c }) =>
   !c.ready ? (
-    <div style={{ ...muted, padding: "0 0 12px 38px" }}>オンもオフも{SWITCH_NEED}日ずつたまると、くらべて出す</div>
+    <div style={{ ...muted, padding: "0 0 12px" }}>オンもオフも{SWITCH_NEED}日ずつたまると、くらべて出す</div>
   ) : (
     <div style={{ paddingBottom: 14 }}>
       {GROUPS.map((g, i) => (
@@ -85,11 +85,13 @@ const SwitchCard: React.FC<{ days: BodyDay[]; ctx: Ctx; today: string }> = ({ da
         const wide = open === t.id;
         return (
           <div key={t.id} style={{ borderTop: i === 0 ? undefined : `1px solid ${LINE}` }}>
-            <button type="button" aria-expanded={wide} aria-label={`スイッチ ${t.mark}：${headline(c)}。オン${c.on}日、オフ${c.off}日`} onClick={() => setOpen(wide ? null : t.id)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "11px 0", background: "transparent", border: "none", textAlign: "left" }}>
-              <span style={{ display: "grid", placeItems: "center", width: 26, height: 26, flexShrink: 0, borderRadius: 9, background: ACCENT, color: LIT_TEXT, fontSize: "0.82rem", fontWeight: 600, lineHeight: 1 }}>{t.mark}</span>
+            <button type="button" aria-expanded={wide} aria-label={`${t.name}：${headline(c)}。オン${c.on}日、オフ${c.off}日`} onClick={() => setOpen(wide ? null : t.id)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "11px 0", background: "transparent", border: "none", textAlign: "left" }}>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", fontSize: "0.88rem", lineHeight: 1.4, color: c.top ? TEXT_MAIN : TEXT_SUB, fontWeight: c.top ? 600 : 400 }}>{headline(c)}</span>
-                <span style={{ display: "block", ...muted, ...NUM, letterSpacing: 0 }}>オン {c.on}日・オフ {c.off}日</span>
+                <span style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: "0.74rem", lineHeight: 1.5, color: TEXT_SUB }}>
+                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.name}</span>
+                  <span style={{ flexShrink: 0, color: TEXT_MUTED, fontVariantNumeric: "tabular-nums" }}>オン {c.on}日・オフ {c.off}日</span>
+                </span>
+                <span style={{ display: "block", marginTop: 1, fontSize: "0.9rem", lineHeight: 1.4, color: c.top ? TEXT_MAIN : TEXT_SUB, fontWeight: c.top ? 600 : 400 }}>{headline(c)}</span>
               </span>
               <span aria-hidden style={{ color: TEXT_MUTED, fontSize: "0.9rem", transform: wide ? "rotate(90deg)" : undefined }}>›</span>
             </button>
