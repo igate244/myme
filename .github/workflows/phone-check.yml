@@ -21,9 +21,9 @@ jobs:
         run: |
           sudo apt-get install -y -q fonts-noto-cjk > /dev/null
           npm install --no-save --no-audit --no-fund playwright-core > /dev/null
-          cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/tidy.mjs . && TZ=Asia/Tokyo node tidy.mjs
+          cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/tidy.mjs check/ring.mjs . && TZ=Asia/Tokyo node ring.mjs && TZ=Asia/Tokyo node tidy.mjs
       - if: always()
-        run: python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/tidy/*.png' 780 5 2300
+        run: python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/ring/*.png' 780 5 2000
   build:
     if: ${{ !contains(github.event.head_commit.message, '画面だけ') }}
     runs-on: ubuntu-latest
