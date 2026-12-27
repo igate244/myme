@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import type { BodyDay, RoomSummary } from "../domain/body";
-import { shiftDate, withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
+import { shiftDate, withDays, withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
 import type { PhoneMap } from "../domain/phone";
 import { DEFAULT_SLEEP_GOAL, SLEEP_SCORE_BACK_DAYS, sleepScores } from "../domain/sleepScore";
 import type { RatingMap, RoomDocs } from "../infrastructure/bodyRemote";
@@ -77,7 +77,11 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState(90);
   // 睡眠の点の「いつも」を出すために、見せる日数より前の分も読んである（loadedDays）。並べるのは range の分だけ
-  const days = useMemo(() => withEmptyDaysUpTo(loadedDays.filter((d) => d.date >= shiftDate(todayStr, -range)), todayStr), [loadedDays, todayStr, range]);
+  const days = useMemo(() => {
+    const from = shiftDate(todayStr, -range);
+    const extra = [...Object.keys(phone), ...(fromHome ? [fromHome.date] : [])].filter((d) => d >= from && d <= todayStr);
+    return withDays(withEmptyDaysUpTo(loadedDays.filter((d) => d.date >= from), todayStr), extra);
+  }, [loadedDays, todayStr, range, phone, fromHome]);
   const goal = useLiveOr(sleepGoalQ, DEFAULT_SLEEP_GOAL);
   const scores = useMemo(() => sleepScores(loadedDays, goal), [loadedDays, goal]);
   const [code, setCode] = useState<string | null>(null);

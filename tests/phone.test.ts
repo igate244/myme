@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeBodyDayPlain } from "../src/domain/body.ts";
-import { normalizePhoneDay, phoneBeforeBed, phoneUntil, useText } from "../src/domain/phone.ts";
+import { normalizePhoneDay, phoneAverage, phoneBeforeBed, phoneChartTop, phoneUntil, useText } from "../src/domain/phone.ts";
 
 const at = (s: string): number => new Date(s).getTime();
 
@@ -39,4 +39,15 @@ test("寝る前1時間は、今の睡眠の記録と寝た時刻が合うとき�
 
 test("時間の書き方", () => {
   assert.deepEqual([0, 45, 60, 192].map(useText), ["0分", "45分", "1時間", "3時間12分"]);
+});
+
+test("平均は、1日分そろった日だけ。途中までの日・記録の無い日は数えない", () => {
+  const d = (date: string, totalSec: number | undefined, untilMs: number) => normalizePhoneDay(date, { totalSec, untilMs });
+  const full = d("2026-12-25", 7200, at("2026-12-26T00:00:00"));
+  assert.deepEqual(phoneAverage([undefined, full, d("2026-12-24", 3600, at("2026-12-25T00:00:00")), d("2026-12-23", undefined, at("2026-12-24T00:00:00")), d("2026-12-26", 60, at("2026-12-26T08:00:00"))]), { days: 2, min: 90 });
+  assert.equal(phoneAverage([d("2026-12-26", 60, at("2026-12-26T08:00:00")), undefined]), null);
+});
+
+test("棒グラフの上の目もりは、半分にしても切りのいい時間", () => {
+  assert.deepEqual([0, 120, 121, 240, 241, 700].map(phoneChartTop), [120, 120, 240, 240, 360, 720]);
 });

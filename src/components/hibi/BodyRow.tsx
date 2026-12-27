@@ -55,11 +55,13 @@ export const BODY_SHOW_DAYS = 90;
 export type BodyView = { body: BodyDay[]; scores: Record<string, SleepScore> };
 
 /** 届いた記録を読む（ホームと日記で同じ）。読み直すのは5分に1回まで。裏から戻ったときも、新しい記録が届いているか見に行く */
-const reader = <T,>(cached: () => T, fetch: (uid: string) => Promise<T>): (() => T) => {
+export type ReadState = "reading" | "ok" | "failed";
+const reader = <T,>(cached: () => T, fetch: (uid: string) => Promise<T>): (() => [T, ReadState]) => {
   let lastRead: { at: number; list: Promise<T> } | null = null;
   return () => {
     const { user } = useAuth();
     const [got, setGot] = useState<T>(cached);
+    const [state, setState] = useState<ReadState>("reading");
     useEffect(() => {
       if (!user) return;
       let alive = true;
@@ -69,10 +71,13 @@ const reader = <T,>(cached: () => T, fetch: (uid: string) => Promise<T>): (() =>
         const mine = lastRead;
         mine.list.then(
           (list) => {
-            if (alive) setGot(() => list);
+            if (!alive) return;
+            setGot(() => list);
+            setState("ok");
           },
           (e: unknown) => {
             console.error(e);
+            if (alive) setState("failed");
             if (lastRead === mine) lastRead = null; // 読めなかったら、次に開いたときまた読む
           },
         );
@@ -84,7 +89,7 @@ const reader = <T,>(cached: () => T, fetch: (uid: string) => Promise<T>): (() =>
         document.removeEventListener("visibilitychange", read);
       };
     }, [user]);
-    return got;
+    return [got, state];
   };
 };
 const useBody = reader<BodyDay[]>(loadCachedBodyDays, (uid) => fetchBodyDays(uid, BODY_SHOW_DAYS + SLEEP_SCORE_BACK_DAYS));
@@ -94,7 +99,7 @@ export const usePhoneDays = reader<PhoneMap>(loadCachedPhoneDays, (uid) => fetch
 /** からだの計測と睡眠の点（ホームと日記で同じ） */
 export const useBodyDays = (): BodyView => {
   const goal = useLiveOr(sleepGoalQ, DEFAULT_SLEEP_GOAL);
-  const body = useBody();
+  const [body] = useBody();
   return useMemo(() => {
     const from = shiftDate(getTodayString(), -BODY_SHOW_DAYS);
     return { body: body.filter((d) => d.date >= from), scores: sleepScores(body, goal) };

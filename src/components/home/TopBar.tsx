@@ -12,7 +12,7 @@ import { DRAFT_EVENT } from "../hibi/DiaryEditor";
 import { resolveRef } from "../hibi/uploadQueue";
 import { useDiary } from "../hibi/useDiary";
 import SearchButton from "../search/SearchButton";
-import { ACCENT, contentMaxWidth, SURFACE_2, TEXT_MAIN, TEXT_SUB } from "../uiStyles";
+import { ACCENT, BG_COLOR, contentMaxWidth, fixedHeaderStyle, SURFACE_2, TEXT_MAIN, TEXT_SUB } from "../uiStyles";
 import { Icon } from "./parts";
 
 const WEEK = "日月火水木金土";
@@ -80,27 +80,32 @@ const DiaryKeys: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen 
   );
 };
 
+/** 下に送っても、日付と日記の入口は上に残す（2026-12-27 本人の希望）。ほかのページの上の段（fixedHeaderStyle）と同じ残し方で、線は引かない */
+const bar: React.CSSProperties = { ...fixedHeaderStyle, borderBottom: "none", boxShadow: `0 6px 8px -2px ${BG_COLOR}`, padding: "calc(6px + env(safe-area-inset-top)) 4px 6px 16px" };
+
 const TopBar: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen }) => {
   const d = new Date(`${today}T00:00:00`);
   return (
-    <header style={{ width: "100%", maxWidth: contentMaxWidth, boxSizing: "border-box", flexShrink: 0, display: "flex", alignItems: "center", padding: "calc(6px + env(safe-area-inset-top)) 4px 6px 16px" }}>
-      <h1 aria-label={`${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`} style={{ flex: "1 0 auto", margin: 0, display: "flex", alignItems: "center", gap: 7 }}>
-        <span style={{ fontSize: "2.2rem", lineHeight: 1, fontWeight: 800, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>{d.getDate()}</span>
-        <span style={{ fontSize: "0.72rem", lineHeight: 1.4, fontWeight: 700, whiteSpace: "nowrap", color: TEXT_SUB }}>
-          <span style={{ display: "block" }}>{d.getMonth() + 1}月</span>
-          <span style={{ display: "block" }}>{WEEK[d.getDay()]}曜</span>
-        </span>
-      </h1>
-      <DiaryKeys today={today} onOpen={onOpen} />
-      <span style={{ width: 4, flexShrink: 0 }} />
-      <SearchButton style={tool} />
-      <button type="button" aria-label="設定" onClick={() => onOpen("settings")} style={tool}>
-        <Icon color={TEXT_SUB}>
-          <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
-          <circle cx="15" cy="7" r="2" />
-          <circle cx="9" cy="17" r="2" />
-        </Icon>
-      </button>
+    <header style={bar}>
+      <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", alignItems: "center" }}>
+        <h1 aria-label={`${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`} style={{ flex: "1 0 auto", margin: 0, display: "flex", alignItems: "center", gap: 7 }}>
+          <span style={{ fontSize: "2.2rem", lineHeight: 1, fontWeight: 800, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>{d.getDate()}</span>
+          <span style={{ fontSize: "0.72rem", lineHeight: 1.4, fontWeight: 700, whiteSpace: "nowrap", color: TEXT_SUB }}>
+            <span style={{ display: "block" }}>{d.getMonth() + 1}月</span>
+            <span style={{ display: "block" }}>{WEEK[d.getDay()]}曜</span>
+          </span>
+        </h1>
+        <DiaryKeys today={today} onOpen={onOpen} />
+        <span style={{ width: 4, flexShrink: 0 }} />
+        <SearchButton style={tool} />
+        <button type="button" aria-label="設定" onClick={() => onOpen("settings")} style={tool}>
+          <Icon color={TEXT_SUB}>
+            <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+            <circle cx="15" cy="7" r="2" />
+            <circle cx="9" cy="17" r="2" />
+          </Icon>
+        </button>
+      </div>
     </header>
   );
 };
