@@ -9,6 +9,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+<<<<<<< HEAD
+=======
+    version: "2.100",
+    date: "2026-12-27",
+    title: "日記とからだの画面から、歩数を外した",
+    changes: [
+      "日記の「からだ」の行と、からだの今日・推移・分析から、歩数を外しました。",
+      "取り込んだ歩数の記録は消していません。",
+    ],
+  },
+  {
+>>>>>>> no-steps
     version: "2.99",
     date: "2026-12-27",
     title: "日記の下に、コンディションと今日の一日",

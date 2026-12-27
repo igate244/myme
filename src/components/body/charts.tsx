@@ -9,7 +9,6 @@ export const ACCENT_BODY = SECTION_COLORS.body;
 export const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 export const TWO_COLS = "minmax(0, 1fr) minmax(0, 1fr)";
 
-export const stepsText = (d: BodyDay): string => (d.steps === null ? "—" : d.steps.toLocaleString("ja-JP"));
 export const sleepText = (d: BodyDay): string => (d.sleepMin === null ? "—" : formatMinutes(d.sleepMin));
 
 /** 縦軸の上端をきりのいい数にする（12,241 → 15,000） */
@@ -22,8 +21,6 @@ export const niceTop = (v: number): number => {
 };
 
 export const AXIS_W = "2.8rem";
-/** 分析で「歩いた日」に分ける歩数 */
-export const STEPS_TARGET = 6000;
 
 /** 睡眠の内訳を、平らな帯で見せる */
 export const StageBar: React.FC<{ day: BodyDay }> = ({ day }) => {

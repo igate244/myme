@@ -1,7 +1,11 @@
 {
   "name": "myme",
   "private": true,
+<<<<<<< HEAD
   "version": "2.99.0",
+=======
+  "version": "2.100.0",
+>>>>>>> no-steps
   "type": "module",
   "description": "MYME：人生を記録して振り返る、自分用のライフログ（PWA）",
   "scripts": {

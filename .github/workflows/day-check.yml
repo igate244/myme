@@ -25,4 +25,4 @@ jobs:
           export TZ=Asia/Tokyo; node day.mjs > /tmp/day.log 2>&1 & A=$!
           export TZ=Asia/Tokyo; node line.mjs; L=$?; wait $A; D=$?; cat /tmp/day.log; exit $((L+D))
       - if: always()
-        run: python3 -m pip install -q --break-system-packages pillow; python3 check/dump.py '/tmp/line/*.png'
+        run: python3 -m pip install -q --break-system-packages pillow; python3 check/dump.py '/tmp/line/*歩なし*.png'
