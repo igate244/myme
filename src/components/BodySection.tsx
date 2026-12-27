@@ -262,7 +262,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
               {period === "month" ? (
                 <MonthLines days={days} ratings={ratings} phone={phone} phoneFailed={phoneFailed} selected={day.date} loading={loading} onOpenDay={openDay} onNeedFrom={needFrom} />
               ) : period === "analysis" ? (
-                <AnalysisPage days={days} ratings={ratings} stepsTarget={STEPS_TARGET} />
+                <AnalysisPage days={days} ratings={ratings} phone={phone} goal={goal} stepsTarget={STEPS_TARGET} />
               ) : period === "week" ? (
                 <WeekBars days={days} ratings={ratings} selected={day.date} loading={loading} onPick={openDay} onNeedFrom={needFrom} />
               ) : (

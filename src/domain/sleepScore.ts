@@ -38,6 +38,11 @@ export const normalizeSleepGoal = (raw: unknown): SleepGoal => {
 };
 /** 時刻 → 正午からの分（22:00=600、0:30=750）。夜中の0時をまたいでも、そのまま引き算できる（body.ts の bedtimesOf と同じ） */
 const fromNoon = (h: number, m: number): number => (h * 60 + m + 720) % 1440;
+/** 「22:00」→ 正午からの分 */
+export const clockFromNoon = (clock: string): number => {
+  const [h, m] = clock.split(":").map(Number);
+  return fromNoon(h, m);
+};
 
 export type SleepScoreItem = {
   key: SleepItemKey;
@@ -130,8 +135,7 @@ const spanText = (min: number): string => (min < 60 ? `${min}分` : min % 60 ===
 export const sleepScores = (days: BodyDay[], goal: SleepGoal = DEFAULT_SLEEP_GOAL): Record<string, SleepScore> => {
   const slept = days.filter((d) => d.sleepMin !== null && d.sleepMin > 0 && !napOnly(d));
   const nights = new Map(slept.map((d) => [d.date, nightOf(d)]));
-  const [goalH, goalM] = goal.bed.split(":").map(Number);
-  const goalMin = fromNoon(goalH, goalM);
+  const goalMin = clockFromNoon(goal.bed);
   /** 前の n 日の値（その日は入れない） */
   const before = (date: string, n: number, valueOf: (d: string) => number | null | undefined): number[] => {
     const out: number[] = [];
