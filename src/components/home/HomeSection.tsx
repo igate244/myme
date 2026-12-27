@@ -46,7 +46,7 @@ const HomeSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   return (
     <div style={outerStyle}>
       <TopBar today={today} onOpen={onOpen} />
-      <div style={{ ...scrollAreaStyle, padding: "2px 12px 10px" }}>
+      <div style={{ ...scrollAreaStyle, padding: "6px 12px 10px" }}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
           <MoodPanel data={body} phone={phone} onOpen={openBody} />
           <TodayTodos today={today} onOpen={onOpen} prepare={prepare} onPrepared={prepared}>

@@ -70,5 +70,5 @@ export const phoneAverage = (days: Array<PhoneDay | undefined>): { days: number;
   return full.length === 0 ? null : { days: full.length, min: full.reduce((a, b) => a + b, 0) / full.length };
 };
 
-/** 棒グラフのいちばん上（分）。半分の目もりも切りのいい時間になるように、2時間か、4時間ごと */
-export const phoneChartTop = (max: number): number => (max <= 120 ? 120 : Math.ceil(max / 240) * 240);
+/** 棒グラフのいちばん上（分）。半分の目もりも切りのいい時間になるように、2時間ごと */
+export const phoneChartTop = (max: number): number => Math.max(120, Math.ceil(max / 120) * 120);

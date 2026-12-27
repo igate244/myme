@@ -328,6 +328,17 @@ export const withEmptyDaysUpTo = (days: BodyDay[], today: string, maxGap = 7): B
   return [...empties, ...days];
 };
 
+/**
+ * バンドの記録が無い日も、ここに挙げた日は空の日として並べる（スマホの使用時間だけある日・ホームの棒を押して来た日）。
+ * 並べないと、その日を開いたつもりで最新の日が出てしまう。1件も無いときは足さない（withEmptyDaysUpTo と同じ）
+ */
+export const withDays = (days: BodyDay[], dates: string[]): BodyDay[] => {
+  if (days.length === 0) return days;
+  const have = new Set(days.map((d) => d.date));
+  const more = [...new Set(dates)].filter((d) => !have.has(d)).map((d) => normalizeBodyDayPlain(d, undefined));
+  return more.length === 0 ? days : [...days, ...more].sort((a, b) => (a.date < b.date ? 1 : -1));
+};
+
 /* ------------------------------------------------------------ 分析（睡眠・調子・歩数の関係） */
 
 /** 「2026-11-16」に n 日足す（引くときは負の数） */

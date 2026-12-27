@@ -12,7 +12,7 @@ import { DRAFT_EVENT } from "../hibi/DiaryEditor";
 import { resolveRef } from "../hibi/uploadQueue";
 import { useDiary } from "../hibi/useDiary";
 import SearchButton from "../search/SearchButton";
-import { ACCENT, contentMaxWidth, fixedHeaderStyle, SURFACE_2, TEXT_MAIN, TEXT_SUB } from "../uiStyles";
+import { ACCENT, BG_COLOR, contentMaxWidth, fixedHeaderStyle, SURFACE_2, TEXT_MAIN, TEXT_SUB } from "../uiStyles";
 import { Icon } from "./parts";
 
 const WEEK = "日月火水木金土";
@@ -81,7 +81,7 @@ const DiaryKeys: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen 
 };
 
 /** 下に送っても、日付と日記の入口は上に残す（2026-12-27 本人の希望）。ほかのページの上の段（fixedHeaderStyle）と同じ残し方で、線は引かない */
-const bar: React.CSSProperties = { ...fixedHeaderStyle, borderBottom: "none", padding: "calc(6px + env(safe-area-inset-top)) 4px 6px 16px" };
+const bar: React.CSSProperties = { ...fixedHeaderStyle, borderBottom: "none", boxShadow: `0 6px 8px -2px ${BG_COLOR}`, padding: "calc(6px + env(safe-area-inset-top)) 4px 6px 16px" };
 
 const TopBar: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen }) => {
   const d = new Date(`${today}T00:00:00`);

@@ -1,7 +1,7 @@
 // 「からだ」のデータ変換（Firestore の REST の形 → 画面で使う形）を確かめる
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { withEmptyDaysUpTo, kcalByWeekday, kcalSummary, medianOf, splitByKcal, splitByWorkout, bedtimeSpread, bedtimesOf, formatBedtime, shiftDate, sleepDebt, sleepStreaks, sleepVsRating, stepsVsNextNight, weekCompare, buildMonthGrid, judgeSleep, summarizeMonth, decodeFsValue, encodePairingCode, formatMinutes, normalizeBodyDay, normalizeBodyDayPlain } from "../src/domain/body.ts";
+import { withDays, withEmptyDaysUpTo, kcalByWeekday, kcalSummary, medianOf, splitByKcal, splitByWorkout, bedtimeSpread, bedtimesOf, formatBedtime, shiftDate, sleepDebt, sleepStreaks, sleepVsRating, stepsVsNextNight, weekCompare, buildMonthGrid, judgeSleep, summarizeMonth, decodeFsValue, encodePairingCode, formatMinutes, normalizeBodyDay, normalizeBodyDayPlain } from "../src/domain/body.ts";
 
 test("Firestore の値：整数は文字列で来るので数値にする", () => {
   assert.equal(decodeFsValue({ integerValue: "8229" }), 8229);
@@ -299,4 +299,12 @@ test("今日の記録がまだ届いていなくても、今日（までの空�
   assert.equal(withEmptyDaysUpTo([mk("2026-10-01")], "2026-11-16").length, 8); // 7日ぶんだけ足す
   // 記録が1件も無いときは足さない
   assert.equal(withEmptyDaysUpTo([], "2026-11-16").length, 0);
+});
+
+test("バンドの記録が無い日も、挙げた日は空の日として日付の順に並ぶ。もうある日は増えない", () => {
+  const mk = (date: string) => normalizeBodyDayPlain(date, { steps: 100 });
+  const r = withDays([mk("2026-11-16"), mk("2026-11-14")], ["2026-11-15", "2026-11-14", "2026-11-15", "2026-11-10"]);
+  assert.deepEqual(r.map((d) => d.date), ["2026-11-16", "2026-11-15", "2026-11-14", "2026-11-10"]);
+  assert.deepEqual(r.map((d) => d.steps), [100, null, 100, null]);
+  assert.equal(withDays([], ["2026-11-15"]).length, 0);
 });
