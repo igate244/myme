@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { shiftDate } from "../src/domain/body.ts";
-import { appChoices, conditionNote, conditionsOf, normalizePhoneSkip, type ConditionKey } from "../src/domain/condition.ts";
+import { normalizePhoneSkip } from "../src/domain/appKind.ts";
+import { conditionNote, conditionsOf, type ConditionKey } from "../src/domain/condition.ts";
 import { normalizePhoneDay, type PhoneMap } from "../src/domain/phone.ts";
 import type { SleepScore } from "../src/domain/sleepScore.ts";
 
@@ -10,9 +11,9 @@ const ms = (date: string, h: number, m = 0): number => {
   const [y, mo, d] = date.split("-").map(Number);
   return new Date(y, mo - 1, d, h, m).getTime();
 };
-/** その日の使用時間（分）。until が無ければ1日分そろっている */
+/** その日の使用時間（分）。apps が無ければ全部むだなアプリ。until が無ければ1日分そろっている */
 const used = (date: string, min: number, x: { until?: number; apps?: Record<string, number> } = {}) =>
-  normalizePhoneDay(date, { totalSec: min * 60, untilMs: x.until === undefined ? ms(shiftDate(date, 1), 0) : ms(date, x.until, 20), apps: JSON.stringify(Object.entries(x.apps ?? {}).map(([n, m]) => ({ n, s: m * 60 }))) });
+  normalizePhoneDay(date, { totalSec: min * 60, untilMs: x.until === undefined ? ms(shiftDate(date, 1), 0) : ms(date, x.until, 20), apps: JSON.stringify(Object.entries(x.apps ?? { YouTube: min }).map(([n, m]) => ({ n, s: m * 60 }))) });
 const phoneOf = (min: number, x: Parameters<typeof used>[2] = {}): PhoneMap => ({ [D]: used(D, min, x) });
 const GOAL = { sleepMin: 450, phoneMin: 165, phoneOffMin: 165 };
 const sleep = (total: number | null): Record<string, SleepScore> => ({ [D]: { total, items: [], got: 0, cover: 100 } });
@@ -23,7 +24,7 @@ test("絵のとおり：並25・睡眠68点で27・スマホが目標より短�
   const c = one(2, 68, phoneOf(125));
   assert.deepEqual(c.items.map((i) => i.got), [25, 27, 20]);
   assert.deepEqual([c.total, c.cover, c.open], [72, 100, false]);
-  assert.equal(c.items[2].note, "2:05　目標より40分短い");
+  assert.equal(c.items[2].note, "むだ 2:05　目標より40分短い");
   assert.equal(conditionNote(c), null);
 });
 
@@ -63,7 +64,7 @@ test("途中までの今日：18時すぎの分から入れて、途中の印を
   assert.match(noon.items[2].note, /12:20 までの分/);
   const night = one(2, 68, phoneOf(125, { until: 20 }));
   assert.deepEqual([got(night, "phone"), night.open, night.total], [20, true, 72]);
-  assert.equal(night.items[2].note, "20:20 までの分 2:05　目標 2:45");
+  assert.equal(night.items[2].note, "20:20 までの分 むだ 2:05　目標 2:45");
 });
 
 test("スマホ：平日と土日で、その日の目標とくらべる", () => {
@@ -72,17 +73,11 @@ test("スマホ：平日と土日で、その日の目標とくらべる", () =>
   assert.deepEqual([c["2026-12-25"].items[2].got, c["2026-12-26"].items[2].got], [10, 20]);
 });
 
-test("数えないアプリの分は引いてから、目標とくらべる", () => {
-  const day = phoneOf(285, { apps: { 地図: 120, 動画: 50 } });
-  assert.equal(got(one(2, 68, day), "phone"), 0);
-  const c = one(2, 68, day, { apps: ["地図"] });
-  assert.equal(got(c, "phone"), 20);
-  assert.match(c.items[2].note, /^2:45　目標ちょうど/);
-});
-
-test("数えないアプリの選び方：長い順。もう選んだものは、最近使っていなくても出す", () => {
-  const phone = phoneOf(165, { apps: { 地図: 10, 動画: 50 } });
-  assert.deepEqual(appChoices(phone, { apps: ["カメラ"] }), ["カメラ", "動画", "地図"]);
-  assert.deepEqual(normalizePhoneSkip({ apps: ["地図", "地図", "", 3] }), { apps: ["地図"] });
-  assert.deepEqual([undefined, null, [], { apps: "x" }].map((x) => normalizePhoneSkip(x).apps), [[], [], [], []]);
+test("スマホは「むだ」の時間だけを、目標とくらべる", () => {
+  const day = phoneOf(400, { apps: { YouTube: 100, 地図: 180, ChatGPT: 90 } });
+  assert.equal(one(2, 68, day).items[2].note, "むだ 1:40　目標より1時間5分短い");
+  assert.equal(got(one(2, 68, day, normalizePhoneSkip({ waste: ["地図"] })), "phone"), 1);
+  assert.equal(got(one(2, 68, day, normalizePhoneSkip({ apps: ["YouTube"] })), "phone"), 20);
+  const noNames = { [D]: { ...used(D, 200), apps: [] } };
+  assert.deepEqual([got(one(2, 68, noNames), "phone"), one(2, 68, noNames).items[2].note], [null, "アプリの内訳なし"]);
 });

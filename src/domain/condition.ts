@@ -3,6 +3,7 @@
 // 体調（良・並・悪）を付けた日だけ出す。点はどこにも保存せず、見るたびに計算する＝配点を直せば、前の日の点も全部いっしょに変わる。
 // v3.1 で一度、体調を外して睡眠67・スマホ33にしたが、本人は無くすのでなく「一日」と並べたかったので、同じ日の夜に戻した。
 // 「一日の評価」ではない（本人「一日の評価にするなら要素が圧倒的に不足」）。一日のほうは自分で付ける1〜4（dayRating.ts）で、この点には混ぜない。
+import { NO_SKIP, wasteMin, type PhoneSkip } from "./appKind";
 import { RATING_LABELS, formatMinutes } from "./body";
 import { DEFAULT_GOALS, phoneGoalOn, type DayGoals } from "./dayGoals";
 import { phoneUntil, useText, type PhoneDay, type PhoneMap } from "./phone";
@@ -16,7 +17,7 @@ export const CONDITION = {
   mood: { label: "体調", max: 40, points: { 1: 10, 2: 25, 3: 40 } as Record<number, number> },
   /** 睡眠の点 × 0.4 */
   sleep: { label: "睡眠", max: 40 },
-  /** その日の目標（dayGoals、土日は別）を何分超えたか。目標までは満点、2時間超えると0点。前は、いつもの長さとくらべていた（v3.7まで） */
+  /** 「むだ」に分けたアプリの時間（appKind.ts）が、その日の目標（dayGoals、土日は別）を何分超えたか。目標までは満点、2時間超えると0点。前は、いつもの長さとくらべていた（v3.7まで） */
   phone: { label: "スマホ", max: 20, points: [[0, 20], [120, 0]] },
 } as const;
 
@@ -44,35 +45,21 @@ export type Condition = {
   open: boolean;
 };
 
-/** コンディションに数えないアプリの名前（設定 phoneSkip = { apps: [...] }） */
-export type PhoneSkip = { apps: string[] };
-export const NO_SKIP: PhoneSkip = { apps: [] };
-export const normalizePhoneSkip = (raw: unknown): PhoneSkip => {
-  const apps = (raw as { apps?: unknown } | null | undefined)?.apps;
-  const list = Array.isArray(apps) ? [...new Set(apps.filter((a): a is string => typeof a === "string" && a.trim() !== ""))] : [];
-  return list.length === 0 ? NO_SKIP : { apps: list };
-};
-
-/** 数えないアプリの分（分）。届いているのは長い順に10個までなので、それより短いアプリの分は引けない */
-export const skippedMin = (p: PhoneDay, skip: PhoneSkip): number => p.apps.filter((a) => skip.apps.includes(a.name)).reduce((a, b) => a + b.min, 0);
-/** 目標とくらべる分：使用時間から、数えないアプリの分を引く */
-export const countedMin = (p: PhoneDay | undefined, skip: PhoneSkip): number | null => (p?.totalMin == null ? null : Math.max(0, p.totalMin - skippedMin(p, skip)));
-
 const partial = (p: PhoneDay): { text: string; early: boolean } | null => {
   const text = phoneUntil(p);
   return text === "" || p.untilMs === null ? null : { text, early: new Date(p.untilMs).getHours() < PHONE_COUNT_FROM };
 };
 
 const phoneItem = (p: PhoneDay | undefined, skip: PhoneSkip, goal: number): { got: number | null; note: string; open: boolean } => {
-  const used = countedMin(p, skip);
-  if (!p || used === null) return { got: null, note: "使用時間の記録なし", open: false };
+  const used = wasteMin(p, skip);
+  if (!p || used === null) return { got: null, note: p?.totalMin == null ? "使用時間の記録なし" : "アプリの内訳なし", open: false };
   const now = partial(p);
   if (now?.early) return { got: null, note: `${now.text}。${PHONE_COUNT_FROM}時すぎの分から点に入る`, open: true };
   const got = Math.round(pointsAt(CONDITION.phone.points, used - goal));
   const value = formatMinutes(used);
-  if (now) return { got, note: `${now.text} ${value}　目標 ${formatMinutes(goal)}`, open: true };
+  if (now) return { got, note: `${now.text} むだ ${value}　目標 ${formatMinutes(goal)}`, open: true };
   const gap = Math.abs(used - goal);
-  return { got, note: `${value}　${gap === 0 ? "目標ちょうど" : `目標より${useText(gap)}${used > goal ? "長い" : "短い"}`}`, open: false };
+  return { got, note: `むだ ${value}　${gap === 0 ? "目標ちょうど" : `目標より${useText(gap)}${used > goal ? "長い" : "短い"}`}`, open: false };
 };
 
 /** 体調を付けた日の点。体調の無い日は入らない */
@@ -104,12 +91,4 @@ export const conditionNote = (c: Condition): { text: string; sum: string } | nul
   return c.total === null
     ? { text: `${names}が入っていないので、点は出していない`, sum: "" }
     : { text: `${names}が入っていないので、残りの割合で計算した`, sum: `${c.got} / ${c.cover} → ${c.total}点` };
-};
-
-/** 選べるアプリ：届いている日に出てくるもの（合計の長い順）と、もう選んであるもの */
-export const appChoices = (phone: PhoneMap, skip: PhoneSkip, max = 20): string[] => {
-  const sum = new Map<string, number>();
-  for (const p of Object.values(phone)) for (const a of p.apps) sum.set(a.name, (sum.get(a.name) ?? 0) + a.min);
-  const used = [...sum.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
-  return [...skip.apps, ...used.filter((n) => !skip.apps.includes(n)).slice(0, max)];
 };

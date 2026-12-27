@@ -37,7 +37,7 @@ const MARKS: Record<string, { always?: string[]; chosen?: string[] }> = {
   bodyRatings: { always: ["良 2日・並 0日・悪 1日"], chosen: ["体調が「良」の日（2日）"] },
   "settings/dayMarks": { always: ["4が1日・3が1日・2が1日・1が0日", "今日の一日（1〜4） 平均3.0（3日）"], chosen: ["一日2/4、コンディション", "今日の一日が3・4の日（2日）"] },
   "settings/dayRatings": { always: ["今日の一日（1〜4） 平均3.0（3日）"], chosen: ["一日3/5（前の5段階のまま）"] },
-  "settings/phoneSkip": { chosen: ["数えないアプリ：数えないアプリの印"] },
+  "settings/phoneSkip": { chosen: ["数えないアプリ：数えないアプリの印", "むだに分けたアプリ：むだなアプリの印"] },
   health: { always: ["睡眠 平均6時間50分"], chosen: ["歩数7001", "寝ている間の心拍57"] },
   phone: { always: ["スマホ 平均3時間12分"], chosen: ["スマホ3時間12分（使ったアプリの印1時間5分）", "寝る前1時間のスマホ25分"] },
   room: { always: ["部屋 平均18.2℃"], chosen: ["部屋18.2℃・湿度51%"] },

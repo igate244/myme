@@ -5,7 +5,7 @@
 // 書く：「今の中身から次の中身をつくる」形で渡す。一覧を丸ごと渡して上書きする口は作らない（記録が消えるもとになる）
 import { normalizeShopMemo, type ShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal, type SleepGoal } from "../domain/sleepScore";
-import { normalizePhoneSkip } from "../domain/condition";
+import { normalizePhoneSkip, setKind, type AppKind } from "../domain/appKind";
 import { normalizeDayMarks } from "../domain/dayRating";
 import { normalizeDayGoals, type DayGoals } from "../domain/dayGoals";
 import { normalizeSwitches, packSwitches, type DaySwitches } from "../domain/switches";
@@ -185,9 +185,9 @@ export class RecordStore {
   changeSwitches(fn: (s: DaySwitches) => DaySwitches): Promise<void> {
     return this.setting<unknown>("daySwitches", (raw) => raw, (raw) => packSwitches(fn(normalizeSwitches(raw))));
   }
-  /** コンディションに数えないアプリの出し入れ */
-  setPhoneSkip(app: string, on: boolean): Promise<void> {
-    return this.setting("phoneSkip", normalizePhoneSkip, (cur) => (cur.apps.includes(app) === on ? cur : { apps: on ? [...cur.apps, app] : cur.apps.filter((a) => a !== app) }));
+  /** アプリの分け方（むだ・数えない） */
+  setAppKind(app: string, kind: AppKind): Promise<void> {
+    return this.setting("phoneSkip", normalizePhoneSkip, (cur) => setKind(cur, app, kind));
   }
   async addBucketItem(input: BucketItemInput): Promise<BucketItem> {
     const item: BucketItem = { ...input, id: newId(), userId: this.uid, createdAt: Date.now() };

@@ -24,7 +24,7 @@ export const fullRecords = (): AskRecords => {
   r.phone = { ...before, "2026-12-20": normalizePhoneDay("2026-12-20", { totalSec: 11520, apps: JSON.stringify([{ n: "使ったアプリの印", s: 3900 }]), untilMs: new Date("2026-12-21T00:00:00").getTime(), bedSec: 1500, bedAtMs: new Date("2026-12-20T00:10:00").getTime() }) };
   r.dayRatings = { "2026-12-20": 2, "2026-12-21": 4, "2026-12-22": 3 };
   r.dayMiddle = ["2026-12-19"];
-  r.phoneSkip = { apps: ["数えないアプリの印"] };
+  r.phoneSkip = { apps: ["数えないアプリの印"], waste: ["むだなアプリの印"] };
   r.dayGoals = { sleepMin: 435, phoneMin: 135, phoneOffMin: 285 };
   r.sleepGoal = { bed: "23:45" };
   r.room = { "2026-12-20": { temp: 18.24, hum: 51 } };

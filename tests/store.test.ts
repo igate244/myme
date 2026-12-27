@@ -170,7 +170,7 @@ const sample = {
   dailyInputs: { "2026-01-01": "曲" },
   dayRatings: { "2026-01-01": 4 },
   dayMarks: { "2026-01-01": 0, "2026-01-02": 4 },
-  phoneSkip: { apps: ["地図"] },
+  phoneSkip: { apps: ["地図"], waste: ["動画"] },
   selfQA: { answers: { l1: { mine: "釣り" } }, values: ["家族"], collection: [] },
   readingLog: [{ id: "r", title: "本", kind: "book", authors: [], finishes: [{ date: "2026-01-01" }], tags: [], quotes: [] }],
   selfAsk: [{ id: "q1", q: "強みは？", at: "2026-01-01", createdAt: "2026-01-01T00:00:00Z", answer: "粘り強い" }],

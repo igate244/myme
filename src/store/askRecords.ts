@@ -78,7 +78,7 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string):
       q("睡眠とスマホの目標", dayGoalsQ, none.dayGoals),
       q("今日の一日", dayRatingsQ, none.dayRatings),
       q("今日の一日の前の記録", dayMiddleQ, none.dayMiddle),
-      q("コンディションに数えないアプリ", phoneSkipQ, none.phoneSkip),
+      q("アプリの分け方", phoneSkipQ, none.phoneSkip),
       q("前の形の記録", oldRecordsQ, { moodLogs: [], experiments: [], counterItems: [], counterLogs: [], emotions: [], selfBook: undefined }),
       money,
     ]);

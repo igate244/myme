@@ -1,6 +1,7 @@
 // src/components/body/metrics.tsx — からだの画面で共通に使うもの：3つのタブと、「推移」に1つ足して見られる項目の出し方
 import type { BodyDay, RoomSample, RoomSummary } from "../../domain/body";
-import type { Condition, PhoneSkip } from "../../domain/condition";
+import type { PhoneSkip } from "../../domain/appKind";
+import type { Condition } from "../../domain/condition";
 import type { DayRatings } from "../../domain/dayRating";
 import type { DayGoals } from "../../domain/dayGoals";
 import type { PhoneMap } from "../../domain/phone";
