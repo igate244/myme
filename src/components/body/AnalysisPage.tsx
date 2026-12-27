@@ -1,11 +1,12 @@
 // src/components/body/AnalysisPage.tsx — 分析：睡眠・調子・歩数の関係を、記録からまとめて見る1ページ
 //
-// 上から：気づき（文章）→ 先週との比較と睡眠負債・連続 → 睡眠と調子 → 歩数と睡眠 → 就寝時刻のばらつき。
+// 上から：今夜の一手・調子の差・この7日（TonightCards）→「くわしい数字」（閉じてある）に、7時間に足りない分と連続・睡眠と調子・歩数・カロリー・運動・寝た時刻。
 // 集計は domain/body.ts の純粋な関数（テスト済み）。ここは見せるだけ。
 // 記録が少ないうちは数字を出さず「あと◯日」と出す（少ない日数での差は偶然のことが多いので）。
 import React, { useMemo, useState } from "react";
 import type { BodyDay, Bedtime, DayGroupStats, RatingSplit } from "../../domain/body";
 import {
+  SLEEP_TARGET_MIN,
   bedtimeSpread,
   bedtimesOf,
   formatBedtime,
@@ -13,10 +14,13 @@ import {
   kcalByWeekday,
   kcalSummary,
   shiftDate,
+  sleepDebt,
+  sleepStreaks,
   sleepVsRating,
   splitByKcal,
   splitByWorkout,
   stepsVsNextNight,
+  weekCompare,
 } from "../../domain/body";
 import type { RatingMap } from "../../infrastructure/bodyRemote";
 import type { PhoneMap } from "../../domain/phone";
@@ -90,6 +94,8 @@ const Row: React.FC<{ label: string; value: string; sub?: string; first?: boolea
     </span>
   </div>
 );
+
+const signed = (v: number, text: (x: number) => string): string => (v === 0 ? "変わらず" : `${v > 0 ? "+" : "−"}${text(Math.abs(v))}`);
 
 /** 日のグループ1つぶん：その夜の睡眠・その日の調子（「いい」の割合）。少ないうちは出さない */
 const GroupCol: React.FC<{ title: string; g: DayGroupStats; kcalSub?: boolean }> = ({ title, g, kcalSub }) => (
@@ -201,9 +207,21 @@ const Details: React.FC<Pick<Props, "days" | "ratings" | "stepsTarget">> = ({ da
   const weekdayKcal = useMemo(() => kcalByWeekday(inWindow), [inWindow]);
   const kSplit = useMemo(() => splitByKcal(inWindow, (d) => ratings[d] ?? null), [inWindow, ratings]);
   const wSplit = useMemo(() => splitByWorkout(inWindow, (d) => ratings[d] ?? null), [inWindow, ratings]);
+  // 期間の選択に関係なく、いまを基準にする
+  const debt = useMemo(() => sleepDebt(days, today, 7), [days, today]);
+  const streak = useMemo(() => sleepStreaks(days, today), [days, today]);
+  const week = useMemo(() => weekCompare(days, () => null, today), [days, today]);
+  const [kcalNow, kcalBefore] = [week.thisWeek.kcalActiveAvg, week.lastWeek.kcalActiveAvg];
 
   return (
     <>
+      <div style={{ ...cardStyle, marginBottom: 0 }}>
+        <CardTitle title="足りない分と、続いた日" note="今日までの7日。先週は、その前の7日" />
+        <Row first label="睡眠負債" value={debt.recorded === 0 ? "—" : debt.debtMin === 0 ? "なし" : `${formatMinutes(debt.debtMin)} 不足`} sub={`7時間（${formatMinutes(SLEEP_TARGET_MIN)}）に足りなかった分の合計`} />
+        <Row label="7時間以上の連続" value={`${streak.current}日`} sub={`期間内の最長 ${streak.longest}日`} />
+        <Row label="活動カロリー（平均）" value={kcalNow === null ? "—" : `${Math.round(kcalNow).toLocaleString("ja-JP")} kcal`} sub={kcalNow === null || kcalBefore === null ? undefined : `先週比 ${signed(Math.round(kcalNow - kcalBefore), (x) => `${x.toLocaleString("ja-JP")} kcal`)}`} />
+      </div>
+
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${WINDOWS.length}, minmax(0, 1fr))`, gap: 6 }}>
         {WINDOWS.map((w) => {
           const on = w.n === windowDays;
@@ -323,7 +341,7 @@ const AnalysisPage: React.FC<Props> = ({ days, ratings, phone, goal, stepsTarget
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...cardStyle, marginBottom: 0, display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", padding: "14px 16px", textAlign: "left", color: TEXT_SUB, fontSize: "0.84rem", fontFamily: "inherit" }}>
         <span>
           くわしい数字
-          <span style={{ display: "block", fontSize: "0.7rem", color: TEXT_MUTED, marginTop: 3 }}>歩数・カロリー・運動・寝た時刻のばらつき</span>
+          <span style={{ display: "block", fontSize: "0.7rem", color: TEXT_MUTED, marginTop: 3 }}>睡眠負債・歩数・カロリー・運動・寝た時刻</span>
         </span>
         <span aria-hidden="true">{open ? "閉じる" : "開く"}</span>
       </button>
