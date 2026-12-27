@@ -13,27 +13,12 @@ import { useRatings } from "../../hooks/useBodyDays";
 import { dayMiddleQ, dayRatingsQ, daySwitchesQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { useSaving } from "../../store/useSaving";
-import { choice, errorTextStyle, LIT_TEXT, NUM, pickedGold, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import SlidePick from "./SlidePick";
+import { choice, errorTextStyle, LIT_TEXT, pickedGold, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 
 const FAILED = "保存できなかった。電波の良いところでもう一度押してみて";
 
-/** 丸は細い画面でも7つ並ぶ大きさまで縮む。押せる広さは丸より大きい */
-const Dots: React.FC<{ name: string; items: { value: number; text: string }[]; picked: number | undefined; onPick: (v: number | null) => void }> = ({ name, items, picked, onPick }) => (
-  <div role="group" aria-label={name} style={{ flex: `${items.length} 1 0`, minWidth: 0 }}>
-    <div aria-hidden style={{ fontSize: "0.7rem", lineHeight: 1.2, color: TEXT_MUTED }}>{name}</div>
-    <div style={{ display: "flex" }}>
-      {items.map((x) => {
-        const on = picked === x.value;
-        return (
-          <button key={x.value} type="button" aria-pressed={on} aria-label={`${name} ${x.text}`} onClick={() => onPick(on ? null : x.value)} style={{ flex: "1 1 0", minWidth: 0, height: 46, padding: 0, display: "flex", alignItems: "center", background: "transparent", border: "none", WebkitTapHighlightColor: "transparent" }}>
-            <span style={{ width: "min(36px, 100% - 4px)", aspectRatio: "1", boxSizing: "border-box", borderRadius: 99, display: "grid", placeItems: "center", ...choice, color: TEXT_SUB, ...(on ? pickedGold : {}), fontSize: "min(0.92rem, 4.4vw)", lineHeight: 1, ...NUM, fontWeight: on ? 600 : 400 }}>{x.text}</span>
-          </button>
-        );
-      })}
-    </div>
-  </div>
-);
-
+const LOOK = localStorage.getItem("slide") === "A" ? "line" : "groove"; // 絵のためだけ
 const MOODS = [3, 2, 1].map((value) => ({ value, text: RATING_LABELS[value] }));
 const LEVELS = DAY_LEVELS.map((value) => ({ value, text: String(value) }));
 
@@ -48,8 +33,8 @@ const DayRow: React.FC<{ date: string; moods: ReturnType<typeof useRatings>; sty
     // 日記のカードは2回たたくと書く画面が開くので、ここを押した分は伝えない
     <div onClick={(e) => e.stopPropagation()} style={style}>
       <div style={{ display: "flex", gap: 14 }}>
-        <Dots name="体調" items={MOODS} picked={moods.ratings[date]} onPick={(v) => void run(() => moods.changeRating(date, v), FAILED)} />
-        <Dots name="一日" items={LEVELS} picked={days[date]} onPick={(v) => void run(() => store.saveDayRating(date, v), FAILED)} />
+        <SlidePick look={LOOK} name="体調" items={MOODS} picked={moods.ratings[date]} onPick={(v) => void run(() => moods.changeRating(date, v), FAILED)} />
+        <SlidePick look={LOOK} name="一日" items={LEVELS} picked={days[date]} onPick={(v) => void run(() => store.saveDayRating(date, v), FAILED)} />
       </div>
       {themes.length > 0 && (
         <div role="group" aria-label="スイッチ" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, marginTop: 4 }}>
