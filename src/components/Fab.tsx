@@ -17,7 +17,7 @@ const Fab: React.FC<{ onClick: () => void; label: string }> = ({ onClick, label 
       borderRadius: 999,
       ...barGlass,
       ...(IS_A ? {} : lit),
-      backgroundColor: IS_A ? undefined : "rgba(48,41,31,0.92)",
+      backgroundColor: IS_A ? undefined : "rgba(42,39,36,0.94)",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",

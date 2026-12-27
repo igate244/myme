@@ -5,7 +5,7 @@ import { PART_LABEL, outOf, type Compared, type Part, type Parts } from "../../d
 import { cardLabelStyle, cardStyle, LINE, LINE_2, NUM, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, ACCENT } from "../uiStyles";
 
 // 色の役目（2026-12-26 に整理）：残高は生成り、出費はだいだい1色の濃さで3つに分ける、収入は青緑だけ。となりどうしの見分けは確かめてある
-export const BALANCE_COLOR = "#f0ebe1";
+export const BALANCE_COLOR = "#f0ede7";
 export const OUT_COLOR = "#d29a58";
 export const IN_COLOR = "#1f9e95";
 export const PART_COLOR: Record<Part, string> = { fixed: "#8a6334", usual: OUT_COLOR, special: "#f3d9ae" };

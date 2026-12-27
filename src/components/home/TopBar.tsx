@@ -90,7 +90,7 @@ const TopBar: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen }) 
       <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", alignItems: "center" }}>
         <h1 aria-label={`${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`} style={{ flex: "1 0 auto", margin: 0, display: "flex", alignItems: "center", gap: 7 }}>
           <span style={{ fontSize: "2.5rem", lineHeight: 1, ...NUM }}>{d.getDate()}</span>
-          <span style={{ fontSize: "0.72rem", lineHeight: 1.4, fontWeight: IS_A ? 300 : 500, letterSpacing: IS_A ? "0.26em" : "0.04em", whiteSpace: "nowrap", color: TEXT_SUB }}>
+          <span style={{ fontSize: "0.72rem", lineHeight: 1.4, fontWeight: IS_A ? 300 : 500, letterSpacing: IS_A ? "0.14em" : "0.04em", whiteSpace: "nowrap", color: TEXT_SUB }}>
             <span style={{ display: "block" }}>{IS_A ? d.toLocaleString("en-US", { month: "short" }).toUpperCase() : `${d.getMonth() + 1}月`}</span>
             <span style={{ display: "block" }}>{IS_A ? d.toLocaleString("en-US", { weekday: "short" }).toUpperCase() : `${WEEK[d.getDay()]}曜`}</span>
           </span>

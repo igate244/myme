@@ -3,7 +3,7 @@ import assert from "node:assert/strict"; import { chromium } from "playwright-co
 const T={".html":"text/html",".js":"text/javascript",".css":"text/css",".woff2":"font/woff2"}; const LOOKS=["now","a","b"];
 LOOKS.forEach((l,i)=>createServer((q,r)=>{const p=new URL(q.url,"http://x").pathname;const f=p.startsWith("/_font/")?"node_modules/@fontsource-variable/roboto/files/"+p.slice(7):join(`/tmp/dist-${l}`,p==="/"?"index.html":p);if(!existsSync(f)){r.statusCode=404;return r.end()}r.setHeader("content-type",T[extname(f)]??"application/octet-stream");r.end(readFileSync(f))}).listen(5180+i));
 const jpg=n=>"data:image/jpeg;base64,"+readFileSync(`check/${n}.jpg`).toString("base64"); const photos={p1t:jpg("sea"),p2t:jpg("snow"),p3t:jpg("sea"),p4t:jpg("snow")};
-mkdirSync("/tmp/look",{recursive:true}); mkdirSync("/tmp/snap",{recursive:true}); const b=await chromium.launch({channel:"chrome"});
+mkdirSync("/tmp/look",{recursive:true}); mkdirSync("/tmp/snap",{recursive:true}); const b=await chromium.launch({channel:"chrome",args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]});
 const NOW=new Date(2026,11,27,18,20).getTime();
 const seed=(o)=>{const pad=n=>String(n).padStart(2,"0"); const day=n=>{const d=new Date(2026,11,27+n);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}; const mid=(s,m)=>{const [y,a,d]=s.split("-").map(Number);return new Date(y,a-1,d,0,m).getTime()};
   const S=[405,549,371,428,356,344,391,418,337,362,402,242,325,380,366,431,398,352,377,463,389,341,412,370,395,436,358],R=[2,2,1,2,1,1,2,2,1,1]; const health={},phone={},ratings={}; const wave=i=>Math.round(385+70*Math.sin(i*1.9)+55*Math.sin(i*0.7+1)+(i%7===1?70:0));

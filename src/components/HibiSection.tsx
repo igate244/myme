@@ -285,7 +285,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
           ) : todays.length > 0 ? (
             todays.map((e) => (
-              <section key={e.id} onClick={onDoubleTap(e.id, () => setEditing({ entry: e, date: e.date }))} style={{ ...glass, padding: "18px 18px 16px", marginBottom: 14 }}>
+              <section key={e.id} onClick={onDoubleTap(e.id, () => setEditing({ entry: e, date: e.date }))} style={{ ...glass, padding: "17px 16px 15px", marginBottom: 14 }}>
                 <EntryBody e={e} big onPhoto={(refs, index) => setPhoto({ refs, index })} />
                 <DraftNote entry={e} first={e.id === todays[0]?.id} editing={editing !== null} onOpen={() => setEditing({ entry: e, date: e.date })} onAdd={(refs) => addPhotosTo(e.date, refs, e.id)} />
                 {timelineLink(e)}
@@ -336,7 +336,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
               {past.map((e) => {
                 const ago = Number(date.slice(0, 4)) - Number(e.date.slice(0, 4));
                 return (
-                  <div key={e.id} onClick={onDoubleTap(e.id, () => setEditing({ entry: e, date: e.date }))} style={{ ...glass, padding: "14px 18px 16px", marginBottom: 14 }}>
+                  <div key={e.id} onClick={onDoubleTap(e.id, () => setEditing({ entry: e, date: e.date }))} style={{ ...glass, padding: "13px 16px 15px", marginBottom: 14 }}>
                     <div style={{ display: "flex", gap: 8, alignItems: "baseline", paddingBottom: 8, marginBottom: 10, borderBottom: `1px solid ${LINE}` }}>
                       <span style={{ ...NUM, fontWeight: IS_A ? 200 : 400, fontSize: "1.2rem", color: TEXT_MAIN }}>{e.date.slice(0, 4)}年</span>
                       <span style={{ fontSize: "0.75rem", color: wd(e.date) === "日" ? DANGER_COLOR : TEXT_MUTED }}>{wd(e.date)}曜日</span>

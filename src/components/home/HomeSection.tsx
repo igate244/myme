@@ -45,14 +45,14 @@ const HomeSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     <div style={outerStyle}>
       <TopBar today={today} onOpen={onOpen} />
       <div className="under-top-bar" style={{ ...scrollAreaStyle, padding: "6px 12px 10px" }}>
-        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
           <MoodPanel data={body} phone={phone} onOpen={openBody} />
           <TodayTodos today={today} onOpen={onOpen} prepare={prepare} onPrepared={prepared}>
             <ShopMemo style={{ borderRadius: 0, background: "transparent", borderTop: `1px solid ${LINE}`, margin: "3px 0 -6px" }} />
           </TodayTodos>
           <BirthdayCard today={today} onOpen={onOpen} onPrepare={(title, due) => setPrepare({ title, due })} />
           <BalanceCard onOpen={onOpen} />
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <Tile title="知る" sub="自分の説明書" onClick={() => onOpen("jibun")}>
               <circle cx="12" cy="8" r="4" />
               <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
