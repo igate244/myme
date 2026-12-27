@@ -19,7 +19,7 @@ import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal } from "../domain/sleepScore";
 import { normalizePhoneSkip } from "../domain/condition";
-import { normalizeDayRatings } from "../domain/dayRating";
+import { mergeDayMarks, middleDays, normalizeDayMarks, normalizeDayRatings } from "../domain/dayRating";
 import {
   normalizeAnnualEvents, normalizeBucketItem, normalizeCompanion, normalizeCounterItem, normalizeCounterLog, normalizeCustomEmotions, normalizeDiaryEntry, normalizeExperiment, normalizeFamilyMember, normalizeFavoriteGenres,
   normalizeFavoriteInsights, normalizeFavoriteItem, normalizeGrowthLog, normalizeLegacyItem, normalizeLifeLog, normalizeMoodLog,
@@ -100,8 +100,10 @@ export const todosQ = query(["settings/todos"], (s) => normalizeTodos(s.setting(
 export const shopMemoQ = query(["settings/shopMemo"], (s) => normalizeShopMemo(s.setting("shopMemo")));
 /** 寝る時刻の目標（睡眠の点でくらべる） */
 export const sleepGoalQ = query(["settings/sleepGoal"], (s) => normalizeSleepGoal(s.setting("sleepGoal")));
-/** 一日の満足度（1〜5） */
-export const dayRatingsQ = query(["settings/dayRatings"], (s) => normalizeDayRatings(s.setting("dayRatings")));
+/** 今日の一日（1〜4）。5段階だった頃の分も合わせてある */
+export const dayRatingsQ = query(["settings/dayRatings", "settings/dayMarks"], (s) => mergeDayMarks(normalizeDayRatings(s.setting("dayRatings")), normalizeDayMarks(s.setting("dayMarks"))));
+/** 5段階のまん中（3）のまま、まだ押し直していない日 */
+export const dayMiddleQ = query(["settings/dayRatings", "settings/dayMarks"], (s) => middleDays(normalizeDayRatings(s.setting("dayRatings")), normalizeDayMarks(s.setting("dayMarks"))));
 /** コンディションに数えないアプリ */
 export const phoneSkipQ = query(["settings/phoneSkip"], (s) => normalizePhoneSkip(s.setting("phoneSkip")));
 export const bucketListQ = query(["bucketList"], (s) => s.all("bucketList").map((r) => normalizeBucketItem(r, s.uid)));

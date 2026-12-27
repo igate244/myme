@@ -1,6 +1,7 @@
 // src/domain/tonight.ts — からだの分析のいちばん上：今夜の一手・調子の差・この7日（2026-12-27）
 //
 // 記録から言えることだけを出す。効く・効かないは言い切らない。日数が足りないうちは、足りないと出す。
+import type { DaySide } from "./dayRating";
 import { bedtimesOf, medianOf, shiftDate, type BodyDay } from "./body";
 import { phoneAverage, phoneBeforeBed, type PhoneMap } from "./phone";
 import { SLEEP_SCORE, clockFromNoon, type SleepGoal } from "./sleepScore";
@@ -71,15 +72,15 @@ export const tonightOf = (days: BodyDay[], phone: PhoneMap, limit: number, today
   return { kind: "keep", limit, ok: week.filter((n) => n.ok).length, n: mins.length };
 };
 
-export type MoodGroup = { rating: 1 | 2 | 3; n: number; sleeps: number[]; sleep: number | null; bed: number | null; bedPhone: number | null };
-/** 調子ごとの、その日の朝までの睡眠・寝た時刻・寝る前のスマホ。いい・ふつう・いまいちの順 */
-export const moodGroups = (days: BodyDay[], ratingOf: (date: string) => number | null, phone: PhoneMap): MoodGroup[] => {
+export type MoodGroup = { side: DaySide; n: number; sleeps: number[]; sleep: number | null; bed: number | null; bedPhone: number | null };
+/** 3・4の日と1・2の日の、その日の朝までの睡眠・寝た時刻・寝る前のスマホ。3・4の日が先 */
+export const moodGroups = (days: BodyDay[], sideOf: (date: string) => DaySide | null, phone: PhoneMap): MoodGroup[] => {
   const beds = new Map(bedtimesOf(days).map((b) => [b.date, b.min]));
-  return ([3, 2, 1] as const).map((rating) => {
-    const mine = days.filter((d) => ratingOf(d.date) === rating);
+  return ([2, 1] as const).map((side) => {
+    const mine = days.filter((d) => sideOf(d.date) === side);
     const sleeps = kept(mine.map((d) => d.sleepMin));
     return {
-      rating,
+      side,
       n: mine.length,
       sleeps,
       sleep: enough(sleeps),
@@ -89,7 +90,7 @@ export const moodGroups = (days: BodyDay[], ratingOf: (date: string) => number |
   });
 };
 
-/** くらべられるグループのうち、いちばん調子のいい方と悪い方の、睡眠の差（分）。くらべられないときは null */
+/** くらべられるグループのうち、3・4の日と1・2の日の、睡眠の差（分）。くらべられないときは null */
 export const moodSleepGap = (groups: MoodGroup[]): { good: MoodGroup; bad: MoodGroup; diff: number; clear: boolean } | null => {
   const ok = groups.filter((g) => g.sleep !== null);
   if (ok.length < 2) return null;

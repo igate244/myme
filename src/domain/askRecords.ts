@@ -43,8 +43,10 @@ export interface AskRecords {
   body: BodyDay[];
   /** スマホの使用時間（日付ごと） */
   phone: PhoneMap;
-  /** 一日の満足度（1〜5） */
+  /** 今日の一日（1〜4）。5段階の頃の分も直してある */
   dayRatings: DayRatings;
+  /** 5段階のまん中（3）のままの日 */
+  dayMiddle: string[];
   /** コンディションの計算に入れないアプリ */
   phoneSkip: PhoneSkip;
   /** 寝る時刻の目標（睡眠の点の計算に使う） */
@@ -95,7 +97,7 @@ export interface AskRecords {
 }
 
 export const emptyRecords = (today: string): AskRecords => ({
-  today, entries: [], idx: {}, inputs: {}, ratings: {}, dayRatings: {}, phoneSkip: NO_SKIP, body: [], phone: {}, room: {}, moodLogs: [], emotions: [], lifeLogs: [], growthLogs: [], family: [], annualEvents: [],
+  today, entries: [], idx: {}, inputs: {}, ratings: {}, dayRatings: {}, dayMiddle: [], phoneSkip: NO_SKIP, body: [], phone: {}, room: {}, moodLogs: [], emotions: [], lifeLogs: [], growthLogs: [], family: [], annualEvents: [],
   people: { people: [], relations: [] }, companions: [], profile: null, qa: emptySelfQA(), strategies: [], truthFields: [], favorites: [], favoriteGenres: [], favoriteInsights: [],
   selfBook: undefined, pastAsks: [], books: [], todos: [], shopMemo: "", sleepGoal: DEFAULT_SLEEP_GOAL, buckets: [], letters: [], monthPlan: null, money: [], moneyStart: DEFAULT_START_YEAR, moneyMarks: NO_MARKS,
   moneyEvents: [], balance: NO_BALANCE, banks: NO_ANCHORS, counterItems: [], counterLogs: [], experiments: [], failed: [],

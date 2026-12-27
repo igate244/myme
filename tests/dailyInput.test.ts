@@ -14,15 +14,15 @@ test("好きなもの一覧と照らす", () => {
   assert.deepEqual(matchCollection("何もなし", col), []);
 });
 
-test("調子と並べて数える", () => {
+test("その一日と並べて数える", () => {
   const inputs = { "2026-12-01": "曲A、本B", "2026-12-02": "曲A", "2026-12-03": "本B", "2026-12-04": "曲A" };
-  const ratings = { "2026-12-01": 1, "2026-12-02": 1, "2026-12-03": 3 };
-  const s = inputStats(inputs, ratings);
+  const sides = { "2026-12-01": 1, "2026-12-02": 1, "2026-12-03": 2 } as const;
+  const s = inputStats(inputs, sides);
   assert.equal(s.days, 4);
   assert.deepEqual(s.low.map((x) => `${x.title}${x.count}`), ["曲A2", "本B1"]);
   assert.deepEqual(s.high.map((x) => x.title), ["本B"]);
   assert.equal(s.all[0].title, "曲A");
   assert.equal(s.all[0].count, 3);
-  assert.match(statsHint(s), /いまいちの日に手に取ったもの：曲A（2回）/);
+  assert.match(statsHint(s), /1・2（4が最高）の日に手に取ったもの：曲A（2回）/);
   assert.equal(statsHint(inputStats({}, {})), "");
 });

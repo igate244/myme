@@ -30,7 +30,6 @@ import { useLive } from "../store/useLive";
 import LoadError from "./LoadError";
 import DayMoney from "./money/DayMoney";
 import BodyRow, { useDayBody } from "./hibi/BodyRow";
-import DayLine from "./hibi/DayLine";
 import { EntryBody, inSideScroll, onDoubleTap } from "./hibi/EntryBody";
 import { TodoSuggest, useTodoSuggest } from "./hibi/TodoSuggest";
 import UploadBar from "./hibi/UploadBar";
@@ -304,16 +303,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
 
           {diary.loaded && <UnlinkedPhotos key={`photos-${date}`} date={date} entries={diary.entries} editing={editing !== null} onAdd={(refs) => addPhotosTo(date, refs, todays[0]?.id)} />}
 
-          <BodyRow date={date} today={today} data={dayBody} onOpen={() => onOpen("body")} />
-          <DayLine
-            date={date}
-            today={today}
-            data={dayBody}
-            onOpen={() => {
-              setBodyStart({ date, what: "condition" });
-              onOpen("body");
-            }}
-          />
+          <BodyRow date={date} today={today} data={dayBody} onOpen={() => { setBodyStart({ date, what: "condition" }); onOpen("body"); }} />
 
           {/* その日が誕生日の人（人間図鑑から取り込んだ人） */}
           {people.book.people

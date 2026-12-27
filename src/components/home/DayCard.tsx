@@ -1,16 +1,16 @@
-// src/components/home/DayCard.tsx — ホームの「今日の一日」：満足度を1〜5から1回押すだけ（2026-12-27 本人「今日の一日はあり、下の実績はなくても良い、昨日のも入力できるといい」）
+// src/components/home/DayCard.tsx — ホームの「今日の一日」：1〜4から1回押すだけ（4がいちばん良い）（2026-12-27 本人「今日の一日はあり、下の実績はなくても良い、昨日のも入力できるといい」）
 //
 // 夜（18時〜）は今日、付け忘れた翌朝は昨日が先に出る。朝と昼に、昨日の分がもうあれば出さない。
 // その日あったことは並べない。催促もしない（付けなくても、印や言葉は出さない）。もう一度押すと消える。
 import React, { useState } from "react";
 import { shiftDate } from "../../domain/body";
-import { DAY_LEVELS, DAY_WORDS, EVENING, firstDayToRate, type DayRatings } from "../../domain/dayRating";
+import { DAY_LEVELS, EVENING, firstDayToRate, type DayRatings } from "../../domain/dayRating";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { useToday } from "../../hooks/useToday";
 import { dayRatingsQ } from "../../store/queries";
 import { useLive } from "../../store/useLive";
 import { useSaving } from "../../store/useSaving";
-import { errorTextStyle, LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, choice, NUM, soft, SURFACE_2 } from "../uiStyles";
+import { errorTextStyle, LINE_2, TEXT_MAIN, TEXT_SUB, choice, NUM, soft, SURFACE_2 } from "../uiStyles";
 import { homeCard } from "./parts";
 
 const AWAY_MS = 5 * 60_000;
@@ -35,13 +35,12 @@ const Card: React.FC<{ today: string; ratings: DayRatings }> = ({ today, ratings
           ))}
         </div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", marginTop: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, marginTop: 11 }}>
         {DAY_LEVELS.map((n) => {
           const on = ratings[date] === n;
           return (
-            <button key={n} type="button" aria-pressed={on} aria-label={`満足度 ${n}${DAY_WORDS[n] ? `（${DAY_WORDS[n]}）` : ""}`} onClick={() => void run(() => store.saveDayRating(date, on ? null : n), "保存できなかった。電波の良いところでもう一度押してみて")} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, padding: 0, background: "transparent", border: "none" }}>
-              <span style={{ width: 44, height: 44, boxSizing: "border-box", borderRadius: 99, display: "grid", placeItems: "center", ...choice, color: TEXT_SUB, ...(on ? soft : {}), fontSize: "1.06rem", ...NUM, fontWeight: on ? 600 : 400 }}>{n}</span>
-              <span style={{ minHeight: "1.2em", fontSize: "0.68rem", lineHeight: 1.2, color: TEXT_MUTED, whiteSpace: "nowrap" }}>{DAY_WORDS[n] ?? ""}</span>
+            <button key={n} type="button" aria-pressed={on} aria-label={`一日 ${n}`} onClick={() => void run(() => store.saveDayRating(date, on ? null : n), "保存できなかった。電波の良いところでもう一度押してみて")} style={{ height: 46, padding: 0, border: "none", borderRadius: 99, ...choice, color: TEXT_SUB, ...(on ? soft : {}), fontSize: "1.12rem", ...NUM, fontWeight: on ? 600 : 400 }}>
+              {n}
             </button>
           );
         })}

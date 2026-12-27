@@ -1,6 +1,6 @@
-// src/components/body/AnalysisPage.tsx — 分析：睡眠・調子・動いた量の関係を、記録からまとめて見る1ページ
+// src/components/body/AnalysisPage.tsx — 分析：睡眠・その一日・動いた量の関係を、記録からまとめて見る1ページ
 //
-// 上から：今夜の一手・調子の差・この7日（TonightCards）→「くわしい数字」（閉じてある）に、7時間に足りない分と連続・睡眠と調子・カロリー・運動・寝た時刻。
+// 上から：今夜の一手・3・4の日と1・2の日の差・この7日（TonightCards）→「くわしい数字」（閉じてある）に、7時間に足りない分と連続・睡眠とその一日・カロリー・運動・寝た時刻。
 // 集計は domain/body.ts の純粋な関数（テスト済み）。ここは見せるだけ。
 // 記録が少ないうちは数字を出さず「あと◯日」と出す（少ない日数での差は偶然のことが多いので）。
 import React, { useMemo, useState } from "react";
@@ -21,7 +21,7 @@ import {
   splitByWorkout,
   weekCompare,
 } from "../../domain/body";
-import type { RatingMap } from "../../infrastructure/bodyRemote";
+import { SIDE_LABELS, type DaySide } from "../../domain/dayRating";
 import type { SleepGoal } from "../../domain/sleepScore";
 import { cardStyle, LINE, LINE_2, SECTION_COLORS, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import type { Ctx } from "./metrics";
@@ -50,11 +50,10 @@ const CardTitle: React.FC<{ title: string; note?: string }> = ({ title, note }) 
   </div>
 );
 
-/** 調子の内訳を横1本の帯で。濃いほど調子がいい */
-const RATING_SHADES: { r: 3 | 2 | 1; label: string; alpha: string }[] = [
-  { r: 3, label: "いい", alpha: "ff" },
-  { r: 2, label: "ふつう", alpha: "88" },
-  { r: 1, label: "いまいち", alpha: "40" },
+/** 3・4の日と1・2の日の割合を横1本の帯で */
+const RATING_SHADES: { r: DaySide; alpha: string }[] = [
+  { r: 2, alpha: "ff" },
+  { r: 1, alpha: "50" },
 ];
 
 const RatingBar: React.FC<{ title: string; split: RatingSplit }> = ({ title, split }) => (
@@ -75,7 +74,7 @@ const RatingBar: React.FC<{ title: string; split: RatingSplit }> = ({ title, spl
           {RATING_SHADES.map((x) => (
             <div key={x.r} style={{ fontSize: "0.76rem", color: TEXT_SUB, display: "flex", alignItems: "center" }}>
               <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: `${ACCENT}${x.alpha}`, marginRight: 6, flexShrink: 0 }} />
-              {x.label} {pct(split.counts[x.r], split.n)}%
+              {SIDE_LABELS[x.r]} {pct(split.counts[x.r], split.n)}%
             </div>
           ))}
         </div>
@@ -97,7 +96,7 @@ const Row: React.FC<{ label: string; value: string; sub?: string; first?: boolea
 
 const signed = (v: number, text: (x: number) => string): string => (v === 0 ? "変わらず" : `${v > 0 ? "+" : "−"}${text(Math.abs(v))}`);
 
-/** 日のグループ1つぶん：その夜の睡眠・その日の調子（「いい」の割合）。少ないうちは出さない */
+/** 日のグループ1つぶん：その夜の睡眠・3・4の日の割合。少ないうちは出さない */
 const GroupCol: React.FC<{ title: string; g: DayGroupStats; kcalSub?: boolean }> = ({ title, g, kcalSub }) => (
   <div style={{ minWidth: 0 }}>
     <div style={{ fontSize: "0.72rem", color: TEXT_MUTED }}>
@@ -110,9 +109,9 @@ const GroupCol: React.FC<{ title: string; g: DayGroupStats; kcalSub?: boolean }>
         {kcalSub && g.kcalAvg !== null && <div style={{ marginTop: 4, fontSize: "0.74rem", color: TEXT_SUB }}>平均 {Math.round(g.kcalAvg).toLocaleString("ja-JP")} kcal</div>}
         <div style={{ marginTop: 10, fontSize: "0.68rem", color: TEXT_MUTED }}>その夜の睡眠</div>
         <div style={{ fontSize: "1.15rem", fontWeight: 600, color: TEXT_MAIN }}>{g.nextSleepN >= MIN_N ? formatMinutes(g.nextSleepAvg) : "—"}</div>
-        <div style={{ marginTop: 8, fontSize: "0.68rem", color: TEXT_MUTED }}>調子が「いい」</div>
-        <div style={{ fontSize: "1.15rem", fontWeight: 600, color: TEXT_MAIN }}>{g.rating.n >= MIN_N ? `${pct(g.rating.counts[3], g.rating.n)}%` : "—"}</div>
-        {g.rating.n < MIN_N && <div style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>調子の記録 {g.rating.n}日</div>}
+        <div style={{ marginTop: 8, fontSize: "0.68rem", color: TEXT_MUTED }}>3・4の日</div>
+        <div style={{ fontSize: "1.15rem", fontWeight: 600, color: TEXT_MAIN }}>{g.rating.n >= MIN_N ? `${pct(g.rating.counts[2], g.rating.n)}%` : "—"}</div>
+        {g.rating.n < MIN_N && <div style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>一日の記録 {g.rating.n}日</div>}
       </>
     )}
   </div>
@@ -190,7 +189,7 @@ type Props = { days: BodyDay[]; ctx: Ctx; goal: SleepGoal };
 
 /** くわしい数字：期間を選んで、項目ごとにくらべる（閉じておいて、見たいときに開く） */
 const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx }) => {
-  const ratings: RatingMap = ctx.ratings;
+  const sideOf = (d: string): DaySide | null => ctx.sides[d] ?? null;
   const today = localDate(new Date());
   const [windowDays, setWindowDays] = useState(30);
 
@@ -200,13 +199,13 @@ const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx }) => {
     return days.filter((d) => d.date >= from && d.date <= today);
   }, [days, windowDays, today]);
 
-  const split = useMemo(() => sleepVsRating(inWindow, (d) => ratings[d] ?? null), [inWindow, ratings]);
+  const split = useMemo(() => sleepVsRating(inWindow, sideOf), [inWindow, ctx.sides]);
   const bedtimes = useMemo(() => bedtimesOf(inWindow), [inWindow]);
   const spread = bedtimeSpread(bedtimes);
   const kcal = useMemo(() => kcalSummary(inWindow), [inWindow]);
   const weekdayKcal = useMemo(() => kcalByWeekday(inWindow), [inWindow]);
-  const kSplit = useMemo(() => splitByKcal(inWindow, (d) => ratings[d] ?? null), [inWindow, ratings]);
-  const wSplit = useMemo(() => splitByWorkout(inWindow, (d) => ratings[d] ?? null), [inWindow, ratings]);
+  const kSplit = useMemo(() => splitByKcal(inWindow, sideOf), [inWindow, ctx.sides]);
+  const wSplit = useMemo(() => splitByWorkout(inWindow, sideOf), [inWindow, ctx.sides]);
   // 期間の選択に関係なく、いまを基準にする
   const debt = useMemo(() => sleepDebt(days, today, 7), [days, today]);
   const streak = useMemo(() => sleepStreaks(days, today), [days, today]);
@@ -240,7 +239,7 @@ const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx }) => {
       </div>
 
       <div style={{ ...cardStyle, marginBottom: 0 }}>
-        <CardTitle title="睡眠と調子" note="その日の睡眠が7時間以上かどうかで、その日の調子がどう分かれるか" />
+        <CardTitle title="睡眠と、その一日" note="その日の睡眠が7時間以上かどうかで、3・4の日と1・2の日がどう分かれるか" />
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16 }}>
           <RatingBar title="7時間以上" split={split.enough} />
           <RatingBar title="7時間未満" split={split.short} />
@@ -266,7 +265,7 @@ const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx }) => {
 
       <div style={{ ...cardStyle, marginBottom: 0 }}>
         <CardTitle
-          title="活動量と睡眠・調子"
+          title="活動量と睡眠・その一日"
           note={kSplit.threshold === null ? "活動カロリーを、期間の中央値で「多い日」「少ない日」に分けて比べる" : `活動カロリーが ${Math.round(kSplit.threshold).toLocaleString("ja-JP")} kcal 以上の日と未満の日（期間の中央値で分ける）`}
         />
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16 }}>
@@ -314,7 +313,7 @@ const AnalysisPage: React.FC<Props> = ({ days, ctx, goal }) => {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <TonightCards days={days} ratings={ctx.ratings} phone={ctx.phone} goal={goal} today={localDate(new Date())} />
+      <TonightCards days={days} sides={ctx.sides} marks={ctx.dayRatings} phone={ctx.phone} goal={goal} today={localDate(new Date())} />
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...cardStyle, marginBottom: 0, display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", padding: "14px 16px", textAlign: "left", color: TEXT_SUB, fontSize: "0.84rem", fontFamily: "inherit" }}>
         <span>
           くわしい数字

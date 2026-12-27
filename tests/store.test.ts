@@ -169,6 +169,7 @@ const sample = {
   people: { people: [{ id: "p", name: "山田花子", category: "friend" }], relations: [] },
   dailyInputs: { "2026-01-01": "曲" },
   dayRatings: { "2026-01-01": 4 },
+  dayMarks: { "2026-01-01": 0, "2026-01-02": 4 },
   phoneSkip: { apps: ["地図"] },
   selfQA: { answers: { l1: { mine: "釣り" } }, values: ["家族"], collection: [] },
   readingLog: [{ id: "r", title: "本", kind: "book", authors: [], finishes: [{ date: "2026-01-01" }], tags: [], quotes: [] }],
@@ -193,7 +194,7 @@ test("バックアップを戻して書き出すと、同じ中身になる（CO
   assert.equal((out.selfQA as { answers: Record<string, { mine: string }> }).answers.l1.mine, "釣り");
   assert.equal((out.people as { people: unknown[] }).people.length, 1);
   assert.deepEqual(out.dailyInputs, { "2026-01-01": "曲" });
-  assert.deepEqual([out.dayRatings, out.phoneSkip], [sample.dayRatings, sample.phoneSkip]);
+  assert.deepEqual([out.dayRatings, out.dayMarks, out.phoneSkip], [sample.dayRatings, sample.dayMarks, sample.phoneSkip]);
   assert.equal((out.readingLog as unknown[]).length, 1);
   assert.deepEqual(out.geminiWords, ["段取り（だんどり）"]);
   assert.deepEqual(out.bodyRatings, sample.bodyRatings);

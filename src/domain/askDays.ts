@@ -5,6 +5,7 @@
 import { inSpan, shiftDay, spanText, type AskRecords, type Span } from "./askRecords";
 import { formatClock, workoutName, type BodyDay } from "./body";
 import { CONDITION, conditionsOf } from "./condition";
+import { daySides, SIDE_LABELS } from "./dayRating";
 import { yen } from "./money";
 import { dailySpend, monthlySpend, type MoneyView } from "./moneyAsk";
 import { outOf, type Parts } from "./moneyInsight";
@@ -64,7 +65,7 @@ export const monthTable = (r: AskRecords, money: MoneyView): string[] => {
       `- ${m}：${[
         diary.has(m) && `日記${diary.get(m)?.length}日`,
         rated.has(m) && `調子 ${moods((rated.get(m) ?? []).map((d) => r.ratings[d]))}`,
-        day !== null && `一日の満足度 平均${day.toFixed(1)}（${marked.get(m)?.length}日）`,
+        day !== null && `今日の一日（1〜4） 平均${day.toFixed(1)}（${marked.get(m)?.length}日）`,
         sleep !== null && `睡眠 平均${hm(sleep)}`,
         steps !== null && `歩数 平均${Math.round(steps)}`,
         moves > 0 && `運動${moves}回`,
@@ -92,16 +93,18 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
   const body = new Map<string, BodyDay>(r.body.map((b) => [b.date, b]));
   const read = finishedByDate(r.books);
   const score = sleepScores(r.body, r.sleepGoal);
-  const condition = conditionsOf(r.ratings, score, r.phone, r.phoneSkip);
+  const condition = conditionsOf(score, r.phone, r.phoneSkip);
   const chars = new Map<string, number>();
   for (const e of r.entries) chars.set(e.date, (chars.get(e.date) ?? 0) + e.text.replace(/\s/g, "").length);
   /** お金の記録がある日にちの範囲。範囲の中で明細の無い日は0円 */
   const paid = (d: string): Parts | null => (money.books.length && d >= `${r.moneyStart}-01-01` && d >= money.first && d <= money.latest ? (spend.get(d) ?? { fixed: 0, usual: 0, special: 0, in: 0 }) : null);
-  const known = (d: string): boolean => Boolean(r.ratings[d] || r.dayRatings[d] || body.has(d) || r.phone[d] || r.room[d] || spend.has(d) || read[d] || r.inputs[d]);
+  const sides = daySides(r.dayRatings, r.ratings);
+  const middle = new Set(r.dayMiddle);
+  const known = (d: string): boolean => Boolean(r.ratings[d] || middle.has(d) || r.dayRatings[d] || body.has(d) || r.phone[d] || r.room[d] || spend.has(d) || read[d] || r.inputs[d]);
 
   const spans = periods.length ? periods.slice(0, 4) : [{ from: shiftDay(r.today, -365), to: r.today }];
   const dates = new Set<string>();
-  for (const d of [...Object.keys(r.ratings), ...Object.keys(r.dayRatings), ...body.keys(), ...Object.keys(r.phone), ...Object.keys(r.room), ...spend.keys(), ...Object.keys(read), ...Object.keys(r.inputs)]) if (spans.some((s) => inSpan(d, s))) dates.add(d);
+  for (const d of [...middle, ...Object.keys(r.ratings), ...Object.keys(r.dayRatings), ...body.keys(), ...Object.keys(r.phone), ...Object.keys(r.room), ...spend.keys(), ...Object.keys(read), ...Object.keys(r.inputs)]) if (spans.some((s) => inSpan(d, s))) dates.add(d);
   const all = [...dates].filter(known).sort();
   const name = periods.length ? spans.map(spanText).join("・") : "この1年";
   if (all.length === 0) return { text: `◆ ${name}の、調子・睡眠・歩数・スマホ・部屋・出費の日ごとの記録は無い`, seen: "" };
@@ -123,26 +126,23 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
       screen !== null && `スマホ ${useText(screen)}`,
       usual !== null && `ふだんの出費 1日${yen(usual)}円`,
       cond !== null && `コンディション ${Math.round(cond)}`,
-      day !== null && `一日の満足度 ${day.toFixed(1)}`,
+      day !== null && `今日の一日（1〜4） ${day.toFixed(1)}`,
       rate.length > 0 && `調子 ${moods(rate)}`,
     ].filter(Boolean).join("、")}`;
   };
-  const rated = all.filter((d) => r.ratings[d]);
   const slept = all.filter((d) => typeof body.get(d)?.sleepMin === "number");
   out.push(`◆ ${name}の平均をくらべたもの（アプリで計算。日数が少ないものは、たまたまのことがある）`);
-  for (const v of [3, 2, 1]) {
-    const l = rated.filter((d) => r.ratings[d] === v);
-    if (l.length) out.push(row(`調子が「${MOOD[v]}」の日`, l));
+  for (const v of [2, 1] as const) {
+    const l = all.filter((d) => sides[d] === v);
+    if (l.length) out.push(row(`今日の一日が${SIDE_LABELS[v]}${l.some((d) => !r.dayRatings[d]) ? `（前の付け方の、調子「${v === 2 ? "いい" : "いまいち"}」も入れた）` : ""}`, l));
   }
-  const [good, plain] = [all.filter((d) => r.dayRatings[d] >= 4), all.filter((d) => r.dayRatings[d] && r.dayRatings[d] < 4)];
-  if (good.length && plain.length) out.push(row("一日の満足度が4以上の日", good), row("一日の満足度が3以下の日", plain));
   const [long, short] = [slept.filter((d) => (body.get(d)?.sleepMin ?? 0) >= 420), slept.filter((d) => (body.get(d)?.sleepMin ?? 0) < 420)];
   if (long.length && short.length) out.push(row("睡眠7時間以上の日", long), row("睡眠7時間より短い日", short));
   const [off, on] = [all.filter((d) => [0, 6].includes(weekday(d))), all.filter((d) => ![0, 6].includes(weekday(d)))];
   if (off.length && on.length) out.push(row("土日", off), row("平日", on));
 
   const shown = all.slice(-DAYS_MAX);
-  out.push(`◆ 日ごと${shown.length < all.length ? `（新しいほうの${shown.length}日だけ。上の平均は${all.length}日分）` : ""}。睡眠は起きた日に入る。出費はカードが記録された日で、使った日とずれることがある${shown.some((d) => score[d]?.total != null) ? `。睡眠の点は100点満点（${Object.values(SLEEP_SCORE).map((x) => `${x.label}${x.max}`).join("・")}。寝る時刻は目標${r.sleepGoal.bed}とくらべ、早いぶんには減らない。測れていない項目がある日は、残りの項目の割合）` : ""}${shown.some((d) => r.dayRatings[d]) ? "。満足度は、その一日を本人が1〜5で付けたもの（5が最高）" : ""}${shown.some((d) => condition[d]?.total != null) ? `。コンディションは100点満点の計算（${Object.values(CONDITION).map((x) => `${x.label}${x.max}`).join("・")}。調子を付けた日だけ。スマホはいつもの長さとくらべる${r.phoneSkip.apps.length ? `、数えないアプリ：${r.phoneSkip.apps.join("・")}` : ""}）。一日の良し悪しの点ではない` : ""}`);
+  out.push(`◆ 日ごと${shown.length < all.length ? `（新しいほうの${shown.length}日だけ。上の平均は${all.length}日分）` : ""}。睡眠は起きた日に入る。出費はカードが記録された日で、使った日とずれることがある${shown.some((d) => score[d]?.total != null) ? `。睡眠の点は100点満点（${Object.values(SLEEP_SCORE).map((x) => `${x.label}${x.max}`).join("・")}。寝る時刻は目標${r.sleepGoal.bed}とくらべ、早いぶんには減らない。測れていない項目がある日は、残りの項目の割合）` : ""}${shown.some((d) => r.dayRatings[d]) ? "。「一日」は、その日を本人が1〜4で付けたもの（4が最高、まん中は無い）" : ""}${shown.some((d) => condition[d]?.total != null) ? `。コンディションは100点満点の計算（${Object.values(CONDITION).map((x) => `${x.label}${x.max}`).join("・")}。両方の記録がそろった日だけ。スマホはいつもの長さとくらべる${r.phoneSkip.apps.length ? `、数えないアプリ：${r.phoneSkip.apps.join("・")}` : ""}）。一日の良し悪しの点ではない` : ""}`);
   for (const d of shown) {
     const b = body.get(d);
     const p = spend.get(d);
@@ -151,7 +151,8 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
     const inBed = phoneBeforeBed(b, ph);
     out.push(
       `${d}(${WEEK[weekday(d)]}) ${[
-        r.dayRatings[d] && `満足度${r.dayRatings[d]}`,
+        r.dayRatings[d] && `一日${r.dayRatings[d]}/4`,
+        middle.has(d) && "一日3/5（前の5段階のまま）",
         condition[d]?.total != null && `コンディション${condition[d].total}${condition[d].open ? "（途中）" : ""}`,
         r.ratings[d] && `調子${MOOD[r.ratings[d]]}`,
         typeof b?.sleepMin === "number" && `睡眠${hm(b.sleepMin)}${b.sleepStartMs ? `（${formatClock(b.sleepStartMs)}〜${formatClock(b.sleepEndMs)}）` : ""}${b.deepMin ? `・深い${b.deepMin}分` : ""}`,
@@ -171,5 +172,5 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
       ].filter(Boolean).join("、")}`,
     );
   }
-  return { text: out.join("\n"), seen: `${name}の${all.some((d) => r.dayRatings[d]) ? "満足度・" : ""}調子・睡眠・歩数・スマホ・日ごとの出費（${all.length}日分）` };
+  return { text: out.join("\n"), seen: `${name}の${all.some((d) => r.dayRatings[d]) ? "今日の一日・" : ""}調子・睡眠・歩数・スマホ・日ごとの出費（${all.length}日分）` };
 };

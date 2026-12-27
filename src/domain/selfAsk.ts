@@ -201,7 +201,7 @@ const pickPrompt = (question: string, today: string, words: string[], talk: stri
   "・ids：ほかの記録の番号（b1、l3 など。関係が深い順に最大30件）\n" +
   "・words：記録に出てきそうな言葉を5〜20個（名前は呼び名・略し方・ひらがなカタカナも）\n" +
   "・periods：質問の期間（「今年」「夏」「先月」などを日付にする。くらべる質問なら両方。期間の話でなければ空。「去年とくらべて」は今年だけでよい、去年の同じ時期はアプリが足す）\n" +
-  "・days：一日の満足度・コンディション・調子・睡眠・歩数・体・スマホの使用時間・部屋の温度・日ごとの出費を、日ごとに並べて見る必要があれば true\n" +
+  "・days：今日の一日（本人が付けた1〜4）・コンディション・前の調子・睡眠・歩数・体・スマホの使用時間・部屋の温度・日ごとの出費を、日ごとに並べて見る必要があれば true\n" +
   "・money：お金の明細か残高を見る必要があれば {\"items\":[項目の名前],\"names\":[相手や口座の名前。目次にある書き方で],\"dir\":\"out か in か both\",\"balance\":残高の話なら true,\"fixed\":毎月決まって出るお金・固定費・サブスクの話なら true}。全体の話なら items と names は空。お金に関係なければ null\n" +
   "・events：旅行・行事・買い物など、質問の中の出来事の日にちが日記から分かれば [{\"title\":\"\",\"from\":\"\",\"to\":\"\"}]（最大3つ）\n" +
   talk +
@@ -366,7 +366,7 @@ export const askSelf = async (ask: Ask, inp: SelfAskInput, mode: AskMode): Promi
 
   const read = finishedByDate(r.books);
   const diary = gatherDiary(r, pick, bought?.days ?? [], max.diary, deep);
-  part(`日記の本文（選んだ${diary.length}件。全部で${r.entries.length}件ある）`, diary.map((e) => entryLine(e, dayNote(e.date, r.inputs, r.ratings, read))).join("\n"));
+  part(`日記の本文（選んだ${diary.length}件。全部で${r.entries.length}件ある）`, diary.map((e) => entryLine(e, dayNote(e.date, r.inputs, r.ratings, read, r.dayRatings))).join("\n"));
   if (diary.length || deep) seen.unshift(`日記${diary.length}件${deep ? "と全部の要約" : ""}${pick.periods.length ? `（${pick.periods.map(spanText).join("・")}）` : ""}`);
 
   // 3. 答える

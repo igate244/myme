@@ -1,6 +1,7 @@
 // src/domain/askOverview.ts — AIに毎回渡す「全部の種類の要約」（2026-12-26。前は selfAsk.ts の中。種類の抜けを埋めて、くわしい中身は askDocs・moneyAsk・askDays に分けた）
 //
 // AIは使わず、ぜんぶアプリで作る（作り直しの費用がかからない）。ここに無い細かい中身は、質問に合わせて選んで渡す。
+import { daySides } from "./dayRating";
 import { clip, shiftDay, type AskRecords } from "./askRecords";
 import { monthTable } from "./askDays";
 import { inputStats, mergeReading, statsHint } from "./dailyInput";
@@ -96,16 +97,16 @@ export const buildSelfContext = (r: AskRecords, money: MoneyView, opts: { deep?:
       ...recent.map((b) => `- ${b.kind === "comic" ? "[漫画]" : "[本]"}${b.title}${b.authors.length ? `／${b.authors.join("・")}` : ""}${b.score !== undefined ? `／${b.score}点` : ""}${b.finishes.length ? `／読了${b.finishes.at(-1)?.date}` : ""}`),
     ]);
   }
-  const st = statsHint(inputStats(mergeReading(r.inputs, finishedByDate(r.books)), r.ratings, deep ? 20 : 8));
-  if (st) sec("インプット（本・曲・映画・言葉）と調子", [st]);
+  const st = statsHint(inputStats(mergeReading(r.inputs, finishedByDate(r.books)), daySides(r.dayRatings, r.ratings), deep ? 20 : 8));
+  if (st) sec("インプット（本・曲・映画・言葉）と、その一日", [st]);
   const rated = Object.entries(r.ratings).filter(([k]) => k >= shiftDay(r.today, -120));
   if (rated.length) {
     const n = (v: number): number => rated.filter(([, x]) => x === v).length;
-    sec("その日の調子（3段階、最近120日）", [`- いい ${n(3)}日・ふつう ${n(2)}日・いまいち ${n(1)}日`]);
+    sec("その日の調子（前の付け方。3段階、最近120日）", [`- いい ${n(3)}日・ふつう ${n(2)}日・いまいち ${n(1)}日`]);
   }
 
   const marked = Object.entries(r.dayRatings).filter(([k]) => k >= shiftDay(r.today, -120));
-  if (marked.length) sec("一日の満足度（本人が付けた1〜5、5が最高。最近120日）", [`- ${[5, 4, 3, 2, 1].map((v) => `${v}が${marked.filter(([, x]) => x === v).length}日`).join("・")}`]);
+  if (marked.length) sec("今日の一日（本人が付けた1〜4、4が最高。最近120日）", [`- ${[4, 3, 2, 1].map((v) => `${v}が${marked.filter(([, x]) => x === v).length}日`).join("・")}`]);
 
   // 年表・子ども
   const logs = [...r.lifeLogs].sort((a, b) => a.date.localeCompare(b.date));

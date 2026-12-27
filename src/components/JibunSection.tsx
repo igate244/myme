@@ -30,11 +30,12 @@ import {
 } from "../domain/selfQA";
 import type { FavoriteFeeling, FavoriteItem, StrategyItem } from "../domain/models";
 import { usedPoints } from "../domain/favorites";
-import { dailyInputsQ, readingLogQ, selfQAQ } from "../store/queries";
+import { dailyInputsQ, dayRatingsQ, readingLogQ, selfQAQ } from "../store/queries";
 import { useLive, useLiveOr } from "../store/useLive";
 import LoadError from "./LoadError";
 import { askGemini, GeminiError } from "../infrastructure/gemini";
 import { fetchRatings, loadCachedRatings, type RatingMap } from "../infrastructure/bodyRemote";
+import { daySides, NO_DAYS } from "../domain/dayRating";
 import { inputStats, mergeReading, statsHint, type DailyInputs } from "../domain/dailyInput";
 import { finishedByDate, readingHint, type ReadBook } from "../domain/readingLog";
 import { useBackClose } from "../hooks/useBackClose";
@@ -95,7 +96,8 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
   const strategies = useStrategyItems();
   const inputs = useLiveOr(dailyInputsQ, NO_INPUTS);
   const books = useLive(readingLogQ).data?.books ?? NO_BOOKS;
-  const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
+  const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings); // 前の3段階の調子（読むだけ）
+  const days = useLiveOr(dayRatingsQ, NO_DAYS);
   const [box, setBox] = useState<BoxId | null>(() => {
     const b = reopenBox; // 「全部見る」の画面から戻ったら、見ていた箱を開いておく
     reopenBox = null;
@@ -174,7 +176,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
   }, [user]);
 
   // 日々の「インプット」と、読書記録で読み終えたものを合わせて数える
-  const stats = inputStats(mergeReading(inputs, finishedByDate(books)), ratings);
+  const stats = inputStats(mergeReading(inputs, finishedByDate(books)), daySides(days, ratings));
   const statsText = [statsHint(stats), readingHint(books)].filter(Boolean).join("\n");
 
   /** 今の中身に対して直す（AIが考えている間に自分で直した分を、古い中身で上書きしない） */

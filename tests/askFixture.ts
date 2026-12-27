@@ -19,8 +19,11 @@ export const fullRecords = (): AskRecords => {
   r.inputs = { "2026-12-20": "インプットの印" };
   r.ratings = { "2026-12-20": 1, "2026-12-21": 3, "2026-12-22": 3 };
   r.body = ["2026-12-20", "2026-12-21", "2026-12-22"].map((d, i) => normalizeBodyDayPlain(d, { sleepMin: [300, 450, 480][i], steps: 7000 + i, hrSleepAvg: 57, awakeMin: 10, sleepStartMs: new Date(`${d}T00:10:00`).getTime() }));
-  r.phone = { "2026-12-20": normalizePhoneDay("2026-12-20", { totalSec: 11520, apps: JSON.stringify([{ n: "使ったアプリの印", s: 3900 }]), untilMs: new Date("2026-12-21T00:00:00").getTime(), bedSec: 1500, bedAtMs: new Date("2026-12-20T00:10:00").getTime() }) };
-  r.dayRatings = { "2026-12-20": 2, "2026-12-21": 5, "2026-12-22": 4 };
+  // コンディションは、くらべる日が7日分たまってから出る
+  const before = Object.fromEntries(Array.from({ length: 7 }, (_, i) => `2026-12-${13 + i}`).map((d) => [d, normalizePhoneDay(d, { totalSec: 11520, apps: "[]", untilMs: new Date(2026, 11, Number(d.slice(8)) + 1).getTime() })]));
+  r.phone = { ...before, "2026-12-20": normalizePhoneDay("2026-12-20", { totalSec: 11520, apps: JSON.stringify([{ n: "使ったアプリの印", s: 3900 }]), untilMs: new Date("2026-12-21T00:00:00").getTime(), bedSec: 1500, bedAtMs: new Date("2026-12-20T00:10:00").getTime() }) };
+  r.dayRatings = { "2026-12-20": 2, "2026-12-21": 4, "2026-12-22": 3 };
+  r.dayMiddle = ["2026-12-19"];
   r.phoneSkip = { apps: ["数えないアプリの印"] };
   r.sleepGoal = { bed: "23:45" };
   r.room = { "2026-12-20": { temp: 18.24, hum: 51 } };

@@ -1,21 +1,21 @@
-// src/components/body/DayMonth.tsx — からだの「推移」の月：満足度（自分で付けた1〜5）とコンディション（計算の点）を1つのグラフに重ねる
+// src/components/body/DayMonth.tsx — からだの「推移」の月：今日の一日（自分で付けた1〜4）とコンディション（計算の点）を1つのグラフに重ねる
 //
-// 2026-12-27 本人「一日の満足度とコンディションは重ねられる？」。左の1〜5と右の20〜100を同じ高さにそろえる。
-// 下の「満足度が4以上の日にあったこと」は、日数を並べるだけ（因果は言わない）。
+// 2026-12-27 本人「一日の満足度とコンディションは重ねられる？」→ 同じ日の夜「重ねるのは見にくい」。形を描き直している途中。左の1〜4と右の25〜100を同じ高さにそろえる。
+// 下の「3・4の日にあったこと」は、日数を並べるだけ（因果は言わない）。
 import React, { useMemo } from "react";
 import { lineRuns } from "../../domain/body";
 import type { Condition } from "../../domain/condition";
-import { familyDates, familyWords, GOOD_EACH, GOOD_FROM, GOOD_NEED, goodDays, readDates, todoDates, type DayRatings } from "../../domain/dayRating";
+import { familyDates, familyWords, GOOD_EACH, GOOD_NEED, goodDays, readDates, todoDates, type DayRatings } from "../../domain/dayRating";
 import { diaryQ, familyMembersQ, peopleQ, readingLogQ, todosQ } from "../../store/queries";
 import { useLive } from "../../store/useLive";
 import { ACCENT, cardStyle, LINE, LINE_2, OK_COLOR, SOLID, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { noneStyle, Readout, Scrub } from "./lines";
 
 const PLOT_H = 156;
-/** 左に満足度、右にコンディションの目盛り */
+/** 左に一日、右にコンディションの目盛り */
 const COLS = { display: "grid", gridTemplateColumns: "0.9rem minmax(0, 1fr) 1.7rem", gap: 8 } as const;
 
-/** 色が見分けにくくても分かるように、満足度は丸、コンディションはひし形。open＝途中までの分（中の抜けた印） */
+/** 色が見分けにくくても分かるように、一日は丸、コンディションはひし形。open＝途中までの分（中の抜けた印） */
 const Mark: React.FC<{ kind: "day" | "condition"; size: number; open?: boolean; style?: React.CSSProperties }> = ({ kind, size, open, style }) => {
   const color = kind === "day" ? ACCENT : OK_COLOR;
   return <span aria-hidden style={{ width: size, height: size, boxSizing: "border-box", flexShrink: 0, borderRadius: kind === "day" ? 99 : 1, transform: kind === "day" ? undefined : "rotate(45deg)", background: open ? SOLID : color, border: open ? `2px solid ${color}` : undefined, ...style }} />;
@@ -26,33 +26,33 @@ export const DayChart: React.FC<{ dates: string[]; at: number; ratings: DayRatin
   const cond = dates.map((d) => conditions[d]?.total ?? null);
   const known = cond.filter((v): v is number => v !== null);
   const [mine, now] = [day[at], cond[at]];
-  if (known.length === 0 && day.every((v) => v === null)) return <div style={{ ...noneStyle, textAlign: "center", padding: "16px 0 6px" }}>この月は、満足度もコンディションも記録がない</div>;
-  // 満足度1とコンディション20が同じ高さ。20より低い日があるときだけ、下に広げる
-  const floor = Math.min(...known, 20) < 20 ? 0 : 1;
+  if (known.length === 0 && day.every((v) => v === null)) return <div style={{ ...noneStyle, textAlign: "center", padding: "16px 0 6px" }}>この月は、今日の一日もコンディションも記録がない</div>;
+  // 一日の1とコンディション25が同じ高さ。25より低い日があるときだけ、下に広げる
+  const floor = Math.min(...known, 25) < 25 ? 0 : 1;
   const x = (i: number): number => ((i + 0.5) / dates.length) * 100;
-  const y = (v: number): number => (1 - (v - floor) / (5 - floor)) * PLOT_H;
+  const y = (v: number): number => (1 - (v - floor) / (4 - floor)) * PLOT_H;
   const lines = [
-    { kind: "condition" as const, color: OK_COLOR, values: cond.map((v) => (v === null ? null : v / 20)) },
+    { kind: "condition" as const, color: OK_COLOR, values: cond.map((v) => (v === null ? null : v / 25)) },
     { kind: "day" as const, color: ACCENT, values: day },
   ];
   const scale = (side: "left" | "right"): React.ReactNode => (
     <div aria-hidden style={{ position: "relative", height: PLOT_H, fontSize: "0.66rem", lineHeight: "14px", color: side === "left" ? ACCENT : OK_COLOR }}>
-      {[1, 2, 3, 4, 5].map((v) => (
-        <span key={v} style={{ position: "absolute", [side === "left" ? "right" : "left"]: 0, top: y(v) - 7 }}>{side === "left" ? v : v * 20}</span>
+      {[1, 2, 3, 4].map((v) => (
+        <span key={v} style={{ position: "absolute", [side === "left" ? "right" : "left"]: 0, top: y(v) - 7 }}>{side === "left" ? v : v * 25}</span>
       ))}
     </div>
   );
   return (
     <>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 20px", marginTop: 8, fontSize: "0.76rem", color: TEXT_SUB }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><Mark kind="day" size={9} />満足度（左）</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><Mark kind="day" size={9} />一日（左）</span>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><Mark kind="condition" size={8} />コンディション（右）</span>
       </div>
-      <Scrub count={dates.length} at={at} columns={COLS} label={label} text={`${dayText} 満足度 ${mine ?? "記録なし"}、コンディション ${now ?? "記録なし"}`} onPick={onPick}>
+      <Scrub count={dates.length} at={at} columns={COLS} label={label} text={`${dayText} 一日 ${mine ?? "記録なし"}、コンディション ${now ?? "記録なし"}`} onPick={onPick}>
         <div style={{ ...COLS, padding: "6px 0 10px" }}>
           {scale("left")}
           <div style={{ position: "relative", height: PLOT_H, minWidth: 0 }}>
-            {[1, 2, 3, 4, 5].map((v) => (
+            {[1, 2, 3, 4].map((v) => (
               <span key={v} style={{ position: "absolute", left: 0, right: 0, top: y(v), height: 1, background: LINE }} />
             ))}
             <span style={{ position: "absolute", left: `${x(at)}%`, top: -4, bottom: -8, width: 1, background: LINE_2 }} />
@@ -87,10 +87,10 @@ export const DayChart: React.FC<{ dates: string[]; at: number; ratings: DayRatin
       <Readout
         title={dayText}
         open="この日を開く"
-        aria={`${dayText}の満足度とコンディション。この日を開く`}
+        aria={`${dayText}の一日とコンディション。この日を開く`}
         onOpen={onOpen}
         parts={[
-          { label: "満足度", value: mine === null ? "—" : String(mine), color: ACCENT },
+          { label: "一日", value: mine === null ? "—" : String(mine), color: ACCENT },
           { label: "コンディション", value: now === null ? "—" : String(now), color: OK_COLOR, sub: now !== null && conditions[dates[at]].open ? "スマホは途中までの分" : undefined },
         ]}
       />
@@ -107,7 +107,7 @@ const Bar: React.FC<{ n: number; of: number; main?: boolean }> = ({ n, of, main 
   </span>
 );
 
-/** その月に満足度を付けた日を、4以上とほかに分けて、あったことの日数をならべる */
+/** その月に1〜4を付けた日を、3・4と1・2に分けて、あったことの日数をならべる */
 export const GoodDays: React.FC<{ dates: string[]; ratings: DayRatings }> = ({ dates, ratings }) => {
   const diary = useLive(diaryQ).data;
   const members = useLive(familyMembersQ).data;
@@ -125,18 +125,18 @@ export const GoodDays: React.FC<{ dates: string[]; ratings: DayRatings }> = ({ d
   const g = goodDays(dates, ratings, facts);
   if (g.rated === 0) return null;
   const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1.35fr) minmax(0, 1.75fr) minmax(0, 1.35fr)", gap: 12, alignItems: "center" };
-  const wait = g.rated < GOOD_NEED ? `満足度が${GOOD_NEED}日分たまると出る（この月は${g.rated}日）` : !g.ready ? `${GOOD_FROM}以上の日と、ほかの日が${GOOD_EACH}日ずつたまると出る（いま ${g.good}日と${g.other}日）` : g.rows.length === 0 ? "この月は、くらべられる記録がない" : null;
+  const wait = g.rated < GOOD_NEED ? `今日の一日が${GOOD_NEED}日分たまると出る（この月は${g.rated}日）` : !g.ready ? `3・4の日と、1・2の日が${GOOD_EACH}日ずつたまると出る（いま ${g.good}日と${g.other}日）` : g.rows.length === 0 ? "この月は、くらべられる記録がない" : null;
   return (
     <div style={{ ...cardStyle, marginBottom: 0, padding: "16px 18px 18px" }}>
-      <div style={{ fontSize: "0.8rem", color: TEXT_SUB, fontWeight: 600 }}>満足度が{GOOD_FROM}以上の日にあったこと</div>
+      <div style={{ fontSize: "0.8rem", color: TEXT_SUB, fontWeight: 600 }}>3・4の日にあったこと</div>
       {wait ? (
         <div style={{ marginTop: 6, fontSize: "0.78rem", lineHeight: 1.6, color: TEXT_MUTED }}>{wait}</div>
       ) : (
         <>
           <div style={{ ...grid, marginTop: 8, fontSize: "0.66rem", color: TEXT_MUTED, textAlign: "right" }}>
             <span />
-            <span>{GOOD_FROM}以上の日</span>
-            <span>ほかの日</span>
+            <span>3・4の日</span>
+            <span>1・2の日</span>
           </div>
           {g.rows.map((r) => (
             <div key={r.label} style={{ ...grid, marginTop: 9 }}>

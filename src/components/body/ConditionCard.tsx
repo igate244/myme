@@ -10,7 +10,6 @@ import { Ring, RingRows, ringBox, type RingLook } from "./ScoreRing";
 
 /** 睡眠の点の輪と同じ色の並び */
 export const CONDITION_LOOK: RingLook<ConditionKey> = {
-  mood: { color: "#d9a088", mark: "調" },
   sleep: { color: "#e6c79c", mark: "眠" },
   phone: { color: "#7fbf9a", mark: "ス" },
 };
@@ -48,14 +47,14 @@ const SkipApps: React.FC<{ phone: PhoneMap; skip: PhoneSkip }> = ({ phone, skip 
   );
 };
 
-/** condition が無いのは、調子を付けていない日 */
+/** condition が無いのは、睡眠もスマホも記録が無い日 */
 export const ConditionCard: React.FC<{ condition?: Condition; phone: PhoneMap; skip: PhoneSkip }> = ({ condition, phone, skip }) => {
   const note = condition ? conditionNote(condition) : null;
   return (
     <div style={{ ...cardStyle, marginBottom: 0, padding: "16px 18px 18px" }}>
       <div style={{ fontSize: "0.8rem", color: TEXT_SUB, fontWeight: 600 }}>コンディション</div>
       {!condition ? (
-        <div style={{ marginTop: 6, fontSize: "0.78rem", lineHeight: 1.6, color: TEXT_MUTED }}>調子を付けると、睡眠とスマホを合わせた点が出る</div>
+        <div style={{ marginTop: 6, fontSize: "0.78rem", lineHeight: 1.6, color: TEXT_MUTED }}>睡眠とスマホの両方の記録が届くと、点が出る</div>
       ) : (
         <>
           <div style={ringBox}>
@@ -64,8 +63,7 @@ export const ConditionCard: React.FC<{ condition?: Condition; phone: PhoneMap; s
           </div>
           {note && (
             <div style={{ marginTop: 14, paddingTop: 10, borderTop: `1px solid ${LINE}`, fontSize: "0.74rem", lineHeight: 1.6, color: TEXT_SUB }}>
-              {note.text}
-              {note.sum && <div style={{ marginTop: 2, fontSize: "0.92rem", color: TEXT_MAIN }}>{note.sum}</div>}
+              {note}
             </div>
           )}
           <SkipApps phone={phone} skip={skip} />

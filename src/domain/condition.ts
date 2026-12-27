@@ -1,25 +1,22 @@
-// src/domain/condition.ts — その日のコンディション（100点＝調子40・睡眠40・スマホ20。2026-12-27 本人と決めた形）
+// src/domain/condition.ts — その日のコンディション（100点＝睡眠67・スマホ33。記録から自動で出る。2026-12-27 本人と決めた形）
 //
-// 調子を付けた日だけ出す。点はどこにも保存せず、見るたびに計算する＝配点を直せば、前の日の点も全部いっしょに変わる。
-// 「一日の評価」ではない（本人「一日の評価にするなら要素が圧倒的に不足」）。一日のほうは自分で付ける満足度（dayRating.ts）で、この点には混ぜない。
-import { RATING_LABELS, formatMinutes, shiftDate } from "./body";
+// 前は 調子40・睡眠40・スマホ20。自分で付ける分を「今日の一日」（dayRating.ts）の1つにまとめたので、ここは記録だけの点にした（睡眠とスマホの2対1はそのまま）。
+// 両方そろった日だけ出す。片方だけで出すと、睡眠の点と同じ数字が別の名前で並ぶ（本人「からだの点とコンディションの点が分からん」）。
+// 点はどこにも保存せず、見るたびに計算する＝配点を直せば、前の日の点も全部いっしょに変わる。一日の良し悪しの点ではない。
+import { formatMinutes, shiftDate } from "./body";
 import { phoneUntil, useText, type PhoneDay, type PhoneMap } from "./phone";
 import { pointsAt, type SleepScore } from "./sleepScore";
 
-export type ConditionKey = "mood" | "sleep" | "phone";
+export type ConditionKey = "sleep" | "phone";
 
 /** 配点はここだけ */
 export const CONDITION = {
-  /** いまいち・ふつう・いい */
-  mood: { label: "調子", max: 40, points: { 1: 10, 2: 25, 3: 40 } as Record<number, number> },
-  /** 睡眠の点 × 0.4 */
-  sleep: { label: "睡眠", max: 40 },
+  /** 睡眠の点 × 0.67 */
+  sleep: { label: "睡眠", max: 67 },
   /** いつも（前の28日の平均）より何分長いか。短い日と、15分までの差は満点。2時間15分長いと0点 */
-  phone: { label: "スマホ", max: 20, points: [[15, 20], [135, 0]], backDays: 28, need: 7 },
+  phone: { label: "スマホ", max: 33, points: [[15, 33], [135, 0]], backDays: 28, need: 7 },
 } as const;
 
-/** 欠けた項目があるときは残りの割合で出す（睡眠の点と同じ）。残りの満点がこれより小さい日（調子だけの日）は点を出さない */
-export const CONDITION_MIN_COVER = 60;
 /** 途中の日のスマホは、この時刻までの分が届いてから点に入れる（朝のうちは、いつもより短いに決まっているので） */
 export const PHONE_COUNT_FROM = 18;
 
@@ -33,11 +30,9 @@ export type ConditionItem = {
   note: string;
 };
 export type Condition = {
-  /** 0〜100。出せない日は null */
+  /** 0〜100。どちらかが欠けた日は null */
   total: number | null;
   items: ConditionItem[];
-  got: number;
-  cover: number;
   /** スマホが途中までの分なので、あとで変わるかもしれない */
   open: boolean;
 };
@@ -82,35 +77,32 @@ const phoneItem = (date: string, phone: PhoneMap, skip: PhoneSkip): { got: numbe
   return { got, note: `${value}　${gap < 5 ? "いつもとほぼ同じ" : `いつもより${useText(gap)}${used > usual ? "長い" : "短い"}`}`, open: false };
 };
 
-/** 調子を付けた日の点。調子の無い日は入らない */
-export const conditionsOf = (ratings: Record<string, number>, scores: Record<string, SleepScore>, phone: PhoneMap, skip: PhoneSkip = NO_SKIP): Record<string, Condition> => {
+/** その日の点。睡眠もスマホも記録が無い日は undefined */
+export const conditionOf = (date: string, scores: Record<string, SleepScore>, phone: PhoneMap, skip: PhoneSkip = NO_SKIP): Condition | undefined => {
+  const sleep = scores[date]?.total ?? null;
+  if (sleep === null && !phone[date]) return undefined;
+  const p = phoneItem(date, phone, skip);
+  const items: ConditionItem[] = [
+    { key: "sleep", label: CONDITION.sleep.label, max: CONDITION.sleep.max, got: sleep === null ? null : Math.round((sleep * CONDITION.sleep.max) / 100), note: sleep === null ? "睡眠の点なし" : `睡眠の点 ${sleep}` },
+    { key: "phone", label: CONDITION.phone.label, max: CONDITION.phone.max, got: p.got, note: p.note },
+  ];
+  const full = items.every((i) => i.got !== null);
+  return { total: full ? items.reduce((a, i) => a + (i.got as number), 0) : null, items, open: p.open };
+};
+
+export const conditionsOf = (scores: Record<string, SleepScore>, phone: PhoneMap, skip: PhoneSkip = NO_SKIP): Record<string, Condition> => {
   const out: Record<string, Condition> = {};
-  for (const [date, rating] of Object.entries(ratings)) {
-    const mood = CONDITION.mood.points[rating];
-    if (mood === undefined) continue;
-    const sleep = scores[date]?.total ?? null;
-    const p = phoneItem(date, phone, skip);
-    const items: ConditionItem[] = [
-      { key: "mood", label: CONDITION.mood.label, max: CONDITION.mood.max, got: mood, note: RATING_LABELS[rating] },
-      { key: "sleep", label: CONDITION.sleep.label, max: CONDITION.sleep.max, got: sleep === null ? null : Math.round((sleep * CONDITION.sleep.max) / 100), note: sleep === null ? "睡眠の点なし" : `睡眠の点 ${sleep}` },
-      { key: "phone", label: CONDITION.phone.label, max: CONDITION.phone.max, got: p.got, note: p.note },
-    ];
-    const has = items.filter((i) => i.got !== null);
-    const cover = has.reduce((a, i) => a + i.max, 0);
-    const got = has.reduce((a, i) => a + (i.got as number), 0);
-    out[date] = { total: cover < CONDITION_MIN_COVER ? null : Math.round((got / cover) * 100), items, got, cover, open: p.open };
+  for (const date of new Set([...Object.keys(scores), ...Object.keys(phone)])) {
+    const c = conditionOf(date, scores, phone, skip);
+    if (c) out[date] = c;
   }
   return out;
 };
 
-/** 欠けた項目があるときの説明（全部そろっていれば null） */
-export const conditionNote = (c: Condition): { text: string; sum: string } | null => {
-  const missing = c.items.filter((i) => i.got === null);
-  if (missing.length === 0) return null;
-  const names = missing.map((i) => i.label).join("と");
-  return c.total === null
-    ? { text: `${names}が入っていないので、点は出していない`, sum: "" }
-    : { text: `${names}が入っていないので、残りの割合で計算した`, sum: `${c.got} / ${c.cover} → ${c.total}点` };
+/** 点が出ない日の説明（出ていれば null） */
+export const conditionNote = (c: Condition): string | null => {
+  const missing = c.items.filter((i) => i.got === null).map((i) => i.label);
+  return missing.length === 0 ? null : `${missing.join("と")}がまだ入っていないので、点は出していない`;
 };
 
 /** 選べるアプリ：届いている日に出てくるもの（合計の長い順）と、もう選んであるもの */

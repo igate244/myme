@@ -12,7 +12,7 @@ import { normalizeHomePhoto } from "./homePhoto";
 import { normalizeShopMemo } from "./shopMemo";
 import { normalizeSleepGoal } from "./sleepScore";
 import { normalizePhoneSkip } from "./condition";
-import { normalizeDayRatings } from "./dayRating";
+import { normalizeDayMarks, normalizeDayRatings } from "./dayRating";
 import { newId } from "../utils/id";
 import { clean, type BatchOp, type Doc, type Rows, type Table } from "../store/tables";
 import { normalizeStyle } from "./aiDiary";
@@ -125,6 +125,7 @@ export const SETTING_SECTIONS: Array<{ key: string; setting: string; read: (raw:
   { key: "todos", setting: "todos", read: arr(normalizeTodos) },
   { key: "shopMemo", setting: "shopMemo", read: rec(normalizeShopMemo) },
   { key: "sleepGoal", setting: "sleepGoal", read: rec(normalizeSleepGoal) },
+  { key: "dayMarks", setting: "dayMarks", read: rec(normalizeDayMarks) },
   { key: "dayRatings", setting: "dayRatings", read: rec(normalizeDayRatings) },
   { key: "phoneSkip", setting: "phoneSkip", read: rec(normalizePhoneSkip) },
   { key: "homePhoto", setting: "homePhoto", read: rec(normalizeHomePhoto) }, // 写真そのものは入らない（photoThumbs と同じ）

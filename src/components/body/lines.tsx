@@ -91,7 +91,7 @@ export const Chips: React.FC<{ items: { label: string; value: string; color?: st
 );
 
 /** 枠と、‹ 題名 › の段 */
-/** onMove が無ければ、題名だけ（月は、上の満足度のグラフの ‹ › で一緒に動く） */
+/** onMove が無ければ、題名だけ（月は、上の「今日の一日」のグラフの ‹ › で一緒に動く） */
 export const LinesCard: React.FC<{ title: string; prev?: string; next?: string; atLatest?: boolean; onMove?: (n: 1 | -1) => void; children: React.ReactNode }> = ({ title, prev, next, atLatest = false, onMove, children }) => (
   <div style={{ ...cardStyle, marginBottom: 0, padding: onMove ? "12px 14px 18px" : "16px 14px 18px" }}>
     {onMove ? (

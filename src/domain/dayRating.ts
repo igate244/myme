@@ -1,23 +1,59 @@
-// src/domain/dayRating.ts — 今日の一日：自分で付ける満足度（1〜5。2026-12-27 本人と決めた形）
+// src/domain/dayRating.ts — 今日の一日：自分で付ける1〜4（4がいちばん良い。2026-12-27 本人「1,2,3,4で良い」「中立の日はないはず」）
 //
-// 保存は設定 dayRatings（{ "YYYY-MM-DD": 1〜5 }）。1回押すだけ。催促はしない。付けない日があっても困らない。
-// 計算の点（condition.ts のコンディション）とは混ぜない。月のグラフで重ねて見るだけ。
-import { shiftDate } from "./body";
+// 保存は設定 dayMarks（{ "YYYY-MM-DD": 1〜4、消した日は0 }）。1回押すだけ。催促はしない。付けない日があっても困らない。
+// 前は3段階の調子（bodyRatings）と5段階の満足度（設定 dayRatings）の2つだった。どちらの記録も書きかえず、読むときに合わせる（「前に戻して」で元の形に戻れるように）。
+//   5段階：5→4、4→3（本人の言葉）、2と1はそのまま。まん中の3は、どちらにも寄せずに、付けていない日として出す（押し直してもらう）
+//   3段階：1〜4には直さない。字で残し、分析で「3・4の日」「1・2の日」に分けるときだけ、いい・いまいちを入れる（ふつうは入れない）
+// 計算の点（condition.ts のコンディション）とは混ぜない。
+import { RATING_LABELS, shiftDate } from "./body";
 import type { DiaryEntry, FamilyMember, TodoItem } from "./models";
 import { namesOf, type Person } from "./people";
 import type { ReadBook } from "./readingLog";
 
 export type DayRatings = Record<string, number>;
-export const DAY_LEVELS = [1, 2, 3, 4, 5] as const;
-/** はしの2つだけに付ける言葉 */
-export const DAY_WORDS: Record<number, string> = { 1: "いまいち", 5: "最高" };
+export const NO_DAYS: DayRatings = {};
+export const NO_MIDDLE: string[] = [];
+export const DAY_LEVELS = [1, 2, 3, 4] as const;
 
-export const normalizeDayRatings = (raw: unknown): DayRatings => {
+const normalize = (raw: unknown, min: number, max: number): DayRatings => {
   const out: DayRatings = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
   for (const [d, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5) out[d] = v;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && typeof v === "number" && Number.isInteger(v) && v >= min && v <= max) out[d] = v;
   }
+  return out;
+};
+/** 1〜4。0は、付けたあとに消した日（5段階の頃の値がまた出てこないように残す） */
+export const normalizeDayMarks = (raw: unknown): DayRatings => normalize(raw, 0, 4);
+/** 5段階だった頃の記録。読むだけ */
+export const normalizeDayRatings = (raw: unknown): DayRatings => normalize(raw, 1, 5);
+
+const FROM_FIVE: Record<number, number> = { 5: 4, 4: 3, 2: 2, 1: 1 };
+/** 5段階の頃の分と、1〜4で付けた分を合わせた1〜4。同じ日は、1〜4で付けたほう */
+export const mergeDayMarks = (five: DayRatings, marks: DayRatings): DayRatings => {
+  const out: DayRatings = {};
+  for (const [d, v] of Object.entries(five)) if (FROM_FIVE[v]) out[d] = FROM_FIVE[v];
+  for (const [d, v] of Object.entries(marks)) {
+    if (v === 0) delete out[d];
+    else out[d] = v;
+  }
+  return out;
+};
+/** 5段階のまん中（3）のまま、まだ押し直していない日 */
+export const middleDays = (five: DayRatings, marks: DayRatings): string[] => Object.keys(five).filter((d) => five[d] === 3 && marks[d] === undefined).sort();
+
+/** 1〜4を付けていない日の横に出す、前の記録 */
+export const oldWord = (date: string, days: DayRatings, middle: string[], moods: Record<string, number>): string | null =>
+  days[date] !== undefined ? null : middle.includes(date) ? "前は 3 / 5" : moods[date] ? `前の調子：${RATING_LABELS[moods[date]]}` : null;
+
+/** 2＝3・4の日、1＝1・2の日 */
+export type DaySide = 1 | 2;
+export const SIDE_LABELS: Record<DaySide, string> = { 2: "3・4の日", 1: "1・2の日" };
+/** 分析でくらべる2つのグループ。1〜4の無い昔の日は、3段階の「いい」「いまいち」だけ入れる */
+export const daySides = (days: DayRatings, moods: Record<string, number>): Record<string, DaySide> => {
+  const out: Record<string, DaySide> = {};
+  for (const [d, v] of Object.entries(moods)) if (v !== 2) out[d] = v === 3 ? 2 : 1;
+  for (const [d, v] of Object.entries(days)) out[d] = v >= GOOD_FROM ? 2 : 1;
   return out;
 };
 
@@ -27,12 +63,12 @@ export const EVENING = 18;
 export const firstDayToRate = (ratings: DayRatings, today: string, hour: number): "today" | "yesterday" | null =>
   hour >= EVENING ? "today" : ratings[shiftDate(today, -1)] === undefined ? "yesterday" : ratings[today] !== undefined ? "today" : null;
 
-/* ------------------------------------------------------------ 満足度が4以上の日にあったこと */
+/* ------------------------------------------------------------ 3・4の日にあったこと */
 
-/** これだけ付けてから出す。4以上の日とほかの日は、それぞれこれだけ要る（偶然の差を見せない） */
+/** これだけ付けてから出す。3・4の日と1・2の日は、それぞれこれだけ要る（偶然の差を見せない） */
 export const GOOD_NEED = 10;
 export const GOOD_EACH = 3;
-export const GOOD_FROM = 4;
+export const GOOD_FROM = 3;
 
 const FAMILY_WORDS = ["家族", "子どもたち", "子供たち", "こどもたち", "妻", "嫁さん"];
 /** 日記でその家族だと分かる言葉：名前・人のページの呼び方・「花子」の「花ちゃん」のような縮めた呼び方。家族は、本人が登録したパートナーと子どもだけ */
@@ -63,7 +99,7 @@ const FACTS: { key: keyof DayFacts; label: string }[] = [
   { key: "read", label: "本を読み終えた" },
 ];
 
-/** dates の中で満足度を付けた日を、4以上とほかに分けて数える。どちらの日にも1日も無かったことは出さない */
+/** dates の中で1〜4を付けた日を、3・4と1・2に分けて数える。どちらの日にも1日も無かったことは出さない */
 export const goodDays = (dates: string[], ratings: DayRatings, facts: DayFacts): GoodDays => {
   const rated = dates.filter((d) => ratings[d] !== undefined);
   const good = rated.filter((d) => ratings[d] >= GOOD_FROM);

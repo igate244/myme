@@ -6,7 +6,7 @@
 import { normalizeShopMemo, type ShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal, type SleepGoal } from "../domain/sleepScore";
 import { normalizePhoneSkip } from "../domain/condition";
-import { normalizeDayRatings } from "../domain/dayRating";
+import { normalizeDayMarks } from "../domain/dayRating";
 import { backupOps, exportFrom, parseBackup, type ParsedBackup } from "../domain/backup";
 import type { DiaryStyle } from "../domain/aiDiary";
 import { normalizeInputs } from "../domain/dailyInput";
@@ -172,14 +172,9 @@ export class RecordStore {
   changeSleepGoal(fn: (goal: SleepGoal) => SleepGoal): Promise<void> {
     return this.setting("sleepGoal", normalizeSleepGoal, fn);
   }
-  /** 一日の満足度。null で消す */
+  /** 今日の一日（1〜4）。null で消す。前の5段階（dayRatings）は書きかえない */
   saveDayRating(date: string, value: number | null): Promise<void> {
-    return this.setting("dayRatings", normalizeDayRatings, (cur) => {
-      const next = { ...cur };
-      if (value === null) delete next[date];
-      else next[date] = value;
-      return next;
-    });
+    return this.setting("dayMarks", normalizeDayMarks, (cur) => ({ ...cur, [date]: value ?? 0 }));
   }
   /** コンディションに数えないアプリの出し入れ */
   setPhoneSkip(app: string, on: boolean): Promise<void> {

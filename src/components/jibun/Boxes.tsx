@@ -198,7 +198,7 @@ const TitleChip: React.FC<{ title: string; note?: string | number; collection: C
   );
 };
 
-/** インプットの記録（読書記録の読了・前に日記の画面で書いた1行・調子から）。何も無ければ出さない */
+/** インプットの記録（読書記録の読了・前に日記の画面で書いた1行・今日の一日から）。何も無ければ出さない */
 export const InputsView: React.FC<{ qa: SelfQA; collection: CollectionItem[]; stats: InputStats; canAsk: boolean; busy: boolean; onPrescribe: () => void; onAdd: (cat: string, title: string) => void }> = ({ qa, collection, stats, canAsk, busy, onPrescribe, onAdd }) => {
   const chips = (list: InputCount[]): React.ReactNode => (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -214,7 +214,7 @@ export const InputsView: React.FC<{ qa: SelfQA; collection: CollectionItem[]; st
       <div style={{ ...cardStyle, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
         {stats.low.length > 0 && (
           <div>
-            <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>調子がいまいちの日に手に取ったもの</span>
+            <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>1・2の日に手に取ったもの</span>
             {chips(stats.low)}
           </div>
         )}

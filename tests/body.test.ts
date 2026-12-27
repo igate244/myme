@@ -149,14 +149,14 @@ test("分析：日付をずらす（月またぎ）", () => {
   assert.equal(shiftDate("2026-11-30", 1), "2026-12-01");
 });
 
-test("分析：睡眠が足りた日／足りない日の調子の内訳", () => {
+test("分析：睡眠が足りた日／足りない日の、その一日の内訳", () => {
   const days = [mk("2026-11-01", { sleepMin: 450 }), mk("2026-11-02", { sleepMin: 300 }), mk("2026-11-03", { sleepMin: 420 }), mk("2026-11-04", { sleepMin: null })];
-  const r: Record<string, number> = { "2026-11-01": 3, "2026-11-02": 1, "2026-11-03": 2, "2026-11-04": 3 };
+  const r: Record<string, number> = { "2026-11-01": 2, "2026-11-02": 1, "2026-11-03": 1, "2026-11-04": 2 };
   const s = sleepVsRating(days, (d) => r[d] ?? null);
   assert.equal(s.enough.n, 2);
-  assert.deepEqual(s.enough.counts, { 1: 0, 2: 1, 3: 1 });
+  assert.deepEqual(s.enough.counts, { 1: 1, 2: 1 });
   assert.equal(s.short.n, 1);
-  assert.deepEqual(s.short.counts, { 1: 1, 2: 0, 3: 0 });
+  assert.deepEqual(s.short.counts, { 1: 1, 2: 0 });
 });
 
 test("分析：歩いた日の夜は翌日の睡眠の記録を見る", () => {
@@ -247,22 +247,22 @@ test("カロリー：曜日別（日曜はじまり）", () => {
   assert.equal(w[2].avg, null);
 });
 
-test("カロリー：多い日／少ない日（中央値で分ける）と、その夜の睡眠・その日の調子", () => {
+test("カロリー：多い日／少ない日（中央値で分ける）と、その夜の睡眠・その一日", () => {
   const days = [
     mk("2026-11-01", { kcalActive: 100 }),
     mk("2026-11-02", { kcalActive: 500, sleepMin: 400 }), // 11/1 の夜
     mk("2026-11-03", { kcalActive: 300, sleepMin: 480 }), // 11/2 の夜
     mk("2026-11-04", { sleepMin: 360 }), // 11/3 の夜
   ];
-  const r: Record<string, number> = { "2026-11-01": 1, "2026-11-02": 3, "2026-11-03": 3 };
+  const r: Record<string, number> = { "2026-11-01": 1, "2026-11-02": 2, "2026-11-03": 2 };
   const s = splitByKcal(days, (d) => r[d] ?? null);
   assert.equal(s.threshold, 300);
   assert.equal(s.high.n, 2); // 500・300
   assert.equal(s.low.n, 1); // 100
   assert.equal(s.low.nextSleepAvg, 400);
   assert.equal(s.high.nextSleepAvg, 420); // (480+360)/2
-  assert.deepEqual(s.high.rating.counts, { 1: 0, 2: 0, 3: 2 });
-  assert.deepEqual(s.low.rating.counts, { 1: 1, 2: 0, 3: 0 });
+  assert.deepEqual(s.high.rating.counts, { 1: 0, 2: 2 });
+  assert.deepEqual(s.low.rating.counts, { 1: 1, 2: 0 });
   assert.equal(splitByKcal([], () => null).threshold, null);
 });
 

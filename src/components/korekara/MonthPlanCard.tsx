@@ -3,13 +3,14 @@
 import React, { useState } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { dayNote } from "../../domain/dailyInput";
+import type { DayRatings } from "../../domain/dayRating";
 import { finishedByDate } from "../../domain/readingLog";
 import type { LifeColumn } from "../../domain/lifeline";
 import { monthLabel, pastSameMonth, planMonth, targetMonth, type PlanProposal } from "../../domain/monthPlan";
 import type { TodoItem } from "../../domain/models";
 import { askGemini, GeminiError } from "../../infrastructure/gemini";
 import { loadCachedRatings } from "../../infrastructure/bodyRemote";
-import { dailyInputsQ, diaryIndexQ, diaryQ, monthPlanQ, readingLogQ, todosQ } from "../../store/queries";
+import { dailyInputsQ, dayRatingsQ, diaryIndexQ, diaryQ, monthPlanQ, readingLogQ, todosQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { newId } from "../../utils/id";
 import { useGeminiKey } from "../ai/useGeminiKey";
@@ -37,18 +38,19 @@ const MonthPlanCard: React.FC<{ today: string; columns: LifeColumn[] }> = ({ tod
     setBusy(true);
     setError(null);
     try {
-      const [entries, idx, inputs, todos, rl] = await Promise.all([
+      const [entries, idx, inputs, todos, rl, days] = await Promise.all([
         store.get(diaryQ),
         store.get(diaryIndexQ).catch(() => ({})),
         store.get(dailyInputsQ).catch(() => ({})),
         store.get(todosQ),
         store.get(readingLogQ).catch(() => ({ books: [] })),
+        store.get(dayRatingsQ).catch((): DayRatings => ({})),
       ]);
       const ratings = loadCachedRatings();
       const reading = finishedByDate(rl.books);
       const notes: Record<string, string> = {};
-      for (const d of new Set([...Object.keys(inputs), ...Object.keys(ratings), ...Object.keys(reading)])) {
-        const n = dayNote(d, inputs, ratings, reading);
+      for (const d of new Set([...Object.keys(inputs), ...Object.keys(ratings), ...Object.keys(days), ...Object.keys(reading)])) {
+        const n = dayNote(d, inputs, ratings, reading, days);
         if (n) notes[d] = n;
       }
       // 日記のない日に読み終えた本も、過去の同じ月の記録に入れる

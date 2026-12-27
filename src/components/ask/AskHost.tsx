@@ -31,7 +31,7 @@ import { useAsk } from "./useAsk";
 const EXAMPLES: Array<[string, AskMode]> = [
   ["夏の旅行でいくら使った？", "normal"],
   ["出費が多かった月、何があった？", "normal"],
-  ["調子がいい日はよく眠れてる？", "normal"],
+  ["いい一日だった日は、よく眠れてる？", "normal"],
   ["今年を全部ふり返って", "deep"],
 ];
 const RECENT = 4;
