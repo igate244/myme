@@ -43,7 +43,7 @@ const Line: React.FC<{ points: Point[]; floor: number; top: number; ticks: numbe
   const y = (v: number): number => (1 - Math.min(1, Math.max(0, (v - floor) / (top - floor)))) * plotH;
   const runs = lineRuns(points.map((p) => (p.open ? null : p.v))).filter((r) => r.length > 1);
   return (
-    <div style={{ ...GRID, padding: "7px 0" }}>
+    <div style={{ ...GRID, padding: "10px 0 7px" }}>
       <div style={{ position: "relative", height: plotH }}>
         {ticks.map((t) => (
           <span key={t} style={{ position: "absolute", right: 0, top: y(t) - 7, fontSize: "0.62rem", lineHeight: "14px", color: t === target ? OK_COLOR : TEXT_MUTED, whiteSpace: "nowrap" }}>
@@ -55,7 +55,7 @@ const Line: React.FC<{ points: Point[]; floor: number; top: number; ticks: numbe
         {ticks.map((t) => (
           <span key={t} style={{ position: "absolute", left: 0, right: 0, top: y(t), height: 1, background: t === target ? OK_COLOR : LINE, opacity: t === target ? 0.6 : 1 }} />
         ))}
-        <span style={{ position: "absolute", left: `${x(picked)}%`, top: -7, bottom: -7, width: 1, background: LINE_2 }} />
+        <span style={{ position: "absolute", left: `${x(picked)}%`, top: -8, bottom: -7, width: 1, background: LINE_2 }} />
         <svg viewBox={`0 0 100 ${plotH}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible" }}>
           {runs.map((r) => (
             <polyline key={r[0]} points={r.map((i) => `${x(i)},${y(points[i].v ?? 0)}`).join(" ")} fill="none" stroke={ACCENT_BODY} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
@@ -140,7 +140,7 @@ const MonthLines: React.FC<Props> = ({ days, ratings, phone, phoneFailed, select
   };
 
   const chip = (label: string, value: string, color: string): React.ReactNode => (
-    <div style={{ minWidth: 0, padding: "10px 8px", borderRadius: 8, background: SURFACE_2, border: `1px solid ${LINE}`, textAlign: "center" }}>
+    <div style={{ minWidth: 0, padding: "10px 2px", borderRadius: 8, background: SURFACE_2, border: `1px solid ${LINE}`, textAlign: "center" }}>
       <div style={{ fontSize: "0.64rem", color: TEXT_MUTED, whiteSpace: "nowrap" }}>{label}</div>
       <div style={{ marginTop: 3, fontSize: "1.05rem", fontWeight: 600, color }}>{value}</div>
     </div>
@@ -188,7 +188,7 @@ const MonthLines: React.FC<Props> = ({ days, ratings, phone, phoneFailed, select
           e.preventDefault();
           choose(at + step);
         }}
-        style={{ marginTop: 16, touchAction: "pan-y", cursor: "pointer", userSelect: "none", WebkitUserSelect: "none" }}
+        style={{ marginTop: 16, touchAction: "pan-y", cursor: "pointer", userSelect: "none", WebkitUserSelect: "none", WebkitTapHighlightColor: "transparent" }}
       >
         <Head title="睡眠">
           <span aria-hidden="true" style={{ display: "inline-block", width: 8, height: 8, borderRadius: 99, background: OK_COLOR, marginRight: 5 }} />
@@ -221,11 +221,11 @@ const MonthLines: React.FC<Props> = ({ days, ratings, phone, phoneFailed, select
           <span style={{ textAlign: "right" }}>日</span>
           <div style={{ position: "relative", height: 14 }}>
             {[1, 5, 10, 15, 20, 25, 30].filter((n) => n <= dates.length && Math.abs(n - at - 1) > 1).map((n) => (
-              <span key={n} style={{ position: "absolute", left: `${((n - 0.5) / dates.length) * 100}%`, transform: "translateX(-50%)" }}>
+              <span key={n} style={{ position: "absolute", left: `${((n - 0.5) / dates.length) * 100}%`, transform: "translateX(-50%)", whiteSpace: "nowrap" }}>
                 {n}
               </span>
             ))}
-            <span style={{ position: "absolute", left: `${((at + 0.5) / dates.length) * 100}%`, transform: "translateX(-50%)", color: TEXT_MAIN, fontWeight: 700 }}>{at + 1}</span>
+            <span style={{ position: "absolute", left: `${((at + 0.5) / dates.length) * 100}%`, transform: "translateX(-50%)", whiteSpace: "nowrap", color: TEXT_MAIN, fontWeight: 700 }}>{at + 1}</span>
           </div>
         </div>
       </div>
