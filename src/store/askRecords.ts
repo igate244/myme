@@ -2,7 +2,7 @@
 // 1つ読めなくても、ほかの分で答えられるようにする。読めなかった種類は failed に入れて、「記録が無い」と答えさせない。
 import { summarizeRoom, parseRoomSamples } from "../domain/body";
 import { emptyRecords, type AskRecords } from "../domain/askRecords";
-import { fetchBodyDays, fetchRatings, fetchRoomDocs, loadCachedBodyDays, loadCachedRatings, loadCachedRoomDocs, type RoomDocs } from "../infrastructure/bodyRemote";
+import { fetchBodyDays, fetchPhoneDays, fetchRatings, fetchRoomDocs, loadCachedBodyDays, loadCachedPhoneDays, loadCachedRatings, loadCachedRoomDocs, type RoomDocs } from "../infrastructure/bodyRemote";
 import type { Query } from "./queries";
 import {
   annualEventsQ, bucketListQ, companionsQ, dailyInputsQ, diaryIndexQ, diaryQ, familyMembersQ, favoriteGenresQ, favoriteInsightsQ, favoritesQ, growthLogsQ, legaciesQ, lifeLogsQ,
@@ -45,13 +45,14 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string):
     ),
     { money: none.money, moneyStart: none.moneyStart, moneyMarks: none.moneyMarks, moneyEvents: none.moneyEvents, balance: none.balance, banks: none.banks },
   );
-  const [entries, idx, inputs, ratings, body, room, lifeLogs, growthLogs, family, annualEvents, people, companions, profile, qa, strategies, truthFields, favorites, favoriteGenres, favoriteInsights, pastAsks, reading, todos, shop, buckets, letters, monthPlan, sleepGoal, old, bought] =
+  const [entries, idx, inputs, ratings, body, phone, room, lifeLogs, growthLogs, family, annualEvents, people, companions, profile, qa, strategies, truthFields, favorites, favoriteGenres, favoriteInsights, pastAsks, reading, todos, shop, buckets, letters, monthPlan, sleepGoal, old, bought] =
     await Promise.all([
       q("日記", diaryQ, none.entries),
       q("日記の要約", diaryIndexQ, none.idx),
       q("インプット", dailyInputsQ, none.inputs),
       read("調子", fetchRatings(uid), loadCachedRatings),
       read("睡眠・歩数", fetchBodyDays(uid, BODY_DAYS), loadCachedBodyDays),
+      read("スマホの使用時間", fetchPhoneDays(uid, BODY_DAYS), loadCachedPhoneDays),
       read("部屋の温度", fetchRoomDocs(uid, BODY_DAYS), loadCachedRoomDocs),
       q("年表", lifeLogsQ, none.lifeLogs),
       q("子どもの記録", growthLogsQ, none.growthLogs),
@@ -78,7 +79,7 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string):
       money,
     ]);
   return {
-    today, entries, idx, inputs, ratings, body, room: roomAverages(room), lifeLogs, growthLogs, family, annualEvents, people, companions, profile, qa, strategies, truthFields,
+    today, entries, idx, inputs, ratings, body, phone, room: roomAverages(room), lifeLogs, growthLogs, family, annualEvents, people, companions, profile, qa, strategies, truthFields,
     favorites, favoriteGenres, favoriteInsights, pastAsks, books: reading.books, todos, shopMemo: shop.text, buckets, letters, monthPlan, sleepGoal, ...old, ...bought, failed,
   };
 };

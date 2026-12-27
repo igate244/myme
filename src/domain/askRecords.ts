@@ -16,6 +16,7 @@ import { NO_ANCHORS, type Anchors } from "./moneyBank";
 import { NO_MARKS, type MoneyEvent, type MoneyMarks } from "./moneyInsight";
 import type { MonthPlan } from "./monthPlan";
 import type { PeopleBook } from "./people";
+import type { PhoneMap } from "./phone";
 import type { ReadBook } from "./readingLog";
 import { emptySelfQA, type SelfQA } from "./selfQA";
 
@@ -38,6 +39,8 @@ export interface AskRecords {
   /* 調子・からだ・部屋 */
   ratings: Ratings;
   body: BodyDay[];
+  /** スマホの使用時間（日付ごと） */
+  phone: PhoneMap;
   /** 寝る時刻の目標（睡眠の点の計算に使う） */
   sleepGoal: SleepGoal;
   /** 日付 → その日の部屋の平均 */
@@ -86,7 +89,7 @@ export interface AskRecords {
 }
 
 export const emptyRecords = (today: string): AskRecords => ({
-  today, entries: [], idx: {}, inputs: {}, ratings: {}, body: [], room: {}, moodLogs: [], emotions: [], lifeLogs: [], growthLogs: [], family: [], annualEvents: [],
+  today, entries: [], idx: {}, inputs: {}, ratings: {}, body: [], phone: {}, room: {}, moodLogs: [], emotions: [], lifeLogs: [], growthLogs: [], family: [], annualEvents: [],
   people: { people: [], relations: [] }, companions: [], profile: null, qa: emptySelfQA(), strategies: [], truthFields: [], favorites: [], favoriteGenres: [], favoriteInsights: [],
   selfBook: undefined, pastAsks: [], books: [], todos: [], shopMemo: "", sleepGoal: DEFAULT_SLEEP_GOAL, buckets: [], letters: [], monthPlan: null, money: [], moneyStart: DEFAULT_START_YEAR, moneyMarks: NO_MARKS,
   moneyEvents: [], balance: NO_BALANCE, banks: NO_ANCHORS, counterItems: [], counterLogs: [], experiments: [], failed: [],

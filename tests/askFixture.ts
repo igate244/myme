@@ -2,6 +2,7 @@
 import { emptyRecords, type AskRecords } from "../src/domain/askRecords.ts";
 import { normalizeBodyDayPlain } from "../src/domain/body.ts";
 import type { DiaryEntry } from "../src/domain/models.ts";
+import { normalizePhoneDay } from "../src/domain/phone.ts";
 
 export const TODAY = "2026-12-26";
 export const entry = (id: string, date: string, text: string, x: Partial<DiaryEntry> = {}): DiaryEntry => ({ id, date, text, tags: [], source: "myme", createdAt: 0, updatedAt: 0, ...x });
@@ -18,6 +19,7 @@ export const fullRecords = (): AskRecords => {
   r.inputs = { "2026-12-20": "インプットの印" };
   r.ratings = { "2026-12-20": 1, "2026-12-21": 3, "2026-12-22": 3 };
   r.body = ["2026-12-20", "2026-12-21", "2026-12-22"].map((d, i) => normalizeBodyDayPlain(d, { sleepMin: [300, 450, 480][i], steps: 7000 + i, hrSleepAvg: 57, awakeMin: 10, sleepStartMs: new Date(`${d}T00:10:00`).getTime() }));
+  r.phone = { "2026-12-20": normalizePhoneDay("2026-12-20", { totalSec: 11520, apps: JSON.stringify([{ n: "使ったアプリの印", s: 3900 }]), untilMs: new Date("2026-12-21T00:00:00").getTime(), bedSec: 1500, bedAtMs: new Date("2026-12-20T00:10:00").getTime() }) };
   r.sleepGoal = { bed: "23:45" };
   r.room = { "2026-12-20": { temp: 18.24, hum: 51 } };
   r.moodLogs = [{ id: "m", date: "2026-05-01", emotion: "e1", text: "気持ちの記録の印", createdAt: 0 }];

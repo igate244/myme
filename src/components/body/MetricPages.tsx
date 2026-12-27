@@ -2,8 +2,10 @@
 import React, { useState } from "react";
 import { formatClock, formatDayLabel, formatMinutes } from "../../domain/body";
 import type { BodyDay, RoomSummary } from "../../domain/body";
+import { phoneBeforeBed } from "../../domain/phone";
 import { cardStyle, LINE, LINE_2, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { Workouts } from "./DayView";
+import { PHONE_HINT, PhoneApps } from "./PhoneCard";
 import { ScoreAside, ScoreCard } from "./SleepScoreCard";
 import { SleepTimeline } from "./SleepTimeline";
 import { ACCENT_BODY, TWO_COLS, sleepText, niceTop, BarChart, Tile, StageBar } from "./charts";
@@ -51,8 +53,9 @@ const RoomLink: React.FC<{ days: BodyDay[]; ctx: Ctx }> = ({ days, ctx }) => {
 };
 
 /** 1つの項目を詳しく見る：選んだ日・期間の推移・平均/最高/最低・日ごとの一覧 */
-export const MetricDetail: React.FC<{ metric: Metric; days: BodyDay[]; ctx: Ctx; day: BodyDay; onPick: (date: string) => void; hideTile?: boolean }> = ({
+export const MetricDetail: React.FC<{ metric: Metric; days: BodyDay[]; ctx: Ctx; day: BodyDay; onPick: (date: string) => void; hideTile?: boolean; between?: React.ReactNode }> = ({
   hideTile,
+  between,
   metric,
   days,
   ctx,
@@ -81,8 +84,9 @@ export const MetricDetail: React.FC<{ metric: Metric; days: BodyDay[]; ctx: Ctx;
   return (
     <>
       {!hideTile && (
-        <Tile label={`${formatDayLabel(day.date)}の${metric.label}`} value={todayV === null ? "—" : metric.text(todayV)} unit={metric.unit} sub={metric.sub(day, ctx) || undefined} />
+        <Tile label={`${formatDayLabel(day.date)}の${metric.label}`} value={todayV === null ? "—" : metric.text(todayV)} unit={metric.unit} sub={(metric.tileSub ?? metric.sub)(day, ctx) || undefined} />
       )}
+      {between}
 
       <div style={{ ...cardStyle, marginBottom: 0 }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 }}>
@@ -173,7 +177,7 @@ export const SleepPage: React.FC<{ days: BodyDay[]; ctx: Ctx; day: BodyDay; onPi
       >
         <StageBar day={day} />
       </Tile>
-      <ScoreCard score={ctx.scores[day.date]} />
+      <ScoreCard score={ctx.scores[day.date]} bedPhone={phoneBeforeBed(day, ctx.phone[day.date])} />
       <SleepTimeline day={day} samples={ctx.samples} />
       <div style={{ ...cardStyle, marginBottom: 0, padding: "14px 16px", display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 }}>
         {[
@@ -215,9 +219,9 @@ export const SleepPage: React.FC<{ days: BodyDay[]; ctx: Ctx; day: BodyDay; onPi
   );
 };
 
-/** 活動に関わるものを1ページに集めた画面：歩数・カロリーを切り替えて推移を見る → その日の運動 */
-export const ActivityPage: React.FC<{ days: BodyDay[]; ctx: Ctx; day: BodyDay; onPick: (date: string) => void }> = ({ days, ctx, day, onPick }) => {
-  const [item, setItem] = useState<MetricKey>("steps");
+/** 活動に関わるものを1ページに集めた画面：歩数・カロリー・スマホを切り替えて推移を見る → その日の運動（スマホは、よく使ったアプリ） */
+export const ActivityPage: React.FC<{ days: BodyDay[]; ctx: Ctx; day: BodyDay; onPick: (date: string) => void; first?: MetricKey }> = ({ days, ctx, day, onPick, first = "steps" }) => {
+  const [item, setItem] = useState<MetricKey>(first);
   return (
     <>
       <div data-side-scroll style={{ display: "flex", gap: 8, overflowX: "auto", padding: "2px 0 4px", scrollbarWidth: "none" }}>
@@ -236,8 +240,12 @@ export const ActivityPage: React.FC<{ days: BodyDay[]; ctx: Ctx; day: BodyDay; o
           );
         })}
       </div>
-      <MetricDetail key={item} metric={metricOf(item)} days={days} ctx={ctx} day={day} onPick={onPick} />
-      <Workouts day={day} />
+      {item === "phone" && Object.keys(ctx.phone).length === 0 ? (
+        <div style={{ ...cardStyle, marginBottom: 0, fontSize: "0.84rem", color: TEXT_SUB, lineHeight: 1.7 }}>スマホの使用時間は、{PHONE_HINT}。</div>
+      ) : (
+        <MetricDetail key={item} metric={metricOf(item)} days={days} ctx={ctx} day={day} onPick={onPick} between={item === "phone" ? <PhoneApps phone={ctx.phone[day.date]} /> : undefined} />
+      )}
+      {item !== "phone" && <Workouts day={day} />}
     </>
   );
 };

@@ -86,6 +86,29 @@ object FirestoreClient {
         if (code !in 200..299) throw IOException("書き込みに失敗しました（$code）${text.take(120)}")
     }
 
+    /** 渡した項目だけを書く（ドキュメントの、渡していない項目は残る）。docs は 日付 → 項目 */
+    fun mergeDocs(session: Session, collection: String, docs: Map<String, JSONObject>) {
+        if (docs.isEmpty()) return
+        val base = "projects/$PROJECT/databases/(default)/documents"
+        val writes = JSONArray()
+        for ((id, fields) in docs) {
+            val mask = JSONArray()
+            fields.keys().forEach { mask.put(it) }
+            writes.put(
+                JSONObject()
+                    .put("update", JSONObject().put("name", "$base/users/${session.uid}/$collection/$id").put("fields", fields))
+                    .put("updateMask", JSONObject().put("fieldPaths", mask)),
+            )
+        }
+        val (code, text) = post(
+            "https://firestore.googleapis.com/v1/$base:commit",
+            "application/json",
+            JSONObject().put("writes", writes).toString(),
+            session.idToken,
+        )
+        if (code !in 200..299) throw IOException("書き込みに失敗しました（$code）${text.take(120)}")
+    }
+
     private fun getText(url: String, bearer: String): Pair<Int, String> {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
