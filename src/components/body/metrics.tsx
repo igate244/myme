@@ -1,14 +1,15 @@
 // src/components/body/metrics.tsx — からだの項目（歩数・睡眠・心拍…）ごとの、値の出し方
 import { RATING_LABELS, formatClock, formatMinutes } from "../../domain/body";
 import type { BodyDay, RoomSample, RoomSummary } from "../../domain/body";
+import { phoneUntil, type PhoneMap } from "../../domain/phone";
 import type { SleepScore } from "../../domain/sleepScore";
 import type { RatingMap } from "../../infrastructure/bodyRemote";
 import { SLEEP_TARGET, STEPS_TARGET } from "./charts";
 
 /** 項目の値を出すときに使う、日ごとの付け足しデータ */
-export type Ctx = { ratings: RatingMap; room: Record<string, RoomSummary>; samples: RoomSample[]; scores: Record<string, SleepScore> };
+export type Ctx = { ratings: RatingMap; room: Record<string, RoomSummary>; samples: RoomSample[]; scores: Record<string, SleepScore>; phone: PhoneMap };
 
-export type MetricKey = "steps" | "sleep" | "sleepScore" | "deepPct" | "sleepHr" | "spo2" | "kcal" | "roomTemp" | "roomHum" | "rating";
+export type MetricKey = "steps" | "sleep" | "sleepScore" | "deepPct" | "sleepHr" | "spo2" | "kcal" | "roomTemp" | "roomHum" | "rating" | "phone";
 /** 上のタブ。睡眠に関わる項目（睡眠時間・深い睡眠・心拍・血中酸素・室温・湿度）は「睡眠」の1ページにまとめてある */
 export type Period = "day" | "week" | "month" | "analysis";
 /** 「日」の中で見る項目。睡眠（睡眠・部屋・血中酸素…）と活動（歩数・カロリー・運動）はそれぞれ1ページにまとめてある */
@@ -155,6 +156,21 @@ const METRICS: Metric[] = [
     ticks: [1, 2, 3],
     axis: (v) => RATING_LABELS[v] ?? "",
   },
+  {
+    // 目標や基準線は付けない（多い少ないを決めつけない）
+    key: "phone",
+    label: "スマホ",
+    unit: "",
+    value: (d, c) => c.phone[d.date]?.totalMin ?? null,
+    text: (v) => formatMinutes(Math.round(v)),
+    sub: (d, c) => {
+      const p = c.phone[d.date];
+      return p ? phoneUntil(p) || (p.apps[0]?.name ?? "") : "";
+    },
+    scaleMax: 240,
+    floor: 0,
+    top: (max) => Math.max(240, Math.ceil(max / 120) * 120),
+  },
 ];
 
 /** 1段目：見る時間の幅 */
@@ -176,6 +192,7 @@ export const ITEM_TABS: { key: Item; label: string }[] = [
 export const ACTIVITY_ITEMS: { key: MetricKey; label: string }[] = [
   { key: "steps", label: "歩数" },
   { key: "kcal", label: "カロリー" },
+  { key: "phone", label: "スマホ" },
 ];
 
 export const metricOf = (key: MetricKey): Metric => METRICS.find((m) => m.key === key) as Metric;

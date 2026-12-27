@@ -1,11 +1,13 @@
 // src/components/body/DayView.tsx — 選んだ日のまとめと、その日の調子（3段階）
 import React from "react";
-import { RATING_LABELS, formatClock, workoutName } from "../../domain/body";
+import { RATING_LABELS, formatClock, formatMinutes, workoutName } from "../../domain/body";
 import type { BodyDay, RoomSummary } from "../../domain/body";
+import { phoneUntil, useText, type PhoneDay } from "../../domain/phone";
 import type { SleepScore } from "../../domain/sleepScore";
 import { cardStyle, LINE_2, SURFACE_2, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY, TWO_COLS, stepsText, sleepText, Tile, StageBar, GroupLabel } from "./charts";
-import { type Item } from "./metrics";
+import { type Item, type MetricKey } from "./metrics";
+import { PHONE_HINT } from "./PhoneCard";
 import { ScoreAside } from "./SleepScoreCard";
 
 /** その日の運動の一覧（無ければ何も出さない） */
@@ -23,11 +25,16 @@ export const Workouts: React.FC<{ day: BodyDay }> = ({ day }) =>
   );
 
 /** 選んだ日のまとめ：睡眠のかたまり → 活動のかたまり（調子は呼び出し側が先頭に置く） */
-export const DayView: React.FC<{ day: BodyDay; room?: RoomSummary; score?: SleepScore; onOpen: (item: Item) => void }> = ({ day, room, score, onOpen }) => {
+export const DayView: React.FC<{ day: BodyDay; room?: RoomSummary; score?: SleepScore; phone?: PhoneDay; hasPhone: boolean; onOpen: (item: Item, metric?: MetricKey) => void }> = ({ day, room, score, phone, hasPhone, onOpen }) => {
   const spo2 = day.spo2Avg === null ? "—" : String(Math.round(day.spo2Avg));
   const spo2Sub = day.spo2Min !== null ? `最低 ${Math.round(day.spo2Min)}%` : undefined;
   const kcalSub =
     day.kcalActive == null ? "中継アプリ1.3で許可すると入ります" : day.kcalTotal != null ? `総消費 ${day.kcalTotal.toLocaleString("ja-JP")} kcal` : undefined;
+  const phoneSub = !hasPhone
+    ? PHONE_HINT
+    : phone?.totalMin == null
+      ? undefined
+      : [phoneUntil(phone), phone.apps.slice(0, 3).map((a) => `${a.name} ${useText(a.min)}`).join("・")].filter(Boolean).join("　") || undefined;
   return (
     <>
       <GroupLabel>睡眠</GroupLabel>
@@ -50,6 +57,7 @@ export const DayView: React.FC<{ day: BodyDay; room?: RoomSummary; score?: Sleep
       <div style={{ display: "grid", gridTemplateColumns: TWO_COLS, gap: 10 }}>
         <Tile label="歩数" value={stepsText(day)} unit="歩" onOpen={() => onOpen("activity")} />
         <Tile onOpen={() => onOpen("activity")} label="活動中の消費カロリー" value={day.kcalActive == null ? "—" : day.kcalActive.toLocaleString("ja-JP")} unit="kcal" sub={kcalSub} />
+        <Tile wide onOpen={() => onOpen("activity", "phone")} label="スマホ" value={formatMinutes(phone?.totalMin ?? null)} sub={phoneSub} />
       </div>
       <Workouts day={day} />
     </>

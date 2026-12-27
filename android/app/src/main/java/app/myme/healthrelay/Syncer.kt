@@ -45,6 +45,7 @@ object Syncer {
             withData.addAll(found)
         }
         if (canBackfill) Pairing.setBackfilled(ctx)
+        Pairing.saveSleepStarts(ctx, withData.mapNotNull { d -> d.sleepStartMs?.let { d.date to it } }.toMap())
 
         val stepDays = withData.count { (it.steps ?: 0L) > 0L }
         var text = "${withData.size}日分を送信（歩数あり${stepDays}日）" + if (canBackfill) "／過去1年分を取り込み" else ""

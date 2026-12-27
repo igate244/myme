@@ -6,6 +6,7 @@
 import { encodePairingCode, groupRoomByDate, mergeRoomStrings, migrateOldRating, normalizeBodyDayPlain, normalizeRating } from "../domain/body";
 import type { RoomSample } from "../domain/body";
 import type { BodyDay } from "../domain/body";
+import { normalizePhoneDay, type PhoneMap } from "../domain/phone";
 import { loadAuth, loadFirestore } from "./firebaseClient";
 
 const CACHE_KEY = "myme.bodyDays";
@@ -159,6 +160,37 @@ export const fetchRoomDocs = async (uid: string, days: number): Promise<RoomDocs
     /* 控えられなくても困らない */
   }
   return docs;
+};
+
+/* ------------------------------------------------ スマホの使用時間（users/{uid}/phone/{日付}、中継アプリ1.7〜が書く） */
+
+const PHONE_CACHE_KEY = "myme.phoneDays";
+
+export const loadCachedPhoneDays = (): PhoneMap => {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(PHONE_CACHE_KEY) ?? "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as PhoneMap) : {};
+  } catch {
+    return {};
+  }
+};
+
+/** 今日から days 日前まで。控えには新しい側の120日だけ残す */
+export const fetchPhoneDays = async (uid: string, days: number): Promise<PhoneMap> => {
+  await currentUserOf(uid);
+  const { db, mod } = await loadFirestore();
+  const since = new Date();
+  since.setDate(since.getDate() - days);
+  const sinceId = `${since.getFullYear()}-${String(since.getMonth() + 1).padStart(2, "0")}-${String(since.getDate()).padStart(2, "0")}`;
+  const snap = await mod.getDocs(mod.query(mod.collection(db, "users", uid, "phone"), mod.where(mod.documentId(), ">=", sinceId)));
+  const out: PhoneMap = {};
+  snap.docs.forEach((d: any) => (out[d.id] = normalizePhoneDay(d.id, d.data())));
+  try {
+    localStorage.setItem(PHONE_CACHE_KEY, JSON.stringify(Object.fromEntries(Object.entries(out).sort().slice(-CACHE_DAYS))));
+  } catch {
+    /* 控えられなくても困らない */
+  }
+  return out;
 };
 
 /** SwitchBot の履歴（CSV）から読んだ記録を、日ごとに合わせて保存する。もうある分とは同じ分を1つにして合わせるので、何度入れても増えない。入れた日数を返す */

@@ -1,7 +1,11 @@
 package app.myme.healthrelay
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.ViewGroup
@@ -21,6 +25,7 @@ import kotlinx.coroutines.launch
  *  1. MYME の「からだ」画面で出した連携コードを貼る（最初の1回）
  *  2. ヘルスコネクトの許可を出す
  *  3. あとは自動で同期される（「今すぐ同期」でいつでも手動でも）
+ * スマホの使用時間（⑤）は、使いたいときだけ許可する。許可しなくても、ほかはそのまま動く
  */
 class MainActivity : ComponentActivity() {
 
@@ -28,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var codeInput: EditText
     private lateinit var sbToken: EditText
     private lateinit var sbSecret: EditText
+    private var syncing = false
 
     private val permissionContract = PermissionController.createRequestPermissionResultContract()
 
@@ -68,6 +74,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshStatus()
+        // 使用状況へのアクセスを許可して戻ってきたら、そのまま最初の分を送る
+        if (!syncing && Pairing.phoneSync(this) == null && Pairing.load(this) != null && PhoneSync.allowed(this)) syncNow()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -125,7 +133,26 @@ class MainActivity : ComponentActivity() {
         root.addView(sbSecret, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(button("SwitchBot を保存して試す") { saveSwitchBot() })
 
+        root.addView(label("⑤ スマホの使用時間", 16f, Color.BLACK))
+        root.addView(label("「使用状況へのアクセス」を許可すると、1日の合計・よく使ったアプリの名前と時間・寝る前1時間に使った時間を、いっしょに送ります。見た内容や通知は読みません。"))
+        root.addView(button("使用状況へのアクセスを開く") { openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS) })
+        root.addView(label("「制限付き設定」と出て許可できないときは、下のボタンで開いた画面の右上「︙」から「制限付き設定を許可」を押して、もう一度上のボタンから。"))
+        root.addView(button("アプリ情報を開く") { openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) })
+
         return ScrollView(this).apply { addView(root) }
+    }
+
+    /** 設定の、このアプリのページを開く。開けない端末では一覧を開く */
+    private fun openSettings(action: String) {
+        try {
+            startActivity(Intent(action, Uri.parse("package:$packageName")))
+        } catch (e: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(action))
+            } catch (e: ActivityNotFoundException) {
+                status.text = "設定を開けませんでした。スマホの設定から開いてください。"
+            }
+        }
     }
 
     private fun saveSwitchBot() {
@@ -171,6 +198,7 @@ class MainActivity : ComponentActivity() {
 
     private fun syncNow() {
         status.text = "同期中…"
+        syncing = true
         lifecycleScope.launch {
             val message = try {
                 val health = Syncer.run(this@MainActivity)
@@ -180,6 +208,12 @@ class MainActivity : ComponentActivity() {
                 "失敗：${e.message}"
             }
             Pairing.saveLastSync(this@MainActivity, message)
+            try {
+                PhoneSync.run(this@MainActivity)
+            } catch (e: Exception) {
+                Pairing.savePhoneSync(this@MainActivity, "失敗（${e.message}）")
+            }
+            syncing = false
             refreshStatus()
         }
     }
@@ -194,6 +228,9 @@ class MainActivity : ComponentActivity() {
                 HealthConnectClient.SDK_AVAILABLE -> "ヘルスコネクト：使えます"
                 else -> "ヘルスコネクト：使えません"
             },
+        )
+        lines.add(
+            if (PhoneSync.allowed(this)) "スマホの使用時間：" + (Pairing.phoneSync(this) ?: "許可済み。「今すぐ同期」で送ります") else "スマホの使用時間：まだです（⑤・なくても使えます）",
         )
         Pairing.lastSync(this)?.let { lines.add("前回：$it") }
         status.text = lines.joinToString("\n")

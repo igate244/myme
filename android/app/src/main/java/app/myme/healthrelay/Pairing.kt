@@ -76,6 +76,30 @@ data class Pairing(val uid: String, val refreshToken: String) {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("sbDevice", id).apply()
         }
 
+        /** 起きた日 → 寝た時刻（ミリ秒）。スマホの「寝る前1時間」を出すために、からだを送るたびに控える */
+        fun saveSleepStarts(ctx: Context, found: Map<String, Long>) {
+            val all = (sleepStarts(ctx) + found).toSortedMap().entries.toList().takeLast(20)
+            val json = JSONObject()
+            for ((d, ms) in all) json.put(d, ms)
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("sleepStarts", json.toString()).apply()
+        }
+
+        fun sleepStarts(ctx: Context): Map<String, Long> =
+            try {
+                val json = JSONObject(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("sleepStarts", null) ?: "{}")
+                json.keys().asSequence().associateWith { json.getLong(it) }
+            } catch (e: Exception) {
+                emptyMap()
+            }
+
+        /** スマホの使用時間を最後に送った結果（一度も送っていなければ null） */
+        fun savePhoneSync(ctx: Context, text: String) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("phoneSync", text).apply()
+        }
+
+        fun phoneSync(ctx: Context): String? =
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("phoneSync", null)
+
         fun lastSync(ctx: Context): String? =
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("lastSync", null)
     }

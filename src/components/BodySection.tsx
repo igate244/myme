@@ -7,15 +7,18 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import type { BodyDay, RoomSummary } from "../domain/body";
 import { shiftDate, withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
+import type { PhoneMap } from "../domain/phone";
 import { DEFAULT_SLEEP_GOAL, SLEEP_SCORE_BACK_DAYS, sleepScores } from "../domain/sleepScore";
 import type { RatingMap, RoomDocs } from "../infrastructure/bodyRemote";
 import {
   cacheRating,
   fetchBodyDays,
+  fetchPhoneDays,
   fetchRatings,
   fetchRoomDocs,
   importRoomSamples,
   loadCachedBodyDays,
+  loadCachedPhoneDays,
   loadCachedRoomDocs,
   loadCachedRatings,
   makePairingCode,
@@ -24,7 +27,7 @@ import {
 import { STEPS_TARGET, TabBar, NavButton } from "./body/charts";
 import { DayView, RatingCard } from "./body/DayView";
 import { toDateStr, WeekBars } from "./body/WeekBars";
-import { type Ctx, type Period, type Item, VIEW_PERIODS, ITEM_TABS, metricOf } from "./body/metrics";
+import { type Ctx, type Period, type Item, type MetricKey, VIEW_PERIODS, ITEM_TABS, metricOf } from "./body/metrics";
 import { MetricDetail, SleepPage, ActivityPage } from "./body/MetricPages";
 import AnalysisPage from "./body/AnalysisPage";
 import MonthCalendar from "./body/MonthCalendar";
@@ -59,12 +62,15 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const todayStr = toDateStr(new Date());
   const [ratings, setRatings] = useState<RatingMap>(() => loadCachedRatings());
   const [roomDocs, setRoomDocs] = useState<RoomDocs>(() => loadCachedRoomDocs());
+  const [phone, setPhone] = useState<PhoneMap>(() => loadCachedPhoneDays());
   // ホームの昨夜の睡眠・睡眠の点から来たときは、点の内訳が見える睡眠のページの、その日から始める
   const [fromHome] = useState(takeSleepDate);
   const [selected, setSelected] = useState<string | null>(fromHome);
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
   const [period, setPeriod] = useState<Period>("day");
   const [item, setItem] = useState<Item>(fromHome ? "sleep" : "all");
+  /** 活動のページで最初に開く項目（「すべて」のスマホの欄を押したときはスマホ） */
+  const [metric, setMetric] = useState<MetricKey | undefined>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState(90);
@@ -82,14 +88,16 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     setLoading(true);
     setError(null);
     try {
-      const [loaded, loadedRatings, loadedRoom] = await Promise.all([
+      const [loaded, loadedRatings, loadedRoom, loadedPhone] = await Promise.all([
         fetchBodyDays(user.uid, range + SLEEP_SCORE_BACK_DAYS),
         fetchRatings(user.uid).catch(() => null),
         fetchRoomDocs(user.uid, range).catch(() => null),
+        fetchPhoneDays(user.uid, range).catch(() => null),
       ]);
       setDays(loaded);
       if (loadedRatings) setRatings(loadedRatings);
       if (loadedRoom) setRoomDocs(loadedRoom);
+      if (loadedPhone) setPhone(loadedPhone);
     } catch (e) {
       console.error(e);
       const errCode = e instanceof Error ? ((e as { code?: string }).code ?? e.message) : String(e);
@@ -118,7 +126,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     }
     return out;
   }, [samples, days]);
-  const ctx: Ctx = useMemo(() => ({ ratings, room, samples, scores }), [ratings, room, samples, scores]);
+  const ctx: Ctx = useMemo(() => ({ ratings, room, samples, scores, phone }), [ratings, room, samples, scores, phone]);
 
   const index = Math.max(0, days.findIndex((d) => d.date === selected)); // 未選択・見つからないときは最新日
   const day: BodyDay | undefined = days[index];
@@ -145,8 +153,9 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     });
   };
 
-  const openItem = (i: Item): void => {
+  const openItem = (i: Item, m?: MetricKey): void => {
     setItem(i);
+    setMetric(m);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -251,18 +260,18 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
                     <NavButton label="›" disabled={index <= 0} onClick={() => move(1)} />
                   </div>
 
-                  <TabBar tabs={ITEM_TABS} value={item} onChange={setItem} />
+                  <TabBar tabs={ITEM_TABS} value={item} onChange={(i) => { setItem(i); setMetric(undefined); }} />
 
                   <div ref={sliding} style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
                   {item === "all" ? (
                     <>
                       <RatingCard rating={ratings[day.date] ?? null} onChange={changeRating} />
-                      <DayView day={day} room={room[day.date]} score={scores[day.date]} onOpen={openItem} />
+                      <DayView day={day} room={room[day.date]} score={scores[day.date]} phone={phone[day.date]} hasPhone={Object.keys(phone).length > 0} onOpen={openItem} />
                     </>
                   ) : item === "sleep" ? (
                     <SleepPage days={days} ctx={ctx} day={day} onPick={pick} />
                   ) : item === "activity" ? (
-                    <ActivityPage days={days} ctx={ctx} day={day} onPick={pick} />
+                    <ActivityPage days={days} ctx={ctx} day={day} onPick={pick} first={metric} />
                   ) : (
                     <>
                       <RatingCard rating={ratings[day.date] ?? null} onChange={changeRating} />

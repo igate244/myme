@@ -14,7 +14,18 @@ import java.util.concurrent.TimeUnit
 /** 6時間おきにこっそり同期する */
 class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
-    override suspend fun doWork(): Result =
+    override suspend fun doWork(): Result {
+        val result = health()
+        // スマホの使用時間はそのあとに別で送る。許可が無い・送れないときも、からだの結果は変えない（次の回にまた送る）
+        try {
+            PhoneSync.run(applicationContext)
+        } catch (e: Exception) {
+            // 次の回に、残っている日の分をまとめて送り直す
+        }
+        return result
+    }
+
+    private suspend fun health(): Result =
         try {
             Syncer.run(applicationContext)
             Result.success()

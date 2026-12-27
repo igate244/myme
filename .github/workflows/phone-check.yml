@@ -1,0 +1,86 @@
+# 確かめ用（この枝だけ。公開はしない）
+name: phone-check
+on:
+  push:
+    branches: [claude/phone-check]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test 2>&1 | grep -v "^✔\|^▶" | tail -60; exit ${PIPESTATUS[0]}
+      - run: npm run build
+      - name: 作りものの記録で画面を動かす
+        run: |
+          sudo apt-get install -y -q fonts-noto-cjk > /dev/null
+          npm install --no-save --no-audit --no-fund playwright-core > /dev/null
+          cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/web.mjs ./web-check.mjs && TZ=Asia/Tokyo node web-check.mjs
+      - if: always()
+        run: python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/shots/*.png' 390 5 1500
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.13 }
+      - name: 計算のテスト
+        run: |
+          mkdir -p android/app/src/test/java/app/myme/healthrelay && cp check/PhoneUsageTest.kt android/app/src/test/java/app/myme/healthrelay/
+          cp android/app/build.gradle.kts /tmp/g; sed -i 's#^dependencies {#dependencies {\n    testImplementation("junit:junit:4.13.2")#' android/app/build.gradle.kts
+          cd android && gradle --no-daemon testReleaseUnitTest; r=$?; grep -h "<testsuite \|<failure" app/build/test-results/*/*.xml | cut -c1-300; cp /tmp/g app/build.gradle.kts; rm -r app/src/test; exit $r
+      - name: 標準の仕組みの元の作り（何日残るか）
+        continue-on-error: true
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "sources;android-36" > /dev/null
+          S=$ANDROID_HOME/sources/android-36; grep -n "few days\|not have been recorded\|unlocked\|is kept\|for the past" $S/android/app/usage/UsageStatsManager.java | head -20; D=$(find $S -name UsageStatsDatabase.java); echo "$D"; [ -n "$D" ] && grep -n -A28 "void prune(" "$D"
+          find $S -name "EnhancedConfirmation*" | head
+      - name: 公開するものと同じ形で作る
+        working-directory: android
+        run: gradle --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk /tmp/new.apk
+      - name: つなぐ先だけ手元に変えて作る
+        run: |
+          D=android/app/src/main
+          sed -i 's#https://securetoken.googleapis.com#http://10.0.2.2:9099#; s#https://firestore.googleapis.com#http://10.0.2.2:8080#' $D/java/app/myme/healthrelay/FirestoreClient.kt
+          # 仮のスマホは起動したばかりで「今日の始めからの記録」が無いので、確かめ用だけその決まりを外し、短い使用も出す
+          sed -i 's#first <= from && to > from#to > from#; s#takeIf { first <= it - BED_MS && it <= now }#takeIf { it <= now }#' $D/java/app/myme/healthrelay/PhoneUsage.kt
+          sed -i 's#it.second >= 60#it.second >= 1#' $D/java/app/myme/healthrelay/PhoneSync.kt
+          sed -i 's#<application#<application android:usesCleartextTraffic="true"#' $D/AndroidManifest.xml
+          git diff --stat
+          cd android && gradle --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk /tmp/test.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: /tmp/*.apk }
+  look:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { api: [30, 34, 36] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: /tmp }
+      - name: 手元の Firestore と、ログインの代わり
+        run: |
+          curl -fsSL -o /tmp/old.apk https://github.com/igate244/myme/releases/download/relay-latest/myme-health-relay.apk
+          grep -o "uid == '[^']*'" firestore.rules | cut -d"'" -f2 > /tmp/uid
+          nohup python3 check/server.py > /tmp/server.log 2>&1 &
+          mkdir -p /tmp/fb && cp firestore.rules /tmp/fb/ && echo '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"host":"0.0.0.0","port":8080},"ui":{"enabled":false}}}' > /tmp/fb/firebase.json
+          cd /tmp/fb && PATH=$JAVA_HOME_21_X64/bin:$PATH JAVA_HOME=$JAVA_HOME_21_X64 nohup npx -y firebase-tools@latest emulators:start --only firestore --project myme-c829c > /tmp/fb.log 2>&1 &
+          for i in $(seq 90); do curl -s localhost:8080 >/dev/null && break; sleep 1; done; tail -5 /tmp/fb.log
+      - name: エミュレーター
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
+          I="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | sdkmanager --install "$I" emulator > /dev/null
+          echo no | avdmanager create avd -n t -k "$I" -d pixel_6 --force
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -timezone Asia/Tokyo -prop persist.sys.locale=ja-JP > /tmp/emu.log 2>&1 &
+          bash check/run.sh ${{ matrix.api }}

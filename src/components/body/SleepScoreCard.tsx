@@ -6,6 +6,7 @@ import { sleepGoalQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { cardStyle, errorTextStyle, LINE, LINE_2, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY } from "./charts";
+import { BeforeBed } from "./PhoneCard";
 
 /** 睡眠時間の横に小さく出す点。出せない日は何も出さない */
 export const ScoreAside: React.FC<{ score?: SleepScore }> = ({ score }) =>
@@ -47,8 +48,8 @@ const BedGoal: React.FC<{ note: string }> = ({ note }) => {
   );
 };
 
-/** 内訳。睡眠の記録が無い日は出さない */
-export const ScoreCard: React.FC<{ score?: SleepScore }> = ({ score }) => {
+/** 内訳。睡眠の記録が無い日は出さない。bedPhone は寝る前1時間のスマホ（分。無ければ出さない） */
+export const ScoreCard: React.FC<{ score?: SleepScore; bedPhone?: number | null }> = ({ score, bedPhone = null }) => {
   if (!score) return null;
   const note = coverNote(score);
   return (
@@ -84,6 +85,7 @@ export const ScoreCard: React.FC<{ score?: SleepScore }> = ({ score }) => {
           {note.sum && <div style={{ marginTop: 2, fontSize: "0.92rem", color: TEXT_MAIN }}>{note.sum}</div>}
         </div>
       )}
+      <BeforeBed min={bedPhone} />
     </div>
   );
 };

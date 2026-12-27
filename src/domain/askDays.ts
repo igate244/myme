@@ -7,6 +7,7 @@ import { formatClock, workoutName, type BodyDay } from "./body";
 import { yen } from "./money";
 import { dailySpend, monthlySpend, type MoneyView } from "./moneyAsk";
 import { outOf, type Parts } from "./moneyInsight";
+import { phoneBeforeBed, phoneUntil, useText } from "./phone";
 import { finishedByDate } from "./readingLog";
 import { SLEEP_SCORE, sleepScores } from "./sleepScore";
 
@@ -36,9 +37,11 @@ export const monthTable = (r: AskRecords, money: MoneyView): string[] => {
   const rated = group(Object.keys(r.ratings), month);
   const body = group(r.body, (b) => month(b.date));
   const room = group(Object.keys(r.room), month);
+  // 途中までしか届いていない日は、平均に入れない
+  const phone = group(Object.values(r.phone).filter((p) => p.totalMin !== null && !phoneUntil(p)), (p) => month(p.date));
   const books = group(r.books.flatMap((b) => b.finishes.map((f) => f.date)), month);
   const spend = monthlySpend(money);
-  const all = [...new Set([...diary.keys(), ...rated.keys(), ...body.keys(), ...room.keys(), ...books.keys(), ...spend.keys()])].filter((m) => /^\d{4}-\d{2}$/.test(m)).sort();
+  const all = [...new Set([...diary.keys(), ...rated.keys(), ...body.keys(), ...phone.keys(), ...room.keys(), ...books.keys(), ...spend.keys()])].filter((m) => /^\d{4}-\d{2}$/.test(m)).sort();
   if (all.length === 0) return [];
   const from = shiftDay(`${r.today.slice(0, 7)}-01`, -700).slice(0, 7);
   const lines: string[] = [];
@@ -52,6 +55,7 @@ export const monthTable = (r: AskRecords, money: MoneyView): string[] => {
     const [sleep, steps, temp] = [mean(b.map((d) => d.sleepMin)), mean(b.map((d) => d.steps)), mean((room.get(m) ?? []).map((d) => r.room[d].temp))];
     const moves = b.reduce((n, d) => n + d.workouts.length, 0);
     const heart = mean(b.map((d) => d.hrSleepAvg));
+    const screen = mean((phone.get(m) ?? []).map((x) => x.totalMin));
     const p = spend.get(m);
     lines.push(
       `- ${m}：${[
@@ -60,6 +64,7 @@ export const monthTable = (r: AskRecords, money: MoneyView): string[] => {
         sleep !== null && `睡眠 平均${hm(sleep)}`,
         steps !== null && `歩数 平均${Math.round(steps)}`,
         moves > 0 && `運動${moves}回`,
+        screen !== null && `スマホ 平均${useText(screen)}`,
         heart !== null && `寝ている間の心拍 平均${Math.round(heart)}`,
         temp !== null && `部屋 平均${temp.toFixed(1)}℃`,
         books.has(m) && `読了${books.get(m)?.length}`,
@@ -87,20 +92,21 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
   for (const e of r.entries) chars.set(e.date, (chars.get(e.date) ?? 0) + e.text.replace(/\s/g, "").length);
   /** お金の記録がある日にちの範囲。範囲の中で明細の無い日は0円 */
   const paid = (d: string): Parts | null => (money.books.length && d >= `${r.moneyStart}-01-01` && d >= money.first && d <= money.latest ? (spend.get(d) ?? { fixed: 0, usual: 0, special: 0, in: 0 }) : null);
-  const known = (d: string): boolean => Boolean(r.ratings[d] || body.has(d) || r.room[d] || spend.has(d) || read[d] || r.inputs[d]);
+  const known = (d: string): boolean => Boolean(r.ratings[d] || body.has(d) || r.phone[d] || r.room[d] || spend.has(d) || read[d] || r.inputs[d]);
 
   const spans = periods.length ? periods.slice(0, 4) : [{ from: shiftDay(r.today, -365), to: r.today }];
   const dates = new Set<string>();
-  for (const d of [...Object.keys(r.ratings), ...body.keys(), ...Object.keys(r.room), ...spend.keys(), ...Object.keys(read), ...Object.keys(r.inputs)]) if (spans.some((s) => inSpan(d, s))) dates.add(d);
+  for (const d of [...Object.keys(r.ratings), ...body.keys(), ...Object.keys(r.phone), ...Object.keys(r.room), ...spend.keys(), ...Object.keys(read), ...Object.keys(r.inputs)]) if (spans.some((s) => inSpan(d, s))) dates.add(d);
   const all = [...dates].filter(known).sort();
   const name = periods.length ? spans.map(spanText).join("・") : "この1年";
-  if (all.length === 0) return { text: `◆ ${name}の、調子・睡眠・歩数・部屋・出費の日ごとの記録は無い`, seen: "" };
+  if (all.length === 0) return { text: `◆ ${name}の、調子・睡眠・歩数・スマホ・部屋・出費の日ごとの記録は無い`, seen: "" };
 
   const out: string[] = [];
   const row = (title: string, list: string[]): string => {
     const b = list.map((d) => body.get(d));
     const next = list.map((d) => body.get(shiftDay(d, 1))?.sleepMin);
     const m = list.map(paid).filter((x): x is Parts => x !== null);
+    const screen = mean(list.map((d) => (r.phone[d] && !phoneUntil(r.phone[d]) ? r.phone[d].totalMin : null)));
     const [sleep, point, steps, usual, after] = [mean(b.map((x) => x?.sleepMin)), mean(list.map((d) => score[d]?.total)), mean(b.map((x) => x?.steps)), mean(m.map((x) => x.usual)), mean(next)];
     const rate = list.map((d) => r.ratings[d]).filter(Boolean);
     return `- ${title}（${list.length}日）：${[
@@ -108,6 +114,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
       point !== null && `睡眠の点 ${Math.round(point)}`,
       after !== null && `その夜の睡眠 ${hm(after)}`,
       steps !== null && `歩数 ${Math.round(steps)}`,
+      screen !== null && `スマホ ${useText(screen)}`,
       usual !== null && `ふだんの出費 1日${yen(usual)}円`,
       rate.length > 0 && `調子 ${moods(rate)}`,
     ].filter(Boolean).join("、")}`;
@@ -130,6 +137,8 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
     const b = body.get(d);
     const p = spend.get(d);
     const moves = b?.workouts ?? [];
+    const ph = r.phone[d];
+    const inBed = phoneBeforeBed(b, ph);
     out.push(
       `${d}(${WEEK[weekday(d)]}) ${[
         r.ratings[d] && `調子${MOOD[r.ratings[d]]}`,
@@ -140,6 +149,8 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
         b?.spo2Avg && `血中酸素${Math.round(b.spo2Avg)}%`,
         b?.kcalActive && `活動${Math.round(b.kcalActive)}kcal`,
         moves.length > 0 && moves.map((w) => `${workoutName(w.type)}${Math.round((w.endMs - w.startMs) / 60000)}分`).join("・"),
+        ph?.totalMin != null && `スマホ${useText(ph.totalMin)}${[phoneUntil(ph), ...ph.apps.slice(0, 5).map((a) => `${a.name}${useText(a.min)}`)].filter(Boolean).join("・").replace(/^(.+)$/, "（$1）")}`,
+        inBed !== null && `前の晩、寝る前1時間のスマホ${useText(inBed)}`,
         r.room[d] && `部屋${r.room[d].temp.toFixed(1)}℃・湿度${Math.round(r.room[d].hum)}%`,
         p && (p.usual > 0 || p.special > 0) && `出費 ふだん${yen(p.usual)}円${p.special ? `・特別${yen(p.special)}円` : ""}`,
         read[d] && `読了${read[d]}`,
@@ -148,5 +159,5 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
       ].filter(Boolean).join("、")}`,
     );
   }
-  return { text: out.join("\n"), seen: `${name}の調子・睡眠・歩数・日ごとの出費（${all.length}日分）` };
+  return { text: out.join("\n"), seen: `${name}の調子・睡眠・歩数・スマホ・日ごとの出費（${all.length}日分）` };
 };

@@ -36,6 +36,7 @@ const MARKS: Record<string, { always?: string[]; chosen?: string[] }> = {
   "settings/dailyInputs": { always: ["インプットの印"] },
   bodyRatings: { always: ["いい 2日・ふつう 0日・いまいち 1日"], chosen: ["調子が「いい」の日（2日）"] },
   health: { always: ["睡眠 平均6時間50分"], chosen: ["歩数7001", "寝ている間の心拍57"] },
+  phone: { always: ["スマホ 平均3時間12分"], chosen: ["スマホ3時間12分（使ったアプリの印1時間5分）", "寝る前1時間のスマホ25分"] },
   room: { always: ["部屋 平均18.2℃"], chosen: ["部屋18.2℃・湿度51%"] },
   lifeLogs: { always: ["年表の印"], chosen: ["年表のくわしい印"] },
   growthLogs: { always: ["子どもの記録の印"], chosen: ["逆上がりができた"] },
