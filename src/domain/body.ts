@@ -255,13 +255,10 @@ export const migrateOldRating = (v: unknown): number | null =>
 
 /* ------------------------------------------------------------ 月の日付の並び */
 
-/** 睡眠が足りているかの基準（分）。7時間 */
-export const SLEEP_TARGET_MIN = 420;
-
-/** 睡眠の判定：足りてる / 足りない / 記録なし */
+/** 睡眠の判定：足りてる / 足りない / 記録なし。target は睡眠の長さの目標（分。dayGoals.ts） */
 export type SleepJudge = "enough" | "short" | "none";
-export const judgeSleep = (sleepMin: number | null): SleepJudge =>
-  sleepMin === null ? "none" : sleepMin >= SLEEP_TARGET_MIN ? "enough" : "short";
+export const judgeSleep = (sleepMin: number | null, target: number): SleepJudge =>
+  sleepMin === null ? "none" : sleepMin >= target ? "enough" : "short";
 
 /** 月カレンダーの1マス。date が null のマスは前後の月の空き */
 export type MonthCell = { date: string | null; day: number | null };
@@ -333,11 +330,11 @@ const meanOf = (xs: number[]): number | null => (xs.length === 0 ? null : xs.red
 export type RatingSplit = { n: number; counts: Record<1 | 2 | 3, number> };
 
 /** 睡眠が足りた日／足りない日で、その日の体調がどう分かれるか。睡眠か体調の記録が無い日は数えない */
-export const sleepVsRating = (days: BodyDay[], ratingOf: (date: string) => number | null): { enough: RatingSplit; short: RatingSplit } => {
+export const sleepVsRating = (days: BodyDay[], ratingOf: (date: string) => number | null, target: number): { enough: RatingSplit; short: RatingSplit } => {
   const make = (): RatingSplit => ({ n: 0, counts: { 1: 0, 2: 0, 3: 0 } });
   const out = { enough: make(), short: make() };
   for (const d of days) {
-    const j = judgeSleep(d.sleepMin);
+    const j = judgeSleep(d.sleepMin, target);
     const r = ratingOf(d.date);
     if (j === "none" || (r !== 1 && r !== 2 && r !== 3)) continue;
     const g = j === "enough" ? out.enough : out.short;
@@ -365,15 +362,15 @@ export const stepsVsNextNight = (days: BodyDay[], target: number): { active: Nig
   return { active: stat(acc.active), quiet: stat(acc.quiet) };
 };
 
-/** today までの windowDays 日で、7時間に足りなかった分の合計（分）。記録のある日だけ数える */
-export const sleepDebt = (days: BodyDay[], today: string, windowDays: number): { debtMin: number; recorded: number } => {
+/** today までの windowDays 日で、睡眠の目標（target）に足りなかった分の合計（分）。記録のある日だけ数える */
+export const sleepDebt = (days: BodyDay[], today: string, windowDays: number, target: number): { debtMin: number; recorded: number } => {
   const from = shiftDate(today, -(windowDays - 1));
   let debtMin = 0;
   let recorded = 0;
   for (const d of days) {
     if (d.date < from || d.date > today || d.sleepMin === null) continue;
     recorded++;
-    debtMin += Math.max(0, SLEEP_TARGET_MIN - d.sleepMin);
+    debtMin += Math.max(0, target - d.sleepMin);
   }
   return { debtMin, recorded };
 };
@@ -409,11 +406,11 @@ export const bedtimeSpread = (list: Bedtime[]): { avg: number; sd: number } | nu
   return { avg, sd };
 };
 
-/** 7時間以上の連続日数。current は today（まだ記録が無ければ昨日）から遡った連続、longest は期間内の最長。記録の無い日は途切れ扱い */
-export const sleepStreaks = (days: BodyDay[], today: string): { current: number; longest: number } => {
+/** 睡眠の目標（target）に届いた連続日数。current は today（まだ記録が無ければ昨日）から遡った連続、longest は期間内の最長。記録の無い日は途切れ扱い */
+export const sleepStreaks = (days: BodyDay[], today: string, target: number): { current: number; longest: number } => {
   if (days.length === 0) return { current: 0, longest: 0 };
   const byDate = new Map(days.map((d) => [d.date, d]));
-  const ok = (date: string): boolean => judgeSleep(byDate.get(date)?.sleepMin ?? null) === "enough";
+  const ok = (date: string): boolean => judgeSleep(byDate.get(date)?.sleepMin ?? null, target) === "enough";
   const first = days.reduce((a, d) => (d.date < a ? d.date : a), days[0].date);
   let longest = 0;
   let run = 0;

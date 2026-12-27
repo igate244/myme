@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { formatDayLabel, shiftDate } from "../../domain/body";
 import { CONDITION, conditionsOf, countedMin, NO_SKIP } from "../../domain/condition";
-import { DEFAULT_GOALS } from "../../domain/dayGoals";
+import { DEFAULT_GOALS, phoneGoalOn } from "../../domain/dayGoals";
 import { phoneUntil, type PhoneMap } from "../../domain/phone";
 import { slideIn, useSwipeDays } from "../../hooks/useSwipeDays";
 import { useToday } from "../../hooks/useToday";
@@ -37,7 +37,7 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
   const { ratings } = moods;
   const skip = useLiveOr(phoneSkipQ, NO_SKIP);
   const goals = useLiveOr(dayGoalsQ, DEFAULT_GOALS);
-  const conditions = useMemo(() => conditionsOf(ratings, data.scores, phone, skip, goals.phoneMin), [ratings, data.scores, phone, skip, goals]);
+  const conditions = useMemo(() => conditionsOf(ratings, data.scores, phone, skip, goals), [ratings, data.scores, phone, skip, goals]);
   const [picked, setPicked] = useState<string | null>(null); // null は今日
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
   const reset = (): void => {
@@ -63,7 +63,7 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
   const used = countedMin(phone[date], skip);
   const items: SideItem[] = [
     ...(data.body.length > 0 ? [{ key: "sleep" as const, name: "睡眠", min, goal: goals.sleepMin, open: false, onOpen: () => onOpen(date, "sleep") }] : []),
-    ...(Object.values(phone).some((p) => p.totalMin !== null) ? [{ key: "phone" as const, name: "スマホ", min: used, goal: goals.phoneMin, open: phone[date] !== undefined && phoneUntil(phone[date]) !== "", onOpen: () => onOpen(date, "phone") }] : []),
+    ...(Object.values(phone).some((p) => p.totalMin !== null) ? [{ key: "phone" as const, name: "スマホ", min: used, goal: phoneGoalOn(goals, date), open: phone[date] !== undefined && phoneUntil(phone[date]) !== "", onOpen: () => onOpen(date, "phone") }] : []),
   ];
   const condition = conditions[date];
   return (

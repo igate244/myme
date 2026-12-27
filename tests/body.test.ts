@@ -131,9 +131,9 @@ test("月カレンダー：日曜はじまり・週ごと・空きで埋める",
 });
 
 test("睡眠の判定：7時間ちょうどは足りてる、記録なしは none", () => {
-  assert.equal(judgeSleep(420), "enough");
-  assert.equal(judgeSleep(419), "short");
-  assert.equal(judgeSleep(null), "none");
+  assert.equal(judgeSleep(420, 420), "enough");
+  assert.equal(judgeSleep(419, 420), "short");
+  assert.equal(judgeSleep(null, 420), "none");
 });
 
 test("折れ線：記録の無い日で線を切る", () => {
@@ -152,7 +152,7 @@ test("分析：日付をずらす（月またぎ）", () => {
 test("分析：睡眠が足りた日／足りない日の体調の内訳", () => {
   const days = [mk("2026-11-01", { sleepMin: 450 }), mk("2026-11-02", { sleepMin: 300 }), mk("2026-11-03", { sleepMin: 420 }), mk("2026-11-04", { sleepMin: null })];
   const r: Record<string, number> = { "2026-11-01": 3, "2026-11-02": 1, "2026-11-03": 2, "2026-11-04": 3 };
-  const s = sleepVsRating(days, (d) => r[d] ?? null);
+  const s = sleepVsRating(days, (d) => r[d] ?? null, 420);
   assert.equal(s.enough.n, 2);
   assert.deepEqual(s.enough.counts, { 1: 0, 2: 1, 3: 1 });
   assert.equal(s.short.n, 1);
@@ -176,7 +176,7 @@ test("分析：歩いた日の夜は翌日の睡眠の記録を見る", () => {
 
 test("分析：睡眠負債は7時間に足りなかった分だけ足す", () => {
   const days = [mk("2026-11-14", { sleepMin: 360 }), mk("2026-11-15", { sleepMin: 480 }), mk("2026-11-16", { sleepMin: 400 }), mk("2026-11-01", { sleepMin: 100 })];
-  const d = sleepDebt(days, "2026-11-16", 7);
+  const d = sleepDebt(days, "2026-11-16", 7, 420);
   assert.equal(d.debtMin, 60 + 0 + 20);
   assert.equal(d.recorded, 3);
 });
@@ -208,8 +208,8 @@ test("分析：7時間以上の連続（記録の無い日は途切れ）", () =
     mk("2026-11-15", { sleepMin: 440 }),
   ];
   // 今日（11/16）はまだ記録が無い → 昨日から遡る
-  assert.deepEqual(sleepStreaks(days, "2026-11-16"), { current: 2, longest: 3 });
-  assert.deepEqual(sleepStreaks([], "2026-11-16"), { current: 0, longest: 0 });
+  assert.deepEqual(sleepStreaks(days, "2026-11-16", 420), { current: 2, longest: 3 });
+  assert.deepEqual(sleepStreaks([], "2026-11-16", 420), { current: 0, longest: 0 });
 });
 
 test("分析：今週と先週の平均", () => {

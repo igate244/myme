@@ -14,7 +14,7 @@ const ms = (date: string, h: number, m = 0): number => {
 const used = (date: string, min: number, x: { until?: number; apps?: Record<string, number> } = {}) =>
   normalizePhoneDay(date, { totalSec: min * 60, untilMs: x.until === undefined ? ms(shiftDate(date, 1), 0) : ms(date, x.until, 20), apps: JSON.stringify(Object.entries(x.apps ?? {}).map(([n, m]) => ({ n, s: m * 60 }))) });
 const phoneOf = (min: number, x: Parameters<typeof used>[2] = {}): PhoneMap => ({ [D]: used(D, min, x) });
-const GOAL = 165;
+const GOAL = { sleepMin: 450, phoneMin: 165, phoneOffMin: 165 };
 const sleep = (total: number | null): Record<string, SleepScore> => ({ [D]: { total, items: [], got: 0, cover: 100 } });
 const one = (rating: number, total: number | null, phone: PhoneMap, skip = normalizePhoneSkip(null)) => conditionsOf({ [D]: rating }, total === null ? {} : sleep(total), phone, skip, GOAL)[D];
 const got = (c: ReturnType<typeof one>, key: ConditionKey): number | null => c.items.find((i) => i.key === key)?.got ?? null;
@@ -42,7 +42,7 @@ test("スマホ：目標までは満点、2時間超えで0点。目標を変え
   assert.deepEqual([p(0), p(165), p(195), p(225), p(285), p(500)], [20, 20, 15, 10, 0, 0]);
   assert.match(one(2, 70, phoneOf(165)).items[2].note, /目標ちょうど/);
   assert.match(one(2, 70, phoneOf(240)).items[2].note, /目標より1時間15分長い/);
-  assert.equal(conditionsOf({ [D]: 2 }, sleep(70), phoneOf(165), undefined, 105)[D].items[2].got, 10);
+  assert.equal(conditionsOf({ [D]: 2 }, sleep(70), phoneOf(165), undefined, { ...GOAL, phoneOffMin: 105 })[D].items[2].got, 10);
 });
 
 test("記録が欠けた日：残りの割合で出す。体調だけの日は点を出さない", () => {
@@ -64,6 +64,12 @@ test("途中までの今日：18時すぎの分から入れて、途中の印を
   const night = one(2, 68, phoneOf(125, { until: 20 }));
   assert.deepEqual([got(night, "phone"), night.open, night.total], [20, true, 72]);
   assert.equal(night.items[2].note, "20:20 までの分 2:05　目標 2:45");
+});
+
+test("スマホ：平日と土日で、その日の目標とくらべる", () => {
+  const goals = { sleepMin: 450, phoneMin: 180, phoneOffMin: 300 };
+  const c = conditionsOf({ "2026-12-25": 2, "2026-12-26": 2 }, {}, { "2026-12-25": used("2026-12-25", 240), "2026-12-26": used("2026-12-26", 240) }, undefined, goals);
+  assert.deepEqual([c["2026-12-25"].items[2].got, c["2026-12-26"].items[2].got], [10, 20]);
 });
 
 test("数えないアプリの分は引いてから、目標とくらべる", () => {

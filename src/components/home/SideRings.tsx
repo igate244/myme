@@ -32,7 +32,7 @@ const OVER = "#dc8f72";
 export const SideRings: React.FC<{ items: SideItem[] }> = ({ items }) => (
   <>
     {items.map((x) => {
-      const ring = goalRing(x.key === "sleep" ? "sleepMin" : "phoneMin", x.min, x.goal);
+      const ring = goalRing(x.key, x.min, x.goal);
       const arc = (part: number, color: string): React.ReactNode => <circle cx="50" cy="50" r={R} stroke={color} strokeWidth="7" strokeLinecap={part >= 1 ? "butt" : "round"} strokeDasharray={`${part * LAP} ${LAP}`} transform="rotate(-90 50 50)" />;
       return (
         <button key={x.key} type="button" disabled={x.min === null} aria-label={spoken(x)} onClick={x.onOpen} style={{ ...press, flex: "1 1 0", display: "flex", flexDirection: "column", alignItems: "center" }}>

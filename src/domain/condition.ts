@@ -4,7 +4,7 @@
 // v3.1 で一度、体調を外して睡眠67・スマホ33にしたが、本人は無くすのでなく「一日」と並べたかったので、同じ日の夜に戻した。
 // 「一日の評価」ではない（本人「一日の評価にするなら要素が圧倒的に不足」）。一日のほうは自分で付ける1〜4（dayRating.ts）で、この点には混ぜない。
 import { RATING_LABELS, formatMinutes } from "./body";
-import { DEFAULT_GOALS } from "./dayGoals";
+import { DEFAULT_GOALS, phoneGoalOn, type DayGoals } from "./dayGoals";
 import { phoneUntil, useText, type PhoneDay, type PhoneMap } from "./phone";
 import { pointsAt, type SleepScore } from "./sleepScore";
 
@@ -16,7 +16,7 @@ export const CONDITION = {
   mood: { label: "体調", max: 40, points: { 1: 10, 2: 25, 3: 40 } as Record<number, number> },
   /** 睡眠の点 × 0.4 */
   sleep: { label: "睡眠", max: 40 },
-  /** 1日の目標（dayGoals）を何分超えたか。目標までは満点、2時間超えると0点。前は、いつもの長さとくらべていた（v3.7まで） */
+  /** その日の目標（dayGoals、土日は別）を何分超えたか。目標までは満点、2時間超えると0点。前は、いつもの長さとくらべていた（v3.7まで） */
   phone: { label: "スマホ", max: 20, points: [[0, 20], [120, 0]] },
 } as const;
 
@@ -76,13 +76,13 @@ const phoneItem = (p: PhoneDay | undefined, skip: PhoneSkip, goal: number): { go
 };
 
 /** 体調を付けた日の点。体調の無い日は入らない */
-export const conditionsOf = (ratings: Record<string, number>, scores: Record<string, SleepScore>, phone: PhoneMap, skip: PhoneSkip = NO_SKIP, phoneGoal: number = DEFAULT_GOALS.phoneMin): Record<string, Condition> => {
+export const conditionsOf = (ratings: Record<string, number>, scores: Record<string, SleepScore>, phone: PhoneMap, skip: PhoneSkip = NO_SKIP, goals: DayGoals = DEFAULT_GOALS): Record<string, Condition> => {
   const out: Record<string, Condition> = {};
   for (const [date, rating] of Object.entries(ratings)) {
     const mood = CONDITION.mood.points[rating];
     if (mood === undefined) continue;
     const sleep = scores[date]?.total ?? null;
-    const p = phoneItem(phone[date], skip, phoneGoal);
+    const p = phoneItem(phone[date], skip, phoneGoalOn(goals, date));
     const items: ConditionItem[] = [
       { key: "mood", label: CONDITION.mood.label, max: CONDITION.mood.max, got: mood, note: RATING_LABELS[rating] },
       { key: "sleep", label: CONDITION.sleep.label, max: CONDITION.sleep.max, got: sleep === null ? null : Math.round((sleep * CONDITION.sleep.max) / 100), note: sleep === null ? "睡眠の点なし" : `睡眠の点 ${sleep}` },

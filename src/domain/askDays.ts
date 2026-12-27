@@ -93,7 +93,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
   const body = new Map<string, BodyDay>(r.body.map((b) => [b.date, b]));
   const read = finishedByDate(r.books);
   const score = sleepScores(r.body, r.sleepGoal);
-  const condition = conditionsOf(r.ratings, score, r.phone, r.phoneSkip, r.dayGoals.phoneMin);
+  const condition = conditionsOf(r.ratings, score, r.phone, r.phoneSkip, r.dayGoals);
   const chars = new Map<string, number>();
   for (const e of r.entries) chars.set(e.date, (chars.get(e.date) ?? 0) + e.text.replace(/\s/g, "").length);
   /** お金の記録がある日にちの範囲。範囲の中で明細の無い日は0円 */
@@ -137,13 +137,13 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
   }
   const [good, plain] = [all.filter((d) => r.dayRatings[d] >= GOOD_FROM), all.filter((d) => r.dayRatings[d] && r.dayRatings[d] < GOOD_FROM)];
   if (good.length && plain.length) out.push(row("今日の一日が3・4の日", good), row("今日の一日が1・2の日", plain));
-  const [long, short] = [slept.filter((d) => (body.get(d)?.sleepMin ?? 0) >= 420), slept.filter((d) => (body.get(d)?.sleepMin ?? 0) < 420)];
-  if (long.length && short.length) out.push(row("睡眠7時間以上の日", long), row("睡眠7時間より短い日", short));
+  const [long, short] = [slept.filter((d) => (body.get(d)?.sleepMin ?? 0) >= r.dayGoals.sleepMin), slept.filter((d) => (body.get(d)?.sleepMin ?? 0) < r.dayGoals.sleepMin)];
+  if (long.length && short.length) out.push(row(`睡眠${formatMinutes(r.dayGoals.sleepMin)}以上の日`, long), row(`睡眠${formatMinutes(r.dayGoals.sleepMin)}より短い日`, short));
   const [off, on] = [all.filter((d) => [0, 6].includes(weekday(d))), all.filter((d) => ![0, 6].includes(weekday(d)))];
   if (off.length && on.length) out.push(row("土日", off), row("平日", on));
 
   const shown = all.slice(-DAYS_MAX);
-  out.push(`◆ 日ごと${shown.length < all.length ? `（新しいほうの${shown.length}日だけ。上の平均は${all.length}日分）` : ""}。睡眠は起きた日に入る。出費はカードが記録された日で、使った日とずれることがある${shown.some((d) => score[d]?.total != null) ? `。睡眠の点は100点満点（${Object.values(SLEEP_SCORE).map((x) => `${x.label}${x.max}`).join("・")}。寝る時刻は目標${r.sleepGoal.bed}とくらべ、早いぶんには減らない。測れていない項目がある日は、残りの項目の割合）` : ""}${shown.some((d) => r.dayRatings[d]) ? "。「一日」は、その日を本人が1〜4で付けたもの（4が最高、まん中は無い）" : ""}${shown.some((d) => condition[d]?.total != null) ? `。コンディションは100点満点の計算（${Object.values(CONDITION).map((x) => `${x.label}${x.max}`).join("・")}。体調を付けた日だけ。スマホは本人が決めた1日の目標${formatMinutes(r.dayGoals.phoneMin)}までが満点（睡眠の長さの目標は${formatMinutes(r.dayGoals.sleepMin)}）${r.phoneSkip.apps.length ? `、数えないアプリ：${r.phoneSkip.apps.join("・")}` : ""}）。一日の良し悪しの点ではない` : ""}`);
+  out.push(`◆ 日ごと${shown.length < all.length ? `（新しいほうの${shown.length}日だけ。上の平均は${all.length}日分）` : ""}。睡眠は起きた日に入る。出費はカードが記録された日で、使った日とずれることがある${shown.some((d) => score[d]?.total != null) ? `。睡眠の点は100点満点（${Object.values(SLEEP_SCORE).map((x) => `${x.label}${x.max}`).join("・")}。寝る時刻は目標${r.sleepGoal.bed}とくらべ、早いぶんには減らない。測れていない項目がある日は、残りの項目の割合）` : ""}${shown.some((d) => r.dayRatings[d]) ? "。「一日」は、その日を本人が1〜4で付けたもの（4が最高、まん中は無い）" : ""}${shown.some((d) => condition[d]?.total != null) ? `。コンディションは100点満点の計算（${Object.values(CONDITION).map((x) => `${x.label}${x.max}`).join("・")}。体調を付けた日だけ。スマホは本人が決めた1日の目標（平日${formatMinutes(r.dayGoals.phoneMin)}・土日${formatMinutes(r.dayGoals.phoneOffMin)}）までが満点（睡眠の長さの目標は${formatMinutes(r.dayGoals.sleepMin)}）${r.phoneSkip.apps.length ? `、数えないアプリ：${r.phoneSkip.apps.join("・")}` : ""}）。一日の良し悪しの点ではない` : ""}`);
   for (const d of shown) {
     const b = body.get(d);
     const p = spend.get(d);

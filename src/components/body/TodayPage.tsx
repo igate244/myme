@@ -2,8 +2,9 @@
 //
 // 前は「すべて・睡眠・活動・調子（体調）」の4つのタブに分かれていた。1ページにして、くわしい分はその場で開く（2026-12-27）。推移は「推移」にだけ置く。
 import React, { useState } from "react";
-import { formatClock, workoutName, type BodyDay } from "../../domain/body";
+import { formatClock, formatMinutes, workoutName, type BodyDay } from "../../domain/body";
 import { countedMin } from "../../domain/condition";
+import { phoneGoalOn } from "../../domain/dayGoals";
 import { phoneBeforeBed, phoneUntil, useText } from "../../domain/phone";
 import { cardStyle, LINE_2, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY, StageBar, sleepText } from "./charts";
@@ -40,6 +41,7 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
   const room = ctx.room[day.date];
   const phone = ctx.phone[day.date];
   const counted = countedMin(phone, ctx.skip);
+  const phoneSub = phone && [phone.totalMin !== null && `目標 ${formatMinutes(phoneGoalOn(ctx.goals, day.date))}`, phoneUntil(phone), counted !== null && counted !== phone.totalMin && `数えないアプリを引くと ${formatMinutes(counted)}`].filter(Boolean).join("　");
   const bedPhone = phoneBeforeBed(day, phone);
   const deep = metricOf("deepPct").value(day, ctx);
   const apps = phone ? (open === "phone" ? phone.apps : phone.apps.slice(0, 3)) : [];
@@ -87,11 +89,10 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
         title="スマホ"
         value={phone?.totalMin == null ? "—" : `${Math.floor(phone.totalMin / 60)}:${String(Math.round(phone.totalMin) % 60).padStart(2, "0")}`}
         side={bedPhone === null ? undefined : <span style={{ fontSize: "0.78rem", color: TEXT_SUB, whiteSpace: "nowrap" }}>寝る前1時間 {useText(bedPhone)}</span>}
-        sub={phone ? [phoneUntil(phone), counted !== null && counted !== phone.totalMin && `目標とくらべるのは、数えないアプリを引いた ${useText(counted)}`].filter(Boolean).join("　") || undefined : phoneFailed ? "読み込めなかった。電波の良いところで開き直してみて" : Object.keys(ctx.phone).length === 0 ? PHONE_HINT : undefined}
+        sub={phone ? phoneSub : phoneFailed ? "読み込めなかった。電波の良いところで開き直してみて" : Object.keys(ctx.phone).length === 0 ? PHONE_HINT : undefined}
         open={open === "phone"}
-        onToggle={phone && phone.apps.length > 3 ? toggle("phone") : undefined}
+        onToggle={Object.keys(ctx.phone).length > 0 ? toggle("phone") : undefined}
       >
-        <GoalStep goal="phoneMin" style={{ marginTop: 12 }} />
         {apps.map((a) => (
           <div key={a.name} style={{ marginTop: 11 }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 10, fontSize: "0.84rem", color: TEXT_MAIN }}>
@@ -103,6 +104,12 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
             </div>
           </div>
         ))}
+        {open === "phone" && (
+          <div style={{ marginTop: 16, display: "grid", gap: 8 }}>
+            <GoalStep goal="phoneMin" />
+            <GoalStep goal="phoneOffMin" />
+          </div>
+        )}
       </Block>
       <div style={{ ...cardStyle, marginBottom: 0, padding: "15px 18px" }}>
         {cells([

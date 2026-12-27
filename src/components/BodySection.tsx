@@ -153,11 +153,11 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     return out;
   }, [samples, days]);
   const skip = useLiveOr(phoneSkipQ, NO_SKIP);
-  const dayGoals = useLiveOr(dayGoalsQ, DEFAULT_GOALS);
+  const goals = useLiveOr(dayGoalsQ, DEFAULT_GOALS);
   const dayRatings = useLiveOr(dayRatingsQ, NO_DAYS);
   const middle = useLiveOr(dayMiddleQ, NO_MIDDLE);
-  const conditions = useMemo(() => conditionsOf(ratings, scores, phone, skip, dayGoals.phoneMin), [ratings, scores, phone, skip, dayGoals]);
-  const ctx: Ctx = useMemo(() => ({ ratings, room, samples, scores, phone, conditions, skip, dayRatings }), [ratings, room, samples, scores, phone, conditions, skip, dayRatings]);
+  const conditions = useMemo(() => conditionsOf(ratings, scores, phone, skip, goals), [ratings, scores, phone, skip, goals]);
+  const ctx: Ctx = useMemo(() => ({ ratings, room, samples, scores, phone, conditions, skip, goals, dayRatings }), [ratings, room, samples, scores, phone, conditions, skip, goals, dayRatings]);
 
   const index = Math.max(0, days.findIndex((d) => d.date === selected)); // 未選択・見つからないときは最新日
   const day: BodyDay | undefined = days[index];
