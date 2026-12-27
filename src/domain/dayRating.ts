@@ -60,7 +60,7 @@ export type GoodDays = { rated: number; good: number; other: number; ready: bool
 const FACTS: { key: keyof DayFacts; label: string }[] = [
   { key: "family", label: "家族と過ごした" },
   { key: "todo", label: "ToDoが進んだ" },
-  { key: "read", label: "本や漫画を読み終えた" },
+  { key: "read", label: "本を読み終えた" },
 ];
 
 /** dates の中で満足度を付けた日を、4以上とほかに分けて数える。どちらの日にも1日も無かったことは出さない */

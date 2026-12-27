@@ -60,7 +60,7 @@ export const ConditionCard: React.FC<{ condition?: Condition; phone: PhoneMap; s
         <>
           <div style={ringBox}>
             <Ring total={condition.total} items={condition.items} look={CONDITION_LOOK} />
-            <RingRows items={condition.items} look={CONDITION_LOOK} />
+            <RingRows items={condition.items.map((i) => ({ ...i, note: i.note.split("　").map((x) => <span key={x} style={{ display: "inline-block", marginRight: 8 }}>{x}</span>) }))} look={CONDITION_LOOK} />
           </div>
           {note && (
             <div style={{ marginTop: 14, paddingTop: 10, borderTop: `1px solid ${LINE}`, fontSize: "0.74rem", lineHeight: 1.6, color: TEXT_SUB }}>

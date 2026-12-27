@@ -77,7 +77,7 @@ export const DayChart: React.FC<{ dates: string[]; at: number; ratings: DayRatin
         <div aria-hidden style={{ ...COLS, fontSize: "0.64rem", lineHeight: 1.2, color: TEXT_MUTED }}>
           <span />
           <div style={{ position: "relative", height: 14 }}>
-            {[1, 5, 10, 15, 20, 25, 30, at + 1].filter((n, k, all) => n <= dates.length && (k === all.length - 1 || Math.abs(n - at - 1) > 1)).map((n) => (
+            {[1, 5, 10, 15, 20, 25, 30, at + 1].filter((n, k, all) => n <= dates.length && (k === all.length - 1 || Math.abs(n - at - 1) > 2)).map((n) => (
               <span key={n} style={{ position: "absolute", left: `${x(n - 1)}%`, transform: "translateX(-50%)", whiteSpace: "nowrap", ...(n === at + 1 ? { color: TEXT_MAIN, fontWeight: 700 } : {}) }}>{n}</span>
             ))}
           </div>
@@ -145,7 +145,7 @@ export const GoodDays: React.FC<{ dates: string[]; ratings: DayRatings }> = ({ d
               <Bar n={r.other} of={g.other} />
             </div>
           ))}
-          {g.rows.some((r) => r.label.startsWith("家族")) && <div style={{ marginTop: 10, fontSize: "0.7rem", lineHeight: 1.5, color: TEXT_MUTED }}>家族は、日記の文に出てきた日を数えている</div>}
+          <div style={{ marginTop: 10, fontSize: "0.7rem", lineHeight: 1.5, color: TEXT_MUTED }}>家族は日記の文に出てきた日。本は漫画も入れている</div>
         </>
       )}
     </div>
