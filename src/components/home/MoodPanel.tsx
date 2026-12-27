@@ -105,7 +105,7 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
       {rows.map((c, i) => (
-        <div key={c.what} style={{ display: "grid", gridTemplateColumns: "6.2rem minmax(0, 1fr)", gap: 10, alignItems: "center", margin: "0 6px 0 8px", padding: "8px 0", borderTop: i === 0 ? "none" : `1px solid ${LINE}` }}>
+        <div key={c.what} style={{ display: "grid", gridTemplateColumns: "7.5rem minmax(0, 1fr)", gap: 10, alignItems: "center", margin: "0 6px 0 8px", padding: "8px 0", borderTop: i === 0 ? "none" : `1px solid ${LINE}` }}>
           <button
             type="button"
             disabled={c.value === null}

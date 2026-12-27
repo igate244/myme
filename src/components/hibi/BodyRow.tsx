@@ -1,7 +1,7 @@
 // src/components/hibi/BodyRow.tsx — その日のからだ（押すとくわしく）と調子（3段階）の1行
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
-import { shiftDate, type BodyDay } from "../../domain/body";
+import { RATING_LABELS, shiftDate, type BodyDay } from "../../domain/body";
 import { CONDITION, conditionsOf, NO_SKIP } from "../../domain/condition";
 import type { PhoneMap } from "../../domain/phone";
 import { SLEEP_SCORE_BACK_DAYS, DEFAULT_SLEEP_GOAL, sleepScores, type SleepScore } from "../../domain/sleepScore";
@@ -123,6 +123,8 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
   const store = useLifeStore();
   const { run } = useSaving();
   if (date > today && bd?.sleepMin == null) return null;
+  /** 1〜4を付けていない昔の日は、前の3段階の調子を字で残す */
+  const old = mark === undefined && data.ratings[date] ? RATING_LABELS[data.ratings[date]] : null;
   const small: React.CSSProperties = { fontSize: "0.7rem", color: TEXT_MUTED };
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 10px", ...glass, padding: "11px 12px 12px 18px", marginBottom: 18 }}>
@@ -135,7 +137,7 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
       </button>
       {date <= today && (
         <div role="group" aria-label="今日の一日" style={{ marginLeft: "auto" }}>
-          <div style={{ ...small, marginBottom: 5, textAlign: "left" }}>{date === today ? "今日の一日" : "この日の一日"}</div>
+          <div style={{ ...small, marginBottom: 5, textAlign: "left" }}>{date === today ? "今日の一日" : "この日の一日"}{old && <span style={{ marginLeft: 10 }}>前の調子：{old}</span>}</div>
           <div style={{ display: "flex", gap: 5 }}>
             {DAY_LEVELS.map((n) => {
               const on = mark === n;
