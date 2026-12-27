@@ -9,8 +9,6 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
-<<<<<<< HEAD
-=======
     version: "2.92",
     date: "2026-12-27",
     title: "上の段を固定、使用時間のチャート",
@@ -33,7 +31,6 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
->>>>>>> work
     version: "2.90",
     date: "2026-12-27",
     title: "届いた記録をすぐ出す",

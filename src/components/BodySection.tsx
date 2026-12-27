@@ -65,15 +65,9 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const [phone, setPhone] = useState<PhoneMap>(() => loadCachedPhoneDays());
   const [phoneFailed, setPhoneFailed] = useState(false);
   const loadedAt = useRef(0);
-<<<<<<< HEAD
-  // ホームの昨夜の睡眠・睡眠の点から来たときは、点の内訳が見える睡眠のページの、その日から始める
-  const [fromHome] = useState(takeSleepDate);
-  const [selected, setSelected] = useState<string | null>(fromHome);
-=======
   // ホームの睡眠の点・歩数・使用時間から来たときは、そのページの、その日から始める
   const [fromHome] = useState(takeBodyStart);
   const [selected, setSelected] = useState<string | null>(fromHome?.date ?? null);
->>>>>>> work
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
   const [period, setPeriod] = useState<Period>("day");
   const [item, setItem] = useState<Item>(!fromHome ? "all" : fromHome.what === "sleep" ? "sleep" : "activity");
