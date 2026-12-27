@@ -1,0 +1,28 @@
+# 見た目を確かめる用（この枝だけ。公開はしない）
+name: design-check
+on:
+  push:
+    branches: [claude/design-check]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test 2>&1 | grep -v "^✔\|^▶" | tail -30; exit ${PIPESTATUS[0]}
+      - run: npm run build
+      - name: 作る
+        run: |
+          (sudo apt-get install -y -q fonts-noto-cjk > /dev/null) & (python3 -m pip install -q --break-system-packages pillow) &
+          npm install --no-save --no-audit --no-fund playwright-core @fontsource-variable/roboto > /dev/null; wait
+          mkdir /tmp/d && git archive HEAD | tar x -C /tmp/d && (cd /tmp/d && git init -q && git apply check/draft.patch) && ln -s $PWD/node_modules /tmp/d/node_modules
+          cp check/fb.ts src/infrastructure/firebaseClient.ts && cp check/fb.ts /tmp/d/src/infrastructure/firebaseClient.ts
+          npm run build && cp -r dist /tmp/dist-c && (cd /tmp/d && node build.mjs && cp -r dist /tmp/dist-d)
+      - name: 写す
+        if: always()
+        run: cp check/home.mjs . && TZ=Asia/Tokyo node home.mjs; python3 check/sheet.py '/tmp/look/*.png' 824

@@ -1,0 +1,1959 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index ad97196..fd94bb4 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -42,7 +42,7 @@ import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectio
+ // 記録の保存先（この端末 / クラウド）は端末ごとに覚えている。切り替えたらアプリを開き直す
+ const store = appStore();
+ 
+-// 2026-12-26 からホーム（開いたら最初に出る）は、写真（日記の入口）・調子・ToDo・残高・知る（自分の説明書）と遺す（手紙）をまとめた画面。下のタブは ホーム／日記／年表／VISION／資産。
++// 2026-12-26 からホーム（開いたら最初に出る）は、写真（日記の入口）・からだ・ToDo・残高・知る（自分の説明書）と遺す（手紙）をまとめた画面。下のタブは ホーム／日記／年表／VISION／資産。
+ // ToDoの全部（#/todo）と「知る」（#/jibun、自分の説明書。前の名前は CORE）はホームの中から開く。知る・VISION のページから、今までの各画面（好きなもの・真理図鑑・名言・自己分析・やりたいこと一覧・手紙の一覧）を開く。
+ // 人物名鑑（→人間図鑑アプリ）とカウンター（→KEEP）は画面に出していないが、データは残してある。
+ // 写真を1枚に固定する前は keep/before-memo、写真のホームの前は keep/before-home2、ホームを作る前は keep/before-home。戻すときは、GitHub のその枝を main に戻して公開し直す（データはどちらの版でも読める）。
+diff --git a/src/changelog.ts b/src/changelog.ts
+index 5aa08e6..60d1127 100644
+--- a/src/changelog.ts
++++ b/src/changelog.ts
+@@ -11,8 +11,13 @@ export const CHANGELOG: Release[] = [
+   {
+     version: "3.2",
+     date: "2026-12-27",
+-    title: "ホームの日記は、書いた日はチェックだけ",
+-    changes: ["ホームの上の段の日記は、書いた日はチェックだけにした（字数は出さない）。押すとその日の日記が開くのは、今までどおり"],
++    title: "日記の中に、体調と一日を1行で",
++    changes: [
++      "日記のカードの中のいちばん下に、体調（良・並・悪）と一日（1〜4）の丸を1行で並べた。押すだけで、点数や睡眠時間は出さない。日記を書いていない日も押せる",
++      "3段階の調子を「体調」の名前で戻した。いいが良、ふつうが並、いまいちが悪。前の記録はそのまま使っている",
++      "コンディションの点は、体調40・睡眠40・スマホ20に戻した。体調を付けた日だけ、ホームとからだに出る",
++      "からだの推移と分析も、体調でくらべる形に戻した",
++    ],
+   },
+   {
+     version: "3.1",
+diff --git a/src/components/BodySection.tsx b/src/components/BodySection.tsx
+index 854d6a5..ea02af4 100644
+--- a/src/components/BodySection.tsx
++++ b/src/components/BodySection.tsx
+@@ -2,18 +2,19 @@
+ //
+ // データは Firestore（users/{uid}/health）にあり、中継アプリ（android/）が毎日送ってくる。
+ // ここでは読んで見せるだけ。端末内の DB には入れない。
+-// その日の調子（3段階）は自分で付ける記録で、users/{uid}/bodyRatings に保存する（中継アプリの上書きに巻き込まれない）。
++// その日の体調（良・並・悪）は自分で付ける記録で、users/{uid}/bodyRatings に保存する（中継アプリの上書きに巻き込まれない）。
+ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import { useAuth } from "../auth/AuthContext";
+ import type { BodyDay, RoomSummary } from "../domain/body";
+ import { shiftDate, withDays, withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
+ import { CONDITION, conditionsOf, NO_SKIP } from "../domain/condition";
+-import { daySides, NO_DAYS, NO_MIDDLE, oldWord } from "../domain/dayRating";
++import { NO_DAYS, NO_MIDDLE } from "../domain/dayRating";
+ import { useLifeStore } from "../domain/LifeStoreContext";
+ import type { PhoneMap } from "../domain/phone";
+ import { DEFAULT_SLEEP_GOAL, SLEEP_SCORE_BACK_DAYS, sleepScores } from "../domain/sleepScore";
+ import type { RatingMap, RoomDocs } from "../infrastructure/bodyRemote";
+ import {
++  cacheRating,
+   fetchBodyDays,
+   fetchPhoneDays,
+   fetchRatings,
+@@ -24,11 +25,12 @@ import {
+   loadCachedRoomDocs,
+   loadCachedRatings,
+   makePairingCode,
++  saveRating,
+ } from "../infrastructure/bodyRemote";
+ import { TabBar, NavButton } from "./body/charts";
+ import { type Ctx, type Period, VIEW_PERIODS } from "./body/metrics";
+ import AnalysisPage from "./body/AnalysisPage";
+-import TodayPage, { DayRatingRow } from "./body/TodayPage";
++import TodayPage, { DayRatingRow, RatingRow } from "./body/TodayPage";
+ import TrendPage from "./body/TrendPage";
+ import { useSlideIn, useSwipeDays } from "../hooks/useSwipeDays";
+ import { dayMiddleQ, dayRatingsQ, phoneSkipQ, sleepGoalQ } from "../store/queries";
+@@ -60,7 +62,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
+   const { user } = useAuth();
+   const store = useLifeStore();
+   const [loadedDays, setDays] = useState<BodyDay[]>(() => loadCachedBodyDays());
+-  // 今日の記録がまだ届いていなくても、今日（までの空の日）を並べる。そうしないと今日の一日を付けられない
++  // 今日の記録がまだ届いていなくても、今日（までの空の日）を並べる。そうしないと今日の体調を付けられない
+   // 今日の日付は毎回見る（アプリを開いたまま日付がまたがれても、新しい今日が足される）
+   const todayStr = toDateStr(new Date());
+   const [ratings, setRatings] = useState<RatingMap>(() => loadCachedRatings());
+@@ -151,9 +153,8 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
+   const skip = useLiveOr(phoneSkipQ, NO_SKIP);
+   const dayRatings = useLiveOr(dayRatingsQ, NO_DAYS);
+   const middle = useLiveOr(dayMiddleQ, NO_MIDDLE);
+-  const conditions = useMemo(() => conditionsOf(scores, phone, skip), [scores, phone, skip]);
+-  const sides = useMemo(() => daySides(dayRatings, ratings), [dayRatings, ratings]);
+-  const ctx: Ctx = useMemo(() => ({ sides, room, samples, scores, phone, conditions, skip, dayRatings }), [sides, room, samples, scores, phone, conditions, skip, dayRatings]);
++  const conditions = useMemo(() => conditionsOf(ratings, scores, phone, skip), [ratings, scores, phone, skip]);
++  const ctx: Ctx = useMemo(() => ({ ratings, room, samples, scores, phone, conditions, skip, dayRatings }), [ratings, room, samples, scores, phone, conditions, skip, dayRatings]);
+ 
+   const index = Math.max(0, days.findIndex((d) => d.date === selected)); // 未選択・見つからないときは最新日
+   const day: BodyDay | undefined = days[index];
+@@ -171,6 +172,18 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
+   const swipe = useSwipeDays(move);
+   const sliding = useSlideIn(day?.date, slide);
+ 
++  const changeRating = (value: number | null): void => {
++    if (!user || !day) return;
++    const date = day.date;
++    const before = ratings;
++    setRatings(cacheRating(ratings, date, value)); // 先に画面へ出し、保存に失敗したら戻す
++    saveRating(user.uid, date, value).catch((e) => {
++      console.error(e);
++      setRatings(cacheRating(before, date, before[date] ?? null));
++      setError("体調を保存できませんでした。電波の良いところでもう一度。");
++    });
++  };
++
+   const changeDayRating = (value: number | null): void => {
+     if (!day) return;
+     store.saveDayRating(day.date, value).catch((e: unknown) => {
+@@ -271,7 +284,8 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
+                       </div>
+                       <NavButton label="›" disabled={index <= 0} onClick={() => move(1)} />
+                     </div>
+-                    <DayRatingRow rating={dayRatings[day.date] ?? null} old={oldWord(day.date, dayRatings, middle, ratings)} today={day.date === todayStr} onChange={changeDayRating} />
++                    <RatingRow rating={ratings[day.date] ?? null} onChange={changeRating} />
++                    <DayRatingRow rating={dayRatings[day.date] ?? null} middle={middle.includes(day.date)} onChange={changeDayRating} />
+                   </div>
+                   <div ref={sliding} style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+                     <TodayPage day={day} ctx={ctx} phoneFailed={phoneFailed} first={fromHome?.date === day.date && (fromHome.what === "sleep" || fromHome.what === "phone") ? fromHome.what : null} />
+diff --git a/src/components/HibiSection.tsx b/src/components/HibiSection.tsx
+index a3cd84c..ceb857f 100644
+--- a/src/components/HibiSection.tsx
++++ b/src/components/HibiSection.tsx
+@@ -2,7 +2,7 @@
+ //
+ //   * 「10年日記の写真を取り込む」で過去の写真（2025_12_6-1.jpg の形）を日付の日記につける（hibi/PastPhotoImport）
+ //
+-// 毎日の日記を10年日記から引っ越せるようにした場所。からだ（睡眠）もこの日の分を一緒に出す。
++// 毎日の日記を10年日記から引っ越せるようにした場所。体調と一日は、日記のカードの中で押す。
+ //   * 上で日付を動かす（押すとカレンダー）。その日の日記 → その日のからだ → 同じ日の過去の日記（10年日記の「10年」）
+ //   * 右下の「＋」で今日の日記を書く。写真は Google ドライブの「MYME 日記写真」に置く
+ //   * 下の「10年日記から取り込む」で書き出しファイルを読み込む（何度でも。二重にはならない）
+@@ -20,6 +20,7 @@ import { useGeminiKey } from "./ai/useGeminiKey";
+ import { indexEntries } from "../domain/diaryIndex";
+ import { finishedByDate } from "../domain/readingLog";
+ import { getTodayString } from "../utils/dateUtils";
++import { useRatings } from "../hooks/useBodyDays";
+ import { useToday } from "../hooks/useToday";
+ import PhotoViewer from "./hibi/PhotoViewer";
+ import { birthdayOf, personLine } from "../domain/people";
+@@ -29,7 +30,7 @@ import { readingLogQ } from "../store/queries";
+ import { useLive } from "../store/useLive";
+ import LoadError from "./LoadError";
+ import DayMoney from "./money/DayMoney";
+-import BodyRow, { useDayBody } from "./hibi/BodyRow";
++import DayRow from "./hibi/DayRow";
+ import { EntryBody, inSideScroll, onDoubleTap } from "./hibi/EntryBody";
+ import { TodoSuggest, useTodoSuggest } from "./hibi/TodoSuggest";
+ import UploadBar from "./hibi/UploadBar";
+@@ -151,7 +152,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
+     ) : null;
+ 
+   const suggest = useTodoSuggest(geminiKey, today);
+-  const dayBody = useDayBody();
++  const moods = useRatings();
+ 
+   // 読書記録で読み終えた本（その日だけ1行出す。手で書く「インプット」の欄は 2026-12-26 に外した）
+   const books = useLive(readingLogQ).data?.books;
+@@ -289,22 +290,20 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
+                 <EntryBody e={e} big onPhoto={(refs, index) => setPhoto({ refs, index })} />
+                 <DraftNote entry={e} first={e.id === todays[0]?.id} editing={editing !== null} onOpen={() => setEditing({ entry: e, date: e.date })} onAdd={(refs) => addPhotosTo(e.date, refs, e.id)} />
+                 {timelineLink(e)}
++                {date <= today && e.id === todays[todays.length - 1].id && <DayRow date={date} moods={moods} style={{ marginTop: 16 }} />}
+               </section>
+             ))
+           ) : (
+-            <button
+-              type="button"
+-              onClick={() => setEditing({ entry: null, date })}
+-              style={{ width: "100%", padding: "28px 16px", marginBottom: 12, borderRadius: 16, border: `1px dashed ${LINE_2}`, background: "transparent", color: TEXT_SUB, fontSize: "0.95rem" }}
+-            >
+-              ✎ {hasDraft ? "書きかけの続きを書く" : date === today ? "今日の日記を書く" : "この日の日記を書く"}
+-            </button>
++            <div style={{ marginBottom: 12, borderRadius: 16, border: `1px dashed ${LINE_2}` }}>
++              <button type="button" onClick={() => setEditing({ entry: null, date })} style={{ width: "100%", padding: "28px 16px", background: "transparent", border: "none", color: TEXT_SUB, fontSize: "0.95rem" }}>
++                ✎ {hasDraft ? "書きかけの続きを書く" : date === today ? "今日の日記を書く" : "この日の日記を書く"}
++              </button>
++              {date <= today && <DayRow date={date} moods={moods} style={{ padding: "0 15px 11px" }} />}
++            </div>
+           )}
+ 
+           {diary.loaded && <UnlinkedPhotos key={`photos-${date}`} date={date} entries={diary.entries} editing={editing !== null} onAdd={(refs) => addPhotosTo(date, refs, todays[0]?.id)} />}
+ 
+-          <BodyRow date={date} today={today} data={dayBody} onOpen={() => { setBodyStart({ date, what: "condition" }); onOpen("body"); }} />
+-
+           {/* その日が誕生日の人（人間図鑑から取り込んだ人） */}
+           {people.book.people
+             .map((p) => ({ p, b: p.deathDate ? null : birthdayOf(p) }))
+@@ -351,7 +350,14 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
+           )}
+ 
+           <div style={{ marginTop: 32, paddingTop: 16, borderTop: `1px solid ${LINE}`, display: "flex", flexDirection: "column", gap: 8 }}>
+-            <button type="button" onClick={() => onOpen("body")} style={{ ...secondaryButtonStyle, width: "100%" }}>
++            <button
++              type="button"
++              onClick={() => {
++                if (date <= today) setBodyStart({ date, what: "condition" });
++                onOpen("body");
++              }}
++              style={{ ...secondaryButtonStyle, width: "100%" }}
++            >
+               からだをくわしく見る
+             </button>
+             <button type="button" onClick={() => fileRef.current?.click()} style={{ ...secondaryButtonStyle, width: "100%" }}>
+diff --git a/src/components/JibunSection.tsx b/src/components/JibunSection.tsx
+index 5629c69..f8e494b 100644
+--- a/src/components/JibunSection.tsx
++++ b/src/components/JibunSection.tsx
+@@ -30,12 +30,11 @@ import {
+ } from "../domain/selfQA";
+ import type { FavoriteFeeling, FavoriteItem, StrategyItem } from "../domain/models";
+ import { usedPoints } from "../domain/favorites";
+-import { dailyInputsQ, dayRatingsQ, readingLogQ, selfQAQ } from "../store/queries";
++import { dailyInputsQ, readingLogQ, selfQAQ } from "../store/queries";
+ import { useLive, useLiveOr } from "../store/useLive";
+ import LoadError from "./LoadError";
+ import { askGemini, GeminiError } from "../infrastructure/gemini";
+ import { fetchRatings, loadCachedRatings, type RatingMap } from "../infrastructure/bodyRemote";
+-import { daySides, NO_DAYS } from "../domain/dayRating";
+ import { inputStats, mergeReading, statsHint, type DailyInputs } from "../domain/dailyInput";
+ import { finishedByDate, readingHint, type ReadBook } from "../domain/readingLog";
+ import { useBackClose } from "../hooks/useBackClose";
+@@ -96,8 +95,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
+   const strategies = useStrategyItems();
+   const inputs = useLiveOr(dailyInputsQ, NO_INPUTS);
+   const books = useLive(readingLogQ).data?.books ?? NO_BOOKS;
+-  const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings); // 前の3段階の調子（読むだけ）
+-  const days = useLiveOr(dayRatingsQ, NO_DAYS);
++  const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
+   const [box, setBox] = useState<BoxId | null>(() => {
+     const b = reopenBox; // 「全部見る」の画面から戻ったら、見ていた箱を開いておく
+     reopenBox = null;
+@@ -176,7 +174,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
+   }, [user]);
+ 
+   // 日々の「インプット」と、読書記録で読み終えたものを合わせて数える
+-  const stats = inputStats(mergeReading(inputs, finishedByDate(books)), daySides(days, ratings));
++  const stats = inputStats(mergeReading(inputs, finishedByDate(books)), ratings);
+   const statsText = [statsHint(stats), readingHint(books)].filter(Boolean).join("\n");
+ 
+   /** 今の中身に対して直す（AIが考えている間に自分で直した分を、古い中身で上書きしない） */
+diff --git a/src/components/ask/AskHost.tsx b/src/components/ask/AskHost.tsx
+index a59cb28..a5e978f 100644
+--- a/src/components/ask/AskHost.tsx
++++ b/src/components/ask/AskHost.tsx
+@@ -31,7 +31,7 @@ import { useAsk } from "./useAsk";
+ const EXAMPLES: Array<[string, AskMode]> = [
+   ["夏の旅行でいくら使った？", "normal"],
+   ["出費が多かった月、何があった？", "normal"],
+-  ["いい一日だった日は、よく眠れてる？", "normal"],
++  ["体調がいい日はよく眠れてる？", "normal"],
+   ["今年を全部ふり返って", "deep"],
+ ];
+ const RECENT = 4;
+diff --git a/src/components/body/AnalysisPage.tsx b/src/components/body/AnalysisPage.tsx
+index b753d6e..8762bda 100644
+--- a/src/components/body/AnalysisPage.tsx
++++ b/src/components/body/AnalysisPage.tsx
+@@ -1,6 +1,6 @@
+-// src/components/body/AnalysisPage.tsx — 分析：睡眠・その一日・動いた量の関係を、記録からまとめて見る1ページ
++// src/components/body/AnalysisPage.tsx — 分析：睡眠・体調・動いた量の関係を、記録からまとめて見る1ページ
+ //
+-// 上から：今夜の一手・3・4の日と1・2の日の差・この7日（TonightCards）→「くわしい数字」（閉じてある）に、7時間に足りない分と連続・睡眠とその一日・カロリー・運動・寝た時刻。
++// 上から：今夜の一手・体調の差・この7日（TonightCards）→「くわしい数字」（閉じてある）に、7時間に足りない分と連続・睡眠と体調・カロリー・運動・寝た時刻。
+ // 集計は domain/body.ts の純粋な関数（テスト済み）。ここは見せるだけ。
+ // 記録が少ないうちは数字を出さず「あと◯日」と出す（少ない日数での差は偶然のことが多いので）。
+ import React, { useMemo, useState } from "react";
+@@ -21,7 +21,7 @@ import {
+   splitByWorkout,
+   weekCompare,
+ } from "../../domain/body";
+-import { SIDE_LABELS, type DaySide } from "../../domain/dayRating";
++import type { RatingMap } from "../../infrastructure/bodyRemote";
+ import type { SleepGoal } from "../../domain/sleepScore";
+ import { cardStyle, LINE, LINE_2, SECTION_COLORS, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+ import type { Ctx } from "./metrics";
+@@ -50,10 +50,11 @@ const CardTitle: React.FC<{ title: string; note?: string }> = ({ title, note })
+   </div>
+ );
+ 
+-/** 3・4の日と1・2の日の割合を横1本の帯で */
+-const RATING_SHADES: { r: DaySide; alpha: string }[] = [
+-  { r: 2, alpha: "ff" },
+-  { r: 1, alpha: "50" },
++/** 体調の内訳を横1本の帯で。濃いほど体調がいい */
++const RATING_SHADES: { r: 3 | 2 | 1; label: string; alpha: string }[] = [
++  { r: 3, label: "良", alpha: "ff" },
++  { r: 2, label: "並", alpha: "88" },
++  { r: 1, label: "悪", alpha: "40" },
+ ];
+ 
+ const RatingBar: React.FC<{ title: string; split: RatingSplit }> = ({ title, split }) => (
+@@ -74,7 +75,7 @@ const RatingBar: React.FC<{ title: string; split: RatingSplit }> = ({ title, spl
+           {RATING_SHADES.map((x) => (
+             <div key={x.r} style={{ fontSize: "0.76rem", color: TEXT_SUB, display: "flex", alignItems: "center" }}>
+               <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: `${ACCENT}${x.alpha}`, marginRight: 6, flexShrink: 0 }} />
+-              {SIDE_LABELS[x.r]} {pct(split.counts[x.r], split.n)}%
++              {x.label} {pct(split.counts[x.r], split.n)}%
+             </div>
+           ))}
+         </div>
+@@ -96,7 +97,7 @@ const Row: React.FC<{ label: string; value: string; sub?: string; first?: boolea
+ 
+ const signed = (v: number, text: (x: number) => string): string => (v === 0 ? "変わらず" : `${v > 0 ? "+" : "−"}${text(Math.abs(v))}`);
+ 
+-/** 日のグループ1つぶん：その夜の睡眠・3・4の日の割合。少ないうちは出さない */
++/** 日のグループ1つぶん：その夜の睡眠・その日の体調（「良」の割合）。少ないうちは出さない */
+ const GroupCol: React.FC<{ title: string; g: DayGroupStats; kcalSub?: boolean }> = ({ title, g, kcalSub }) => (
+   <div style={{ minWidth: 0 }}>
+     <div style={{ fontSize: "0.72rem", color: TEXT_MUTED }}>
+@@ -109,9 +110,9 @@ const GroupCol: React.FC<{ title: string; g: DayGroupStats; kcalSub?: boolean }>
+         {kcalSub && g.kcalAvg !== null && <div style={{ marginTop: 4, fontSize: "0.74rem", color: TEXT_SUB }}>平均 {Math.round(g.kcalAvg).toLocaleString("ja-JP")} kcal</div>}
+         <div style={{ marginTop: 10, fontSize: "0.68rem", color: TEXT_MUTED }}>その夜の睡眠</div>
+         <div style={{ fontSize: "1.15rem", fontWeight: 600, color: TEXT_MAIN }}>{g.nextSleepN >= MIN_N ? formatMinutes(g.nextSleepAvg) : "—"}</div>
+-        <div style={{ marginTop: 8, fontSize: "0.68rem", color: TEXT_MUTED }}>3・4の日</div>
+-        <div style={{ fontSize: "1.15rem", fontWeight: 600, color: TEXT_MAIN }}>{g.rating.n >= MIN_N ? `${pct(g.rating.counts[2], g.rating.n)}%` : "—"}</div>
+-        {g.rating.n < MIN_N && <div style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>一日の記録 {g.rating.n}日</div>}
++        <div style={{ marginTop: 8, fontSize: "0.68rem", color: TEXT_MUTED }}>体調が「良」</div>
++        <div style={{ fontSize: "1.15rem", fontWeight: 600, color: TEXT_MAIN }}>{g.rating.n >= MIN_N ? `${pct(g.rating.counts[3], g.rating.n)}%` : "—"}</div>
++        {g.rating.n < MIN_N && <div style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>体調の記録 {g.rating.n}日</div>}
+       </>
+     )}
+   </div>
+@@ -189,7 +190,7 @@ type Props = { days: BodyDay[]; ctx: Ctx; goal: SleepGoal };
+ 
+ /** くわしい数字：期間を選んで、項目ごとにくらべる（閉じておいて、見たいときに開く） */
+ const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx }) => {
+-  const sideOf = (d: string): DaySide | null => ctx.sides[d] ?? null;
++  const ratings: RatingMap = ctx.ratings;
+   const today = localDate(new Date());
+   const [windowDays, setWindowDays] = useState(30);
+ 
+@@ -199,13 +200,13 @@ const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx }) => {
+     return days.filter((d) => d.date >= from && d.date <= today);
+   }, [days, windowDays, today]);
+ 
+-  const split = useMemo(() => sleepVsRating(inWindow, sideOf), [inWindow, ctx.sides]);
++  const split = useMemo(() => sleepVsRating(inWindow, (d) => ratings[d] ?? null), [inWindow, ratings]);
+   const bedtimes = useMemo(() => bedtimesOf(inWindow), [inWindow]);
+   const spread = bedtimeSpread(bedtimes);
+   const kcal = useMemo(() => kcalSummary(inWindow), [inWindow]);
+   const weekdayKcal = useMemo(() => kcalByWeekday(inWindow), [inWindow]);
+-  const kSplit = useMemo(() => splitByKcal(inWindow, sideOf), [inWindow, ctx.sides]);
+-  const wSplit = useMemo(() => splitByWorkout(inWindow, sideOf), [inWindow, ctx.sides]);
++  const kSplit = useMemo(() => splitByKcal(inWindow, (d) => ratings[d] ?? null), [inWindow, ratings]);
++  const wSplit = useMemo(() => splitByWorkout(inWindow, (d) => ratings[d] ?? null), [inWindow, ratings]);
+   // 期間の選択に関係なく、いまを基準にする
+   const debt = useMemo(() => sleepDebt(days, today, 7), [days, today]);
+   const streak = useMemo(() => sleepStreaks(days, today), [days, today]);
+@@ -239,7 +240,7 @@ const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx }) => {
+       </div>
+ 
+       <div style={{ ...cardStyle, marginBottom: 0 }}>
+-        <CardTitle title="睡眠と、その一日" note="その日の睡眠が7時間以上かどうかで、3・4の日と1・2の日がどう分かれるか" />
++        <CardTitle title="睡眠と体調" note="その日の睡眠が7時間以上かどうかで、その日の体調がどう分かれるか" />
+         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16 }}>
+           <RatingBar title="7時間以上" split={split.enough} />
+           <RatingBar title="7時間未満" split={split.short} />
+@@ -265,7 +266,7 @@ const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx }) => {
+ 
+       <div style={{ ...cardStyle, marginBottom: 0 }}>
+         <CardTitle
+-          title="活動量と睡眠・その一日"
++          title="活動量と睡眠・体調"
+           note={kSplit.threshold === null ? "活動カロリーを、期間の中央値で「多い日」「少ない日」に分けて比べる" : `活動カロリーが ${Math.round(kSplit.threshold).toLocaleString("ja-JP")} kcal 以上の日と未満の日（期間の中央値で分ける）`}
+         />
+         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16 }}>
+@@ -313,7 +314,7 @@ const AnalysisPage: React.FC<Props> = ({ days, ctx, goal }) => {
+   const [open, setOpen] = useState(false);
+   return (
+     <>
+-      <TonightCards days={days} sides={ctx.sides} marks={ctx.dayRatings} phone={ctx.phone} goal={goal} today={localDate(new Date())} />
++      <TonightCards days={days} ratings={ctx.ratings} phone={ctx.phone} goal={goal} today={localDate(new Date())} />
+       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...cardStyle, marginBottom: 0, display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", padding: "14px 16px", textAlign: "left", color: TEXT_SUB, fontSize: "0.84rem", fontFamily: "inherit" }}>
+         <span>
+           くわしい数字
+diff --git a/src/components/body/ConditionCard.tsx b/src/components/body/ConditionCard.tsx
+index b86e243..baab6f0 100644
+--- a/src/components/body/ConditionCard.tsx
++++ b/src/components/body/ConditionCard.tsx
+@@ -10,6 +10,7 @@ import { Ring, RingRows, ringBox, type RingLook } from "./ScoreRing";
+ 
+ /** 睡眠の点の輪と同じ色の並び */
+ export const CONDITION_LOOK: RingLook<ConditionKey> = {
++  mood: { color: "#d9a088", mark: "体" },
+   sleep: { color: "#e6c79c", mark: "眠" },
+   phone: { color: "#7fbf9a", mark: "ス" },
+ };
+@@ -47,14 +48,14 @@ const SkipApps: React.FC<{ phone: PhoneMap; skip: PhoneSkip }> = ({ phone, skip
+   );
+ };
+ 
+-/** condition が無いのは、睡眠もスマホも記録が無い日 */
++/** condition が無いのは、体調を付けていない日 */
+ export const ConditionCard: React.FC<{ condition?: Condition; phone: PhoneMap; skip: PhoneSkip }> = ({ condition, phone, skip }) => {
+   const note = condition ? conditionNote(condition) : null;
+   return (
+     <div style={{ ...cardStyle, marginBottom: 0, padding: "16px 18px 18px" }}>
+       <div style={{ fontSize: "0.8rem", color: TEXT_SUB, fontWeight: 600 }}>コンディション</div>
+       {!condition ? (
+-        <div style={{ marginTop: 6, fontSize: "0.78rem", lineHeight: 1.6, color: TEXT_MUTED }}>睡眠とスマホの両方の記録が届くと、点が出る</div>
++        <div style={{ marginTop: 6, fontSize: "0.78rem", lineHeight: 1.6, color: TEXT_MUTED }}>体調を付けると、睡眠とスマホを合わせた点が出る</div>
+       ) : (
+         <>
+           <div style={ringBox}>
+@@ -63,7 +64,8 @@ export const ConditionCard: React.FC<{ condition?: Condition; phone: PhoneMap; s
+           </div>
+           {note && (
+             <div style={{ marginTop: 14, paddingTop: 10, borderTop: `1px solid ${LINE}`, fontSize: "0.74rem", lineHeight: 1.6, color: TEXT_SUB }}>
+-              {note}
++              {note.text}
++              {note.sum && <div style={{ marginTop: 2, fontSize: "0.92rem", color: TEXT_MAIN }}>{note.sum}</div>}
+             </div>
+           )}
+           <SkipApps phone={phone} skip={skip} />
+diff --git a/src/components/body/TodayPage.tsx b/src/components/body/TodayPage.tsx
+index ac911a9..701e705 100644
+--- a/src/components/body/TodayPage.tsx
++++ b/src/components/body/TodayPage.tsx
+@@ -1,8 +1,8 @@
+-// src/components/body/TodayPage.tsx — からだの「今日」：選んだ日の、睡眠・スマホ・活動を1枚で見る
++// src/components/body/TodayPage.tsx — からだの「今日」：選んだ日の、体調・一日・睡眠・スマホ・活動を1枚で見る
+ //
+-// 前は「すべて・睡眠・活動・調子」の4つのタブに分かれていた。1ページにして、くわしい分はその場で開く（2026-12-27）。推移は「推移」にだけ置く。
++// 前は「すべて・睡眠・活動・調子（体調）」の4つのタブに分かれていた。1ページにして、くわしい分はその場で開く（2026-12-27）。推移は「推移」にだけ置く。
+ import React, { useState } from "react";
+-import { formatClock, workoutName, type BodyDay } from "../../domain/body";
++import { RATING_LABELS, formatClock, workoutName, type BodyDay } from "../../domain/body";
+ import { DAY_LEVELS } from "../../domain/dayRating";
+ import { phoneBeforeBed, phoneUntil, useText } from "../../domain/phone";
+ import { cardStyle, choice, LINE_2, NUM, soft, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+@@ -15,21 +15,36 @@ import { SleepTimeline } from "./SleepTimeline";
+ 
+ const pickButton = (on: boolean): React.CSSProperties => ({ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 99, fontSize: "min(0.84rem, 3.8vw)", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, cursor: "pointer", fontFamily: "inherit", color: TEXT_SUB, ...choice, ...(on ? soft : {}) });
+ 
+-/** その一日（1〜4）。ホームに出るのは今日と昨日だけなので、もっと前の日や押しまちがいは、ここか日記で直す */
+-export const DayRatingRow: React.FC<{ rating: number | null; old: string | null; today: boolean; onChange: (r: number | null) => void }> = ({ rating, old, today, onChange }) => (
+-  <div role="group" aria-label="この日の一日" style={{ display: "grid", gridTemplateColumns: "auto repeat(4, minmax(0, 1fr))", gap: 6, alignItems: "center", marginTop: 8 }}>
+-    <span style={{ marginRight: 6, fontSize: "0.78rem", lineHeight: 1.35, color: TEXT_MUTED, whiteSpace: "nowrap" }}>
+-      {today ? "今日の一日" : "この日の一日"}
+-      {old && <span style={{ display: "block", fontSize: "0.68rem" }}>{old}</span>}
+-    </span>
+-    {DAY_LEVELS.map((n) => (
+-      <button key={n} type="button" aria-pressed={rating === n} aria-label={`一日 ${n}`} onClick={() => onChange(rating === n ? null : n)} style={pickButton(rating === n)}>
+-        {n}
++/** 名前の幅をそろえて、体調と一日のボタンの始まりを合わせる */
++const PICK_NAME: React.CSSProperties = { width: "2.1rem", fontSize: "0.8rem", color: TEXT_MUTED, whiteSpace: "nowrap" };
++
++/** その日の体調（良・並・悪）。もう一度押すと消える */
++export const RatingRow: React.FC<{ rating: number | null; onChange: (r: number | null) => void }> = ({ rating, onChange }) => (
++  <div role="group" aria-label="この日の体調" style={{ display: "grid", gridTemplateColumns: "auto repeat(3, minmax(0, 1fr))", gap: 6, alignItems: "center", marginTop: 8 }}>
++    <span style={PICK_NAME}>体調</span>
++    {[3, 2, 1].map((n) => (
++      <button key={n} type="button" aria-pressed={rating === n} aria-label={`体調 ${RATING_LABELS[n]}`} onClick={() => onChange(rating === n ? null : n)} style={pickButton(rating === n)}>
++        {RATING_LABELS[n]}
+       </button>
+     ))}
+   </div>
+ );
+ 
++/** その一日の総評（1〜4）。middle＝5段階の頃のまん中（3）のまま、押し直していない日 */
++export const DayRatingRow: React.FC<{ rating: number | null; middle: boolean; onChange: (r: number | null) => void }> = ({ rating, middle, onChange }) => (
++  <>
++    <div role="group" aria-label="この日の一日" style={{ display: "grid", gridTemplateColumns: "auto repeat(4, minmax(0, 1fr))", gap: 6, alignItems: "center", marginTop: 8 }}>
++      <span style={PICK_NAME}>一日</span>
++      {DAY_LEVELS.map((n) => (
++        <button key={n} type="button" aria-pressed={rating === n} aria-label={`一日 ${n}`} onClick={() => onChange(rating === n ? null : n)} style={pickButton(rating === n)}>
++          {n}
++        </button>
++      ))}
++    </div>
++    {middle && <div style={{ marginTop: 6, fontSize: "0.72rem", color: TEXT_MUTED, textAlign: "right" }}>前の付け方では 3 / 5</div>}
++  </>
++);
++
+ const Block: React.FC<{ title: string; value: string; side?: React.ReactNode; sub?: string; open?: boolean; onToggle?: () => void; children?: React.ReactNode }> = ({ title, value, side, sub, open, onToggle, children }) => (
+   <div style={{ ...cardStyle, marginBottom: 0, padding: "14px 18px 18px" }}>
+     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 32 }}>
+diff --git a/src/components/body/TonightCards.tsx b/src/components/body/TonightCards.tsx
+index 5b23dc0..e42ffed 100644
+--- a/src/components/body/TonightCards.tsx
++++ b/src/components/body/TonightCards.tsx
+@@ -1,17 +1,17 @@
+-// src/components/body/TonightCards.tsx — 分析のいちばん上：今夜の一手（とこの7晩）・3・4の日と1・2の日の差・この7日
++// src/components/body/TonightCards.tsx — 分析のいちばん上：今夜の一手（とこの7晩）・体調の差・この7日
+ //
+ // 計算は domain/tonight.ts。スマホの多い少ないは責めない（色も言葉も付けない）。
+ import React from "react";
+-import { SLEEP_TARGET_MIN, bedtimesOf, formatBedtime, formatMinutes, shiftDate, weekCompare, type BodyDay } from "../../domain/body";
++import { RATING_LABELS, SLEEP_TARGET_MIN, bedtimesOf, formatBedtime, formatMinutes, shiftDate, weekCompare, type BodyDay } from "../../domain/body";
+ import { FEW, bedLimit, moodGroups, moodSleepGap, sevenNights, tonightOf, weekPhone, type MoodGroup } from "../../domain/tonight";
+ import { useText, type PhoneMap } from "../../domain/phone";
+ import type { SleepGoal } from "../../domain/sleepScore";
+-import { SIDE_LABELS, type DayRatings, type DaySide } from "../../domain/dayRating";
++import type { RatingMap } from "../../infrastructure/bodyRemote";
+ import { cardStyle, LINE, LINE_2, OK_COLOR, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SOLID } from "../uiStyles";
+ import { ACCENT_BODY, WEEK } from "./charts";
+ import { PHONE_HINT } from "./PhoneCard";
+ 
+-type Props = { days: BodyDay[]; sides: Record<string, DaySide>; marks: DayRatings; phone: PhoneMap; goal: SleepGoal; today: string };
++type Props = { days: BodyDay[]; ratings: RatingMap; phone: PhoneMap; goal: SleepGoal; today: string };
+ 
+ const card: React.CSSProperties = { ...cardStyle, marginBottom: 0 };
+ const small: React.CSSProperties = { fontSize: "0.72rem", color: TEXT_MUTED, lineHeight: 1.6 };
+@@ -81,8 +81,8 @@ const Strip: React.FC<{ groups: MoodGroup[] }> = ({ groups }) => {
+   return (
+     <div>
+       {groups.map((g) => (
+-        <div key={g.side} style={row}>
+-          <span style={{ fontSize: "0.78rem", color: TEXT_SUB }}>{SIDE_LABELS[g.side]}</span>
++        <div key={g.rating} style={row}>
++          <span style={{ fontSize: "0.78rem", color: TEXT_SUB }}>{RATING_LABELS[g.rating]}</span>
+           <div aria-hidden="true" style={{ position: "relative", height: 30 }}>
+             <span style={{ position: "absolute", left: 0, right: 0, top: 15, height: 1, background: LINE }} />
+             <span style={{ position: "absolute", left: x(SLEEP_TARGET_MIN), top: 0, bottom: 0, width: 1, background: OK_COLOR, opacity: 0.6 }} />
+@@ -107,48 +107,48 @@ const Strip: React.FC<{ groups: MoodGroup[] }> = ({ groups }) => {
+   );
+ };
+ 
+-const MoodCard: React.FC<Props> = ({ days, sides, phone, today }) => {
++const MoodCard: React.FC<Props> = ({ days, ratings, phone, today }) => {
+   const from = shiftDate(today, -29);
+-  const all = moodGroups(days.filter((d) => d.date >= from && d.date <= today), (d) => sides[d] ?? null, phone);
++  const all = moodGroups(days.filter((d) => d.date >= from && d.date <= today), (d) => ratings[d] ?? null, phone);
+   const gap = moodSleepGap(all);
+   const shown = all.filter((g) => g.sleep !== null);
+   const total = all.reduce((a, g) => a + g.n, 0);
+-  const counts = all.filter((g) => g.n > 0).map((g) => `${SIDE_LABELS[g.side]} ${g.n}日`).join("・");
++  const counts = all.filter((g) => g.n > 0).map((g) => `${RATING_LABELS[g.rating]} ${g.n}日`).join("・");
+   const table: { label: string; of: (g: MoodGroup) => string }[] = [
+     { label: "寝た時刻", of: (g) => (g.bed === null ? "—" : formatBedtime(g.bed)) },
+     { label: "寝る前1時間のスマホ", of: (g) => (g.bedPhone === null ? "—" : `${Math.round(g.bedPhone)}分`) },
+   ];
+   return (
+     <div style={card}>
+-      <Title>3・4の日と、1・2の日の差</Title>
++      <Title>体調の差</Title>
+       {!gap ? (
+         <div style={{ ...body, marginTop: 8 }}>
+-          3・4の日と1・2の日が、それぞれ{FEW}日分たまると、何がちがったかを出す。
++          体調がちがう日が、それぞれ{FEW}日分たまると、何がちがったかを出す。
+           <div style={small}>この30日：{counts || "まだ付けた日がない"}</div>
+         </div>
+       ) : (
+         <>
+           <div style={{ marginTop: 8, fontSize: "1rem", lineHeight: 1.65, color: TEXT_MAIN }}>
+             {gap.clear
+-              ? `${SIDE_LABELS[gap.good.side]}は、${SIDE_LABELS[gap.bad.side]}より${useText(Math.round(Math.abs(gap.diff)))}${gap.diff > 0 ? "長く" : "短く"}寝てた。`
+-              : `${SIDE_LABELS[gap.good.side]}と${SIDE_LABELS[gap.bad.side]}で、睡眠の長さはほとんど同じ。`}
++              ? `「${RATING_LABELS[gap.good.rating]}」の日は、「${RATING_LABELS[gap.bad.rating]}」の日より${useText(Math.round(Math.abs(gap.diff)))}${gap.diff > 0 ? "長く" : "短く"}寝てた。`
++              : `「${RATING_LABELS[gap.good.rating]}」の日と「${RATING_LABELS[gap.bad.rating]}」の日で、睡眠の長さはほとんど同じ。`}
+           </div>
+           <div style={{ marginTop: 10 }}>
+             <Strip groups={shown} />
+           </div>
+           <div style={{ marginTop: 12, borderTop: `1px solid ${LINE}` }}>
+-            <div style={{ display: "grid", gridTemplateColumns: `minmax(0, 1fr) repeat(${shown.length}, 4rem)`, gap: "0 6px" }}>
++            <div style={{ display: "grid", gridTemplateColumns: `minmax(0, 1fr) repeat(${shown.length}, 3.6rem)`, gap: "0 6px" }}>
+               <span />
+               {shown.map((g) => (
+-                <span key={g.side} style={{ ...small, textAlign: "right", paddingTop: 9 }}>
+-                  {SIDE_LABELS[g.side]}
++                <span key={g.rating} style={{ ...small, textAlign: "right", paddingTop: 9 }}>
++                  {RATING_LABELS[g.rating]}
+                 </span>
+               ))}
+               {table.map((r) => (
+                 <React.Fragment key={r.label}>
+                   <span style={{ fontSize: "0.8rem", color: TEXT_MUTED, padding: "6px 0" }}>{r.label}</span>
+                   {shown.map((g) => (
+-                    <span key={g.side} style={{ textAlign: "right", fontSize: "0.92rem", color: TEXT_MAIN, padding: "6px 0" }}>
++                    <span key={g.rating} style={{ textAlign: "right", fontSize: "0.92rem", color: TEXT_MAIN, padding: "6px 0" }}>
+                       {r.of(g)}
+                     </span>
+                   ))}
+@@ -167,8 +167,8 @@ const MoodCard: React.FC<Props> = ({ days, sides, phone, today }) => {
+ 
+ const signed = (v: number, text: (x: number) => string): string => (v === 0 ? "同じ" : `${v > 0 ? "+" : "−"}${text(Math.abs(v))}`);
+ 
+-const WeekCard: React.FC<Props> = ({ days, marks, phone, today }) => {
+-  const { thisWeek: a, lastWeek: b } = weekCompare(days, (d) => marks[d] ?? null, today);
++const WeekCard: React.FC<Props> = ({ days, ratings, phone, today }) => {
++  const { thisWeek: a, lastWeek: b } = weekCompare(days, (d) => ratings[d] ?? null, today);
+   const bedAvg = (to: string): number | null => {
+     const list = bedtimesOf(days.filter((d) => d.date > shiftDate(to, -7) && d.date <= to));
+     return list.length === 0 ? null : list.reduce((s, x) => s + x.min, 0) / list.length;
+@@ -183,7 +183,7 @@ const WeekCard: React.FC<Props> = ({ days, marks, phone, today }) => {
+     row("睡眠", a.sleepAvg, b.sleepAvg, formatMinutes),
+     row("寝た時刻", bed, bedBefore, formatBedtime, (v) => `${v}分`),
+     ["スマホ", use.now ? formatMinutes(use.now.min) : "—", use.delta === null ? (use.now ? `${use.now.days}日分` : "") : signed(use.delta, formatMinutes)],
+-    ["今日の一日", a.ratingAvg === null ? "—" : `${a.ratingAvg.toFixed(1)} / 4`, a.ratingAvg === null || b.ratingAvg === null ? "" : signed(Math.round((a.ratingAvg - b.ratingAvg) * 10) / 10, (v) => v.toFixed(1))],
++    ["体調", a.ratingAvg === null ? "—" : `${a.ratingAvg.toFixed(1)} / 3`, a.ratingAvg === null || b.ratingAvg === null ? "" : signed(Math.round((a.ratingAvg - b.ratingAvg) * 10) / 10, (v) => v.toFixed(1))],
+   ];
+   const compared = rows.some(([, , diff]) => diff !== "");
+   return (
+diff --git a/src/components/body/TrendPage.tsx b/src/components/body/TrendPage.tsx
+index 993b7a5..67fcc94 100644
+--- a/src/components/body/TrendPage.tsx
++++ b/src/components/body/TrendPage.tsx
+@@ -5,7 +5,7 @@
+ // 月は、いちばん上に今日の一日とコンディションを重ねたグラフ（DayMonth.tsx）。選んでいる日は、下の睡眠などの線と同じ。
+ import React, { useEffect, useMemo, useState } from "react";
+ import type { BodyDay } from "../../domain/body";
+-import { SLEEP_TARGET_MIN, buildMonthGrid, formatDayLabel, formatMinutes, judgeSleep, shiftDate } from "../../domain/body";
++import { RATING_LABELS, SLEEP_TARGET_MIN, buildMonthGrid, formatDayLabel, formatMinutes, judgeSleep, shiftDate } from "../../domain/body";
+ import { phoneAverage, phoneChartTop, phoneUntil } from "../../domain/phone";
+ import { WEEK_NEED, YEAR_WEEKS, monthMarks, weekMeans, weeksUpTo } from "../../domain/year";
+ import { LINE, LINE_2, OK_COLOR, SURFACE_2, TEXT_MAIN, TEXT_MUTED } from "../uiStyles";
+@@ -70,7 +70,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
+   const sleep = read((d) => byDate.get(d)?.sleepMin);
+   // 年の平均には、1日分そろった日だけを入れる。週と月は、途中の日も中の抜けた点で出す
+   const use = read((d) => (year ? phoneAverage([ctx.phone[d]])?.min : ctx.phone[d]?.totalMin));
+-  const mood = read((d) => ctx.dayRatings[d]);
++  const mood = read((d) => ctx.ratings[d]);
+   const metric = extra ? metricOf(extra) : null;
+   const more = metric ? read((d) => (byDate.has(d) ? metric.value(byDate.get(d) as BodyDay, ctx) : null)) : [];
+ 
+@@ -90,7 +90,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
+     { label: "睡眠の点", value: text(score[at], (v) => String(Math.round(v))) },
+     { label: "睡眠", value: text(sleep[at], formatMinutes) },
+     { label: "スマホ", value: text(use[at], formatMinutes), sub: until },
+-    { label: "一日", value: text(mood[at], (v) => (year ? `${v.toFixed(1)} / 4` : `${v} / 4`)) },
++    { label: "体調", value: text(mood[at], (v) => (year ? `${v.toFixed(1)} / 3` : RATING_LABELS[v])) },
+     ...(metric ? [{ label: metric.label, value: text(more[at], (v) => `${metric.text(v)}${metric.unit}`) }] : []),
+   ];
+ 
+@@ -152,7 +152,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
+           <GoodDays dates={dates} ratings={ctx.dayRatings} />
+         </>
+       )}
+-      <LinesCard title={span === "month" ? "睡眠とスマホ" : title} {...(span === "month" ? {} : nav)}>
++      <LinesCard title={span === "month" ? "睡眠・スマホ・体調" : title} {...(span === "month" ? {} : nav)}>
+         <Chips
+           items={[
+             { label: "平均睡眠", value: slept.length === 0 ? "—" : formatMinutes(slept.reduce((a, b) => a + b, 0) / slept.length) },
+@@ -161,11 +161,11 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
+           ]}
+         />
+         {loading && <div style={{ marginTop: 8, textAlign: "center", fontSize: "0.72rem", color: TEXT_MUTED }}>読み込み中…</div>}
+-        <Scrub count={slots.length} at={at} label="睡眠の点・睡眠・スマホの使用時間・今日の一日の推移。左右で選ぶ" text={`${year ? `${md(slot[0])}〜${md(day)}` : formatDayLabel(day)} ${parts.map((p) => `${p.label} ${p.value === "—" ? "記録なし" : p.value}`).join("、")}`} onPick={pickAt}>
++        <Scrub count={slots.length} at={at} label="睡眠の点・睡眠・スマホの使用時間・体調の推移。左右で選ぶ" text={`${year ? `${md(slot[0])}〜${md(day)}` : formatDayLabel(day)} ${parts.map((p) => `${p.label} ${p.value === "—" ? "記録なし" : p.value}`).join("、")}`} onPick={pickAt}>
+           {line("睡眠の点", score, { points: points(score, (v) => String(Math.round(v))), floor: scoreFloor, top: 100, ticks: [scoreFloor, (scoreFloor + 100) / 2, 100], tickText: String, plotH: 60 }, few, year ? "1点が1週間の平均" : undefined)}
+           {line("睡眠", sleep, { points: points(sleep, formatMinutes).map((p) => ({ ...p, strong: !year && judgeSleep(p.v) === "enough" })), floor: sleepFloor, top: sleepTop, ticks: [sleepFloor, SLEEP_TARGET_MIN, sleepTop], tickText: formatMinutes, target: SLEEP_TARGET_MIN, plotH: 84 }, few)}
+           {line("スマホの使用時間", use, { points: points(use, formatMinutes).map((p, i) => ({ ...p, open: !year && Boolean(ctx.phone[slots[i][0]] && phoneUntil(ctx.phone[slots[i][0]])) })), floor: 0, top: useTop, ticks: [0, useTop / 2, useTop], tickText: hour, plotH: 60 }, phoneFailed ? "読み込めなかった。電波の良いところで開き直してみて" : Object.keys(ctx.phone).length === 0 ? PHONE_HINT : few)}
+-          {span !== "month" && line("今日の一日", mood, { points: points(mood, () => "").map((p) => ({ v: p.v })), floor: 1, top: 4, ticks: [1, 4], tickText: String, plotH: 40 }, few)}
++          {line("体調", mood, { points: points(mood, () => "").map((p) => ({ v: p.v })), floor: 1, top: 3, ticks: [1, 2, 3], tickText: (v) => RATING_LABELS[v], plotH: 40 }, few)}
+           {metric && line(metric.label, more, { points: points(more, metric.text), floor: metric.floor, top: moreTop, ticks: [metric.floor, (metric.floor + moreTop) / 2, moreTop], tickText: (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ","), plotH: 60 }, few)}
+           <div aria-hidden="true" style={{ ...GRID, fontSize: "0.64rem", lineHeight: 1.2, color: TEXT_MUTED }}>
+             <span style={{ textAlign: "right" }}>{year ? "月" : "日"}</span>
+diff --git a/src/components/body/metrics.tsx b/src/components/body/metrics.tsx
+index 6c41b85..39524e9 100644
+--- a/src/components/body/metrics.tsx
++++ b/src/components/body/metrics.tsx
+@@ -1,12 +1,13 @@
+ // src/components/body/metrics.tsx — からだの画面で共通に使うもの：3つのタブと、「推移」に1つ足して見られる項目の出し方
+ import type { BodyDay, RoomSample, RoomSummary } from "../../domain/body";
+ import type { Condition, PhoneSkip } from "../../domain/condition";
+-import type { DayRatings, DaySide } from "../../domain/dayRating";
++import type { DayRatings } from "../../domain/dayRating";
+ import type { PhoneMap } from "../../domain/phone";
+ import type { SleepScore } from "../../domain/sleepScore";
++import type { RatingMap } from "../../infrastructure/bodyRemote";
+ 
+ /** 日ごとの付け足しデータ */
+-export type Ctx = { sides: Record<string, DaySide>; room: Record<string, RoomSummary>; samples: RoomSample[]; scores: Record<string, SleepScore>; phone: PhoneMap; conditions: Record<string, Condition>; skip: PhoneSkip; dayRatings: DayRatings };
++export type Ctx = { ratings: RatingMap; room: Record<string, RoomSummary>; samples: RoomSample[]; scores: Record<string, SleepScore>; phone: PhoneMap; conditions: Record<string, Condition>; skip: PhoneSkip; dayRatings: DayRatings };
+ 
+ export type Period = "day" | "trend" | "analysis";
+ export const VIEW_PERIODS: { key: Period; label: string }[] = [
+diff --git a/src/components/hibi/BodyRow.tsx b/src/components/hibi/BodyRow.tsx
+deleted file mode 100644
+index 433f266..0000000
+--- a/src/components/hibi/BodyRow.tsx
++++ /dev/null
+@@ -1,187 +0,0 @@
+-// src/components/hibi/BodyRow.tsx — 日記の下の1段：その日のコンディションと睡眠の時間（押すと、からだのその日）と、今日の一日（1〜4）
+-//
+-// 点は1つだけ出す（2026-12-27 本人「からだの点とコンディションの点が分からん」）。睡眠の点は、からだの中だけ。日記の文には書き込まない。
+-import React, { useEffect, useMemo, useState } from "react";
+-import { useAuth } from "../../auth/AuthContext";
+-import { shiftDate, type BodyDay } from "../../domain/body";
+-import { CONDITION, conditionOf, NO_SKIP } from "../../domain/condition";
+-import type { PhoneMap } from "../../domain/phone";
+-import { SLEEP_SCORE_BACK_DAYS, DEFAULT_SLEEP_GOAL, sleepScores, type SleepScore } from "../../domain/sleepScore";
+-import { dayMiddleQ, dayRatingsQ, phoneSkipQ, sleepGoalQ } from "../../store/queries";
+-import { useLiveOr } from "../../store/useLive";
+-import { useSaving } from "../../store/useSaving";
+-import { useLifeStore } from "../../domain/LifeStoreContext";
+-import { DAY_LEVELS, NO_DAYS, NO_MIDDLE, oldWord } from "../../domain/dayRating";
+-import { getTodayString } from "../../utils/dateUtils";
+-import { fetchBodyDays, fetchPhoneDays, fetchRatings, loadCachedBodyDays, loadCachedPhoneDays, loadCachedRatings, type RatingMap } from "../../infrastructure/bodyRemote";
+-import { choice, errorTextStyle, glass, NUM, soft, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+-
+-const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
+-
+-/** 何度も開くので、全部読み直すのは5分に1回まで（間は端末の控え） */
+-const FRESH_MS = 5 * 60_000;
+-let readAt = 0;
+-
+-/** 前の3段階の調子（2026-12-27 まで付けていた分。今は読むだけ） */
+-const useOldMoods = (): RatingMap => {
+-  const { user } = useAuth();
+-  const [moods, setMoods] = useState<RatingMap>(loadCachedRatings);
+-  useEffect(() => {
+-    if (!user || Date.now() - readAt < FRESH_MS) return;
+-    fetchRatings(user.uid).then(
+-      (map) => {
+-        readAt = Date.now();
+-        setMoods(map);
+-      },
+-      (e: unknown) => console.error(e),
+-    );
+-  }, [user]);
+-  return moods;
+-};
+-
+-/** 日記とホームに出す日数。睡眠の点の「いつも」のために、この前の分も余分に読む */
+-export const BODY_SHOW_DAYS = 90;
+-export type BodyView = { body: BodyDay[]; scores: Record<string, SleepScore> };
+-
+-/** 届いた記録を読む（ホームと日記で同じ）。読み直すのは5分に1回まで。裏から戻ったときも、新しい記録が届いているか見に行く */
+-export type ReadState = "reading" | "ok" | "failed";
+-const reader = <T,>(cached: () => T, fetch: (uid: string) => Promise<T>): (() => [T, ReadState]) => {
+-  let lastRead: { at: number; list: Promise<T> } | null = null;
+-  return () => {
+-    const { user } = useAuth();
+-    const [got, setGot] = useState<T>(cached);
+-    const [state, setState] = useState<ReadState>("reading");
+-    useEffect(() => {
+-      if (!user) return;
+-      let alive = true;
+-      const read = (): void => {
+-        if (document.visibilityState === "hidden") return;
+-        if (!lastRead || Date.now() - lastRead.at >= FRESH_MS) lastRead = { at: Date.now(), list: fetch(user.uid) };
+-        const mine = lastRead;
+-        mine.list.then(
+-          (list) => {
+-            if (!alive) return;
+-            setGot(() => list);
+-            setState("ok");
+-          },
+-          (e: unknown) => {
+-            console.error(e);
+-            if (alive) setState("failed");
+-            if (lastRead === mine) lastRead = null; // 読めなかったら、次に開いたときまた読む
+-          },
+-        );
+-      };
+-      read();
+-      document.addEventListener("visibilitychange", read);
+-      return () => {
+-        alive = false;
+-        document.removeEventListener("visibilitychange", read);
+-      };
+-    }, [user]);
+-    return [got, state];
+-  };
+-};
+-const useBody = reader<BodyDay[]>(loadCachedBodyDays, (uid) => fetchBodyDays(uid, BODY_SHOW_DAYS + SLEEP_SCORE_BACK_DAYS));
+-/** スマホの使用時間（中継アプリ1.7〜）。ホームと日記の下が読む */
+-export const usePhoneDays = reader<PhoneMap>(loadCachedPhoneDays, (uid) => fetchPhoneDays(uid, BODY_SHOW_DAYS + CONDITION.phone.backDays));
+-
+-/** からだの計測と睡眠の点（ホームと日記で同じ） */
+-export const useBodyDays = (): BodyView => {
+-  const goal = useLiveOr(sleepGoalQ, DEFAULT_SLEEP_GOAL);
+-  const [body] = useBody();
+-  return useMemo(() => {
+-    const from = shiftDate(getTodayString(), -BODY_SHOW_DAYS);
+-    return { body: body.filter((d) => d.date >= from), scores: sleepScores(body, goal) };
+-  }, [body, goal]);
+-};
+-
+-type Old = { days: number; body: BodyDay[]; phone: PhoneMap };
+-/** ふだん読む分より前の日の記録。1回読んだら、それより新しい日は読み直さない */
+-let old: Old | null = null;
+-let reading: { days: number; done: Promise<Old> } | null = null;
+-const readOld = (uid: string, days: number): Promise<Old> => {
+-  if (reading && reading.days >= days) return reading.done;
+-  const mine = { days, done: Promise.all([fetchBodyDays(uid, days + SLEEP_SCORE_BACK_DAYS), fetchPhoneDays(uid, days + CONDITION.phone.backDays)]).then(([body, phone]) => (old = { days, body, phone })) };
+-  mine.done.catch(() => {
+-    if (reading === mine) reading = null; // 読めなかったら、次に開いたときまた読む
+-  });
+-  reading = mine;
+-  return mine.done;
+-};
+-/** need＝何日前まで要るか。ふだんの分で足りるなら0 */
+-const useOld = (need: number): Old | null => {
+-  const { user } = useAuth();
+-  const [, redraw] = useState(0);
+-  useEffect(() => {
+-    if (!user || need === 0 || (old && old.days >= need)) return;
+-    let alive = true;
+-    readOld(user.uid, need).then(() => alive && redraw((n) => n + 1), (e: unknown) => console.error(e));
+-    return () => {
+-      alive = false;
+-    };
+-  }, [user, need]);
+-  return need > 0 && old && old.days >= need ? old : null;
+-};
+-
+-/** からだの計測と、前の調子。日付を動かしても読み直さないよう、日記の画面が1つだけ持つ */
+-export const useDayBody = () => ({ ...useBodyDays(), moods: useOldMoods() });
+-
+-const small: React.CSSProperties = { fontSize: "0.7rem", color: TEXT_MUTED };
+-
+-const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof useDayBody>; onOpen: () => void }> = ({ date, today, data, onOpen }) => {
+-  const store = useLifeStore();
+-  const { error, run } = useSaving();
+-  const days = useLiveOr(dayRatingsQ, NO_DAYS);
+-  const middle = useLiveOr(dayMiddleQ, NO_MIDDLE);
+-  const skip = useLiveOr(phoneSkipQ, NO_SKIP);
+-  const goal = useLiveOr(sleepGoalQ, DEFAULT_SLEEP_GOAL);
+-  const [phone] = usePhoneDays();
+-  const mark = days[date];
+-  // ふだん読む分より前の日は、一日を付けてある日だけ読みに行く
+-  const need = (mark !== undefined || data.moods[date] !== undefined) && date < shiftDate(today, -BODY_SHOW_DAYS) ? Math.ceil((Date.parse(today) - Date.parse(date)) / 86_400_000) + 1 : 0;
+-  const past = useOld(need);
+-  const total = useMemo(() => {
+-    const [scores, used] = past ? [sleepScores(past.body, goal), past.phone] : [data.scores, phone];
+-    return conditionOf(date, scores, used, skip)?.total ?? null;
+-  }, [date, past, goal, data.scores, phone, skip]);
+-  const sleep = (past?.body ?? data.body).find((b) => b.date === date)?.sleepMin ?? null;
+-  if (date > today && sleep === null) return null;
+-  const old = oldWord(date, days, middle, data.moods);
+-  return (
+-    <div style={{ ...glass, padding: "11px 12px 12px 18px", marginBottom: 18 }}>
+-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 8px" }}>
+-        <button type="button" onClick={onOpen} style={{ flex: "1 0 auto", maxWidth: "100%", textAlign: "left", display: "grid", gridTemplateColumns: "auto auto 1fr", columnGap: 9, alignItems: "baseline", background: "transparent", border: "none", padding: "2px 0", color: TEXT_MAIN, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+-          <span style={small}>コンディション</span>
+-          <span style={{ fontSize: "1.12rem", ...NUM }}>
+-            {total ?? "–"}
+-            {total !== null && <span style={{ ...small, marginLeft: 2 }}>点</span>}
+-          </span>
+-          <span aria-hidden style={{ color: TEXT_MUTED }}>›</span>
+-          <span style={small}>睡眠</span>
+-          <span style={{ fontSize: "0.92rem", ...NUM }}>{sleep === null ? "–" : hm(sleep)}</span>
+-        </button>
+-        {date <= today && (
+-          <div role="group" aria-label={date === today ? "今日の一日" : "この日の一日"} style={{ flex: "0 1 11rem", marginLeft: "auto" }}>
+-            <div style={{ ...small, marginBottom: 5, whiteSpace: "nowrap" }}>
+-              {date === today ? "今日の一日" : "この日の一日"}
+-              {old && <span style={{ marginLeft: 8 }}>{old}</span>}
+-            </div>
+-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 5 }}>
+-              {DAY_LEVELS.map((n) => {
+-                const on = mark === n;
+-                return (
+-                  <button key={n} type="button" aria-pressed={on} aria-label={`一日 ${n}`} onClick={() => void run(() => store.saveDayRating(date, on ? null : n), "保存できなかった。電波の良いところでもう一度押してみて")} style={{ height: 40, padding: 0, borderRadius: 99, ...choice, color: TEXT_SUB, ...(on ? soft : {}), fontSize: "0.98rem", ...NUM, fontWeight: on ? 600 : 400 }}>
+-                    {n}
+-                  </button>
+-                );
+-              })}
+-            </div>
+-          </div>
+-        )}
+-      </div>
+-      {error && <div role="alert" style={{ ...errorTextStyle, margin: "8px 0 0" }}>{error}</div>}
+-    </div>
+-  );
+-};
+-
+-export default BodyRow;
+diff --git a/src/components/hibi/DayRow.tsx b/src/components/hibi/DayRow.tsx
+new file mode 100644
+index 0000000..614eb36
+--- /dev/null
++++ b/src/components/hibi/DayRow.tsx
+@@ -0,0 +1,56 @@
++// src/components/hibi/DayRow.tsx — 日記のカードの中のいちばん下：体調（良・並・悪）と一日（1〜4）を押すだけの1行
++//
++// 2026-12-27 本人「3つの丸にして、今日の一日と合わせて1行にして入力に特化させよう、点数と睡眠時間は不要」「見た目は日記の中に混ぜてしまおう」
++// 「3段階の方は体調の方で、4段階の方は一日の総評、それが分かるよう書いてしまえばいい、短くね」。
++// 枠を付けず、点も時間も出さない。日記の文には書き込まない。もう一度押すと消える。付けなくても何も言わない。
++import React from "react";
++import { RATING_LABELS } from "../../domain/body";
++import { DAY_LEVELS, NO_DAYS, NO_MIDDLE } from "../../domain/dayRating";
++import { useLifeStore } from "../../domain/LifeStoreContext";
++import { useRatings } from "../../hooks/useBodyDays";
++import { dayMiddleQ, dayRatingsQ } from "../../store/queries";
++import { useLiveOr } from "../../store/useLive";
++import { useSaving } from "../../store/useSaving";
++import { choice, errorTextStyle, NUM, soft, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
++
++const FAILED = "保存できなかった。電波の良いところでもう一度押してみて";
++
++/** 丸は細い画面でも7つ並ぶ大きさまで縮む。押せる広さは丸より大きい */
++const Dots: React.FC<{ name: string; items: { value: number; text: string }[]; picked: number | undefined; onPick: (v: number | null) => void }> = ({ name, items, picked, onPick }) => (
++  <div role="group" aria-label={name} style={{ flex: `${items.length} 1 0`, minWidth: 0 }}>
++    <div aria-hidden style={{ fontSize: "0.7rem", lineHeight: 1.2, color: TEXT_MUTED }}>{name}</div>
++    <div style={{ display: "flex" }}>
++      {items.map((x) => {
++        const on = picked === x.value;
++        return (
++          <button key={x.value} type="button" aria-pressed={on} aria-label={`${name} ${x.text}`} onClick={() => onPick(on ? null : x.value)} style={{ flex: "1 1 0", minWidth: 0, height: 46, padding: 0, display: "flex", alignItems: "center", background: "transparent", border: "none", WebkitTapHighlightColor: "transparent" }}>
++            <span style={{ width: "min(36px, 100% - 4px)", aspectRatio: "1", boxSizing: "border-box", borderRadius: 99, display: "grid", placeItems: "center", ...choice, color: TEXT_SUB, ...(on ? soft : {}), fontSize: "min(0.92rem, 4.4vw)", lineHeight: 1, ...NUM, fontWeight: on ? 600 : 400 }}>{x.text}</span>
++          </button>
++        );
++      })}
++    </div>
++  </div>
++);
++
++const MOODS = [3, 2, 1].map((value) => ({ value, text: RATING_LABELS[value] }));
++const LEVELS = DAY_LEVELS.map((value) => ({ value, text: String(value) }));
++
++const DayRow: React.FC<{ date: string; moods: ReturnType<typeof useRatings>; style?: React.CSSProperties }> = ({ date, moods, style }) => {
++  const store = useLifeStore();
++  const { error, run } = useSaving();
++  const days = useLiveOr(dayRatingsQ, NO_DAYS);
++  const middle = useLiveOr(dayMiddleQ, NO_MIDDLE).includes(date);
++  return (
++    // 日記のカードは2回たたくと書く画面が開くので、ここを押した分は伝えない
++    <div onClick={(e) => e.stopPropagation()} style={style}>
++      <div style={{ display: "flex", gap: 14 }}>
++        <Dots name="体調" items={MOODS} picked={moods.ratings[date]} onPick={(v) => void run(() => moods.changeRating(date, v), FAILED)} />
++        <Dots name="一日" items={LEVELS} picked={days[date]} onPick={(v) => void run(() => store.saveDayRating(date, v), FAILED)} />
++      </div>
++      {middle && <div style={{ fontSize: "0.7rem", color: TEXT_MUTED, textAlign: "right" }}>一日は、前の付け方で 3 / 5</div>}
++      {error && <div role="alert" style={{ ...errorTextStyle, margin: "4px 0 0" }}>{error}</div>}
++    </div>
++  );
++};
++
++export default DayRow;
+diff --git a/src/components/home/HomeSection.tsx b/src/components/home/HomeSection.tsx
+index 7b8e7ff..943fd58 100644
+--- a/src/components/home/HomeSection.tsx
++++ b/src/components/home/HomeSection.tsx
+@@ -7,12 +7,11 @@ import React, { useCallback, useState } from "react";
+ import { useToday } from "../../hooks/useToday";
+ import { setBodyStart, type BodyStart, type OpenFn } from "../../navigation";
+ import { AskDock, DOCK_HEIGHT } from "../ask/parts";
+-import { useBodyDays, usePhoneDays } from "../hibi/BodyRow";
++import { useBodyDays, usePhoneDays } from "../../hooks/useBodyDays";
+ import ShopMemo from "../todo/ShopMemo";
+ import { ACCENT, contentMaxWidth, LINE, outerStyle, scrollAreaStyle, TEXT_MUTED } from "../uiStyles";
+ import BalanceCard from "./BalanceCard";
+ import BirthdayCard from "./BirthdayCard";
+-import DayCard from "./DayCard";
+ import MoodPanel from "./MoodPanel";
+ import { homeCard, Icon } from "./parts";
+ import TodayTodos from "./TodayTodos";
+@@ -48,7 +47,6 @@ const HomeSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
+       <div className="under-top-bar" style={{ ...scrollAreaStyle, padding: "6px 12px 10px" }}>
+         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+           <MoodPanel data={body} phone={phone} onOpen={openBody} />
+-          <DayCard />
+           <TodayTodos today={today} onOpen={onOpen} prepare={prepare} onPrepared={prepared}>
+             <ShopMemo style={{ borderRadius: 0, background: "transparent", borderTop: `1px solid ${LINE}`, margin: "3px 0 -6px" }} />
+           </TodayTodos>
+diff --git a/src/components/home/MoodPanel.tsx b/src/components/home/MoodPanel.tsx
+index 0559eda..ef22774 100644
+--- a/src/components/home/MoodPanel.tsx
++++ b/src/components/home/MoodPanel.tsx
+@@ -1,6 +1,6 @@
+ // src/components/home/MoodPanel.tsx — ホームのからだ：コンディションの輪と、睡眠・スマホの使用時間の数字と14日分の線を1枚に
+ //
+-// 自分で付けるのは「今日の一日」（DayCard）だけ。ここは見るだけ（2026-12-27 に、3段階の調子のボタンを外した）。数字を押すと、からだのその日。線を押すと、その日に切りかわる。
++// ここは見るだけ。コンディションの点は、体調（日記かからだで付ける 良・並・悪）を付けた日だけ出る。数字を押すと、からだのその日。線を押すと、その日に切りかわる。
+ // 点はコンディションの1つだけ。睡眠は時間で出す（本人「からだの点とコンディションの点が分からん」）。睡眠の点は、からだの中だけ。
+ // 横に払うか ‹ › で前の日も見られる。今日でない間は色を変えて「今日へ」を出す。ホームを離れる・5分より長く裏に置く・日をまたぐと、今日に戻る。
+ // 歩数は出さない（2026-12-27 本人「あまり重要視してない」）。スマホの多い少ないは、色や言葉で決めつけない。
+@@ -11,17 +11,18 @@ import { phoneAverage, phoneUntil, type PhoneMap } from "../../domain/phone";
+ import { slideIn, useSwipeDays } from "../../hooks/useSwipeDays";
+ import { useToday } from "../../hooks/useToday";
+ import type { BodyStart } from "../../navigation";
+-import { BODY_SHOW_DAYS, type BodyView } from "../hibi/BodyRow";
+-import { ACCENT, LINE, LINE_2, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
++import { BODY_SHOW_DAYS, useRatings, type BodyView } from "../../hooks/useBodyDays";
++import { ACCENT, LINE, LINE_2, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+ import { CONDITION_LOOK } from "../body/ConditionCard";
+ import { Ring } from "../body/ScoreRing";
+ import { phoneSkipQ } from "../../store/queries";
+ import { useLiveOr } from "../../store/useLive";
+ import { homeCard } from "./parts";
+-import Spark from "./Spark";
++import DayRow from "../hibi/DayRow";
++import { SideBars, SideRings, type SideItem } from "./Side";
+ 
+-/** 記録の無い日の輪（どこも塗らない） */
+-const NO_ITEMS = (["sleep", "phone"] as const).map((key) => ({ key, label: CONDITION[key].label, max: CONDITION[key].max, got: 0 }));
++/** 体調を付けていない日の輪（どこも塗らない） */
++const NO_ITEMS = (["mood", "sleep", "phone"] as const).map((key) => ({ key, label: CONDITION[key].label, max: CONDITION[key].max, got: 0 }));
+ const AWAY_MS = 5 * 60_000;
+ 
+ const Arrow: React.FC<{ label: string; mark: string; disabled: boolean; onClick: () => void }> = ({ label, mark, disabled, onClick }) => (
+@@ -34,8 +35,11 @@ const Arrow: React.FC<{ label: string; mark: string; disabled: boolean; onClick:
+ const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
+ 
+ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: string, what: BodyStart["what"]) => void }> = ({ data, phone, onOpen }) => {
++  const moods = useRatings();
++  const { ratings } = moods;
++  const side = Number((globalThis as { __side?: number }).__side ?? 1);
+   const skip = useLiveOr(phoneSkipQ, NO_SKIP);
+-  const conditions = useMemo(() => conditionsOf(data.scores, phone, skip), [data.scores, phone, skip]);
++  const conditions = useMemo(() => conditionsOf(ratings, data.scores, phone, skip), [ratings, data.scores, phone, skip]);
+   const [picked, setPicked] = useState<string | null>(null); // null は今日
+   const [slide, setSlide] = useState<0 | 1 | -1>(0);
+   const reset = (): void => {
+@@ -73,14 +77,9 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
+     ...(uses.some((v) => v !== null) ? [{ what: "phone" as const, name: "スマホ", value: used === null ? null : hm(used), note: until ? "今のところ" : "", values: uses, average: useAverage?.min ?? null, averageText: useAverage ? `平均 ${hm(useAverage.min)}` : "" }] : []),
+   ];
+   const condition = conditions[date];
+-  const go = (i: number): void => {
+-    const next = dates[i];
+-    setSlide(next > date ? 1 : next < date ? -1 : 0);
+-    setPicked(next === today ? null : next);
+-  };
+-  if (rows.length === 0) return null; // バンドもスマホの記録もまだ無い
++  const items: SideItem[] = rows.map((r) => ({ key: r.what as "sleep" | "phone", name: r.name, color: CONDITION_LOOK[r.what as "sleep" | "phone"].color, min: r.what === "sleep" ? min : used, average: r.average, open: r.what === "phone" && until !== "", onOpen: () => onOpen(date, r.what) }));
+   return (
+-    <section role="group" aria-label={past ? `${formatDayLabel(date)}のからだ` : "今日のからだ"} {...swipe} style={{ ...homeCard, padding: "0 8px 9px", touchAction: "pan-y", overflow: "hidden" }}>
++    <section role="group" aria-label={past ? `${formatDayLabel(date)}のからだ` : "今日のからだ"} {...swipe} style={{ ...homeCard, padding: "0 8px 8px", touchAction: "pan-y", overflow: "hidden" }}>
+       <div style={{ display: "flex", alignItems: "center", margin: "0 -8px" }}>
+         <Arrow label="前の日のからだ" mark="‹" disabled={date <= oldest} onClick={() => move(-1)} />
+         <div aria-live="polite" style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, whiteSpace: "nowrap" }}>
+@@ -93,35 +92,17 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
+         </div>
+         <Arrow label="次の日のからだ" mark="›" disabled={!past} onClick={() => move(1)} />
+       </div>
+-      <div key={date} style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 4px", animation: slideIn(slide) }}>
+-        <button type="button" aria-label={`コンディション：${condition?.total ?? "まだ出ない"}`} onClick={() => onOpen(date, "condition")} style={{ flexShrink: 0, minWidth: 72, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "0 4px 0 0", background: "transparent", border: "none" }}>
+-          <Ring mini={62} total={condition?.total ?? null} items={condition?.items ?? NO_ITEMS} look={CONDITION_LOOK} />
+-          <span style={{ fontSize: "min(0.64rem, 3vw)", lineHeight: 1.2, color: TEXT_MUTED, whiteSpace: "nowrap" }}>コンディション</span>
+-        </button>
+-        <div style={{ flex: 1, minWidth: 0 }}>
+-          {rows.map((c, i) => (
+-            <div key={c.what} style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px", alignItems: "center", margin: "0 6px 0 8px", padding: "8px 0", borderTop: i === 0 ? "none" : `1px solid ${LINE}` }}>
+-              <button
+-                type="button"
+-                disabled={c.value === null}
+-                aria-label={`${c.name}：${c.value === null ? "まだ届いていない" : `${c.value}${c.unit ?? ""}`}`}
+-                onClick={() => onOpen(date, c.what)}
+-                style={{ flex: "0 0 7.5rem", minWidth: 0, padding: 0, background: "transparent", border: "none", textAlign: "left", color: c.value === null ? TEXT_MUTED : TEXT_MAIN, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}
+-              >
+-                <span style={{ display: "block", fontSize: "0.7rem", lineHeight: 1.3, color: TEXT_MUTED }}>{c.name}{c.averageText && `　${c.averageText}`}</span>
+-                <span style={{ fontSize: "1.5rem", lineHeight: 1.15, ...NUM }}>
+-                  {c.value ?? "–"}
+-                  {c.value !== null && c.unit && <span style={{ fontSize: "0.7rem", fontWeight: 400, color: TEXT_SUB, marginLeft: 3 }}>{c.unit}</span>}
+-                  {c.value !== null && c.note && <span style={{ fontSize: "0.74rem", fontWeight: 400, letterSpacing: 0, color: TEXT_SUB, marginLeft: 7 }}>{c.note}</span>}
+-                </span>
+-              </button>
+-              {/* 字が大きくてせまいときは、線だけ次の段へ */}
+-              <div style={{ flex: "1 1 3rem", minWidth: 0 }}>
+-                <Spark values={c.values} open={dates.map((d) => c.what === "phone" && Boolean(phone[d] && phoneUntil(phone[d])))} picked={dates.indexOf(date)} average={c.average} label={`${c.name}の14日分の線。押すとその日`} onPick={go} />
+-              </div>
+-            </div>
+-          ))}
+-        </div>
++      <div key={date} style={{ animation: slideIn(slide) }}>
++        {rows.length > 0 && (
++          <div style={{ display: "flex", alignItems: side === 1 ? "flex-start" : "center", gap: side === 1 ? 4 : 18, padding: side === 1 ? "2px 4px 0" : "2px 10px 0 6px", "--ring": side === 1 ? "min(84px, 23vw)" : "62px" } as React.CSSProperties}>
++            <button type="button" aria-label={`コンディション：${condition === undefined ? "体調を付けると出る" : (condition.total ?? "点なし")}`} onClick={() => onOpen(date, "condition")} style={{ flex: side === 1 ? "1.25 1 0" : "0 0 auto", minWidth: 72, display: "flex", flexDirection: "column", alignItems: "center", padding: 0, background: "transparent", border: "none" }}>
++              <span style={{ display: "block", width: "var(--ring)", height: "var(--ring)" }}><Ring mini={side === 1 ? 84 : 62} total={condition?.total ?? null} items={condition?.items ?? NO_ITEMS} look={CONDITION_LOOK} /></span>
++              <span style={{ marginTop: 6, fontSize: side === 1 ? "min(0.74rem, 3.4vw)" : "min(0.64rem, 3vw)", lineHeight: 1.2, color: side === 1 ? TEXT_SUB : TEXT_MUTED, whiteSpace: "nowrap" }}>コンディション</span>
++            </button>
++            {side === 1 ? <SideRings items={items} /> : <SideBars items={items} />}
++          </div>
++        )}
++        <DayRow date={date} moods={moods} style={{ margin: "14px 8px 0", paddingTop: rows.length ? 12 : 0, borderTop: rows.length ? `1px solid ${LINE}` : "none" }} />
+       </div>
+     </section>
+   );
+diff --git a/src/components/home/Side.tsx b/src/components/home/Side.tsx
+new file mode 100644
+index 0000000..e911921
+--- /dev/null
++++ b/src/components/home/Side.tsx
+@@ -0,0 +1,60 @@
++// 絵にするだけの試し：コンディションの輪の横（①小さい輪2つ ②横棒）
++import React from "react";
++import { useText } from "../../domain/phone";
++import { LINE_2, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
++
++export type SideItem = { key: "sleep" | "phone"; name: string; color: string; min: number | null; average: number | null; /** まだ途中の日 */ open: boolean; onOpen: () => void };
++const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
++const press: React.CSSProperties = { padding: 0, background: "transparent", border: "none", color: TEXT_MAIN, minWidth: 0 };
++const spoken = (x: SideItem): string => `${x.name}：${x.min === null ? "まだ届いていない" : hm(x.min)}${x.average === null ? "" : `、平均 ${hm(x.average)}`}`;
++
++const R = 43;
++const LAP = 2 * Math.PI * R;
++/** 1周＝平均。平均をこえた分は、もう1周ぶん上に重ねる */
++export const SideRings: React.FC<{ items: SideItem[] }> = ({ items }) => (
++  <>
++    {items.map((x) => {
++      const share = x.min === null || !x.average ? 0 : Math.min(2, x.min / x.average);
++      const over = share > 1;
++      const arc = (part: number, opacity: number): React.ReactNode => <circle cx="50" cy="50" r={R} stroke={x.color} strokeOpacity={opacity} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${part * LAP} ${LAP}`} transform="rotate(-90 50 50)" />;
++      return (
++        <button key={x.key} type="button" disabled={x.min === null} aria-label={spoken(x)} onClick={x.onOpen} style={{ ...press, flex: "1 1 0", display: "flex", flexDirection: "column", alignItems: "center" }}>
++          <span style={{ height: "var(--ring)", display: "grid", placeItems: "center" }}>
++            <svg viewBox="0 0 100 100" aria-hidden="true" fill="none" style={{ display: "block", width: "min(62px, 17vw)" }}>
++              <circle cx="50" cy="50" r={R} stroke={x.min === null ? TEXT_MUTED : LINE_2} strokeWidth={x.min === null ? 2 : 7} strokeDasharray={x.min === null ? "3 7" : undefined} />
++              {share > 0 && arc(Math.min(1, share), over ? 0.45 : 1)}
++              {over && arc(share - 1, 1)}
++              <text x="50" y="59" textAnchor="middle" fontSize="26" fill={x.min === null ? TEXT_MUTED : TEXT_MAIN} letterSpacing="-0.4">{x.min === null ? "–" : hm(x.min)}</text>
++            </svg>
++          </span>
++          <span style={{ marginTop: 6, fontSize: "min(0.74rem, 3.4vw)", lineHeight: 1.2, color: TEXT_SUB, whiteSpace: "nowrap" }}>{x.name}</span>
++          <span style={{ marginTop: 3, fontSize: "min(0.64rem, 3vw)", lineHeight: 1.2, color: TEXT_MUTED, whiteSpace: "nowrap" }}>{x.min === null ? "まだ" : x.open ? "今のところ" : x.average === null ? " " : `平均 ${hm(x.average)}`}</span>
++        </button>
++      );
++    })}
++  </>
++);
++
++/** 縦の印＝平均。棒が印の手前なら短い日、こえたら長い日 */
++export const SideBars: React.FC<{ items: SideItem[] }> = ({ items }) => (
++  <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 13 }}>
++    {items.map((x) => {
++      const top = Math.max((x.average ?? 0) * 1.4, (x.min ?? 0) * 1.03, 1);
++      const gap = x.min === null || x.average === null ? null : x.min - x.average;
++      const note = x.min === null ? "まだ届いていない" : x.open ? "今のところ" : gap === null ? "" : Math.abs(gap) < 5 ? "平均くらい" : `平均より${useText(Math.abs(gap))}${gap > 0 ? "長い" : "短い"}`;
++      return (
++        <button key={x.key} type="button" disabled={x.min === null} aria-label={spoken(x)} onClick={x.onOpen} style={{ ...press, width: "100%", textAlign: "left" }}>
++          <span style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 8 }}>
++            <span style={{ fontSize: "0.74rem", color: TEXT_SUB, whiteSpace: "nowrap" }}>{x.name}</span>
++            <span style={{ fontSize: "1.35rem", lineHeight: 1.1, ...NUM, color: x.min === null ? TEXT_MUTED : TEXT_MAIN }}>{x.min === null ? "–" : hm(x.min)}</span>
++            <span style={{ marginLeft: "auto", fontSize: "0.68rem", color: TEXT_MUTED, whiteSpace: "nowrap" }}>{note}</span>
++          </span>
++          <span aria-hidden style={{ display: "block", position: "relative", height: 6, marginTop: 7, borderRadius: 99, background: LINE_2 }}>
++            {x.min !== null && <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${(x.min / top) * 100}%`, borderRadius: 99, background: x.color }} />}
++            {x.average !== null && <span style={{ position: "absolute", left: `${(x.average / top) * 100}%`, top: -4, bottom: -4, width: 2, marginLeft: -1, borderRadius: 2, background: TEXT_MAIN, boxShadow: "0 0 0 2px #25221f" }} />}
++          </span>
++        </button>
++      );
++    })}
++  </div>
++);
+diff --git a/src/components/jibun/Boxes.tsx b/src/components/jibun/Boxes.tsx
+index a508f64..f1914ee 100644
+--- a/src/components/jibun/Boxes.tsx
++++ b/src/components/jibun/Boxes.tsx
+@@ -198,7 +198,7 @@ const TitleChip: React.FC<{ title: string; note?: string | number; collection: C
+   );
+ };
+ 
+-/** インプットの記録（読書記録の読了・前に日記の画面で書いた1行・今日の一日から）。何も無ければ出さない */
++/** インプットの記録（読書記録の読了・前に日記の画面で書いた1行・体調から）。何も無ければ出さない */
+ export const InputsView: React.FC<{ qa: SelfQA; collection: CollectionItem[]; stats: InputStats; canAsk: boolean; busy: boolean; onPrescribe: () => void; onAdd: (cat: string, title: string) => void }> = ({ qa, collection, stats, canAsk, busy, onPrescribe, onAdd }) => {
+   const chips = (list: InputCount[]): React.ReactNode => (
+     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+@@ -214,7 +214,7 @@ export const InputsView: React.FC<{ qa: SelfQA; collection: CollectionItem[]; st
+       <div style={{ ...cardStyle, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
+         {stats.low.length > 0 && (
+           <div>
+-            <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>1・2の日に手に取ったもの</span>
++            <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 4 }}>体調が悪い日に手に取ったもの</span>
+             {chips(stats.low)}
+           </div>
+         )}
+diff --git a/src/components/uiStyles.ts b/src/components/uiStyles.ts
+index a1a5562..dc49afd 100644
+--- a/src/components/uiStyles.ts
++++ b/src/components/uiStyles.ts
+@@ -55,7 +55,7 @@ export const barGlass: CSSProperties = {
+ export const lit: CSSProperties = { background: "linear-gradient(180deg, #ecd0aa, #dcbb8f)" };
+ /** 金の塗りの上の文字と絵 */
+ export const LIT_TEXT = "#1a160f";
+-/** 選んだもの（調子・期間など）：うすい金の面と金の文字 */
++/** 選んだもの（体調・期間など）：うすい金の面と金の文字 */
+ export const soft: CSSProperties = { background: "rgba(228,197,156,0.17)", color: "#f0d5ad" };
+ export const SOFT_TEXT = "#f0d5ad";
+ /** 選んでいないほうのボタン。線は引かず、うすい面だけ */
+diff --git a/src/domain/askDays.ts b/src/domain/askDays.ts
+index a41cd9f..34393a8 100644
+--- a/src/domain/askDays.ts
++++ b/src/domain/askDays.ts
+@@ -1,11 +1,11 @@
+-// src/domain/askDays.ts — 日記・調子・睡眠・歩数・部屋・お金・読書を、同じ月・同じ日で横に並べる（AIに渡す表。2026-12-26）
++// src/domain/askDays.ts — 日記・体調・睡眠・歩数・部屋・お金・読書を、同じ月・同じ日で横に並べる（AIに渡す表。2026-12-26）
+ //
+-// 種類をまたいだ質問（調子と出費、睡眠と歩数、出費の多かった月に何があったか）に答えられるようにするためのもの。
++// 種類をまたいだ質問（体調と出費、睡眠と歩数、出費の多かった月に何があったか）に答えられるようにするためのもの。
+ // 平均や件数はここで計算して渡し、AIには計算させない。1年分でも数千字に収まるので、月ごとの表は毎回渡す。
+ import { inSpan, shiftDay, spanText, type AskRecords, type Span } from "./askRecords";
+ import { formatClock, workoutName, type BodyDay } from "./body";
+ import { CONDITION, conditionsOf } from "./condition";
+-import { daySides, SIDE_LABELS } from "./dayRating";
++import { GOOD_FROM } from "./dayRating";
+ import { yen } from "./money";
+ import { dailySpend, monthlySpend, type MoneyView } from "./moneyAsk";
+ import { outOf, type Parts } from "./moneyInsight";
+@@ -13,7 +13,7 @@ import { phoneBeforeBed, phoneUntil, useText } from "./phone";
+ import { finishedByDate } from "./readingLog";
+ import { SLEEP_SCORE, sleepScores } from "./sleepScore";
+ 
+-const MOOD: Record<number, string> = { 1: "いまいち", 2: "ふつう", 3: "いい" };
++const MOOD: Record<number, string> = { 1: "悪", 2: "並", 3: "良" };
+ const WEEK = "日月火水木金土";
+ const mean = (list: Array<number | null | undefined>): number | null => {
+   const v = list.filter((x): x is number => typeof x === "number" && Number.isFinite(x));
+@@ -64,7 +64,7 @@ export const monthTable = (r: AskRecords, money: MoneyView): string[] => {
+     lines.push(
+       `- ${m}：${[
+         diary.has(m) && `日記${diary.get(m)?.length}日`,
+-        rated.has(m) && `調子 ${moods((rated.get(m) ?? []).map((d) => r.ratings[d]))}`,
++        rated.has(m) && `体調 ${moods((rated.get(m) ?? []).map((d) => r.ratings[d]))}`,
+         day !== null && `今日の一日（1〜4） 平均${day.toFixed(1)}（${marked.get(m)?.length}日）`,
+         sleep !== null && `睡眠 平均${hm(sleep)}`,
+         steps !== null && `歩数 平均${Math.round(steps)}`,
+@@ -93,12 +93,11 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
+   const body = new Map<string, BodyDay>(r.body.map((b) => [b.date, b]));
+   const read = finishedByDate(r.books);
+   const score = sleepScores(r.body, r.sleepGoal);
+-  const condition = conditionsOf(score, r.phone, r.phoneSkip);
++  const condition = conditionsOf(r.ratings, score, r.phone, r.phoneSkip);
+   const chars = new Map<string, number>();
+   for (const e of r.entries) chars.set(e.date, (chars.get(e.date) ?? 0) + e.text.replace(/\s/g, "").length);
+   /** お金の記録がある日にちの範囲。範囲の中で明細の無い日は0円 */
+   const paid = (d: string): Parts | null => (money.books.length && d >= `${r.moneyStart}-01-01` && d >= money.first && d <= money.latest ? (spend.get(d) ?? { fixed: 0, usual: 0, special: 0, in: 0 }) : null);
+-  const sides = daySides(r.dayRatings, r.ratings);
+   const middle = new Set(r.dayMiddle);
+   const known = (d: string): boolean => Boolean(r.ratings[d] || middle.has(d) || r.dayRatings[d] || body.has(d) || r.phone[d] || r.room[d] || spend.has(d) || read[d] || r.inputs[d]);
+ 
+@@ -107,7 +106,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
+   for (const d of [...middle, ...Object.keys(r.ratings), ...Object.keys(r.dayRatings), ...body.keys(), ...Object.keys(r.phone), ...Object.keys(r.room), ...spend.keys(), ...Object.keys(read), ...Object.keys(r.inputs)]) if (spans.some((s) => inSpan(d, s))) dates.add(d);
+   const all = [...dates].filter(known).sort();
+   const name = periods.length ? spans.map(spanText).join("・") : "この1年";
+-  if (all.length === 0) return { text: `◆ ${name}の、調子・睡眠・歩数・スマホ・部屋・出費の日ごとの記録は無い`, seen: "" };
++  if (all.length === 0) return { text: `◆ ${name}の、体調・睡眠・歩数・スマホ・部屋・出費の日ごとの記録は無い`, seen: "" };
+ 
+   const out: string[] = [];
+   const row = (title: string, list: string[]): string => {
+@@ -127,22 +126,24 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
+       usual !== null && `ふだんの出費 1日${yen(usual)}円`,
+       cond !== null && `コンディション ${Math.round(cond)}`,
+       day !== null && `今日の一日（1〜4） ${day.toFixed(1)}`,
+-      rate.length > 0 && `調子 ${moods(rate)}`,
++      rate.length > 0 && `体調 ${moods(rate)}`,
+     ].filter(Boolean).join("、")}`;
+   };
+   const slept = all.filter((d) => typeof body.get(d)?.sleepMin === "number");
+   out.push(`◆ ${name}の平均をくらべたもの（アプリで計算。日数が少ないものは、たまたまのことがある）`);
+-  for (const v of [2, 1] as const) {
+-    const l = all.filter((d) => sides[d] === v);
+-    if (l.length) out.push(row(`今日の一日が${SIDE_LABELS[v]}${l.some((d) => !r.dayRatings[d]) ? `（前の付け方の、調子「${v === 2 ? "いい" : "いまいち"}」も入れた）` : ""}`, l));
++  for (const v of [3, 2, 1]) {
++    const l = all.filter((d) => r.ratings[d] === v);
++    if (l.length) out.push(row(`体調が「${MOOD[v]}」の日`, l));
+   }
++  const [good, plain] = [all.filter((d) => r.dayRatings[d] >= GOOD_FROM), all.filter((d) => r.dayRatings[d] && r.dayRatings[d] < GOOD_FROM)];
++  if (good.length && plain.length) out.push(row("今日の一日が3・4の日", good), row("今日の一日が1・2の日", plain));
+   const [long, short] = [slept.filter((d) => (body.get(d)?.sleepMin ?? 0) >= 420), slept.filter((d) => (body.get(d)?.sleepMin ?? 0) < 420)];
+   if (long.length && short.length) out.push(row("睡眠7時間以上の日", long), row("睡眠7時間より短い日", short));
+   const [off, on] = [all.filter((d) => [0, 6].includes(weekday(d))), all.filter((d) => ![0, 6].includes(weekday(d)))];
+   if (off.length && on.length) out.push(row("土日", off), row("平日", on));
+ 
+   const shown = all.slice(-DAYS_MAX);
+-  out.push(`◆ 日ごと${shown.length < all.length ? `（新しいほうの${shown.length}日だけ。上の平均は${all.length}日分）` : ""}。睡眠は起きた日に入る。出費はカードが記録された日で、使った日とずれることがある${shown.some((d) => score[d]?.total != null) ? `。睡眠の点は100点満点（${Object.values(SLEEP_SCORE).map((x) => `${x.label}${x.max}`).join("・")}。寝る時刻は目標${r.sleepGoal.bed}とくらべ、早いぶんには減らない。測れていない項目がある日は、残りの項目の割合）` : ""}${shown.some((d) => r.dayRatings[d]) ? "。「一日」は、その日を本人が1〜4で付けたもの（4が最高、まん中は無い）" : ""}${shown.some((d) => condition[d]?.total != null) ? `。コンディションは100点満点の計算（${Object.values(CONDITION).map((x) => `${x.label}${x.max}`).join("・")}。両方の記録がそろった日だけ。スマホはいつもの長さとくらべる${r.phoneSkip.apps.length ? `、数えないアプリ：${r.phoneSkip.apps.join("・")}` : ""}）。一日の良し悪しの点ではない` : ""}`);
++  out.push(`◆ 日ごと${shown.length < all.length ? `（新しいほうの${shown.length}日だけ。上の平均は${all.length}日分）` : ""}。睡眠は起きた日に入る。出費はカードが記録された日で、使った日とずれることがある${shown.some((d) => score[d]?.total != null) ? `。睡眠の点は100点満点（${Object.values(SLEEP_SCORE).map((x) => `${x.label}${x.max}`).join("・")}。寝る時刻は目標${r.sleepGoal.bed}とくらべ、早いぶんには減らない。測れていない項目がある日は、残りの項目の割合）` : ""}${shown.some((d) => r.dayRatings[d]) ? "。「一日」は、その日を本人が1〜4で付けたもの（4が最高、まん中は無い）" : ""}${shown.some((d) => condition[d]?.total != null) ? `。コンディションは100点満点の計算（${Object.values(CONDITION).map((x) => `${x.label}${x.max}`).join("・")}。体調を付けた日だけ。スマホはいつもの長さとくらべる${r.phoneSkip.apps.length ? `、数えないアプリ：${r.phoneSkip.apps.join("・")}` : ""}）。一日の良し悪しの点ではない` : ""}`);
+   for (const d of shown) {
+     const b = body.get(d);
+     const p = spend.get(d);
+@@ -154,7 +155,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
+         r.dayRatings[d] && `一日${r.dayRatings[d]}/4`,
+         middle.has(d) && "一日3/5（前の5段階のまま）",
+         condition[d]?.total != null && `コンディション${condition[d].total}${condition[d].open ? "（途中）" : ""}`,
+-        r.ratings[d] && `調子${MOOD[r.ratings[d]]}`,
++        r.ratings[d] && `体調${MOOD[r.ratings[d]]}`,
+         typeof b?.sleepMin === "number" && `睡眠${hm(b.sleepMin)}${b.sleepStartMs ? `（${formatClock(b.sleepStartMs)}〜${formatClock(b.sleepEndMs)}）` : ""}${b.deepMin ? `・深い${b.deepMin}分` : ""}`,
+         score[d]?.total != null && `睡眠の点${score[d].total}（${score[d].items.filter((i) => i.got !== null).map((i) => `${i.label}${i.got}`).join("・")}）`,
+         typeof b?.steps === "number" && `歩数${b.steps}`,
+@@ -172,5 +173,5 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
+       ].filter(Boolean).join("、")}`,
+     );
+   }
+-  return { text: out.join("\n"), seen: `${name}の${all.some((d) => r.dayRatings[d]) ? "今日の一日・" : ""}調子・睡眠・歩数・スマホ・日ごとの出費（${all.length}日分）` };
++  return { text: out.join("\n"), seen: `${name}の${all.some((d) => r.dayRatings[d]) ? "今日の一日・" : ""}体調・睡眠・歩数・スマホ・日ごとの出費（${all.length}日分）` };
+ };
+diff --git a/src/domain/askOverview.ts b/src/domain/askOverview.ts
+index d69926a..c7f2035 100644
+--- a/src/domain/askOverview.ts
++++ b/src/domain/askOverview.ts
+@@ -1,7 +1,6 @@
+ // src/domain/askOverview.ts — AIに毎回渡す「全部の種類の要約」（2026-12-26。前は selfAsk.ts の中。種類の抜けを埋めて、くわしい中身は askDocs・moneyAsk・askDays に分けた）
+ //
+ // AIは使わず、ぜんぶアプリで作る（作り直しの費用がかからない）。ここに無い細かい中身は、質問に合わせて選んで渡す。
+-import { daySides } from "./dayRating";
+ import { clip, shiftDay, type AskRecords } from "./askRecords";
+ import { monthTable } from "./askDays";
+ import { inputStats, mergeReading, statsHint } from "./dailyInput";
+@@ -97,12 +96,12 @@ export const buildSelfContext = (r: AskRecords, money: MoneyView, opts: { deep?:
+       ...recent.map((b) => `- ${b.kind === "comic" ? "[漫画]" : "[本]"}${b.title}${b.authors.length ? `／${b.authors.join("・")}` : ""}${b.score !== undefined ? `／${b.score}点` : ""}${b.finishes.length ? `／読了${b.finishes.at(-1)?.date}` : ""}`),
+     ]);
+   }
+-  const st = statsHint(inputStats(mergeReading(r.inputs, finishedByDate(r.books)), daySides(r.dayRatings, r.ratings), deep ? 20 : 8));
+-  if (st) sec("インプット（本・曲・映画・言葉）と、その一日", [st]);
++  const st = statsHint(inputStats(mergeReading(r.inputs, finishedByDate(r.books)), r.ratings, deep ? 20 : 8));
++  if (st) sec("インプット（本・曲・映画・言葉）と体調", [st]);
+   const rated = Object.entries(r.ratings).filter(([k]) => k >= shiftDay(r.today, -120));
+   if (rated.length) {
+     const n = (v: number): number => rated.filter(([, x]) => x === v).length;
+-    sec("その日の調子（前の付け方。3段階、最近120日）", [`- いい ${n(3)}日・ふつう ${n(2)}日・いまいち ${n(1)}日`]);
++    sec("その日の体調（本人が付けた良・並・悪。最近120日）", [`- 良 ${n(3)}日・並 ${n(2)}日・悪 ${n(1)}日`]);
+   }
+ 
+   const marked = Object.entries(r.dayRatings).filter(([k]) => k >= shiftDay(r.today, -120));
+diff --git a/src/domain/askRecords.ts b/src/domain/askRecords.ts
+index 8976c15..82d6db6 100644
+--- a/src/domain/askRecords.ts
++++ b/src/domain/askRecords.ts
+@@ -38,7 +38,7 @@ export interface AskRecords {
+   entries: DiaryEntry[];
+   idx: DiaryIndex;
+   inputs: DailyInputs;
+-  /* 調子・からだ・部屋 */
++  /* 体調・からだ・部屋 */
+   ratings: Ratings;
+   body: BodyDay[];
+   /** スマホの使用時間（日付ごと） */
+diff --git a/src/domain/askSources.ts b/src/domain/askSources.ts
+index bc12acc..d1ae737 100644
+--- a/src/domain/askSources.ts
++++ b/src/domain/askSources.ts
+@@ -28,10 +28,10 @@ export const ASK_SOURCES: AskSource[] = [
+   s("diaryMonths", "日記（本文・タグ・場所の名前・気温）", "always"),
+   s("diaryIndex", "日記の要約", "chosen", "軽いモデルが読む日を選ぶのに使う"),
+   s("settings/dailyInputs", "インプットの1行（前の記録）", "always"),
+-  /* 調子・からだ */
++  /* 体調・からだ */
+   s("settings/dayMarks", "今日の一日（1〜4）", "always"),
+   s("settings/dayRatings", "今日の一日の、5段階だった頃の記録", "always", "5→4、4→3に直して、1〜4と一緒に渡す。まん中の3はそのまま"),
+-  s("bodyRatings", "その日の調子（3段階。2026-12-27 までの記録）", "always"),
++  s("bodyRatings", "その日の体調（良・並・悪）", "always"),
+   s("settings/phoneSkip", "コンディションに数えないアプリ", "chosen", "コンディションを日ごとに並べるときだけ"),
+   s("health", "睡眠・歩数・心拍・血中酸素・運動", "always", "1年分まで"),
+   s("phone", "スマホの使用時間（合計・よく使ったアプリ・寝る前1時間）", "always", "1年分まで。毎回渡すのは月ごとの平均だけ"),
+diff --git a/src/domain/backup.ts b/src/domain/backup.ts
+index ba794e1..1dcb02c 100644
+--- a/src/domain/backup.ts
++++ b/src/domain/backup.ts
+@@ -95,7 +95,7 @@ export const TABLE_SECTIONS: TableSection[] = [
+   {
+     key: "bodyRatings",
+     table: "bodyRatings",
+-    label: "その日の調子",
++    label: "その日の体調",
+     pack: (rows) => Object.fromEntries(rows),
+     unpack: (raw) => (isObj(raw) ? new Map(Object.entries(raw).map(([d, r]) => [d, readRating(r)] as const).filter((x): x is [string, Doc] => x[1] !== null)) : null),
+   },
+diff --git a/src/domain/body.ts b/src/domain/body.ts
+index 52b984a..d217886 100644
+--- a/src/domain/body.ts
++++ b/src/domain/body.ts
+@@ -240,10 +240,10 @@ export const summarizeRoom = (samples: RoomSample[], startMs: number, endMs: num
+   };
+ };
+ 
+-/* ------------------------------------------------------ その日の調子（3段階） */
++/* ------------------------------------------------------ その日の体調（3段階。前の名前は「調子」） */
+ 
+-/** 1〜3 の調子（2026-12-27 までの記録。今は付けず、読むだけ。domain/dayRating.ts）。自分で付ける記録なので、中継アプリの上書きに巻き込まれないよう別のコレクション（bodyRatings）に置く */
+-export const RATING_LABELS: Record<number, string> = { 1: "いまいち", 2: "ふつう", 3: "いい" };
++/** 1〜3 の体調（良・並・悪。2026-12-27 に いい・ふつう・いまいち から名前だけ変えた）。自分で付ける記録なので、中継アプリの上書きに巻き込まれないよう別のコレクション（bodyRatings）に置く */
++export const RATING_LABELS: Record<number, string> = { 1: "悪", 2: "並", 3: "良" };
+ 
+ /** 1〜3 の整数だけ通す。それ以外は null */
+ export const normalizeRating = (v: unknown): number | null =>
+@@ -292,7 +292,7 @@ export const lineRuns = (values: Array<number | null>): number[][] => {
+ 
+ /**
+  * 日の一覧（新しい順）の先頭に、today までの「まだ記録が届いていない日」を空の日として足す。
+- * バンドの記録は中継アプリが送ってきた日しか無いので、そのままだと今日の記録が届くまで今日の調子を付けられない。
++ * バンドの記録は中継アプリが送ってきた日しか無いので、そのままだと今日の記録が届くまで今日の体調を付けられない。
+  * 足すのは最新の記録の日から最大 maxGap 日ぶん（長く止まっているときに空の日が並びすぎないように）。
+  * 記録が1件も無いときは足さない（「まだ届いていません」の案内を出すため）。
+  */
+@@ -318,7 +318,7 @@ export const withDays = (days: BodyDay[], dates: string[]): BodyDay[] => {
+   return more.length === 0 ? days : [...days, ...more].sort((a, b) => (a.date < b.date ? 1 : -1));
+ };
+ 
+-/* ------------------------------------------------------------ 分析（睡眠・調子・歩数の関係） */
++/* ------------------------------------------------------------ 分析（睡眠・体調・歩数の関係） */
+ 
+ /** 「2026-11-16」に n 日足す（引くときは負の数） */
+ export const shiftDate = (date: string, n: number): string => {
+@@ -329,17 +329,17 @@ export const shiftDate = (date: string, n: number): string => {
+ 
+ const meanOf = (xs: number[]): number | null => (xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length);
+ 
+-/** その一日の内訳（n = 分けられる日の数。2＝3・4の日、1＝1・2の日。domain/dayRating.ts の daySides） */
+-export type RatingSplit = { n: number; counts: Record<1 | 2, number> };
++/** 体調の内訳（n = 体調が付いている日の数） */
++export type RatingSplit = { n: number; counts: Record<1 | 2 | 3, number> };
+ 
+-/** 睡眠が足りた日／足りない日で、その一日がどう分かれるか。どちらかの記録が無い日は数えない */
++/** 睡眠が足りた日／足りない日で、その日の体調がどう分かれるか。睡眠か体調の記録が無い日は数えない */
+ export const sleepVsRating = (days: BodyDay[], ratingOf: (date: string) => number | null): { enough: RatingSplit; short: RatingSplit } => {
+-  const make = (): RatingSplit => ({ n: 0, counts: { 1: 0, 2: 0 } });
++  const make = (): RatingSplit => ({ n: 0, counts: { 1: 0, 2: 0, 3: 0 } });
+   const out = { enough: make(), short: make() };
+   for (const d of days) {
+     const j = judgeSleep(d.sleepMin);
+     const r = ratingOf(d.date);
+-    if (j === "none" || (r !== 1 && r !== 2)) continue;
++    if (j === "none" || (r !== 1 && r !== 2 && r !== 3)) continue;
+     const g = j === "enough" ? out.enough : out.short;
+     g.n++;
+     g.counts[r]++;
+@@ -479,17 +479,17 @@ export const kcalByWeekday = (days: BodyDay[]): { avg: number | null; n: number
+   return buckets.map((b) => ({ avg: meanOf(b), n: b.length }));
+ };
+ 
+-/** 日のグループの集計：日数・活動カロリーの平均・その夜（翌朝の記録）の睡眠・その一日の内訳 */
++/** 日のグループの集計：日数・活動カロリーの平均・その夜（翌朝の記録）の睡眠・その日の体調の内訳 */
+ export type DayGroupStats = { n: number; kcalAvg: number | null; nextSleepAvg: number | null; nextSleepN: number; rating: RatingSplit };
+ 
+ const groupStats = (list: BodyDay[], byDate: Map<string, BodyDay>, ratingOf: (date: string) => number | null): DayGroupStats => {
+-  const rating: RatingSplit = { n: 0, counts: { 1: 0, 2: 0 } };
++  const rating: RatingSplit = { n: 0, counts: { 1: 0, 2: 0, 3: 0 } };
+   const sleeps: number[] = [];
+   for (const d of list) {
+     const next = byDate.get(shiftDate(d.date, 1));
+     if (next && next.sleepMin !== null && next.sleepMin > 0) sleeps.push(next.sleepMin);
+     const r = ratingOf(d.date);
+-    if (r === 1 || r === 2) {
++    if (r === 1 || r === 2 || r === 3) {
+       rating.n++;
+       rating.counts[r]++;
+     }
+diff --git a/src/domain/condition.ts b/src/domain/condition.ts
+index f378e21..f5f2002 100644
+--- a/src/domain/condition.ts
++++ b/src/domain/condition.ts
+@@ -1,22 +1,26 @@
+-// src/domain/condition.ts — その日のコンディション（100点＝睡眠67・スマホ33。記録から自動で出る。2026-12-27 本人と決めた形）
++// src/domain/condition.ts — その日のコンディション（100点＝体調40・睡眠40・スマホ20。2026-12-27 本人と決めた形）
+ //
+-// 前は 調子40・睡眠40・スマホ20。自分で付ける分を「今日の一日」（dayRating.ts）の1つにまとめたので、ここは記録だけの点にした（睡眠とスマホの2対1はそのまま）。
+-// 両方そろった日だけ出す。片方だけで出すと、睡眠の点と同じ数字が別の名前で並ぶ（本人「からだの点とコンディションの点が分からん」）。
+-// 点はどこにも保存せず、見るたびに計算する＝配点を直せば、前の日の点も全部いっしょに変わる。一日の良し悪しの点ではない。
+-import { formatMinutes, shiftDate } from "./body";
++// 体調（良・並・悪）を付けた日だけ出す。点はどこにも保存せず、見るたびに計算する＝配点を直せば、前の日の点も全部いっしょに変わる。
++// v3.1 で一度、体調を外して睡眠67・スマホ33にしたが、本人は無くすのでなく「一日」と並べたかったので、同じ日の夜に戻した。
++// 「一日の評価」ではない（本人「一日の評価にするなら要素が圧倒的に不足」）。一日のほうは自分で付ける1〜4（dayRating.ts）で、この点には混ぜない。
++import { RATING_LABELS, formatMinutes, shiftDate } from "./body";
+ import { phoneUntil, useText, type PhoneDay, type PhoneMap } from "./phone";
+ import { pointsAt, type SleepScore } from "./sleepScore";
+ 
+-export type ConditionKey = "sleep" | "phone";
++export type ConditionKey = "mood" | "sleep" | "phone";
+ 
+ /** 配点はここだけ */
+ export const CONDITION = {
+-  /** 睡眠の点 × 0.67 */
+-  sleep: { label: "睡眠", max: 67 },
++  /** 悪・並・良 */
++  mood: { label: "体調", max: 40, points: { 1: 10, 2: 25, 3: 40 } as Record<number, number> },
++  /** 睡眠の点 × 0.4 */
++  sleep: { label: "睡眠", max: 40 },
+   /** いつも（前の28日の平均）より何分長いか。短い日と、15分までの差は満点。2時間15分長いと0点 */
+-  phone: { label: "スマホ", max: 33, points: [[15, 33], [135, 0]], backDays: 28, need: 7 },
++  phone: { label: "スマホ", max: 20, points: [[15, 20], [135, 0]], backDays: 28, need: 7 },
+ } as const;
+ 
++/** 欠けた項目があるときは残りの割合で出す（睡眠の点と同じ）。残りの満点がこれより小さい日（体調だけの日）は点を出さない */
++export const CONDITION_MIN_COVER = 60;
+ /** 途中の日のスマホは、この時刻までの分が届いてから点に入れる（朝のうちは、いつもより短いに決まっているので） */
+ export const PHONE_COUNT_FROM = 18;
+ 
+@@ -30,9 +34,11 @@ export type ConditionItem = {
+   note: string;
+ };
+ export type Condition = {
+-  /** 0〜100。どちらかが欠けた日は null */
++  /** 0〜100。出せない日は null */
+   total: number | null;
+   items: ConditionItem[];
++  got: number;
++  cover: number;
+   /** スマホが途中までの分なので、あとで変わるかもしれない */
+   open: boolean;
+ };
+@@ -77,32 +83,35 @@ const phoneItem = (date: string, phone: PhoneMap, skip: PhoneSkip): { got: numbe
+   return { got, note: `${value}　${gap < 5 ? "いつもとほぼ同じ" : `いつもより${useText(gap)}${used > usual ? "長い" : "短い"}`}`, open: false };
+ };
+ 
+-/** その日の点。睡眠もスマホも記録が無い日は undefined */
+-export const conditionOf = (date: string, scores: Record<string, SleepScore>, phone: PhoneMap, skip: PhoneSkip = NO_SKIP): Condition | undefined => {
+-  const sleep = scores[date]?.total ?? null;
+-  if (sleep === null && !phone[date]) return undefined;
+-  const p = phoneItem(date, phone, skip);
+-  const items: ConditionItem[] = [
+-    { key: "sleep", label: CONDITION.sleep.label, max: CONDITION.sleep.max, got: sleep === null ? null : Math.round((sleep * CONDITION.sleep.max) / 100), note: sleep === null ? "睡眠の点なし" : `睡眠の点 ${sleep}` },
+-    { key: "phone", label: CONDITION.phone.label, max: CONDITION.phone.max, got: p.got, note: p.note },
+-  ];
+-  const full = items.every((i) => i.got !== null);
+-  return { total: full ? items.reduce((a, i) => a + (i.got as number), 0) : null, items, open: p.open };
+-};
+-
+-export const conditionsOf = (scores: Record<string, SleepScore>, phone: PhoneMap, skip: PhoneSkip = NO_SKIP): Record<string, Condition> => {
++/** 体調を付けた日の点。体調の無い日は入らない */
++export const conditionsOf = (ratings: Record<string, number>, scores: Record<string, SleepScore>, phone: PhoneMap, skip: PhoneSkip = NO_SKIP): Record<string, Condition> => {
+   const out: Record<string, Condition> = {};
+-  for (const date of new Set([...Object.keys(scores), ...Object.keys(phone)])) {
+-    const c = conditionOf(date, scores, phone, skip);
+-    if (c) out[date] = c;
++  for (const [date, rating] of Object.entries(ratings)) {
++    const mood = CONDITION.mood.points[rating];
++    if (mood === undefined) continue;
++    const sleep = scores[date]?.total ?? null;
++    const p = phoneItem(date, phone, skip);
++    const items: ConditionItem[] = [
++      { key: "mood", label: CONDITION.mood.label, max: CONDITION.mood.max, got: mood, note: RATING_LABELS[rating] },
++      { key: "sleep", label: CONDITION.sleep.label, max: CONDITION.sleep.max, got: sleep === null ? null : Math.round((sleep * CONDITION.sleep.max) / 100), note: sleep === null ? "睡眠の点なし" : `睡眠の点 ${sleep}` },
++      { key: "phone", label: CONDITION.phone.label, max: CONDITION.phone.max, got: p.got, note: p.note },
++    ];
++    const has = items.filter((i) => i.got !== null);
++    const cover = has.reduce((a, i) => a + i.max, 0);
++    const got = has.reduce((a, i) => a + (i.got as number), 0);
++    out[date] = { total: cover < CONDITION_MIN_COVER ? null : Math.round((got / cover) * 100), items, got, cover, open: p.open };
+   }
+   return out;
+ };
+ 
+-/** 点が出ない日の説明（出ていれば null） */
+-export const conditionNote = (c: Condition): string | null => {
+-  const missing = c.items.filter((i) => i.got === null).map((i) => i.label);
+-  return missing.length === 0 ? null : `${missing.join("と")}がまだ入っていないので、点は出していない`;
++/** 欠けた項目があるときの説明（全部そろっていれば null） */
++export const conditionNote = (c: Condition): { text: string; sum: string } | null => {
++  const missing = c.items.filter((i) => i.got === null);
++  if (missing.length === 0) return null;
++  const names = missing.map((i) => i.label).join("と");
++  return c.total === null
++    ? { text: `${names}が入っていないので、点は出していない`, sum: "" }
++    : { text: `${names}が入っていないので、残りの割合で計算した`, sum: `${c.got} / ${c.cover} → ${c.total}点` };
+ };
+ 
+ /** 選べるアプリ：届いている日に出てくるもの（合計の長い順）と、もう選んであるもの */
+diff --git a/src/domain/dailyInput.ts b/src/domain/dailyInput.ts
+index 1b297b2..1273d9b 100644
+--- a/src/domain/dailyInput.ts
++++ b/src/domain/dailyInput.ts
+@@ -1,9 +1,9 @@
+ // src/domain/dailyInput.ts — その日のインプット（本・曲・映画・言葉）の1行（2026-12-20 夜）
+ //
+ // 日々に任意の1行。読んだ・聴いた・観た日だけ書く。保存は設定 dailyInputs（{ "YYYY-MM-DD": "…" }）。
+-// 調子（3段階、bodyRatings）と並べて、「調子がいまいちの日に手に取ったもの」「よく出てくるもの」を数え、
++// 体調（3段階、bodyRatings）と並べて、「体調が悪い日に手に取ったもの」「よく出てくるもの」を数え、
+ // じぶんの好きなもの一覧とつなぐ。AI（日記に聞く・じぶんの下書き・効きそうなもの）にもこの記録を渡す。
+-import type { DayRatings, DaySide } from "./dayRating";
++import type { DayRatings } from "./dayRating";
+ import type { CollectionItem } from "./selfQA";
+ 
+ export type DailyInputs = Record<string, string>;
+@@ -65,24 +65,24 @@ const countUp = (inputs: DailyInputs, dates: string[]): InputCount[] => {
+ 
+ export interface InputStats {
+   days: number;
+-  /** 1・2の日（昔の調子「いまいち」も）に手に取ったもの */
++  /** 体調が悪（1）の日に手に取ったもの */
+   low: InputCount[];
+-  /** 3・4の日（昔の調子「いい」も） */
++  /** 体調が良（3）の日 */
+   high: InputCount[];
+   all: InputCount[];
+ }
+ 
+-export const inputStats = (inputs: DailyInputs, sides: Record<string, DaySide>, limit = 10): InputStats => {
++export const inputStats = (inputs: DailyInputs, ratings: Ratings, limit = 10): InputStats => {
+   const dates = Object.keys(inputs).sort();
+   return {
+     days: dates.length,
+-    low: countUp(inputs, dates.filter((d) => sides[d] === 1)).slice(0, limit),
+-    high: countUp(inputs, dates.filter((d) => sides[d] === 2)).slice(0, limit),
++    low: countUp(inputs, dates.filter((d) => ratings[d] === 1)).slice(0, limit),
++    high: countUp(inputs, dates.filter((d) => ratings[d] === 3)).slice(0, limit),
+     all: countUp(inputs, dates).slice(0, limit),
+   };
+ };
+ 
+-const RATING_WORD: Record<number, string> = { 1: "いまいち", 2: "ふつう", 3: "いい" };
++const RATING_WORD: Record<number, string> = { 1: "悪", 2: "並", 3: "良" };
+ 
+ /** AIに渡す説明（数を数えたもの。なければ空） */
+ export const statsHint = (s: InputStats): string => {
+@@ -91,8 +91,8 @@ export const statsHint = (s: InputStats): string => {
+   return [
+     `その日のインプット（本・曲・映画・言葉）の記録：${s.days}日分`,
+     s.all.length ? `よく出てくるもの：${fmt(s.all)}` : "",
+-    s.low.length ? `一日が1・2（4が最高）の日に手に取ったもの：${fmt(s.low)}` : "",
+-    s.high.length ? `一日が3・4の日に手に取ったもの：${fmt(s.high)}` : "",
++    s.low.length ? `体調が悪い日に手に取ったもの：${fmt(s.low)}` : "",
++    s.high.length ? `体調が良い日に手に取ったもの：${fmt(s.high)}` : "",
+   ]
+     .filter(Boolean)
+     .join("\n");
+@@ -108,12 +108,12 @@ export const mergeReading = (inputs: DailyInputs, reading: ReadingByDate): Daily
+   return out;
+ };
+ 
+-/** その日のメモ（「インプット：…／読み終えた：…／一日：3/4」。なければ空） */
++/** その日のメモ（「インプット：…／読み終えた：…／体調：…」。なければ空） */
+ export const dayNote = (d: string, inputs: DailyInputs, ratings: Ratings, reading: ReadingByDate = {}, days: DayRatings = {}): string => {
+   const parts: string[] = [];
+   if (inputs[d]) parts.push(`インプット：${inputs[d]}`);
+   if (reading[d]) parts.push(`読み終えた：${reading[d]}`);
+   if (days[d]) parts.push(`その一日：${days[d]}/4`);
+-  if (ratings[d]) parts.push(`調子：${RATING_WORD[ratings[d]] ?? ""}`);
++  if (ratings[d]) parts.push(`体調：${RATING_WORD[ratings[d]] ?? ""}`);
+   return parts.join("／");
+ };
+diff --git a/src/domain/dayRating.ts b/src/domain/dayRating.ts
+index e2b1138..e158d85 100644
+--- a/src/domain/dayRating.ts
++++ b/src/domain/dayRating.ts
+@@ -1,11 +1,10 @@
+-// src/domain/dayRating.ts — 今日の一日：自分で付ける1〜4（4がいちばん良い。2026-12-27 本人「1,2,3,4で良い」「中立の日はないはず」）
++// src/domain/dayRating.ts — 今日の一日：自分で付けるその日の総評。1〜4（4がいちばん良い。2026-12-27 本人「1,2,3,4で良い」「中立の日はないはず」）
+ //
+ // 保存は設定 dayMarks（{ "YYYY-MM-DD": 1〜4、消した日は0 }）。1回押すだけ。催促はしない。付けない日があっても困らない。
+-// 前は3段階の調子（bodyRatings）と5段階の満足度（設定 dayRatings）の2つだった。どちらの記録も書きかえず、読むときに合わせる（「前に戻して」で元の形に戻れるように）。
+-//   5段階：5→4、4→3（本人の言葉）、2と1はそのまま。まん中の3は、どちらにも寄せずに、付けていない日として出す（押し直してもらう）
+-//   3段階：1〜4には直さない。字で残し、分析で「3・4の日」「1・2の日」に分けるときだけ、いい・いまいちを入れる（ふつうは入れない）
+-// 計算の点（condition.ts のコンディション）とは混ぜない。
+-import { RATING_LABELS, shiftDate } from "./body";
++// 前は5段階の満足度（設定 dayRatings）だった。その記録は書きかえず、読むときに合わせる（「前に戻して」で元の形に戻れるように）：
++//   5→4、4→3（本人の言葉）、2と1はそのまま。まん中の3は、どちらにも寄せずに、付けていない日として出す（押し直してもらう）
++// 体調（bodyRatings の良・並・悪）は別のもの。計算の点（condition.ts のコンディション）とも混ぜない。
++import { shiftDate } from "./body";
+ import type { DiaryEntry, FamilyMember, TodoItem } from "./models";
+ import { namesOf, type Person } from "./people";
+ import type { ReadBook } from "./readingLog";
+@@ -42,21 +41,6 @@ export const mergeDayMarks = (five: DayRatings, marks: DayRatings): DayRatings =
+ /** 5段階のまん中（3）のまま、まだ押し直していない日 */
+ export const middleDays = (five: DayRatings, marks: DayRatings): string[] => Object.keys(five).filter((d) => five[d] === 3 && marks[d] === undefined).sort();
+ 
+-/** 1〜4を付けていない日の横に出す、前の記録 */
+-export const oldWord = (date: string, days: DayRatings, middle: string[], moods: Record<string, number>): string | null =>
+-  days[date] !== undefined ? null : middle.includes(date) ? "前は 3 / 5" : moods[date] ? `前の調子：${RATING_LABELS[moods[date]]}` : null;
+-
+-/** 2＝3・4の日、1＝1・2の日 */
+-export type DaySide = 1 | 2;
+-export const SIDE_LABELS: Record<DaySide, string> = { 2: "3・4の日", 1: "1・2の日" };
+-/** 分析でくらべる2つのグループ。1〜4の無い昔の日は、3段階の「いい」「いまいち」だけ入れる */
+-export const daySides = (days: DayRatings, moods: Record<string, number>): Record<string, DaySide> => {
+-  const out: Record<string, DaySide> = {};
+-  for (const [d, v] of Object.entries(moods)) if (v !== 2) out[d] = v === 3 ? 2 : 1;
+-  for (const [d, v] of Object.entries(days)) out[d] = v >= GOOD_FROM ? 2 : 1;
+-  return out;
+-};
+-
+ /** この時刻から「今日」を付けられるようにする */
+ export const EVENING = 18;
+ /** ホームで先に出す日。夜は今日。朝と昼は、付け忘れた昨日があれば昨日（無ければ欄を出さない） */
+diff --git a/src/domain/monthPlan.ts b/src/domain/monthPlan.ts
+index 1031de2..3fed0a0 100644
+--- a/src/domain/monthPlan.ts
++++ b/src/domain/monthPlan.ts
+@@ -1,7 +1,7 @@
+ // src/domain/monthPlan.ts — 月初の作戦会議（2026-12-20 夜、本人の提案）
+ //
+ // 押したときだけ、次の1か月について
+-//   * 過去の同じ月の日記（要約があれば要約、なければ本文の頭）＋その日の調子・インプット
++//   * 過去の同じ月の日記（要約があれば要約、なければ本文の頭）＋その日の体調・インプット
+ //   * これから（その年の家族の節目・その月から3か月以内のやりたいこと・手紙）
+ //   * やること（その月に期限があるもの・くり返し）
+ // をまとめて Gemini に渡し、見通しと提案を出す。提案は1タップで「やること」か「これから（やりたいこと）」に入れられる。
+diff --git a/src/domain/selfAsk.ts b/src/domain/selfAsk.ts
+index d6f28ed..53be128 100644
+--- a/src/domain/selfAsk.ts
++++ b/src/domain/selfAsk.ts
+@@ -123,7 +123,7 @@ export interface AskPick {
+   /** 記録に出てきそうな言葉（言葉の検索に使う） */
+   words: string[];
+   periods: Span[];
+-  /** 調子・睡眠・歩数・日ごとの出費を並べて見る */
++  /** 体調・睡眠・歩数・日ごとの出費を並べて見る */
+   days: boolean;
+   money: MoneyAsk | null;
+   /** 旅行や行事など、日にちが分かる出来事 */
+@@ -201,7 +201,7 @@ const pickPrompt = (question: string, today: string, words: string[], talk: stri
+   "・ids：ほかの記録の番号（b1、l3 など。関係が深い順に最大30件）\n" +
+   "・words：記録に出てきそうな言葉を5〜20個（名前は呼び名・略し方・ひらがなカタカナも）\n" +
+   "・periods：質問の期間（「今年」「夏」「先月」などを日付にする。くらべる質問なら両方。期間の話でなければ空。「去年とくらべて」は今年だけでよい、去年の同じ時期はアプリが足す）\n" +
+-  "・days：今日の一日（本人が付けた1〜4）・コンディション・前の調子・睡眠・歩数・体・スマホの使用時間・部屋の温度・日ごとの出費を、日ごとに並べて見る必要があれば true\n" +
++  "・days：今日の一日（本人が付けた1〜4）・コンディション・体調（良・並・悪）・睡眠・歩数・体・スマホの使用時間・部屋の温度・日ごとの出費を、日ごとに並べて見る必要があれば true\n" +
+   "・money：お金の明細か残高を見る必要があれば {\"items\":[項目の名前],\"names\":[相手や口座の名前。目次にある書き方で],\"dir\":\"out か in か both\",\"balance\":残高の話なら true,\"fixed\":毎月決まって出るお金・固定費・サブスクの話なら true}。全体の話なら items と names は空。お金に関係なければ null\n" +
+   "・events：旅行・行事・買い物など、質問の中の出来事の日にちが日記から分かれば [{\"title\":\"\",\"from\":\"\",\"to\":\"\"}]（最大3つ）\n" +
+   talk +
+@@ -251,7 +251,7 @@ export const gatherDiary = (r: AskRecords, pick: AskPick, moneyDays: string[], m
+ const SYSTEM = (today: string, deep: boolean, turns: Turn[]): string =>
+   `あなたは本人のことをよく知る相談相手です。今日は${today}。本人が MYME というアプリに残した記録を読んで、本人の質問に答えます。\n` +
+   "・記録に書いてあることだけを根拠にする。推測するときは「たぶん」と言い、どの記録からそう思ったかを添える\n" +
+-  "・聞かれたことに先に答え、そのあと、記録を合わせて見て気づいたことがあれば一言か二言添える（日記の出来事とお金、調子と睡眠など、種類をまたいだ気づきを大事にする）。無理にひねり出さない\n" +
++  "・聞かれたことに先に答え、そのあと、記録を合わせて見て気づいたことがあれば一言か二言添える（日記の出来事とお金、体調と睡眠など、種類をまたいだ気づきを大事にする）。無理にひねり出さない\n" +
+   "・同じ時期に重なっただけのことを、原因のように言わない。日数や件数が少ないときは、そう断る\n" +
+   "・渡されたのは「全部の種類の要約」と「質問に合わせて選んだ一部」。選ばれた中に見つからないときは「見た範囲では見つからなかった」と言い、記録が無いとは言い切らない\n" +
+   "・根拠にした日記の日付は dates に入れる（記録にある日付だけ）\n" +
+@@ -350,7 +350,7 @@ export const askSelf = async (ask: Ask, inp: SelfAskInput, mode: AskMode): Promi
+   }
+   if (pick.days) {
+     const d = pickDays(r, money, pick.periods);
+-    part("調子・睡眠・歩数・スマホ・部屋・出費を日ごとに並べたもの", d.text);
++    part("体調・睡眠・歩数・スマホ・部屋・出費を日ごとに並べたもの", d.text);
+     if (d.seen) seen.push(d.seen);
+   }
+   const chosen = pickDocs(docs, pick.ids, pick.words, pick.periods, max.docs);
+diff --git a/src/domain/tonight.ts b/src/domain/tonight.ts
+index d99494f..1a98d8b 100644
+--- a/src/domain/tonight.ts
++++ b/src/domain/tonight.ts
+@@ -1,7 +1,6 @@
+-// src/domain/tonight.ts — からだの分析のいちばん上：今夜の一手・調子の差・この7日（2026-12-27）
++// src/domain/tonight.ts — からだの分析のいちばん上：今夜の一手・体調の差・この7日（2026-12-27）
+ //
+ // 記録から言えることだけを出す。効く・効かないは言い切らない。日数が足りないうちは、足りないと出す。
+-import type { DaySide } from "./dayRating";
+ import { bedtimesOf, medianOf, shiftDate, type BodyDay } from "./body";
+ import { phoneAverage, phoneBeforeBed, type PhoneMap } from "./phone";
+ import { SLEEP_SCORE, clockFromNoon, type SleepGoal } from "./sleepScore";
+@@ -72,15 +71,15 @@ export const tonightOf = (days: BodyDay[], phone: PhoneMap, limit: number, today
+   return { kind: "keep", limit, ok: week.filter((n) => n.ok).length, n: mins.length };
+ };
+ 
+-export type MoodGroup = { side: DaySide; n: number; sleeps: number[]; sleep: number | null; bed: number | null; bedPhone: number | null };
+-/** 3・4の日と1・2の日の、その日の朝までの睡眠・寝た時刻・寝る前のスマホ。3・4の日が先 */
+-export const moodGroups = (days: BodyDay[], sideOf: (date: string) => DaySide | null, phone: PhoneMap): MoodGroup[] => {
++export type MoodGroup = { rating: 1 | 2 | 3; n: number; sleeps: number[]; sleep: number | null; bed: number | null; bedPhone: number | null };
++/** 体調ごとの、その日の朝までの睡眠・寝た時刻・寝る前のスマホ。良・並・悪の順 */
++export const moodGroups = (days: BodyDay[], ratingOf: (date: string) => number | null, phone: PhoneMap): MoodGroup[] => {
+   const beds = new Map(bedtimesOf(days).map((b) => [b.date, b.min]));
+-  return ([2, 1] as const).map((side) => {
+-    const mine = days.filter((d) => sideOf(d.date) === side);
++  return ([3, 2, 1] as const).map((rating) => {
++    const mine = days.filter((d) => ratingOf(d.date) === rating);
+     const sleeps = kept(mine.map((d) => d.sleepMin));
+     return {
+-      side,
++      rating,
+       n: mine.length,
+       sleeps,
+       sleep: enough(sleeps),
+@@ -90,7 +89,7 @@ export const moodGroups = (days: BodyDay[], sideOf: (date: string) => DaySide |
+   });
+ };
+ 
+-/** くらべられるグループのうち、3・4の日と1・2の日の、睡眠の差（分）。くらべられないときは null */
++/** くらべられるグループのうち、いちばん体調の良い方と悪い方の、睡眠の差（分）。くらべられないときは null */
+ export const moodSleepGap = (groups: MoodGroup[]): { good: MoodGroup; bad: MoodGroup; diff: number; clear: boolean } | null => {
+   const ok = groups.filter((g) => g.sleep !== null);
+   if (ok.length < 2) return null;
+diff --git a/src/hooks/useBodyDays.ts b/src/hooks/useBodyDays.ts
+new file mode 100644
+index 0000000..5750584
+--- /dev/null
++++ b/src/hooks/useBodyDays.ts
+@@ -0,0 +1,109 @@
++// src/hooks/useBodyDays.ts — ホームが読む、からだの計測とスマホの使用時間。体調（良・並・悪）の読み書きは、日記とホームで同じ
++import { useEffect, useMemo, useRef, useState } from "react";
++import { useAuth } from "../auth/AuthContext";
++import { shiftDate, type BodyDay } from "../domain/body";
++import { CONDITION } from "../domain/condition";
++import type { PhoneMap } from "../domain/phone";
++import { DEFAULT_SLEEP_GOAL, SLEEP_SCORE_BACK_DAYS, sleepScores, type SleepScore } from "../domain/sleepScore";
++import { cacheRating, fetchBodyDays, fetchPhoneDays, fetchRatings, loadCachedBodyDays, loadCachedPhoneDays, loadCachedRatings, saveRating, type RatingMap } from "../infrastructure/bodyRemote";
++import { sleepGoalQ } from "../store/queries";
++import { useLiveOr } from "../store/useLive";
++import { getTodayString } from "../utils/dateUtils";
++
++/** ホームは何度も開くので、体調を全部読み直すのは5分に1回まで（間は端末の控え） */
++const FRESH_MS = 5 * 60_000;
++let readAt = 0;
++
++/** 体調の読み書き（ホームと日記で同じ） */
++export const useRatings = () => {
++  const { user } = useAuth();
++  const [ratings, setRatings] = useState<RatingMap>(loadCachedRatings);
++  /** 読んでいる間に押した分。あとから届いた古い記録で消さない */
++  const pressed = useRef(new Map<string, number | null>());
++
++  useEffect(() => {
++    if (!user || Date.now() - readAt < FRESH_MS) return;
++    fetchRatings(user.uid).then(
++      (map) => {
++        readAt = Date.now();
++        setRatings([...pressed.current].reduce((m, [date, value]) => cacheRating(m, date, value), map));
++      },
++      (e: unknown) => console.error(e),
++    );
++  }, [user]);
++
++  /** からだの画面と同じ記録（bodyRatings）。押した段階をもう一度押すと消える */
++  const changeRating = async (date: string, value: number | null): Promise<void> => {
++    if (!user) return;
++    const before = ratings[date] ?? null;
++    pressed.current.set(date, value);
++    setRatings((cur) => cacheRating(cur, date, value));
++    try {
++      await saveRating(user.uid, date, value);
++    } catch (e) {
++      if (pressed.current.get(date) === value) {
++        // そのあと押し直していなければ、元に戻す
++        pressed.current.set(date, before);
++        setRatings((cur) => cacheRating(cur, date, before));
++      }
++      throw e;
++    }
++  };
++  return { ratings, changeRating };
++};
++
++/** ホームに出す日数。睡眠の点の「いつも」のために、この前の分も余分に読む */
++export const BODY_SHOW_DAYS = 90;
++export type BodyView = { body: BodyDay[]; scores: Record<string, SleepScore> };
++
++/** 届いた記録を読む。読み直すのは5分に1回まで。裏から戻ったときも、新しい記録が届いているか見に行く */
++export type ReadState = "reading" | "ok" | "failed";
++const reader = <T,>(cached: () => T, fetch: (uid: string) => Promise<T>): (() => [T, ReadState]) => {
++  let lastRead: { at: number; list: Promise<T> } | null = null;
++  return () => {
++    const { user } = useAuth();
++    const [got, setGot] = useState<T>(cached);
++    const [state, setState] = useState<ReadState>("reading");
++    useEffect(() => {
++      if (!user) return;
++      let alive = true;
++      const read = (): void => {
++        if (document.visibilityState === "hidden") return;
++        if (!lastRead || Date.now() - lastRead.at >= FRESH_MS) lastRead = { at: Date.now(), list: fetch(user.uid) };
++        const mine = lastRead;
++        mine.list.then(
++          (list) => {
++            if (!alive) return;
++            setGot(() => list);
++            setState("ok");
++          },
++          (e: unknown) => {
++            console.error(e);
++            if (alive) setState("failed");
++            if (lastRead === mine) lastRead = null; // 読めなかったら、次に開いたときまた読む
++          },
++        );
++      };
++      read();
++      document.addEventListener("visibilitychange", read);
++      return () => {
++        alive = false;
++        document.removeEventListener("visibilitychange", read);
++      };
++    }, [user]);
++    return [got, state];
++  };
++};
++const useBody = reader<BodyDay[]>(loadCachedBodyDays, (uid) => fetchBodyDays(uid, BODY_SHOW_DAYS + SLEEP_SCORE_BACK_DAYS));
++/** スマホの使用時間（中継アプリ1.7〜） */
++export const usePhoneDays = reader<PhoneMap>(loadCachedPhoneDays, (uid) => fetchPhoneDays(uid, BODY_SHOW_DAYS + CONDITION.phone.backDays));
++
++/** からだの計測と睡眠の点 */
++export const useBodyDays = (): BodyView => {
++  const goal = useLiveOr(sleepGoalQ, DEFAULT_SLEEP_GOAL);
++  const [body] = useBody();
++  return useMemo(() => {
++    const from = shiftDate(getTodayString(), -BODY_SHOW_DAYS);
++    return { body: body.filter((d) => d.date >= from), scores: sleepScores(body, goal) };
++  }, [body, goal]);
++};
+diff --git a/src/hooks/useSwipeDays.ts b/src/hooks/useSwipeDays.ts
+index 39e31b0..d47d9c4 100644
+--- a/src/hooks/useSwipeDays.ts
++++ b/src/hooks/useSwipeDays.ts
+@@ -1,4 +1,4 @@
+-// src/hooks/useSwipeDays.ts — 横に払って前の日・次の日（ホームの調子の所と、からだの「今日」。2026-12-27 本人の希望）
++// src/hooks/useSwipeDays.ts — 横に払って前の日・次の日（ホームのからだの所と、からだの「今日」。2026-12-27 本人の希望）
+ //
+ // 払う向きと強さは日記の画面と同じ（右へ払うと前の日、左へ払うと次の日）。使う側の要素には touchAction: "pan-y" を付ける。
+ import React, { useLayoutEffect, useRef } from "react";
+diff --git a/src/infrastructure/bodyRemote.ts b/src/infrastructure/bodyRemote.ts
+index d442db7..8cdf47f 100644
+--- a/src/infrastructure/bodyRemote.ts
++++ b/src/infrastructure/bodyRemote.ts
+@@ -63,7 +63,7 @@ export const makePairingCode = async (uid: string): Promise<string> => {
+   return encodePairingCode(uid, String(user.refreshToken));
+ };
+ 
+-/* ------------------------------------------------ その日の調子（users/{uid}/bodyRatings/{日付}。2026-12-27 までの記録。読むだけ） */
++/* ------------------------------------------------ その日の体調（users/{uid}/bodyRatings/{日付}） */
+ 
+ // 3段階にした時に控えの名前も変えた（5段階の値が混ざらないように）
+ const RATING_CACHE_KEY = "myme.bodyRatings3";
+@@ -88,7 +88,7 @@ const cacheRatings = (map: RatingMap): void => {
+   }
+ };
+ 
+-/** 付けた調子を全部読む（1日1件なので数はわずか） */
++/** 付けた体調を全部読む（1日1件なので数はわずか） */
+ export const fetchRatings = async (uid: string): Promise<RatingMap> => {
+   await currentUserOf(uid);
+   const { db, mod } = await loadFirestore();
+@@ -104,6 +104,24 @@ export const fetchRatings = async (uid: string): Promise<RatingMap> => {
+   return map;
+ };
+ 
++/** その日の体調を保存する。null で消す */
++export const saveRating = async (uid: string, date: string, rating: number | null): Promise<void> => {
++  await currentUserOf(uid);
++  const { db, mod } = await loadFirestore();
++  const ref = mod.doc(db, "users", uid, "bodyRatings", date);
++  if (rating === null) await mod.deleteDoc(ref);
++  else await mod.setDoc(ref, { rating, scale: 3, updatedAt: Date.now() });
++};
++
++/** 控えの体調を 1 日分だけ書き換える（保存の成功を待たず画面に出すため） */
++export const cacheRating = (map: RatingMap, date: string, rating: number | null): RatingMap => {
++  const next = { ...map };
++  if (rating === null) delete next[date];
++  else next[date] = rating;
++  cacheRatings(next);
++  return next;
++};
++
+ /* ------------------------------------------------ 部屋の温湿度（users/{uid}/room/{日付}、中継アプリが書く） */
+ 
+ const ROOM_CACHE_KEY = "myme.roomDays";
+diff --git a/src/store/askRecords.ts b/src/store/askRecords.ts
+index d6086bc..0487325 100644
+--- a/src/store/askRecords.ts
++++ b/src/store/askRecords.ts
+@@ -50,7 +50,7 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string):
+       q("日記", diaryQ, none.entries),
+       q("日記の要約", diaryIndexQ, none.idx),
+       q("インプット", dailyInputsQ, none.inputs),
+-      read("調子", fetchRatings(uid), loadCachedRatings),
++      read("体調", fetchRatings(uid), loadCachedRatings),
+       read("睡眠・歩数", fetchBodyDays(uid, BODY_DAYS), loadCachedBodyDays),
+       read("スマホの使用時間", fetchPhoneDays(uid, BODY_DAYS), loadCachedPhoneDays),
+       read("部屋の温度", fetchRoomDocs(uid, BODY_DAYS), loadCachedRoomDocs),
+diff --git a/src/store/localBackend.ts b/src/store/localBackend.ts
+index aea46f2..af11d97 100644
+--- a/src/store/localBackend.ts
++++ b/src/store/localBackend.ts
+@@ -102,7 +102,7 @@ export class LocalBackend extends Mirror implements Backend {
+         for (const [month, list] of Object.entries(obj(await setting("moneyMonths")))) rows.set(month, { rows: list });
+         return rows;
+       case "bodyRatings":
+-        return rows; // 調子は端末だけの保存には無い
++        return rows; // 体調は端末だけの保存には無い
+       default: {
+         const all: Doc[] = OWNED.has(table) ? await plain(table).where("userId").equals(this.uid).toArray() : await plain(table).toArray();
+         for (const r of all) rows.set(String(r.id), r);
+diff --git a/src/store/tables.ts b/src/store/tables.ts
+index 25402bc..9a95226 100644
+--- a/src/store/tables.ts
++++ b/src/store/tables.ts
+@@ -24,7 +24,7 @@ export const TABLES = [
+   "diaryIndex",
+   "readingLog",
+   "selfAsk",
+-  /** その日の調子（id は YYYY-MM-DD）。読み書きは「からだ」（bodyRemote）が持つ。ここではバックアップのときだけ使う */
++  /** その日の体調（id は YYYY-MM-DD）。読み書きは「からだ」（bodyRemote）が持つ。ここではバックアップのときだけ使う */
+   "bodyRatings",
+   /** 家計（マネーフォワード ME の明細）。月ごとに1文書（{ rows: MoneyRow[] }、id は YYYY-MM） */
+   "moneyMonths",
