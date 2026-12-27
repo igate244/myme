@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "3.4",
+    date: "2026-12-27",
+    title: "月のグラフを、うすい棒と1本の線に",
+    changes: [
+      "からだの推移の月は、一日（1〜4）を後ろのうすい棒、コンディションを前の1本の線にした。選んだ日は棒が明るくなる",
+      "からだの推移の線を、なめらかな曲線にした",
+    ],
+  },
+  {
     version: "3.3",
     date: "2026-12-27",
     title: "ホームの日記は、書いた日はチェックだけ",

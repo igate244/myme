@@ -1,6 +1,7 @@
 // src/components/body/lines.tsx — からだの「月」「年」の折れ線の部品（折れ線1つ・見出し・数字の面・横になぞって選ぶ枠）
 import React, { useRef } from "react";
 import { lineRuns } from "../../domain/body";
+import { Curve } from "./Curve";
 import { cardStyle, LINE, LINE_2, OK_COLOR, SOLID, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY, AXIS_W, NavButton } from "./charts";
 
@@ -28,7 +29,7 @@ const Dot: React.FC<{ x: number; y: number; size: number; color: string; open?: 
   />
 );
 
-/** 折れ線1つ。quiet＝点が多いとき用。点は、選んだ所と、前後に記録の無い所だけ。記録の無い日は線をつながない。途中の日（open）も、低く見えるのでつながない */
+/** なめらかな線1つ。点は、選んだ所・前後に記録の無い所・目標に届いた日（緑）・数字の付く日だけ。quiet＝点が多いとき用（緑の点も出さない）。記録の無い日は線をつながない。途中の日（open）も、低く見えるのでつながない */
 export const Line: React.FC<{ points: Point[]; floor: number; top: number; ticks: number[]; tickText: (v: number) => string; target?: number; plotH: number; picked: number; quiet?: boolean }> = ({ points, floor, top, ticks, tickText, target, plotH, picked, quiet }) => {
   const x = (i: number): number => ((i + 0.5) / points.length) * 100;
   const y = (v: number): number => (1 - Math.min(1, Math.max(0, (v - floor) / (top - floor)))) * plotH;
@@ -48,13 +49,9 @@ export const Line: React.FC<{ points: Point[]; floor: number; top: number; ticks
           <span key={t} style={{ position: "absolute", left: 0, right: 0, top: y(t), height: 1, background: t === target ? OK_COLOR : LINE, opacity: t === target ? 0.6 : 1 }} />
         ))}
         <span style={{ position: "absolute", left: `${x(picked)}%`, top: -8, bottom: -7, width: 1, background: LINE_2 }} />
-        <svg viewBox={`0 0 100 ${plotH}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible" }}>
-          {runs.map((r) => (
-            <polyline key={r[0]} points={r.map((i) => `${x(i)},${y(points[i].v ?? 0)}`).join(" ")} fill="none" stroke={ACCENT_BODY} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          ))}
-        </svg>
+        <Curve runs={runs.map((r) => r.map((i) => [x(i), y(points[i].v ?? 0)] as const))} height={plotH} color={ACCENT_BODY} />
         {points.map((p, i) =>
-          p.v === null || (quiet && i !== picked && inLine.has(i)) ? null : <Dot key={i} x={x(i)} y={y(p.v)} size={p.strong ? 6 : p.open ? 8 : i === picked ? 7 : 3} color={p.strong ? OK_COLOR : ACCENT_BODY} open={p.open} ring={i === picked} />,
+          p.v === null || (i !== picked && inLine.has(i) && (quiet || (!p.strong && !p.label))) ? null : <Dot key={i} x={x(i)} y={y(p.v)} size={p.strong ? 5 : p.open ? 8 : i === picked ? 7 : 3} color={p.strong ? OK_COLOR : ACCENT_BODY} open={p.open} ring={i === picked} />,
         )}
         {points.map((p, i) =>
           p.v === null || !p.label ? null : (

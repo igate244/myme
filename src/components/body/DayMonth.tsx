@@ -1,6 +1,6 @@
 // src/components/body/DayMonth.tsx — からだの「推移」の月：今日の一日（自分で付けた1〜4）とコンディション（計算の点）を1つのグラフに重ねる
 //
-// 2026-12-27 本人「一日の満足度とコンディションは重ねられる？」→ 同じ日の夜「重ねるのは見にくい」。形を描き直している途中。左の1〜4と右の25〜100を同じ高さにそろえる。
+// 2026-12-27 本人「一日の満足度とコンディションは重ねられる？」→ 同じ日の夜「重ねるのは見にくい」。「薄い棒グラフ4段階と折れ線ならごっちゃにならないんじゃない？」→ 棒は後ろ、線は前。
 // 下の「3・4の日にあったこと」は、日数を並べるだけ（因果は言わない）。
 import React, { useMemo } from "react";
 import { lineRuns } from "../../domain/body";
@@ -9,68 +9,52 @@ import { familyDates, familyWords, GOOD_EACH, GOOD_NEED, goodDays, readDates, to
 import { diaryQ, familyMembersQ, peopleQ, readingLogQ, todosQ } from "../../store/queries";
 import { useLive } from "../../store/useLive";
 import { ACCENT, cardStyle, LINE, LINE_2, OK_COLOR, SOLID, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { Curve } from "./Curve";
 import { noneStyle, Readout, Scrub } from "./lines";
 
-const PLOT_H = 156;
+const PLOT_H = 148;
 /** 左に一日、右にコンディションの目盛り */
-const COLS = { display: "grid", gridTemplateColumns: "0.9rem minmax(0, 1fr) 1.7rem", gap: 8 } as const;
+const COLS = { display: "grid", gridTemplateColumns: "0.8rem minmax(0, 1fr) 1.5rem", gap: 8 } as const;
+/** 棒は全部同じ、後ろに下がって見える薄さ。段階は高さだけで見せる（本人「棒のグラデーションなくていいかな、見たらわかるし」） */
+const FAINT = 0.2;
 
-/** 色が見分けにくくても分かるように、一日は丸、コンディションはひし形。open＝途中までの分（中の抜けた印） */
-const Mark: React.FC<{ kind: "day" | "condition"; size: number; open?: boolean; style?: React.CSSProperties }> = ({ kind, size, open, style }) => {
-  const color = kind === "day" ? ACCENT : OK_COLOR;
-  return <span aria-hidden style={{ width: size, height: size, boxSizing: "border-box", flexShrink: 0, borderRadius: kind === "day" ? 99 : 1, transform: kind === "day" ? undefined : "rotate(45deg)", background: open ? SOLID : color, border: open ? `2px solid ${color}` : undefined, ...style }} />;
-};
+type ChartProps = { dates: string[]; at: number; ratings: DayRatings; conditions: Record<string, Condition>; label: string; dayText: string; onPick: (i: number) => void; onOpen: () => void };
 
-export const DayChart: React.FC<{ dates: string[]; at: number; ratings: DayRatings; conditions: Record<string, Condition>; label: string; dayText: string; onPick: (i: number) => void; onOpen: () => void }> = ({ dates, at, ratings, conditions, label, dayText, onPick, onOpen }) => {
+/** 後ろにうすい棒（一日の1〜4）、前に1本の線（コンディション）。棒の4と点の100が同じ高さ */
+const Chart: React.FC<ChartProps> = ({ dates, at, ratings, conditions, label, dayText, onPick }) => {
   const day = dates.map((d) => ratings[d] ?? null);
   const cond = dates.map((d) => conditions[d]?.total ?? null);
-  const known = cond.filter((v): v is number => v !== null);
-  const [mine, now] = [day[at], cond[at]];
-  if (known.length === 0 && day.every((v) => v === null)) return <div style={{ ...noneStyle, textAlign: "center", padding: "16px 0 6px" }}>この月は、今日の一日もコンディションも記録がない</div>;
-  // 一日の1とコンディション25が同じ高さ。25より低い日があるときだけ、下に広げる
-  const floor = Math.min(...known, 25) < 25 ? 0 : 1;
+  const open = dates.map((d) => conditions[d]?.open ?? false);
   const x = (i: number): number => ((i + 0.5) / dates.length) * 100;
-  const y = (v: number): number => (1 - (v - floor) / (4 - floor)) * PLOT_H;
-  const lines = [
-    { kind: "condition" as const, color: OK_COLOR, values: cond.map((v) => (v === null ? null : v / 25)) },
-    { kind: "day" as const, color: ACCENT, values: day },
-  ];
+  const y = (v: number): number => (1 - v / 100) * PLOT_H;
+  const runs = lineRuns(cond.map((v, i) => (open[i] ? null : v))).filter((r) => r.length > 1);
+  const inLine = new Set(runs.flat());
   const scale = (side: "left" | "right"): React.ReactNode => (
-    <div aria-hidden style={{ position: "relative", height: PLOT_H, fontSize: "0.66rem", lineHeight: "14px", color: side === "left" ? ACCENT : OK_COLOR }}>
-      {[1, 2, 3, 4].map((v) => (
-        <span key={v} style={{ position: "absolute", [side === "left" ? "right" : "left"]: 0, top: y(v) - 7 }}>{side === "left" ? v : v * 25}</span>
-      ))}
+    <div aria-hidden style={{ position: "relative", height: PLOT_H, fontSize: "0.62rem", lineHeight: "12px", color: side === "left" ? ACCENT : OK_COLOR, opacity: 0.75, fontVariantNumeric: "tabular-nums" }}>
+      {[1, 2, 3, 4].map((v) => <span key={v} style={{ position: "absolute", [side === "left" ? "right" : "left"]: 0, top: y(v * 25) - 6 }}>{side === "left" ? v : v * 25}</span>)}
     </div>
   );
   return (
     <>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 20px", marginTop: 8, fontSize: "0.76rem", color: TEXT_SUB }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><Mark kind="day" size={9} />一日（左）</span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><Mark kind="condition" size={8} />コンディション（右）</span>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px", marginTop: 8, fontSize: "0.74rem", color: TEXT_SUB }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><span aria-hidden style={{ width: 8, height: 12, borderRadius: 3, background: ACCENT, opacity: 0.4 }} />一日</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><span aria-hidden style={{ width: 16, height: 2.5, borderRadius: 9, background: OK_COLOR }} />コンディション</span>
       </div>
-      <Scrub count={dates.length} at={at} columns={COLS} label={label} text={`${dayText} 一日 ${mine ?? "記録なし"}、コンディション ${now ?? "記録なし"}`} onPick={onPick}>
-        <div style={{ ...COLS, padding: "6px 0 10px" }}>
+      <Scrub count={dates.length} at={at} columns={COLS} label={label} text={`${dayText} 一日 ${day[at] ?? "記録なし"}、コンディション ${cond[at] ?? "記録なし"}`} onPick={onPick}>
+        <div style={{ ...COLS, padding: "10px 0 10px" }}>
           {scale("left")}
           <div style={{ position: "relative", height: PLOT_H, minWidth: 0 }}>
-            {[1, 2, 3, 4].map((v) => (
-              <span key={v} style={{ position: "absolute", left: 0, right: 0, top: y(v), height: 1, background: LINE }} />
+            <span aria-hidden style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 1, background: LINE }} />
+            {day.map((v, i) => v !== null && (
+              <span key={i} aria-hidden style={{ position: "absolute", left: `${x(i)}%`, bottom: 0, width: `${72 / dates.length}%`, height: `${v * 25}%`, transform: "translateX(-50%)", borderRadius: "4px 4px 0 0", background: ACCENT, opacity: i === at ? 0.62 : FAINT }} />
             ))}
-            <span style={{ position: "absolute", left: `${x(at)}%`, top: -4, bottom: -8, width: 1, background: LINE_2 }} />
-            <svg viewBox={`0 0 100 ${PLOT_H}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible" }}>
-              {lines.map((l) =>
-                lineRuns(l.values).filter((r) => r.length > 1).map((r) => (
-                  <polyline key={`${l.kind}${r[0]}`} points={r.map((i) => `${x(i)},${y(l.values[i] as number)}`).join(" ")} fill="none" stroke={l.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                )),
-              )}
-            </svg>
-            {lines.map((l) =>
-              l.values.map((v, i) => {
-                if (v === null) return null;
-                const open = l.kind === "condition" && conditions[dates[i]].open;
-                const size = (l.kind === "day" ? 6 : 5) + (i === at ? 4 : 0) + (open ? 2 : 0);
-                return <Mark key={`${l.kind}${i}`} kind={l.kind} size={size} open={open} style={{ position: "absolute", left: `${x(i)}%`, top: y(v), margin: `${-size / 2}px 0 0 ${-size / 2}px`, boxShadow: `0 0 0 1.5px ${SOLID}` }} />;
-              }),
-            )}
+            <span aria-hidden style={{ position: "absolute", left: `${x(at)}%`, top: -6, bottom: 0, width: 1, background: LINE_2 }} />
+            <Curve runs={runs.map((r) => r.map((i) => [x(i), y(cond[i] as number)] as const))} height={PLOT_H} color={OK_COLOR} width={2.2} plain />
+            {cond.map((v, i) => {
+              if (v === null || (i !== at && !open[i] && inLine.has(i))) return null;
+              const size = i === at || open[i] ? 10 : 5;
+              return <span key={i} aria-hidden style={{ position: "absolute", left: `${x(i)}%`, top: y(v), width: size, height: size, margin: `${-size / 2}px 0 0 ${-size / 2}px`, boxSizing: "border-box", borderRadius: 99, background: open[i] ? SOLID : OK_COLOR, border: open[i] ? `2px solid ${OK_COLOR}` : undefined, boxShadow: i === at ? `0 0 0 2px ${SOLID}, 0 0 0 5px ${OK_COLOR}33` : undefined }} />;
+            })}
           </div>
           {scale("right")}
         </div>
@@ -84,6 +68,17 @@ export const DayChart: React.FC<{ dates: string[]; at: number; ratings: DayRatin
           <span />
         </div>
       </Scrub>
+    </>
+  );
+};
+
+export const DayChart: React.FC<ChartProps> = (props) => {
+  const { dates, at, ratings, conditions, dayText, onOpen } = props;
+  const [mine, now] = [ratings[dates[at]] ?? null, conditions[dates[at]]?.total ?? null];
+  if (dates.every((d) => ratings[d] === undefined && (conditions[d]?.total ?? null) === null)) return <div style={{ ...noneStyle, textAlign: "center", padding: "16px 0 6px" }}>この月は、今日の一日もコンディションも記録がない</div>;
+  return (
+    <>
+      <Chart {...props} />
       <Readout
         title={dayText}
         open="この日を開く"
