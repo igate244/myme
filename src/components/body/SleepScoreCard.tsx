@@ -123,7 +123,7 @@ export const ScoreCard: React.FC<{ score?: SleepScore; bedPhone?: number | null 
                   </span>
                   <span style={{ gridColumn: "2 / -1", marginTop: 1, fontSize: "0.72rem", lineHeight: 1.45, color: TEXT_MUTED }}>
                     {i.value !== "—" && <span style={{ color: TEXT_SUB, marginRight: words ? 7 : 0 }}>{i.value}</span>}
-                    {words}
+                    {words && <span style={{ display: "inline-block" }}>{words}</span>}
                   </span>
                 </div>
               );
