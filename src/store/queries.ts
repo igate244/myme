@@ -19,6 +19,7 @@ import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal } from "../domain/sleepScore";
 import { normalizePhoneSkip } from "../domain/condition";
+import { normalizeSwitches } from "../domain/switches";
 import { mergeDayMarks, middleDays, normalizeDayMarks, normalizeDayRatings } from "../domain/dayRating";
 import {
   normalizeAnnualEvents, normalizeBucketItem, normalizeCompanion, normalizeCounterItem, normalizeCounterLog, normalizeCustomEmotions, normalizeDiaryEntry, normalizeExperiment, normalizeFamilyMember, normalizeFavoriteGenres,
@@ -104,6 +105,8 @@ export const sleepGoalQ = query(["settings/sleepGoal"], (s) => normalizeSleepGoa
 export const dayRatingsQ = query(["settings/dayRatings", "settings/dayMarks"], (s) => mergeDayMarks(normalizeDayRatings(s.setting("dayRatings")), normalizeDayMarks(s.setting("dayMarks"))));
 /** 5段階のまん中（3）のまま、まだ押し直していない日 */
 export const dayMiddleQ = query(["settings/dayRatings", "settings/dayMarks"], (s) => middleDays(normalizeDayRatings(s.setting("dayRatings")), normalizeDayMarks(s.setting("dayMarks"))));
+/** 日ごとのスイッチ。AIに渡す記録には入れない */
+export const daySwitchesQ = query(["settings/daySwitches"], (s) => normalizeSwitches(s.setting("daySwitches")));
 /** コンディションに数えないアプリ */
 export const phoneSkipQ = query(["settings/phoneSkip"], (s) => normalizePhoneSkip(s.setting("phoneSkip")));
 export const bucketListQ = query(["bucketList"], (s) => s.all("bucketList").map((r) => normalizeBucketItem(r, s.uid)));

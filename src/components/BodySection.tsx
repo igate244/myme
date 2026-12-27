@@ -30,7 +30,8 @@ import {
 import { TabBar, NavButton } from "./body/charts";
 import { type Ctx, type Period, VIEW_PERIODS } from "./body/metrics";
 import AnalysisPage from "./body/AnalysisPage";
-import TodayPage, { DayRatingRow, RatingRow } from "./body/TodayPage";
+import TodayPage from "./body/TodayPage";
+import DaySliders from "./hibi/SlidePick";
 import TrendPage from "./body/TrendPage";
 import { useSlideIn, useSwipeDays } from "../hooks/useSwipeDays";
 import { dayMiddleQ, dayRatingsQ, phoneSkipQ, sleepGoalQ } from "../store/queries";
@@ -284,8 +285,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
                       </div>
                       <NavButton label="›" disabled={index <= 0} onClick={() => move(1)} />
                     </div>
-                    <RatingRow rating={ratings[day.date] ?? null} onChange={changeRating} />
-                    <DayRatingRow rating={dayRatings[day.date] ?? null} middle={middle.includes(day.date)} onChange={changeDayRating} />
+                    <DaySliders mood={ratings[day.date]} day={dayRatings[day.date]} middle={middle.includes(day.date)} onMood={changeRating} onDay={changeDayRating} />
                   </div>
                   <div ref={sliding} style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
                     <TodayPage day={day} ctx={ctx} phoneFailed={phoneFailed} first={fromHome?.date === day.date && (fromHome.what === "sleep" || fromHome.what === "phone") ? fromHome.what : null} />
