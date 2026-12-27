@@ -130,6 +130,7 @@
     - 数え方：画面が点いていて、アプリの画面が前に出ている間。ホーム画面と、画面を消して音だけの間は数えない。日の区切りは0時。毎回14日前まで計算し直すが、スマホは古い出来事から消していくので、いちばん古い出来事より前にかかる日は送らない（欠けた数字で上書きしない）
     - 寝る前1時間は、その夜の睡眠の記録の寝た時刻（からだを送るときに `Pairing.saveSleepStarts` で控える）からさかのぼる。起きた日に入る。点の内訳の下に出すだけで、点には入れない
     - 出す所は、からだの「すべて」の活動の欄・「活動」の中の「スマホ」・点の内訳の下・AIに渡す表。**目標の線・多い少ないの判定・責める言葉や色は付けない。分析の画面は増やさない**。戻し先 `keep/before-phone`（v2.88）
+    - 許可のあとに届かなかった（12/27 本人「出てない」）→ v2.90 で、からだは前に戻ってきたら読み直す（10秒あけて）
   - 記録は Firestore にずっと残す（期限なし）。画面は直近90日を読み、「さらに前を見る」で180日ずつ遡る。端末の控え（localStorage）は直近120日だけ。中継アプリは通常14日分を再送し、history 許可（v1.2〜）があれば初回だけ過去1年分を送る
 - **好きなもの**（2026-12-19）：好きな漫画・アニメ・アーティスト・芸人・映画など（嫌いなものも）を書き溜めて見つめ直す画面。`FavoritesSection.tsx` と `src/components/favorites/`、集計は `src/domain/favorites.ts`（テスト済みの純粋関数）
   - データは端末内 DB の `favorites` 表（db v5 で追加）。1件＝ジャンル `genreId`・好き／嫌い `feeling`・どれくらい `level`（1〜3）・惹かれる／引っかかるポイント `points`（短い言葉の配列）・理由 `reason`・いつから `since`・メモ
@@ -143,7 +144,7 @@
 - `src/infrastructure/` IndexedDB（Dexie）実装、Google ドライブ（drive.file、`MYME_Backup` フォルダ、30世代）、Firebase Auth の読み込み
   - ドライブのトークンは sessionStorage なので、アプリを閉じると切れる。連携の目印と最後の保存時刻を localStorage（`myme.driveLinked` / `myme.lastBackupAt`）に残し、切れていたらホームに「バックアップが止まってる・再開する」を出す
 - `src/config.ts` 公開して問題ない設定値（Firebase ウェブ設定、OAuth クライアント ID）
-- `build.mjs` esbuild でビルド→ `dist/`、`src/sw.template.js` から sw.js を生成（オフライン対応。返事が2.5秒来なければ控えで開く）。新しい版への切り替えは `infrastructure/appUpdate.ts`（5分以上裏に置いて戻ったとき、書きかけが無ければ開き直す）
+- `build.mjs` esbuild でビルド→ `dist/`、`src/sw.template.js` から sw.js を生成（オフライン対応。返事が2.5秒来なければ控えで開く）。新しい版への切り替えは `infrastructure/appUpdate.ts`（5分以上裏に置いて戻ったとき、書きかけが無ければ開き直す。いつも出ている入力欄で、打った分をその場で控えているものには `data-kept` を付ける。付けないと「書きかけ」とみなして切り替わらない）
 - `.github/workflows/deploy.yml` main への push で test→build→Firebase Hosting（https://myme-c829c.web.app）に公開
 
 ## 確認方法

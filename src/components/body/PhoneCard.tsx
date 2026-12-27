@@ -5,7 +5,7 @@ import { cardStyle, LINE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY } from "./charts";
 
 /** まだ一度も届いていないときの案内 */
-export const PHONE_HINT = "中継アプリ1.7で許可すると入ります";
+export const PHONE_HINT = "中継アプリで許可して「今すぐ同期」を押すと入ります";
 
 /** よく使ったアプリ（長い順）。棒は、いちばん長いアプリとくらべた長さ */
 export const PhoneApps: React.FC<{ phone?: PhoneDay }> = ({ phone }) =>

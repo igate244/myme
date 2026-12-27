@@ -134,6 +134,7 @@ const ShopMemo: React.FC<{ style?: React.CSSProperties; full?: boolean }> = ({ s
         )}
       </div>
       <textarea
+        data-kept
         ref={area}
         aria-label="買い物メモ"
         value={text}

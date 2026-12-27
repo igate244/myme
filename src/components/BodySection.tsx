@@ -3,7 +3,7 @@
 // データは Firestore（users/{uid}/health）にあり、中継アプリ（android/）が毎日送ってくる。
 // ここでは読んで見せるだけ。端末内の DB には入れない。
 // その日の調子（3段階）は自分で付ける記録で、users/{uid}/bodyRatings に保存する（中継アプリの上書きに巻き込まれない）。
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import type { BodyDay, RoomSummary } from "../domain/body";
 import { shiftDate, withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
@@ -63,6 +63,8 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const [ratings, setRatings] = useState<RatingMap>(() => loadCachedRatings());
   const [roomDocs, setRoomDocs] = useState<RoomDocs>(() => loadCachedRoomDocs());
   const [phone, setPhone] = useState<PhoneMap>(() => loadCachedPhoneDays());
+  const [phoneFailed, setPhoneFailed] = useState(false);
+  const loadedAt = useRef(0);
   // ホームの昨夜の睡眠・睡眠の点から来たときは、点の内訳が見える睡眠のページの、その日から始める
   const [fromHome] = useState(takeSleepDate);
   const [selected, setSelected] = useState<string | null>(fromHome);
@@ -85,6 +87,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
 
   const load = useCallback(async () => {
     if (!user) return;
+    loadedAt.current = Date.now();
     setLoading(true);
     setError(null);
     try {
@@ -92,12 +95,16 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
         fetchBodyDays(user.uid, range + SLEEP_SCORE_BACK_DAYS),
         fetchRatings(user.uid).catch(() => null),
         fetchRoomDocs(user.uid, range).catch(() => null),
-        fetchPhoneDays(user.uid, range).catch(() => null),
+        fetchPhoneDays(user.uid, range).catch((e: unknown) => {
+          console.error(e);
+          return null;
+        }),
       ]);
       setDays(loaded);
       if (loadedRatings) setRatings(loadedRatings);
       if (loadedRoom) setRoomDocs(loadedRoom);
       if (loadedPhone) setPhone(loadedPhone);
+      setPhoneFailed(loadedPhone === null);
     } catch (e) {
       console.error(e);
       const errCode = e instanceof Error ? ((e as { code?: string }).code ?? e.message) : String(e);
@@ -113,6 +120,15 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  // 中継アプリで送ってから戻ってきたときに、開き直さなくても届いた分が出るように
+  useEffect(() => {
+    const again = (): void => {
+      if (document.visibilityState === "visible" && Date.now() - loadedAt.current > 10_000) void load();
+    };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
   }, [load]);
 
   // 睡眠の時間帯（寝た〜起きた）の部屋の平均。部屋の記録が無い晩は入らない
@@ -266,7 +282,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
                   {item === "all" ? (
                     <>
                       <RatingCard rating={ratings[day.date] ?? null} onChange={changeRating} />
-                      <DayView day={day} room={room[day.date]} score={scores[day.date]} phone={phone[day.date]} hasPhone={Object.keys(phone).length > 0} onOpen={openItem} />
+                      <DayView day={day} room={room[day.date]} score={scores[day.date]} phone={phone[day.date]} hasPhone={Object.keys(phone).length > 0} phoneFailed={phoneFailed} onOpen={openItem} />
                     </>
                   ) : item === "sleep" ? (
                     <SleepPage days={days} ctx={ctx} day={day} onPick={pick} />

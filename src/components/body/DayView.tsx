@@ -25,13 +25,15 @@ export const Workouts: React.FC<{ day: BodyDay }> = ({ day }) =>
   );
 
 /** 選んだ日のまとめ：睡眠のかたまり → 活動のかたまり（調子は呼び出し側が先頭に置く） */
-export const DayView: React.FC<{ day: BodyDay; room?: RoomSummary; score?: SleepScore; phone?: PhoneDay; hasPhone: boolean; onOpen: (item: Item, metric?: MetricKey) => void }> = ({ day, room, score, phone, hasPhone, onOpen }) => {
+export const DayView: React.FC<{ day: BodyDay; room?: RoomSummary; score?: SleepScore; phone?: PhoneDay; hasPhone: boolean; phoneFailed?: boolean; onOpen: (item: Item, metric?: MetricKey) => void }> = ({ day, room, score, phone, hasPhone, phoneFailed, onOpen }) => {
   const spo2 = day.spo2Avg === null ? "—" : String(Math.round(day.spo2Avg));
   const spo2Sub = day.spo2Min !== null ? `最低 ${Math.round(day.spo2Min)}%` : undefined;
   const kcalSub =
     day.kcalActive == null ? "中継アプリ1.3で許可すると入ります" : day.kcalTotal != null ? `総消費 ${day.kcalTotal.toLocaleString("ja-JP")} kcal` : undefined;
   const phoneSub = !hasPhone
-    ? PHONE_HINT
+    ? phoneFailed
+      ? "読み込めなかった。電波の良いところで開き直してみて"
+      : PHONE_HINT
     : phone?.totalMin == null
       ? undefined
       : [phoneUntil(phone), phone.apps.slice(0, 3).map((a) => `${a.name} ${useText(a.min)}`).join("・")].filter(Boolean).join("　") || undefined;
