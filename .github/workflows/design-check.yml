@@ -23,6 +23,6 @@ jobs:
           cp check/fb.ts src/infrastructure/firebaseClient.ts && cp check/fb.ts /tmp/now/src/infrastructure/firebaseClient.ts
           LOOK=a OUT=/tmp/dist-a node build.mjs && LOOK=b OUT=/tmp/dist-b node build.mjs && (cd /tmp/now && node build.mjs && cp -r dist /tmp/dist-now)
       - name: 写す
-        run: cp check/look.mjs . && TZ=Asia/Tokyo node look.mjs
+        run: cp check/look.mjs . && OTHERS=1 TZ=Asia/Tokyo node look.mjs
       - if: always()
         run: python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/look/*.png' 824

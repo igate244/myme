@@ -118,7 +118,7 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
             style={{ minWidth: 0, padding: 0, background: "transparent", border: "none", textAlign: "left", color: c.value === null ? TEXT_MUTED : TEXT_MAIN, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}
           >
             <span style={{ display: "block", fontSize: "0.7rem", lineHeight: 1.3, color: TEXT_MUTED }}>{c.name}{c.averageText && `　${c.averageText}`}</span>
-            <span style={{ fontSize: "1.5rem", lineHeight: 1.25, ...NUM }}>
+            <span style={{ fontSize: "1.5rem", lineHeight: 1.15, ...NUM }}>
               {c.value ?? "–"}
               {c.value !== null && c.unit && <span style={{ fontSize: "0.7rem", fontWeight: 400, color: TEXT_SUB, marginLeft: 3 }}>{c.unit}</span>}
               {c.value !== null && c.note && <span style={{ fontSize: "0.74rem", fontWeight: 400, letterSpacing: 0, color: TEXT_SUB, marginLeft: 7 }}>{c.note}</span>}

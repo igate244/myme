@@ -16,7 +16,7 @@ const BalanceCard: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const balance = useLive(moneyBalanceQ);
   const bank = useMemo(() => bankBook(rows.data ?? [], anchors.data ?? NO_ANCHORS).total, [rows.data, anchors.data]);
   const all = useMemo(() => series(balance.data ?? NO_BALANCE, null), [balance.data]);
-  const card: React.CSSProperties = { ...homeCard, minHeight: 96, padding: "12px 18px", display: "flex", alignItems: "center", gap: 12, overflow: "hidden" };
+  const card: React.CSSProperties = { ...homeCard, minHeight: 96, padding: "10px 18px", display: "flex", alignItems: "center", gap: 12, overflow: "hidden" };
   if (rows.loading || anchors.loading || balance.loading) return <section aria-hidden="true" style={card} />;
 
   const list = bank.length > 1 ? bank : all;

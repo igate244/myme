@@ -24,7 +24,7 @@ const REC={phone:12,ratings:10,pic:1,home:1,diary:1};
 for(const l of LOOKS){
   let p=await open(l,{...REC,empty:1},"#/"); assert.match(await p.evaluate(()=>document.body.innerText),/灯油/); await shot(p,`${l}-1home`); await snap(p,`${l}-home`); await p.evaluate(()=>scrollTo(0,150)); await p.clock.runFor(200); await shot(p,`${l}-2home-scroll`);
   p=await open(l,REC,"#/body"); await shot(p,`${l}-3today`); await snap(p,`${l}-today`); await p.getByRole("button",{name:"推移",exact:true}).click(); await p.clock.runFor(600); await shot(p,`${l}-4trend`); await snap(p,`${l}-trend`);
-  p=await open(l,REC,"#/hibi"); await p.clock.runFor(1500); await shot(p,`${l}-5diary`); await snap(p,`${l}-diary`);
+  p=await open(l,REC,"#/hibi"); for(let k=0;k<30&&await p.locator("img").count()<4;k++){await p.clock.runFor(300);await new Promise(r=>setTimeout(r,100))} await p.evaluate(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>0)))); await p.clock.runFor(300); await shot(p,`${l}-5diary`); await snap(p,`${l}-diary`);
   p=await open(l,{days:2,home:2,diary:1,empty:1},"#/"); await shot(p,`${l}-6few`); p=await open(l,{days:0,home:1,diary:1,empty:1},"#/hibi"); await shot(p,`${l}-7diary-empty`);
   p=await open(l,REC,"#/",320,640); await shot(p,`${l}-8home-320`); p=await open(l,REC,"#/",412,892,1.3); await shot(p,`${l}-9home-big`); p=await open(l,REC,"#/body",412,892,1.3); await shot(p,`${l}-91today-big`);
   if(process.env.OTHERS&&l!=="now"){for(const [i,h] of ["#/timeline","#/korekara","#/money","#/settings","#/jibun","#/todo"].entries()){p=await open(l,REC,h); await shot(p,`${l}-z${i}`)}}

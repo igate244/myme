@@ -192,7 +192,7 @@ const Check: React.FC<{ done: boolean; onClick: () => void; label: string }> = (
         width: 19,
         height: 19,
         borderRadius: 999,
-        border: `2px solid ${done ? ACCENT : "#6d6555"}`,
+        border: `1.5px solid ${done ? ACCENT : TEXT_MUTED}`,
         background: done ? ACCENT : "transparent",
         display: "flex",
         alignItems: "center",
