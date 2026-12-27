@@ -10,7 +10,6 @@ import { Ring, RingRows, ringBox, type RingLook } from "./ScoreRing";
 
 /** 睡眠の点の輪と同じ色の並び */
 export const CONDITION_LOOK: RingLook<ConditionKey> = {
-  mood: { color: "#d9a088", mark: "調" },
   sleep: { color: "#e6c79c", mark: "眠" },
   phone: { color: "#7fbf9a", mark: "ス" },
 };

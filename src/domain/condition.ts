@@ -2,24 +2,22 @@
 //
 // 調子を付けた日だけ出す。点はどこにも保存せず、見るたびに計算する＝配点を直せば、前の日の点も全部いっしょに変わる。
 // 「一日の評価」ではない（本人「一日の評価にするなら要素が圧倒的に不足」）。一日のほうは自分で付ける満足度（dayRating.ts）で、この点には混ぜない。
-import { RATING_LABELS, formatMinutes, shiftDate } from "./body";
+import { formatMinutes, shiftDate } from "./body";
 import { phoneUntil, useText, type PhoneDay, type PhoneMap } from "./phone";
 import { pointsAt, type SleepScore } from "./sleepScore";
 
-export type ConditionKey = "mood" | "sleep" | "phone";
+export type ConditionKey = "sleep" | "phone";
 
 /** 配点はここだけ */
 export const CONDITION = {
-  /** いまいち・ふつう・いい */
-  mood: { label: "調子", max: 40, points: { 1: 10, 2: 25, 3: 40 } as Record<number, number> },
-  /** 睡眠の点 × 0.4 */
-  sleep: { label: "睡眠", max: 40 },
+  /** 睡眠の点 × 0.67 */
+  sleep: { label: "睡眠", max: 67 },
   /** いつも（前の28日の平均）より何分長いか。短い日と、15分までの差は満点。2時間15分長いと0点 */
-  phone: { label: "スマホ", max: 20, points: [[15, 20], [135, 0]], backDays: 28, need: 7 },
+  phone: { label: "スマホ", max: 33, points: [[15, 33], [135, 0]], backDays: 28, need: 7 },
 } as const;
 
 /** 欠けた項目があるときは残りの割合で出す（睡眠の点と同じ）。残りの満点がこれより小さい日（調子だけの日）は点を出さない */
-export const CONDITION_MIN_COVER = 60;
+export const CONDITION_MIN_COVER = 100;
 /** 途中の日のスマホは、この時刻までの分が届いてから点に入れる（朝のうちは、いつもより短いに決まっているので） */
 export const PHONE_COUNT_FROM = 18;
 
@@ -83,15 +81,12 @@ const phoneItem = (date: string, phone: PhoneMap, skip: PhoneSkip): { got: numbe
 };
 
 /** 調子を付けた日の点。調子の無い日は入らない */
-export const conditionsOf = (ratings: Record<string, number>, scores: Record<string, SleepScore>, phone: PhoneMap, skip: PhoneSkip = NO_SKIP): Record<string, Condition> => {
+export const conditionsOf = (scores: Record<string, SleepScore>, phone: PhoneMap, skip: PhoneSkip = NO_SKIP): Record<string, Condition> => {
   const out: Record<string, Condition> = {};
-  for (const [date, rating] of Object.entries(ratings)) {
-    const mood = CONDITION.mood.points[rating];
-    if (mood === undefined) continue;
+  for (const date of new Set([...Object.keys(scores), ...Object.keys(phone)])) {
     const sleep = scores[date]?.total ?? null;
     const p = phoneItem(date, phone, skip);
     const items: ConditionItem[] = [
-      { key: "mood", label: CONDITION.mood.label, max: CONDITION.mood.max, got: mood, note: RATING_LABELS[rating] },
       { key: "sleep", label: CONDITION.sleep.label, max: CONDITION.sleep.max, got: sleep === null ? null : Math.round((sleep * CONDITION.sleep.max) / 100), note: sleep === null ? "睡眠の点なし" : `睡眠の点 ${sleep}` },
       { key: "phone", label: CONDITION.phone.label, max: CONDITION.phone.max, got: p.got, note: p.note },
     ];

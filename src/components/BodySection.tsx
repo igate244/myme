@@ -153,7 +153,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   }, [samples, days]);
   const skip = useLiveOr(phoneSkipQ, NO_SKIP);
   const dayRatings = useLiveOr(dayRatingsQ, NO_DAYS);
-  const conditions = useMemo(() => conditionsOf(ratings, scores, phone, skip), [ratings, scores, phone, skip]);
+  const conditions = useMemo(() => conditionsOf(scores, phone, skip), [scores, phone, skip]);
   const ctx: Ctx = useMemo(() => ({ ratings, room, samples, scores, phone, conditions, skip, dayRatings }), [ratings, room, samples, scores, phone, conditions, skip, dayRatings]);
 
   const index = Math.max(0, days.findIndex((d) => d.date === selected)); // 未選択・見つからないときは最新日
@@ -284,7 +284,6 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
                       </div>
                       <NavButton label="›" disabled={index <= 0} onClick={() => move(1)} />
                     </div>
-                    <RatingRow rating={ratings[day.date] ?? null} onChange={changeRating} />
                     <DayRatingRow rating={dayRatings[day.date] ?? null} onChange={changeDayRating} />
                   </div>
                   <div ref={sliding} style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>

@@ -35,13 +35,12 @@ const Card: React.FC<{ today: string; ratings: DayRatings }> = ({ today, ratings
           ))}
         </div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", marginTop: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, marginTop: 11 }}>
         {DAY_LEVELS.map((n) => {
           const on = ratings[date] === n;
           return (
-            <button key={n} type="button" aria-pressed={on} aria-label={`満足度 ${n}${DAY_WORDS[n] ? `（${DAY_WORDS[n]}）` : ""}`} onClick={() => void run(() => store.saveDayRating(date, on ? null : n), "保存できなかった。電波の良いところでもう一度押してみて")} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, padding: 0, background: "transparent", border: "none" }}>
-              <span style={{ width: 44, height: 44, boxSizing: "border-box", borderRadius: 99, display: "grid", placeItems: "center", ...choice, color: TEXT_SUB, ...(on ? soft : {}), fontSize: "1.06rem", ...NUM, fontWeight: on ? 600 : 400 }}>{n}</span>
-              <span style={{ minHeight: "1.2em", fontSize: "0.68rem", lineHeight: 1.2, color: TEXT_MUTED, whiteSpace: "nowrap" }}>{DAY_WORDS[n] ?? ""}</span>
+            <button key={n} type="button" aria-pressed={on} aria-label={`満足度 ${n}${DAY_WORDS[n] ? `（${DAY_WORDS[n]}）` : ""}`} onClick={() => void run(() => store.saveDayRating(date, on ? null : n), "保存できなかった。電波の良いところでもう一度押してみて")} style={{ height: 46, padding: 0, border: "none", borderRadius: 99, ...choice, color: TEXT_SUB, ...(on ? soft : {}), fontSize: "1.12rem", ...NUM, fontWeight: on ? 600 : 400 }}>
+              {n}
             </button>
           );
         })}

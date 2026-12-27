@@ -92,7 +92,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
   const body = new Map<string, BodyDay>(r.body.map((b) => [b.date, b]));
   const read = finishedByDate(r.books);
   const score = sleepScores(r.body, r.sleepGoal);
-  const condition = conditionsOf(r.ratings, score, r.phone, r.phoneSkip);
+  const condition = conditionsOf(score, r.phone, r.phoneSkip);
   const chars = new Map<string, number>();
   for (const e of r.entries) chars.set(e.date, (chars.get(e.date) ?? 0) + e.text.replace(/\s/g, "").length);
   /** お金の記録がある日にちの範囲。範囲の中で明細の無い日は0円 */

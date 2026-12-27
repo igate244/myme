@@ -8,9 +8,9 @@ import { namesOf, type Person } from "./people";
 import type { ReadBook } from "./readingLog";
 
 export type DayRatings = Record<string, number>;
-export const DAY_LEVELS = [1, 2, 3, 4, 5] as const;
+export const DAY_LEVELS = [1, 2, 3, 4] as const;
 /** はしの2つだけに付ける言葉 */
-export const DAY_WORDS: Record<number, string> = { 1: "いまいち", 5: "最高" };
+export const DAY_WORDS: Record<number, string> = {};
 
 export const normalizeDayRatings = (raw: unknown): DayRatings => {
   const out: DayRatings = {};
@@ -32,7 +32,7 @@ export const firstDayToRate = (ratings: DayRatings, today: string, hour: number)
 /** これだけ付けてから出す。4以上の日とほかの日は、それぞれこれだけ要る（偶然の差を見せない） */
 export const GOOD_NEED = 10;
 export const GOOD_EACH = 3;
-export const GOOD_FROM = 4;
+export const GOOD_FROM = 3;
 
 const FAMILY_WORDS = ["家族", "子どもたち", "子供たち", "こどもたち", "妻", "嫁さん"];
 /** 日記でその家族だと分かる言葉：名前・人のページの呼び方・「花子」の「花ちゃん」のような縮めた呼び方。家族は、本人が登録したパートナーと子どもだけ */

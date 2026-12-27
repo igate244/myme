@@ -19,8 +19,8 @@ const pickButton = (on: boolean): React.CSSProperties => ({ all: "unset", boxSiz
 
 /** その一日の満足度（1〜5）。ホームに出るのは今日と昨日だけなので、もっと前の日や押しまちがいはここで直す */
 export const DayRatingRow: React.FC<{ rating: number | null; onChange: (r: number | null) => void }> = ({ rating, onChange }) => (
-  <div role="group" aria-label="この日の満足度" style={{ display: "grid", gridTemplateColumns: "auto repeat(5, minmax(0, 1fr))", gap: 6, alignItems: "center", marginTop: 8 }}>
-    <span style={PICK_NAME}>満足度</span>
+  <div role="group" aria-label="この日の満足度" style={{ display: "grid", gridTemplateColumns: "auto repeat(4, minmax(0, 1fr))", gap: 6, alignItems: "center", marginTop: 8 }}>
+    <span style={{ ...PICK_NAME, width: "4.6rem" }}>今日の一日</span>
     {DAY_LEVELS.map((n) => (
       <button key={n} type="button" aria-pressed={rating === n} aria-label={`満足度 ${n}${DAY_WORDS[n] ? `（${DAY_WORDS[n]}）` : ""}`} onClick={() => onChange(rating === n ? null : n)} style={pickButton(rating === n)}>
         {n}

@@ -1,15 +1,18 @@
 // src/components/hibi/BodyRow.tsx — その日のからだ（押すとくわしく）と調子（3段階）の1行
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
-import { RATING_LABELS, shiftDate, type BodyDay } from "../../domain/body";
-import { CONDITION } from "../../domain/condition";
+import { shiftDate, type BodyDay } from "../../domain/body";
+import { CONDITION, conditionsOf, NO_SKIP } from "../../domain/condition";
 import type { PhoneMap } from "../../domain/phone";
 import { SLEEP_SCORE_BACK_DAYS, DEFAULT_SLEEP_GOAL, sleepScores, type SleepScore } from "../../domain/sleepScore";
-import { sleepGoalQ } from "../../store/queries";
-import { useLiveOr } from "../../store/useLive";
+import { dayRatingsQ, phoneSkipQ, sleepGoalQ } from "../../store/queries";
+import { useLive, useLiveOr } from "../../store/useLive";
+import { useSaving } from "../../store/useSaving";
+import { useLifeStore } from "../../domain/LifeStoreContext";
+import { DAY_LEVELS } from "../../domain/dayRating";
 import { getTodayString } from "../../utils/dateUtils";
 import { cacheRating, fetchBodyDays, fetchPhoneDays, fetchRatings, loadCachedBodyDays, loadCachedPhoneDays, loadCachedRatings, saveRating, type RatingMap } from "../../infrastructure/bodyRemote";
-import { choice, glass, SECTION_COLORS, soft, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle } from "../uiStyles";
+import { choice, glass, NUM, soft, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 
 const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 
@@ -111,53 +114,38 @@ export const useBodyDays = (): BodyView => {
 export const useDayBody = () => ({ ...useBodyDays(), ...useRatings() });
 
 const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof useDayBody>; onOpen: () => void }> = ({ date, today, data, onOpen }) => {
-  const { body, scores, ratings, changeRating } = data;
+  const { body, scores } = data;
   const bd = body.find((b) => b.date === date);
-  const score = bd ? scores[date]?.total : null;
+  const [phone] = usePhoneDays();
+  const skip = useLiveOr(phoneSkipQ, NO_SKIP);
+  const mark = useLive(dayRatingsQ).data?.[date];
+  const total = useMemo(() => conditionsOf(scores, phone, skip)[date]?.total ?? null, [scores, phone, skip, date]);
+  const store = useLifeStore();
+  const { run } = useSaving();
   if (date > today && bd?.sleepMin == null) return null;
+  const small: React.CSSProperties = { fontSize: "0.7rem", color: TEXT_MUTED };
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, ...glass, padding: "8px 10px 8px 18px", marginBottom: 18 }}>
-      <button
-        type="button"
-        onClick={onOpen}
-        style={{ flex: "1 0 auto", maxWidth: "100%", textAlign: "left", display: "flex", gap: 10, alignItems: "center", background: "transparent", border: "none", padding: "6px 0", color: TEXT_MAIN, overflow: "hidden", whiteSpace: "nowrap" }}
-      >
-        <span style={{ ...cardLabelStyle, marginBottom: 0, color: SECTION_COLORS.body, flexShrink: 0 }}>からだ</span>
-        {/* 睡眠・睡眠の点を重ねる（1行だと調子のボタンに押されて切れる）。歩数は出さない（2026-12-27 本人「からだの歩数いらん」。記録は残している） */}
-        <span style={{ display: "flex", flexDirection: "column", fontSize: "0.82rem", lineHeight: 1.35, minWidth: 0 }}>
-          {bd?.sleepMin != null && (
-            <span>
-              {hm(bd.sleepMin)}
-              <span style={{ color: TEXT_MUTED, fontSize: "0.68rem" }}> 睡眠</span>
-            </span>
-          )}
-          {score != null && (
-            <span>
-              {score}
-              <span style={{ color: TEXT_MUTED, fontSize: "0.68rem" }}> 点</span>
-            </span>
-          )}
-        </span>
-        <span style={{ color: TEXT_MUTED, flexShrink: 0 }}>›</span>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 10px", ...glass, padding: "11px 12px 12px 18px", marginBottom: 18 }}>
+      <button type="button" onClick={onOpen} style={{ flex: "1 0 auto", maxWidth: "100%", textAlign: "left", display: "grid", gridTemplateColumns: "auto auto 1fr", columnGap: 9, alignItems: "baseline", background: "transparent", border: "none", padding: 0, color: TEXT_MAIN, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+        <span style={small}>コンディション</span>
+        <span style={{ fontSize: "1.12rem", ...NUM }}>{total ?? "–"}<span style={{ ...small, marginLeft: 2 }}>{total === null ? "" : "点"}</span></span>
+        <span style={{ color: TEXT_MUTED, textAlign: "left" }}>›</span>
+        <span style={small}>睡眠</span>
+        <span style={{ fontSize: "0.92rem", ...NUM }}>{bd?.sleepMin != null ? hm(bd.sleepMin) : "–"}</span>
       </button>
-      {/* 字が大きい・画面がせまいときは、ボタンごと次の段へ（左の数字が切れないように） */}
       {date <= today && (
-        <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
-          {[1, 2, 3].map((n) => {
-          const on = ratings[date] === n;
-          return (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={on}
-              aria-label={`調子：${RATING_LABELS[n]}`}
-              onClick={() => changeRating(date, on ? null : n)}
-              style={{ flexShrink: 0, padding: "7px 9px", borderRadius: 99, ...choice, color: TEXT_SUB, ...(on ? soft : {}), fontSize: "0.78rem", fontWeight: on ? 600 : 400 }}
-            >
-              {RATING_LABELS[n]}
-            </button>
-          );
-          })}
+        <div role="group" aria-label="今日の一日" style={{ marginLeft: "auto" }}>
+          <div style={{ ...small, marginBottom: 5, textAlign: "left" }}>{date === today ? "今日の一日" : "この日の一日"}</div>
+          <div style={{ display: "flex", gap: 5 }}>
+            {DAY_LEVELS.map((n) => {
+              const on = mark === n;
+              return (
+                <button key={n} type="button" aria-pressed={on} aria-label={`一日 ${n}`} onClick={() => void run(() => store.saveDayRating(date, on ? null : n), "保存できなかった")} style={{ width: 40, height: 38, padding: 0, borderRadius: 99, ...choice, color: TEXT_SUB, ...(on ? soft : {}), fontSize: "0.98rem", ...NUM, fontWeight: on ? 600 : 400 }}>
+                  {n}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
