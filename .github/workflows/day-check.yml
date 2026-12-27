@@ -20,6 +20,8 @@ jobs:
         run: |
           sudo apt-get install -y -q fonts-noto-cjk > /dev/null
           npm install --no-save --no-audit --no-fund playwright-core > /dev/null
-          cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/day.mjs . && TZ=Asia/Tokyo node day.mjs
+          cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/day.mjs check/line.mjs .
+          export TZ=Asia/Tokyo; node day.mjs > /tmp/day.log 2>&1 & A=$!
+          export TZ=Asia/Tokyo; node line.mjs; L=$?; wait $A; D=$?; cat /tmp/day.log; exit $((L+D))
       - if: always()
-        run: python3 -m pip install -q --break-system-packages pillow; python3 check/dump.py '/tmp/day/*.png'
+        run: python3 -m pip install -q --break-system-packages pillow; python3 check/dump.py '/tmp/line/*.png'
