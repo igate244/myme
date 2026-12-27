@@ -22,8 +22,8 @@ const arc = (from: number, to: number): string => {
 /** 印を置く角度（区切りの始めから） */
 const MARK_AT = 10;
 
-/** mini＝ホームの小さい輪。印は小さすぎて読めないので出さず、まん中の数字だけにする */
-export const Ring = <K extends string>({ total, items, look, mini }: { total: number | null; items: RingItem<K>[]; look: RingLook<K>; mini?: number }): React.ReactElement => (
+/** mini＝ホームの輪の大きさ。印は小さすぎて読めないので出さず、まん中の数字だけにする */
+export const Ring = <K extends string>({ total, items, look, mini }: { total: number | null; items: RingItem<K>[]; look: RingLook<K>; mini?: number | string }): React.ReactElement => (
   <svg
     viewBox={`0 0 ${SIZE} ${SIZE}`}
     role="img"
