@@ -16,7 +16,7 @@ const BalanceCard: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const balance = useLive(moneyBalanceQ);
   const bank = useMemo(() => bankBook(rows.data ?? [], anchors.data ?? NO_ANCHORS).total, [rows.data, anchors.data]);
   const all = useMemo(() => series(balance.data ?? NO_BALANCE, null), [balance.data]);
-  const card: React.CSSProperties = { ...homeCard, minHeight: 104, padding: "14px 16px", display: "flex", alignItems: "center", gap: 12, overflow: "hidden" };
+  const card: React.CSSProperties = { ...homeCard, minHeight: 96, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, overflow: "hidden" };
   if (rows.loading || anchors.loading || balance.loading) return <section aria-hidden="true" style={card} />;
 
   const list = bank.length > 1 ? bank : all;
@@ -44,7 +44,7 @@ const BalanceCard: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         {diff && <span style={{ fontSize: "0.78rem", color: TEXT_SUB, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>1年前より {signedYen(diff.diff)}</span>}
       </span>
       <span style={{ flex: "0 1 132px", minWidth: 0 }}>
-        <TinyCurve list={list} w={132} h={74} />
+        <TinyCurve list={list} w={132} h={68} />
       </span>
     </button>
   );

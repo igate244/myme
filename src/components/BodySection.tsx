@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import type { BodyDay, RoomSummary } from "../domain/body";
-import { shiftDate, withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
+import { shiftDate, withDays, withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
 import type { PhoneMap } from "../domain/phone";
 import { DEFAULT_SLEEP_GOAL, SLEEP_SCORE_BACK_DAYS, sleepScores } from "../domain/sleepScore";
 import type { RatingMap, RoomDocs } from "../infrastructure/bodyRemote";
@@ -30,11 +30,11 @@ import { toDateStr, WeekBars } from "./body/WeekBars";
 import { type Ctx, type Period, type Item, type MetricKey, VIEW_PERIODS, ITEM_TABS, metricOf } from "./body/metrics";
 import { MetricDetail, SleepPage, ActivityPage } from "./body/MetricPages";
 import AnalysisPage from "./body/AnalysisPage";
-import MonthCalendar from "./body/MonthCalendar";
+import MonthLines from "./body/MonthLines";
 import { useSlideIn, useSwipeDays } from "../hooks/useSwipeDays";
 import { sleepGoalQ } from "../store/queries";
 import { useLiveOr } from "../store/useLive";
-import { takeSleepDate } from "../navigation";
+import { takeBodyStart } from "../navigation";
 import SectionHeader from "./SectionHeader";
 import {
   outerStyle,
@@ -65,19 +65,29 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const [phone, setPhone] = useState<PhoneMap>(() => loadCachedPhoneDays());
   const [phoneFailed, setPhoneFailed] = useState(false);
   const loadedAt = useRef(0);
+<<<<<<< HEAD
   // ホームの昨夜の睡眠・睡眠の点から来たときは、点の内訳が見える睡眠のページの、その日から始める
   const [fromHome] = useState(takeSleepDate);
   const [selected, setSelected] = useState<string | null>(fromHome);
+=======
+  // ホームの睡眠の点・歩数・使用時間から来たときは、そのページの、その日から始める
+  const [fromHome] = useState(takeBodyStart);
+  const [selected, setSelected] = useState<string | null>(fromHome?.date ?? null);
+>>>>>>> work
   const [slide, setSlide] = useState<0 | 1 | -1>(0);
   const [period, setPeriod] = useState<Period>("day");
-  const [item, setItem] = useState<Item>(fromHome ? "sleep" : "all");
+  const [item, setItem] = useState<Item>(!fromHome ? "all" : fromHome.what === "sleep" ? "sleep" : "activity");
   /** 活動のページで最初に開く項目（「すべて」のスマホの欄を押したときはスマホ） */
-  const [metric, setMetric] = useState<MetricKey | undefined>();
+  const [metric, setMetric] = useState<MetricKey | undefined>(fromHome && fromHome.what !== "sleep" ? fromHome.what : undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState(90);
   // 睡眠の点の「いつも」を出すために、見せる日数より前の分も読んである（loadedDays）。並べるのは range の分だけ
-  const days = useMemo(() => withEmptyDaysUpTo(loadedDays.filter((d) => d.date >= shiftDate(todayStr, -range)), todayStr), [loadedDays, todayStr, range]);
+  const days = useMemo(() => {
+    const from = shiftDate(todayStr, -range);
+    const extra = [...Object.keys(phone), ...(fromHome ? [fromHome.date] : [])].filter((d) => d >= from && d <= todayStr);
+    return withDays(withEmptyDaysUpTo(loadedDays.filter((d) => d.date >= from), todayStr), extra);
+  }, [loadedDays, todayStr, range, phone, fromHome]);
   const goal = useLiveOr(sleepGoalQ, DEFAULT_SLEEP_GOAL);
   const scores = useMemo(() => sleepScores(loadedDays, goal), [loadedDays, goal]);
   const [code, setCode] = useState<string | null>(null);
@@ -184,7 +194,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  /** 月カレンダーで昔の月を開いたとき、その月の1日まで読み込み範囲を広げる */
+  /** 「週」「月」で昔の分を開いたとき、その月の1日まで読み込み範囲を広げる */
   const needFrom = (date: string): void => {
     const [y, m, d] = date.split("-").map(Number);
     const diff = Math.ceil((Date.now() - new Date(y, m - 1, d).getTime()) / 86400000) + 1;
@@ -256,7 +266,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
               <TabBar equal tabs={VIEW_PERIODS} value={period} onChange={setPeriod} />
 
               {period === "month" ? (
-                <MonthCalendar days={days} ratings={ratings} selected={day.date} loading={loading} onOpenDay={openDay} onNeedFrom={needFrom} />
+                <MonthLines days={days} ratings={ratings} phone={phone} phoneFailed={phoneFailed} selected={day.date} loading={loading} onOpenDay={openDay} onNeedFrom={needFrom} />
               ) : period === "analysis" ? (
                 <AnalysisPage days={days} ratings={ratings} stepsTarget={STEPS_TARGET} />
               ) : period === "week" ? (

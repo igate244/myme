@@ -311,6 +311,17 @@ export const summarizeMonth = (
   return { enough, short, none, avgSleepMin: n === 0 ? null : sum / n, ratingCounts };
 };
 
+/** 折れ線を、記録が続いている所ごとに分ける（何番目か、の並び）。記録の無い日をまたいで線をつながないため */
+export const lineRuns = (values: Array<number | null>): number[][] => {
+  const runs: number[][] = [];
+  values.forEach((v, i) => {
+    if (v === null) return;
+    if (i > 0 && values[i - 1] !== null) runs[runs.length - 1].push(i);
+    else runs.push([i]);
+  });
+  return runs;
+};
+
 /**
  * 日の一覧（新しい順）の先頭に、today までの「まだ記録が届いていない日」を空の日として足す。
  * バンドの記録は中継アプリが送ってきた日しか無いので、そのままだと今日の記録が届くまで今日の調子を付けられない。
@@ -326,6 +337,17 @@ export const withEmptyDaysUpTo = (days: BodyDay[], today: string, maxGap = 7): B
     empties.push(normalizeBodyDayPlain(date, undefined));
   }
   return [...empties, ...days];
+};
+
+/**
+ * バンドの記録が無い日も、ここに挙げた日は空の日として並べる（スマホの使用時間だけある日・ホームの棒を押して来た日）。
+ * 並べないと、その日を開いたつもりで最新の日が出てしまう。1件も無いときは足さない（withEmptyDaysUpTo と同じ）
+ */
+export const withDays = (days: BodyDay[], dates: string[]): BodyDay[] => {
+  if (days.length === 0) return days;
+  const have = new Set(days.map((d) => d.date));
+  const more = [...new Set(dates)].filter((d) => !have.has(d)).map((d) => normalizeBodyDayPlain(d, undefined));
+  return more.length === 0 ? days : [...days, ...more].sort((a, b) => (a.date < b.date ? 1 : -1));
 };
 
 /* ------------------------------------------------------------ 分析（睡眠・調子・歩数の関係） */
@@ -355,6 +377,13 @@ export const sleepVsRating = (days: BodyDay[], ratingOf: (date: string) => numbe
     g.counts[r]++;
   }
   return out;
+};
+
+/** 「いい」の割合（%）を2つのグループでくらべる。日数が足りない・「いい」が1日も無い・差が無いときは、言うことが無いので null */
+export const goodShares = (a: RatingSplit, b: RatingSplit, minN: number): { a: number; b: number } | null => {
+  if (a.n < minN || b.n < minN) return null;
+  const share = (s: RatingSplit): number => Math.round((s.counts[3] / s.n) * 100);
+  return share(a) === share(b) ? null : { a: share(a), b: share(b) };
 };
 
 export type NightStats = { n: number; sleepAvg: number | null; deepPctAvg: number | null };
