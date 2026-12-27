@@ -116,7 +116,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
   const line = (name: string, list: Array<number | null>, chart: { points: Point[]; floor: number; top: number; ticks: number[]; tickText: (v: number) => string; target?: number; plotH: number }, empty: string, side?: React.ReactNode): React.ReactNode => (
     <div style={{ marginBottom: 10 }}>
       <Head title={name}>{side}</Head>
-      {known(list).length === 0 ? <div style={noneStyle}>{empty}</div> : <Line quiet={year} picked={at} {...chart} />}
+      {known(list).length === 0 ? <div style={noneStyle}>{empty}</div> : <Line picked={at} {...chart} />}
     </div>
   );
   const few = year ? `1週間に${WEEK_NEED}日分たまると、線が出る` : "この間は、記録がない";
