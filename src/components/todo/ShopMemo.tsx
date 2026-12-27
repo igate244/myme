@@ -115,7 +115,7 @@ const ShopMemo: React.FC<{ style?: React.CSSProperties; full?: boolean }> = ({ s
   return (
     <section aria-label="買い物メモ" style={{ width: "100%", boxSizing: "border-box", background: SURFACE_2, borderRadius: 18, padding: head ? "9px 15px 11px" : "10px 15px", ...style }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 24 }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
           <path d="M5 8.5h14l-1.2 11.5H6.2z" />
           <path d="M8.5 11V7.5a3.5 3.5 0 017 0V11" />
         </svg>

@@ -1,7 +1,7 @@
 // src/components/body/lines.tsx — からだの「月」「年」の折れ線の部品（折れ線1つ・見出し・数字の面・横になぞって選ぶ枠）
 import React, { useRef } from "react";
 import { lineRuns } from "../../domain/body";
-import { cardStyle, LINE, LINE_2, OK_COLOR, SURFACE, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { cardStyle, LINE, LINE_2, OK_COLOR, SOLID, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY, AXIS_W, NavButton } from "./charts";
 
 /** 左に目盛りの字、右に図 */
@@ -21,9 +21,9 @@ const Dot: React.FC<{ x: number; y: number; size: number; color: string; open?: 
       margin: `${-size / 2}px 0 0 ${-size / 2}px`,
       boxSizing: "border-box",
       borderRadius: 99,
-      background: open ? SURFACE : color,
+      background: open ? SOLID : color,
       border: open ? `2px solid ${color}` : undefined,
-      boxShadow: ring ? `0 0 0 2px ${SURFACE}, 0 0 0 3.5px ${TEXT_MAIN}` : undefined,
+      boxShadow: ring ? `0 0 0 2px ${SOLID}, 0 0 0 3.5px ${TEXT_MAIN}` : undefined,
     }}
   />
 );
@@ -50,15 +50,15 @@ export const Line: React.FC<{ points: Point[]; floor: number; top: number; ticks
         <span style={{ position: "absolute", left: `${x(picked)}%`, top: -8, bottom: -7, width: 1, background: LINE_2 }} />
         <svg viewBox={`0 0 100 ${plotH}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible" }}>
           {runs.map((r) => (
-            <polyline key={r[0]} points={r.map((i) => `${x(i)},${y(points[i].v ?? 0)}`).join(" ")} fill="none" stroke={ACCENT_BODY} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <polyline key={r[0]} points={r.map((i) => `${x(i)},${y(points[i].v ?? 0)}`).join(" ")} fill="none" stroke={ACCENT_BODY} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
         {points.map((p, i) =>
-          p.v === null || (quiet && i !== picked && inLine.has(i)) ? null : <Dot key={i} x={x(i)} y={y(p.v)} size={p.strong || p.open ? 8 : i === picked ? 7 : 4} color={p.strong ? OK_COLOR : ACCENT_BODY} open={p.open} ring={i === picked} />,
+          p.v === null || (quiet && i !== picked && inLine.has(i)) ? null : <Dot key={i} x={x(i)} y={y(p.v)} size={p.strong ? 6 : p.open ? 8 : i === picked ? 7 : 3} color={p.strong ? OK_COLOR : ACCENT_BODY} open={p.open} ring={i === picked} />,
         )}
         {points.map((p, i) =>
           p.v === null || !p.label ? null : (
-            <span key={`t${i}`} style={{ position: "absolute", left: `${x(i)}%`, top: y(p.v) - 21, transform: "translateX(-50%)", fontSize: "0.64rem", lineHeight: "14px", whiteSpace: "nowrap", color: i === picked ? TEXT_MAIN : TEXT_MUTED, textShadow: `0 0 3px ${SURFACE}, 0 0 3px ${SURFACE}` }}>
+            <span key={`t${i}`} style={{ position: "absolute", left: `${x(i)}%`, top: y(p.v) - 21, transform: "translateX(-50%)", fontSize: "0.64rem", lineHeight: "14px", whiteSpace: "nowrap", color: i === picked ? TEXT_MAIN : TEXT_MUTED, textShadow: `0 0 3px ${SOLID}, 0 0 3px ${SOLID}` }}>
               {p.label}
             </span>
           ),
@@ -82,9 +82,9 @@ export const noneStyle: React.CSSProperties = { fontSize: "0.78rem", color: TEXT
 export const Chips: React.FC<{ items: { label: string; value: string; color?: string }[] }> = ({ items }) => (
   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 10 }}>
     {items.map((x) => (
-      <div key={x.label} style={{ minWidth: 0, padding: "10px 2px", borderRadius: 8, background: SURFACE_2, border: `1px solid ${LINE}`, textAlign: "center" }}>
+      <div key={x.label} style={{ minWidth: 0, padding: "10px 2px", borderRadius: 14, background: SURFACE_2, border: `1px solid ${LINE}`, textAlign: "center" }}>
         <div style={{ fontSize: "0.64rem", color: TEXT_MUTED, whiteSpace: "nowrap" }}>{x.label}</div>
-        <div style={{ marginTop: 3, fontSize: "1.05rem", fontWeight: 600, color: x.color ?? TEXT_MAIN }}>{x.value}</div>
+        <div style={{ marginTop: 3, fontSize: "1.2rem", fontWeight: 400, fontVariantNumeric: "tabular-nums", color: x.color ?? TEXT_MAIN }}>{x.value}</div>
       </div>
     ))}
   </div>
@@ -92,10 +92,10 @@ export const Chips: React.FC<{ items: { label: string; value: string; color?: st
 
 /** 枠と、‹ 題名 › の段 */
 export const LinesCard: React.FC<{ title: string; prev: string; next: string; atLatest: boolean; onMove: (n: 1 | -1) => void; children: React.ReactNode }> = ({ title, prev, next, atLatest, onMove, children }) => (
-  <div style={{ ...cardStyle, marginBottom: 0, padding: "14px 12px 16px" }}>
+  <div style={{ ...cardStyle, marginBottom: 0, padding: "12px 14px 18px" }}>
     <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0, 1fr) 44px", alignItems: "center" }}>
       <NavButton label="‹" disabled={false} onClick={() => onMove(-1)} aria={prev} />
-      <div style={{ textAlign: "center", fontSize: "1rem", fontWeight: 600, color: TEXT_MAIN }}>{title}</div>
+      <div style={{ textAlign: "center", fontSize: "1.1rem", fontWeight: 400, letterSpacing: "0.02em", fontVariantNumeric: "tabular-nums", color: TEXT_MAIN }}>{title}</div>
       <NavButton label="›" disabled={atLatest} onClick={() => onMove(1)} aria={next} />
     </div>
     {children}
@@ -145,7 +145,7 @@ export const Readout: React.FC<{ title: string; open: string; aria: string; disa
     disabled={disabled}
     onClick={onOpen}
     aria-label={aria}
-    style={{ display: "block", width: "100%", marginTop: 12, padding: "10px 12px", textAlign: "left", borderRadius: 8, background: SURFACE_2, border: `1px solid ${LINE_2}`, color: TEXT_MAIN, fontFamily: "inherit" }}
+    style={{ display: "block", width: "100%", marginTop: 12, padding: "12px 14px", textAlign: "left", borderRadius: 16, background: SURFACE_2, border: `1px solid ${LINE_2}`, color: TEXT_MAIN, fontFamily: "inherit" }}
   >
     <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: "0.86rem", fontWeight: 600 }}>
       <span>{title}</span>

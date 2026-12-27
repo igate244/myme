@@ -12,15 +12,15 @@ import { DRAFT_EVENT } from "../hibi/DiaryEditor";
 import { resolveRef } from "../hibi/uploadQueue";
 import { useDiary } from "../hibi/useDiary";
 import SearchButton from "../search/SearchButton";
-import { ACCENT, BG_COLOR, contentMaxWidth, fixedHeaderStyle, SURFACE_2, TEXT_MAIN, TEXT_SUB } from "../uiStyles";
+import { ACCENT, contentMaxWidth, fixedHeaderStyle, IS_A, LINE, lit, LIT_TEXT, NUM, SURFACE_2, TEXT_MAIN, TEXT_SUB } from "../uiStyles";
 import { Icon } from "./parts";
 
 const WEEK = "日月火水木金土";
-const INK = "#1a160f";
+const INK = LIT_TEXT;
 const KEY = "min(40px, 10.5vw)"; // 狭い画面でも1段に収める
 const PILL = "4.7rem";
 const tool: React.CSSProperties = { width: KEY, height: 46, padding: 0, border: "none", background: "transparent", color: TEXT_SUB, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
-const pill: React.CSSProperties = { height: 38, minWidth: 0, boxSizing: "border-box", overflow: "hidden", border: "none", borderRadius: 99, padding: "0 12px 0 10px", display: "inline-flex", alignItems: "center", gap: 5, fontSize: "0.86rem", fontWeight: 800, whiteSpace: "nowrap" };
+const pill: React.CSSProperties = { height: 38, minWidth: 0, boxSizing: "border-box", overflow: "hidden", border: "none", borderRadius: 99, padding: "0 12px 0 10px", display: "inline-flex", alignItems: "center", gap: 5, fontSize: "0.86rem", fontWeight: 600, whiteSpace: "nowrap" };
 
 /** 日記の入口。書いた日は「書いた」の印になる（話す・写真は、書いた日もその日記に足せる） */
 const DiaryKeys: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen }) => {
@@ -49,14 +49,14 @@ const DiaryKeys: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen 
   const facts = [count > 0 && `${count.toLocaleString("ja-JP")}字`, photos.length > videos && `写真${photos.length - videos}枚`, videos > 0 && `動画${videos}本`].filter((f): f is string => Boolean(f));
   const done = written.length > 0 && !draft;
   return (
-    <div role="group" aria-label="今日の日記" style={{ display: "flex", alignItems: "center", minWidth: 0, width: done ? undefined : `calc(${PILL} + ${KEY} + ${KEY} + 8px)`, height: 46, boxSizing: "border-box", padding: 4, borderRadius: 99, background: SURFACE_2 }}>
+    <div role="group" aria-label="今日の日記" style={{ display: "flex", alignItems: "center", minWidth: 0, width: done ? undefined : `calc(${PILL} + ${KEY} + ${KEY} + 8px)`, height: 46, boxSizing: "border-box", padding: 4, borderRadius: 99, background: SURFACE_2, boxShadow: `inset 0 0 0 1px ${LINE}` }}>
       {/* 読み終わるまでは、書いた日か分からないので押せない（場所だけ取る） */}
       <button
         type="button"
         disabled={!diary.loaded}
         aria-label={done ? `今日の日記を見る（${facts.join("・") || "書いた"}）` : draft ? "日記の続きを書く" : "日記を書く"}
         onClick={() => (written.length > 0 ? show() : write("diary"))}
-        style={{ ...pill, width: done ? undefined : PILL, background: done || !diary.loaded ? "transparent" : ACCENT, color: done ? TEXT_MAIN : INK }}
+        style={{ ...pill, width: done ? undefined : PILL, background: "transparent", ...(done || !diary.loaded ? {} : lit), color: done ? TEXT_MAIN : INK }}
       >
         <Icon color={done ? ACCENT : diary.loaded ? INK : "transparent"} size={16}>
           {done ? <path d="M5 12l5 5 9-10" strokeWidth="2.8" /> : <path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z" />}
@@ -81,7 +81,7 @@ const DiaryKeys: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen 
 };
 
 /** 下に送っても、日付と日記の入口は上に残す（2026-12-27 本人の希望）。ほかのページの上の段（fixedHeaderStyle）と同じ残し方で、線は引かない */
-const bar: React.CSSProperties = { ...fixedHeaderStyle, borderBottom: "none", boxShadow: `0 6px 8px -2px ${BG_COLOR}`, padding: "calc(6px + env(safe-area-inset-top)) 4px 6px 16px" };
+const bar: React.CSSProperties = { ...fixedHeaderStyle, padding: "calc(6px + env(safe-area-inset-top)) 4px 6px 16px" };
 
 const TopBar: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen }) => {
   const d = new Date(`${today}T00:00:00`);
@@ -89,10 +89,10 @@ const TopBar: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen }) 
     <header style={bar}>
       <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", alignItems: "center" }}>
         <h1 aria-label={`${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`} style={{ flex: "1 0 auto", margin: 0, display: "flex", alignItems: "center", gap: 7 }}>
-          <span style={{ fontSize: "2.2rem", lineHeight: 1, fontWeight: 800, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>{d.getDate()}</span>
-          <span style={{ fontSize: "0.72rem", lineHeight: 1.4, fontWeight: 700, whiteSpace: "nowrap", color: TEXT_SUB }}>
-            <span style={{ display: "block" }}>{d.getMonth() + 1}月</span>
-            <span style={{ display: "block" }}>{WEEK[d.getDay()]}曜</span>
+          <span style={{ fontSize: "2.5rem", lineHeight: 1, ...NUM }}>{d.getDate()}</span>
+          <span style={{ fontSize: "0.72rem", lineHeight: 1.4, fontWeight: IS_A ? 300 : 500, letterSpacing: IS_A ? "0.26em" : "0.04em", whiteSpace: "nowrap", color: TEXT_SUB }}>
+            <span style={{ display: "block" }}>{IS_A ? d.toLocaleString("en-US", { month: "short" }).toUpperCase() : `${d.getMonth() + 1}月`}</span>
+            <span style={{ display: "block" }}>{IS_A ? d.toLocaleString("en-US", { weekday: "short" }).toUpperCase() : `${WEEK[d.getDay()]}曜`}</span>
           </span>
         </h1>
         <DiaryKeys today={today} onOpen={onOpen} />

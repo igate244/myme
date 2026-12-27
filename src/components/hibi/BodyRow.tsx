@@ -8,7 +8,7 @@ import { sleepGoalQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { getTodayString } from "../../utils/dateUtils";
 import { cacheRating, fetchBodyDays, fetchPhoneDays, fetchRatings, loadCachedBodyDays, loadCachedPhoneDays, loadCachedRatings, saveRating, type RatingMap } from "../../infrastructure/bodyRemote";
-import { ACCENT, LINE, LINE_2, SECTION_COLORS, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle } from "../uiStyles";
+import { glass, LINE_2, lit, LIT_TEXT, SECTION_COLORS, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle } from "../uiStyles";
 
 const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 
@@ -115,7 +115,7 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
   const score = bd ? scores[date]?.total : null;
   if (date > today && !(bd && (bd.sleepMin !== null || bd.steps !== null))) return null;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${LINE}`, borderRadius: 14, padding: "6px 6px 6px 12px", marginBottom: 18 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 6, ...glass, padding: "8px 10px 8px 18px", marginBottom: 18 }}>
       <button
         type="button"
         onClick={onOpen}
@@ -155,7 +155,7 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
               aria-pressed={on}
               aria-label={`調子：${RATING_LABELS[n]}`}
               onClick={() => changeRating(date, on ? null : n)}
-              style={{ flexShrink: 0, padding: "7px 9px", borderRadius: 9, border: `1px solid ${on ? ACCENT : LINE_2}`, background: on ? ACCENT : "transparent", color: on ? "#14130f" : TEXT_SUB, fontSize: "0.78rem", fontWeight: 600 }}
+              style={{ flexShrink: 0, padding: "7px 9px", borderRadius: 99, border: `1px solid ${on ? "transparent" : LINE_2}`, background: "transparent", ...(on ? lit : {}), color: on ? LIT_TEXT : TEXT_SUB, fontSize: "0.78rem", fontWeight: on ? 600 : 400 }}
             >
               {RATING_LABELS[n]}
             </button>

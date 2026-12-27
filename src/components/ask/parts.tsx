@@ -2,7 +2,7 @@
 // 本人「AIに聞くボタンの主張が強すぎなのでもっと静かな自然な感じにして」（2026-12-26）：塗りの帯や濃いボタンは使わず、細い線の1行だけ。
 import React from "react";
 import { Icon } from "../home/parts";
-import { ACCENT, BG_COLOR, contentMaxWidth, LINE_2, NAV_HEIGHT, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { ACCENT, barGlass, IS_A, LINE, LINE_2, NAV_HEIGHT, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { openAsk } from "./openAsk";
 
 export const BookIcon: React.FC<{ color?: string }> = ({ color = TEXT_MUTED }) => (
@@ -22,13 +22,28 @@ const field: React.CSSProperties = { display: "flex", alignItems: "center", bord
 const square: React.CSSProperties = { width: 46, height: 44, padding: 0, border: "none", background: "transparent", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
 
 /** ホームの下の帯の高さ（下のタブのすぐ上に続けて置く） */
-export const DOCK_HEIGHT = 58;
+export const DOCK_HEIGHT: number = IS_A ? 56 : 48;
 
 /** ホームの「AIに聞く」。押すと聞く画面、右の時計は前の質問。下のタブと1つの続きに見せるので、境目の線は引かない（中身は上のはしで背景にとけていく） */
 export const AskDock: React.FC = () => (
-  <div className="hide-on-kb" style={{ position: "fixed", left: 0, right: 0, bottom: `calc(${NAV_HEIGHT}px + env(safe-area-inset-bottom))`, zIndex: 190, background: BG_COLOR, boxShadow: `0 -10px 14px -2px ${BG_COLOR}` }}>
-    <div style={{ maxWidth: contentMaxWidth, height: DOCK_HEIGHT, margin: "0 auto", padding: "8px 12px 4px", boxSizing: "border-box" }}>
-      <div style={field}>
+  <div
+    className="hide-on-kb"
+    style={{
+      position: "fixed",
+      left: 0,
+      right: 0,
+      bottom: IS_A ? `calc(${NAV_HEIGHT + 6}px + env(safe-area-inset-bottom))` : `calc(${NAV_HEIGHT - 2}px + env(safe-area-inset-bottom))`,
+      margin: "0 auto",
+      width: "calc(100% - 24px)",
+      maxWidth: 560,
+      boxSizing: "border-box",
+      zIndex: 190,
+      ...barGlass,
+      borderRadius: IS_A ? 999 : "26px 26px 0 0",
+      ...(IS_A ? {} : { borderBottom: `1px solid ${LINE}` }),
+    }}
+  >
+      <div style={{ display: "flex", alignItems: "center", height: 46 }}>
         <button
           type="button"
           onClick={() => openAsk()}
@@ -41,7 +56,6 @@ export const AskDock: React.FC = () => (
           <PastIcon />
         </button>
       </div>
-    </div>
   </div>
 );
 

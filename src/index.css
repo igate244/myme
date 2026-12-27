@@ -9,8 +9,8 @@
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
-  background-color: #14130f;
-  color: #ece6da;
+  background-color: #0c0b0a;
+  color: #f4efe5;
   font-size: 15px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -123,3 +123,5 @@ html.kb-open .hide-on-kb {
 html:has(.under-top-bar) {
   scroll-padding-top: calc(100px + env(safe-area-inset-top));
 }
+
+/*LOOK*/

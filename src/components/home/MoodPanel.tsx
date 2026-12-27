@@ -12,7 +12,7 @@ import { slideIn, useSwipeDays } from "../../hooks/useSwipeDays";
 import { useToday } from "../../hooks/useToday";
 import type { BodyStart } from "../../navigation";
 import { BODY_SHOW_DAYS, type BodyView, useRatings } from "../hibi/BodyRow";
-import { ACCENT, LINE, LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { ACCENT, lit, LIT_TEXT, LINE, LINE_2, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { homeCard, Icon } from "./parts";
 import Spark from "./Spark";
 
@@ -97,9 +97,9 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
               aria-pressed={on}
               aria-label={`調子：${RATING_LABELS[n]}`}
               onClick={() => changeRating(date, on ? null : n)}
-              style={{ flex: 1, minWidth: 0, height: 44, padding: 0, border: "none", borderRadius: 13, background: on ? ACCENT : "transparent", color: on ? "#1a160f" : TEXT_SUB, fontSize: "0.8rem", fontWeight: on ? 800 : 500, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, whiteSpace: "nowrap" }}
+              style={{ flex: 1, minWidth: 0, height: 44, padding: 0, border: "none", borderRadius: 99, background: "transparent", ...(on ? lit : {}), color: on ? LIT_TEXT : TEXT_SUB, fontSize: "0.8rem", fontWeight: on ? 600 : 400, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, whiteSpace: "nowrap" }}
             >
-              <Icon color={on ? "#1a160f" : TEXT_SUB} size={23}>
+              <Icon color={on ? LIT_TEXT : TEXT_MUTED} size={22}>
                 <circle cx="12" cy="12" r="9.2" />
                 <path d={`M9 9.6v.8M15 9.6v.8${MOUTH[n]}`} />
               </Icon>
@@ -118,9 +118,9 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
             style={{ minWidth: 0, padding: 0, background: "transparent", border: "none", textAlign: "left", color: c.value === null ? TEXT_MUTED : TEXT_MAIN, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}
           >
             <span style={{ display: "block", fontSize: "0.7rem", lineHeight: 1.3, color: TEXT_MUTED }}>{c.name}{c.averageText && `　${c.averageText}`}</span>
-            <span style={{ fontSize: "1.3rem", lineHeight: 1.3, fontWeight: 700, letterSpacing: "-0.01em" }}>
+            <span style={{ fontSize: "1.5rem", lineHeight: 1.25, ...NUM }}>
               {c.value ?? "–"}
-              {c.value !== null && c.unit && <span style={{ fontSize: "0.7rem", fontWeight: 500, color: TEXT_SUB, marginLeft: 1 }}>{c.unit}</span>}
+              {c.value !== null && c.unit && <span style={{ fontSize: "0.7rem", fontWeight: 400, color: TEXT_SUB, marginLeft: 3 }}>{c.unit}</span>}
               {c.value !== null && c.note && <span style={{ fontSize: "0.74rem", fontWeight: 400, letterSpacing: 0, color: TEXT_SUB, marginLeft: 7 }}>{c.note}</span>}
             </span>
           </button>

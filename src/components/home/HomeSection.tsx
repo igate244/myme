@@ -19,12 +19,12 @@ import TopBar from "./TopBar";
 
 /** 半分の幅のタイル（名前も、横に2つ並べるこの大きさも本人が選んだ。v2.81 で小さくしたら「前のサイズのほうがいい」）。手紙の中身や宛先は出さない */
 const Tile: React.FC<{ title: string; sub: string; onClick: () => void; children: React.ReactNode }> = ({ title, sub, onClick, children }) => (
-  <button type="button" onClick={onClick} style={{ ...homeCard, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px" }}>
+  <button type="button" onClick={onClick} style={{ ...homeCard, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: "14px 16px" }}>
     <Icon color={ACCENT} size={22}>
       {children}
     </Icon>
     <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      <strong style={{ fontSize: "0.9rem", lineHeight: 1.3 }}>{title}</strong>
+      <strong style={{ fontSize: "0.92rem", lineHeight: 1.3, fontWeight: 600 }}>{title}</strong>
       <span style={{ fontSize: "0.72rem", lineHeight: 1.3, color: TEXT_MUTED, whiteSpace: "nowrap" }}>{sub}</span>
     </span>
   </button>
@@ -45,14 +45,14 @@ const HomeSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     <div style={outerStyle}>
       <TopBar today={today} onOpen={onOpen} />
       <div className="under-top-bar" style={{ ...scrollAreaStyle, padding: "6px 12px 10px" }}>
-        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           <MoodPanel data={body} phone={phone} onOpen={openBody} />
           <TodayTodos today={today} onOpen={onOpen} prepare={prepare} onPrepared={prepared}>
             <ShopMemo style={{ borderRadius: 0, background: "transparent", borderTop: `1px solid ${LINE}`, margin: "3px 0 -6px" }} />
           </TodayTodos>
           <BirthdayCard today={today} onOpen={onOpen} onPrepare={(title, due) => setPrepare({ title, due })} />
           <BalanceCard onOpen={onOpen} />
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <Tile title="知る" sub="自分の説明書" onClick={() => onOpen("jibun")}>
               <circle cx="12" cy="8" r="4" />
               <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />

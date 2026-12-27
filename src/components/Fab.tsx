@@ -1,6 +1,6 @@
 // src/components/Fab.tsx — 右下の丸い「＋」（全ページ共通の入力ボタン。2026-12-22 本人「丸にプラスで統一、もう少し小さく」）
 import React from "react";
-import { ACCENT, NAV_HEIGHT } from "./uiStyles";
+import { barGlass, IS_A, lit, LIT_TEXT, NAV_HEIGHT } from "./uiStyles";
 
 const Fab: React.FC<{ onClick: () => void; label: string }> = ({ onClick, label }) => (
   <button
@@ -15,18 +15,18 @@ const Fab: React.FC<{ onClick: () => void; label: string }> = ({ onClick, label 
       width: 50,
       height: 50,
       borderRadius: 999,
-      border: "none",
-      background: ACCENT,
+      ...barGlass,
+      ...(IS_A ? {} : lit),
+      backgroundColor: IS_A ? undefined : "rgba(48,41,31,0.92)",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
       padding: 0,
-      boxShadow: "0 6px 16px rgba(0,0,0,0.45)",
       zIndex: 150,
     }}
   >
     <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M10 3v14M3 10h14" stroke="#1a160f" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M10 3v14M3 10h14" stroke={LIT_TEXT} strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   </button>
 );

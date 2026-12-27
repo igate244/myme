@@ -1,0 +1,28 @@
+# 見た目の見くらべ用（この枝だけ。公開はしない）
+name: design-check
+on:
+  push:
+    branches: [claude/design-check]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test 2>&1 | grep -v "^✔\|^▶" | tail -30; exit ${PIPESTATUS[0]}
+      - name: 3つの見た目を作る
+        run: |
+          sudo apt-get install -y -q fonts-noto-cjk fonts-noto-cjk-extra > /dev/null
+          npm install --no-save --no-audit --no-fund playwright-core @fontsource-variable/roboto > /dev/null
+          git fetch -q --depth=1 origin main && git worktree add -q /tmp/now FETCH_HEAD && ln -s $PWD/node_modules /tmp/now/node_modules
+          cp check/fb.ts src/infrastructure/firebaseClient.ts && cp check/fb.ts /tmp/now/src/infrastructure/firebaseClient.ts
+          LOOK=a OUT=/tmp/dist-a node build.mjs && LOOK=b OUT=/tmp/dist-b node build.mjs && (cd /tmp/now && node build.mjs && cp -r dist /tmp/dist-now)
+      - name: 写す
+        run: cp check/look.mjs . && TZ=Asia/Tokyo node look.mjs
+      - if: always()
+        run: python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/look/*.png' 824

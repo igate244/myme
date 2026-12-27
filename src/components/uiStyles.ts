@@ -11,19 +11,68 @@ import type { CSSProperties } from "react";
 
 /* ---------------------------------------------------------------- 色 */
 
-export const BG_COLOR = "#14130f";
-export const SURFACE = "#1d1b16";
-export const SURFACE_2 = "#25221c";
-export const LINE = "#2e2a23";
-export const LINE_2 = "#3b362d";
-export const TEXT_MAIN = "#ece6da";
-export const TEXT_SUB = "#c2baab";
-export const TEXT_MUTED = "#8f877a";
-export const ACCENT = "#e2c39b";
-export const ACCENT_STRONG = "#d4ad7c";
-export const DANGER_COLOR = "#e5786d";
-export const OK_COLOR = "#7fbf9a";
+/** 見くらべ用：a＝もらった仕様どおり（Obsidian）、b＝MYMEに合わせた案 */
+declare const __LOOK__: string;
+export const LOOK: "a" | "b" = typeof __LOOK__ === "string" && __LOOK__ === "a" ? "a" : "b";
+const A = LOOK === "a";
+export const IS_A = A;
+
+export const BG_COLOR: string = A ? "#07080a" : "#0c0b0a";
+/** 図の点の中や、下から出るシートなど、透けては困る所 */
+export const SOLID: string = A ? "#121316" : "#191714";
+export const SURFACE: string = A ? "rgba(255,255,255,0.05)" : "rgba(255,246,230,0.045)";
+export const SURFACE_2: string = A ? "rgba(255,255,255,0.06)" : "rgba(255,246,230,0.06)";
+export const LINE: string = A ? "rgba(255,255,255,0.15)" : "rgba(255,244,224,0.085)";
+export const LINE_2: string = A ? "rgba(255,255,255,0.22)" : "rgba(255,244,224,0.17)";
+export const TEXT_MAIN: string = A ? "rgba(255,255,255,0.95)" : "#f4efe5";
+export const TEXT_SUB: string = A ? "rgba(255,255,255,0.78)" : "#cdc5b6";
+export const TEXT_MUTED: string = A ? "rgba(255,255,255,0.57)" : "#a59d8f";
+export const ACCENT: string = A ? "#f2f2f3" : "#e6c89f";
+export const ACCENT_STRONG: string = A ? "#c9ccd3" : "#d4ad7c";
+export const DANGER_COLOR: string = A ? "#d99a94" : "#e5786d";
+export const OK_COLOR: string = A ? "#f2f2f3" : "#8fc7a6";
 export const WARN_COLOR = "#d9b26f";
+
+/** 大きい数字の太さ */
+export const NUM: CSSProperties = { fontWeight: A ? 200 : 300, fontVariantNumeric: "tabular-nums", letterSpacing: A ? "-0.01em" : "-0.015em" };
+/** 線の絵の太さ */
+export const STROKE = A ? 1.5 : 1.6;
+export const RADIUS = A ? 26 : 22;
+
+/** ガラスの枠。b は本物のぼかしを使わず、左上から入る縁の光で見せる（スクロールが重くならない） */
+export const glass: CSSProperties = A
+  ? {
+      background: "rgba(255,255,255,0.05)",
+      border: "1px solid rgba(255,255,255,0.16)",
+      borderRadius: RADIUS,
+      boxShadow: "0 24px 60px rgba(0,0,0,0.72), inset 0 1px 1px rgba(255,255,255,0.24), inset 0 -1px 1px rgba(255,255,255,0.05)",
+      backdropFilter: "blur(40px) saturate(150%)",
+      WebkitBackdropFilter: "blur(40px) saturate(150%)",
+    }
+  : {
+      background:
+        "linear-gradient(180deg, rgba(30,27,23,0.74), rgba(22,20,17,0.78)) padding-box, linear-gradient(152deg, rgba(255,238,208,0.42) 0%, rgba(255,240,215,0.13) 24%, rgba(255,240,215,0.07) 62%, rgba(255,238,208,0.17) 100%) border-box",
+      border: "1px solid transparent",
+      borderRadius: RADIUS,
+      boxShadow: "0 10px 24px -14px rgba(0,0,0,0.7)",
+    };
+
+/** 上の段・下のタブ（中身が下を通るので、ここだけは両方とも本物のぼかし） */
+export const barGlass: CSSProperties = A
+  ? {
+      background: "rgba(0,0,0,0.45)",
+      border: "1px solid rgba(255,255,255,0.18)",
+      boxShadow: "0 20px 48px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.22)",
+      backdropFilter: "blur(40px) saturate(150%)",
+      WebkitBackdropFilter: "blur(40px) saturate(150%)",
+    }
+  : { background: "rgba(24,22,19,0.80)", border: "1px solid rgba(255,240,215,0.13)", backdropFilter: "blur(22px) saturate(140%)", WebkitBackdropFilter: "blur(22px) saturate(140%)" };
+
+/** 選んでいるもの。塗りつぶさず、縁の光で浮かせる */
+export const lit: CSSProperties = A
+  ? { background: "rgba(255,255,255,0.12)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.25), inset 0 1.5px 1px rgba(255,255,255,0.28), 0 4px 16px rgba(0,0,0,0.35)" }
+  : { background: "linear-gradient(180deg, rgba(230,200,159,0.21), rgba(230,200,159,0.10))", boxShadow: "inset 0 0 0 1px rgba(230,200,159,0.34), inset 0 1px 0 rgba(255,232,196,0.42)" };
+export const LIT_TEXT: string = A ? "rgba(255,255,255,0.95)" : "#f8e6c8";
 
 /** セクションごとの差し色（彩度を落とした色） */
 export const SECTION_COLORS = {
@@ -34,7 +83,7 @@ export const SECTION_COLORS = {
   quotes: "#c9b48a",
   legacy: "#d1a0c4",
   profile: "#8cc5c0",
-  body: "#d9a38a",
+  body: A ? "#d5d8df" : "#e0b896",
   favorites: "#d99a9a",
 } as const;
 
@@ -49,7 +98,7 @@ export const outerStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
-  background: BG_COLOR,
+  background: "transparent",
   color: TEXT_MAIN,
   fontFamily: FONT_SANS,
   padding: 0,
@@ -60,12 +109,15 @@ export const fixedHeaderStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
-  backgroundColor: BG_COLOR, // 半透明だと下の文字が透けて見えた（2026-10-21）
+  // 半透明だけだと下の文字が透けて見えた（2026-10-21）ので、濃いめの色＋ぼかし
+  background: A ? "rgba(7,8,10,0.55)" : "rgba(14,13,11,0.80)",
+  backdropFilter: A ? "blur(40px) saturate(150%)" : "blur(22px) saturate(140%)",
+  WebkitBackdropFilter: A ? "blur(40px) saturate(150%)" : "blur(22px) saturate(140%)",
   zIndex: 100,
   flexShrink: 0,
-  borderBottom: `1px solid ${LINE}`,
-  // 下に背景色のうすいフェード。スクロールした中身が線の下で途中から切れて見えないように（2026-12-20 夜）
-  boxShadow: `0 10px 14px -2px ${BG_COLOR}`,
+  // 左右に消えていく細い線
+  borderBottom: "1px solid transparent",
+  borderImage: `linear-gradient(90deg, transparent, ${A ? "rgba(255,255,255,0.45)" : "rgba(255,238,208,0.26)"} 50%, transparent) 1`,
   padding: "calc(10px + env(safe-area-inset-top)) 16px 10px",
   position: "sticky",
   top: 0,
@@ -83,9 +135,7 @@ export const scrollAreaStyle: CSSProperties = {
 export const cardStyle: CSSProperties = {
   width: "100%",
   maxWidth: contentMaxWidth,
-  background: SURFACE,
-  border: `1px solid ${LINE}`,
-  borderRadius: 14,
+  ...glass,
   padding: 16,
   marginBottom: 12,
   boxSizing: "border-box",
@@ -111,7 +161,7 @@ export const modalContentStyle: CSSProperties = {
   maxHeight: "88dvh",
   overflowY: "auto",
   margin: 0,
-  backgroundColor: SURFACE,
+  backgroundColor: SOLID,
   border: `1px solid ${LINE}`,
   borderBottom: "none",
   borderRadius: "18px 18px 0 0",
@@ -124,10 +174,10 @@ export const modalContentStyle: CSSProperties = {
 
 export const sectionTitleStyle: CSSProperties = {
   fontSize: "1.1rem",
-  fontWeight: 700,
+  fontWeight: A ? 300 : 600,
   margin: "0 0 14px",
   color: TEXT_MAIN,
-  letterSpacing: "0.02em",
+  letterSpacing: A ? "0.26em" : "0.06em",
 };
 
 export const labelStyle: CSSProperties = {
@@ -145,7 +195,7 @@ export const inputStyle: CSSProperties = {
   padding: "12px 14px",
   borderRadius: 10,
   border: `1px solid ${LINE_2}`,
-  backgroundColor: BG_COLOR,
+  backgroundColor: "rgba(0,0,0,0.28)",
   color: TEXT_MAIN,
   fontSize: "1rem",
   outline: "none",
@@ -166,9 +216,9 @@ export const primaryButtonStyle: CSSProperties = {
   borderRadius: 10,
   border: "none",
   cursor: "pointer",
-  background: ACCENT,
-  color: "#1a160f",
-  fontWeight: 700,
+  ...lit,
+  color: LIT_TEXT,
+  fontWeight: 600,
   fontSize: "0.95rem",
 };
 
@@ -286,15 +336,15 @@ export const progressFillStyle = (percent: number, color: string): CSSProperties
 /* ------------------------------------------------- 下のタブ（見た目C） */
 
 /** 下のタブの高さ（安全領域を除く） */
-export const NAV_HEIGHT = 64;
+export const NAV_HEIGHT: number = A ? 76 : 68;
 
 /** タブのあるページの、いちばん上の大きな見出し */
 export const pageTitleStyle: CSSProperties = {
-  fontSize: "1.35rem",
-  fontWeight: 800,
+  fontSize: A ? "1.05rem" : "1.25rem",
+  fontWeight: A ? 300 : 600,
   margin: 0,
   color: TEXT_MAIN,
-  letterSpacing: "0.03em",
+  letterSpacing: A ? "0.26em" : "0.06em",
 };
 
 /** カードの小見出し（「この日の過去」など） */
@@ -302,7 +352,7 @@ export const cardLabelStyle: CSSProperties = {
   display: "block",
   fontSize: "0.72rem",
   color: TEXT_MUTED,
-  fontWeight: 700,
+  fontWeight: 500,
   marginBottom: 6,
-  letterSpacing: "0.04em",
+  letterSpacing: "0.06em",
 };
