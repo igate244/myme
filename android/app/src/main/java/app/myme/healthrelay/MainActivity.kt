@@ -134,9 +134,9 @@ class MainActivity : ComponentActivity() {
         root.addView(button("SwitchBot を保存して試す") { saveSwitchBot() })
 
         root.addView(label("⑤ スマホの使用時間", 16f, Color.BLACK))
-        root.addView(label("「使用状況へのアクセス」を許可すると、1日の合計・よく使ったアプリの名前と時間・寝る前1時間に使った時間を、いっしょに送ります。見た内容や通知は読みません。"))
+        root.addView(label("下のボタンで開いた画面のスイッチを入れると、1日の合計・よく使ったアプリの名前と時間・寝る前1時間に使った時間を、いっしょに送ります。見た内容や通知は読みません。"))
         root.addView(button("使用状況へのアクセスを開く") { openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS) })
-        root.addView(label("「制限付き設定」と出て許可できないときは、下のボタンで開いた画面の右上「︙」から「制限付き設定を許可」を押して、もう一度上のボタンから。"))
+        root.addView(label("スイッチが灰色のときは、一度そこを押して、出てきた断りを閉じます。そのあと下のボタンで開いた画面の右上「︙」→「制限付き設定を許可」を押して、もう一度上のボタンから。"))
         root.addView(button("アプリ情報を開く") { openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) })
 
         return ScrollView(this).apply { addView(root) }
