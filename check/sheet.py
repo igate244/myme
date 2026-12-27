@@ -7,5 +7,5 @@ rows=[ims[i:i+n] for i in range(0,len(ims),n)]; hs=[max(i.height for i in r) for
 for r,h in zip(rows,hs):
     for i,im in enumerate(r): s.paste(im,(i*(W+8),y))
     y+=h+8
-b=io.BytesIO(); s.save(b,'WEBP',quality=80); t=base64.b64encode(b.getvalue()).decode()
+b=io.BytesIO(); s.save(b,'WEBP',quality=88); t=base64.b64encode(b.getvalue()).decode()
 for i in range(0,len(t),4000): print('IMG:'+t[i:i+4000])
