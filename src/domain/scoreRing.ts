@@ -1,8 +1,6 @@
-// src/domain/scoreRing.ts — 睡眠の点の内訳の輪：どこからどこまでを塗るか（角度は上から右まわり、0〜360）
-import type { SleepItemKey, SleepScoreItem } from "./sleepScore";
-
-export type RingPart = {
-  key: SleepItemKey;
+// src/domain/scoreRing.ts — 点の内訳の輪（睡眠の点・コンディション）：どこからどこまでを塗るか（角度は上から右まわり、0〜360）
+export type RingPart<K extends string> = {
+  key: K;
   /** 区切りの始めと終わり。長さが配点になる */
   from: number;
   to: number;
@@ -13,7 +11,7 @@ export type RingPart = {
 /** 区切りどうしのすき間（度） */
 const GAP = 4;
 
-export const ringParts = (items: Pick<SleepScoreItem, "key" | "max" | "got">[]): RingPart[] => {
+export const ringParts = <K extends string>(items: { key: K; max: number; got: number | null }[]): RingPart<K>[] => {
   const total = items.reduce((a, i) => a + i.max, 0);
   let at = 0;
   return items.map((i) => {

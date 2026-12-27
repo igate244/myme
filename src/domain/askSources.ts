@@ -30,6 +30,8 @@ export const ASK_SOURCES: AskSource[] = [
   s("settings/dailyInputs", "インプットの1行（前の記録）", "always"),
   /* 調子・からだ */
   s("bodyRatings", "その日の調子", "always"),
+  s("settings/dayRatings", "一日の満足度（1〜5）", "always"),
+  s("settings/phoneSkip", "コンディションに数えないアプリ", "chosen", "コンディションを日ごとに並べるときだけ"),
   s("health", "睡眠・歩数・心拍・血中酸素・運動", "always", "1年分まで"),
   s("phone", "スマホの使用時間（合計・よく使ったアプリ・寝る前1時間）", "always", "1年分まで。毎回渡すのは月ごとの平均だけ"),
   s("settings/sleepGoal", "寝る時刻の目標", "chosen", "睡眠の点を日ごとに並べるときだけ"),
