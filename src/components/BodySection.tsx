@@ -79,7 +79,8 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const [linking, setLinking] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [range, setRange] = useState(90);
+  // 昔の日記から来たときは、その日まで読む
+  const [range, setRange] = useState(() => (fromHome ? Math.max(90, Math.ceil((Date.parse(todayStr) - Date.parse(fromHome.date)) / 86400000) + 1) : 90));
   // 睡眠の点の「いつも」を出すために、見せる日数より前の分も読んである（loadedDays）。並べるのは range の分だけ
   const days = useMemo(() => {
     const from = shiftDate(todayStr, -range);
