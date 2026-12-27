@@ -41,18 +41,18 @@ const TonightCard: React.FC<Props> = ({ days, phone, goal, today }) => {
 
       <div style={{ marginTop: 16, paddingTop: 14, borderTop: `1px solid ${LINE}` }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-          <span style={{ fontSize: "0.8rem", color: TEXT_SUB }}>{by}までに寝た日</span>
+          <span style={{ fontSize: "0.8rem", color: TEXT_SUB }}><span style={{ color: TEXT_MUTED }}>今週の目標　</span>{by}までに寝た日</span>
           <span style={{ whiteSpace: "nowrap" }}>
             <strong style={{ fontSize: "1.3rem", color: TEXT_MAIN }}>{nights.filter((n) => n.ok).length}</strong>
             <span style={{ fontSize: "0.86rem", color: TEXT_MUTED }}> / 7</span>
           </span>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", marginTop: 10, textAlign: "center" }}>
-          {nights.map((n) => {
+          {nights.map((n, i) => {
             const [y, m, d] = shiftDate(n.date, -1).split("-").map(Number);
             return (
               <div key={n.date} role="img" aria-label={`${m}月${d}日の夜 ${n.min === null ? "記録なし" : `${formatBedtime(n.min)}に寝た`}`}>
-                <div style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>{WEEK[new Date(y, m - 1, d).getDay()]}</div>
+                <div style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>{i === 6 ? "昨夜" : WEEK[new Date(y, m - 1, d).getDay()]}</div>
                 <div style={{ width: 22, height: 22, margin: "5px auto", boxSizing: "border-box", borderRadius: 99, display: "grid", placeItems: "center", background: n.ok ? OK_COLOR : "transparent", border: n.ok ? "none" : `1.5px ${n.min === null ? "dashed" : "solid"} ${n.min === null ? LINE_2 : TEXT_MUTED}` }}>
                   {n.ok && (
                     <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke={SURFACE} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
@@ -157,7 +157,7 @@ const MoodCard: React.FC<Props> = ({ days, ratings, phone, today }) => {
             </div>
           </div>
           <div style={{ ...small, marginTop: 8 }}>
-            この30日：{counts}。{total < 20 ? `まだ${total}日分なので、目安。` : "そう見えるというだけで、理由とは限らない。"}
+            この30日：{counts}。{total < 20 ? `まだ${total}日分の目安。` : "そう見えるというだけで、理由とは限らない。"}
           </div>
         </>
       )}
@@ -187,15 +187,16 @@ const WeekCard: React.FC<Props> = ({ days, ratings, phone, today }) => {
     row("歩数", a.stepsAvg, b.stepsAvg, count),
     ["調子", a.ratingAvg === null ? "—" : `${a.ratingAvg.toFixed(1)} / 3`, a.ratingAvg === null || b.ratingAvg === null ? "" : signed(Math.round((a.ratingAvg - b.ratingAvg) * 10) / 10, (v) => v.toFixed(1))],
   ];
+  const compared = rows.some(([, , diff]) => diff !== "");
   return (
     <div style={card}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
         <Title>この7日の平均</Title>
-        <span style={small}>右は前の7日との差</span>
+        {compared && <span style={small}>右は前の7日との差</span>}
       </div>
       <div style={{ marginTop: 6 }}>
         {rows.map(([label, value, diff], i) => (
-          <div key={label} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto 4.6rem", gap: 8, alignItems: "baseline", padding: "8px 0", borderTop: i === 0 ? "none" : `1px solid ${LINE}` }}>
+          <div key={label} style={{ display: "grid", gridTemplateColumns: compared ? "minmax(0, 1fr) auto 4.6rem" : "minmax(0, 1fr) auto 0", gap: 8, alignItems: "baseline", padding: "8px 0", borderTop: i === 0 ? "none" : `1px solid ${LINE}` }}>
             <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>{label}</span>
             <span style={{ fontSize: "0.95rem", color: TEXT_MAIN }}>{value}</span>
             <span style={{ textAlign: "right", fontSize: "0.76rem", color: TEXT_SUB }}>{diff}</span>
