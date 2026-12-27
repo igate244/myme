@@ -253,7 +253,7 @@ export const normalizeRating = (v: unknown): number | null =>
 export const migrateOldRating = (v: unknown): number | null =>
   typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5 ? (v <= 2 ? 1 : v === 3 ? 2 : 3) : null;
 
-/* ------------------------------------------------------------ 月のカレンダー */
+/* ------------------------------------------------------------ 月の日付の並び */
 
 /** 睡眠が足りているかの基準（分）。7時間 */
 export const SLEEP_TARGET_MIN = 420;
@@ -277,38 +277,6 @@ export const buildMonthGrid = (year: number, month: number): MonthCell[][] => {
   const weeks: MonthCell[][] = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   return weeks;
-};
-
-export type MonthSummary = { enough: number; short: number; none: number; avgSleepMin: number | null; ratingCounts: Record<1 | 2 | 3, number> };
-
-/** その月の集計。today より後の日は「記録なし」に数えない（まだ来てないだけ） */
-export const summarizeMonth = (
-  weeks: MonthCell[][],
-  sleepOf: (date: string) => number | null,
-  ratingOf: (date: string) => number | null,
-  today: string,
-): MonthSummary => {
-  let enough = 0;
-  let short = 0;
-  let none = 0;
-  let sum = 0;
-  let n = 0;
-  const ratingCounts: Record<1 | 2 | 3, number> = { 1: 0, 2: 0, 3: 0 };
-  for (const c of weeks.flat()) {
-    if (!c.date || c.date > today) continue;
-    const m = sleepOf(c.date);
-    const j = judgeSleep(m);
-    if (j === "enough") enough++;
-    else if (j === "short") short++;
-    else none++;
-    if (m !== null) {
-      sum += m;
-      n++;
-    }
-    const r = ratingOf(c.date);
-    if (r === 1 || r === 2 || r === 3) ratingCounts[r]++;
-  }
-  return { enough, short, none, avgSleepMin: n === 0 ? null : sum / n, ratingCounts };
 };
 
 /** 折れ線を、記録が続いている所ごとに分ける（何番目か、の並び）。記録の無い日をまたいで線をつながないため */

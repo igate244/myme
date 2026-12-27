@@ -1,4 +1,4 @@
-// src/components/body/SleepScoreCard.tsx — 睡眠の点（大きい数字の横）と、その内訳（どこで何点減ったか）
+// src/components/body/SleepScoreCard.tsx — 睡眠の点の内訳（どこで何点減ったか）
 import React, { useState } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { DEFAULT_SLEEP_GOAL, coverNote, isClock, type SleepScore } from "../../domain/sleepScore";
@@ -7,15 +7,6 @@ import { useLiveOr } from "../../store/useLive";
 import { cardStyle, errorTextStyle, LINE, LINE_2, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY } from "./charts";
 import { BeforeBed } from "./PhoneCard";
-
-/** 睡眠時間の横に小さく出す点。出せない日は何も出さない */
-export const ScoreAside: React.FC<{ score?: SleepScore }> = ({ score }) =>
-  score?.total == null ? null : (
-    <span style={{ float: "right", fontSize: "1.25rem", color: ACCENT_BODY, whiteSpace: "nowrap" }}>
-      {score.total}
-      <span style={{ fontSize: "0.72rem", fontWeight: 400, color: TEXT_MUTED, marginLeft: 3 }}>点</span>
-    </span>
-  );
 
 /** 寝る時刻の目標。押すとスマホの時刻選びが開き、選ぶとすぐ点に入る（前の日の点も新しい目標で計算し直す） */
 const BedGoal: React.FC<{ note: string }> = ({ note }) => {
