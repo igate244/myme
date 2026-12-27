@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "3.3",
+    date: "2026-12-27",
+    title: "ホームの日記は、書いた日はチェックだけ",
+    changes: ["ホームの上の段の日記は、書いた日はチェックだけにした（字数は出さない）。押すとその日の日記が開くのは、今までどおり"],
+  },
+  {
     version: "3.2",
     date: "2026-12-27",
     title: "日記の中に、体調と一日を1行で",
