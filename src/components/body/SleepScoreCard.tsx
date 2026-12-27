@@ -62,8 +62,14 @@ export const ScoreCard: React.FC<{ score?: SleepScore }> = ({ score }) => {
               <span style={{ color: TEXT_SUB, marginLeft: 8 }}>{i.value === "—" ? "" : i.value}</span>
             </span>
             <span style={{ whiteSpace: "nowrap", color: i.got === null ? TEXT_MUTED : TEXT_MAIN }}>
-              {i.got ?? "—"}
-              <span style={{ fontSize: "0.7rem", color: TEXT_MUTED }}> / {i.max}</span>
+              {i.got === null ? (
+                <span style={{ fontSize: "0.74rem" }}>計算に入れない</span>
+              ) : (
+                <>
+                  {i.got}
+                  <span style={{ fontSize: "0.7rem", color: TEXT_MUTED }}> / {i.max}</span>
+                </>
+              )}
             </span>
           </div>
           <div style={{ height: 3, borderRadius: 2, background: LINE, marginTop: 6, overflow: "hidden" }}>
@@ -72,7 +78,12 @@ export const ScoreCard: React.FC<{ score?: SleepScore }> = ({ score }) => {
           {i.key === "bed" && i.got !== null ? <BedGoal note={i.note} /> : i.note && <div style={{ marginTop: 4, fontSize: "0.72rem", lineHeight: 1.5, color: TEXT_MUTED }}>{i.note}</div>}
         </div>
       ))}
-      {note && <div style={{ marginTop: 14, paddingTop: 10, borderTop: `1px solid ${LINE}`, fontSize: "0.74rem", lineHeight: 1.6, color: TEXT_SUB }}>{note}</div>}
+      {note && (
+        <div style={{ marginTop: 14, paddingTop: 10, borderTop: `1px solid ${LINE}`, fontSize: "0.74rem", lineHeight: 1.6, color: TEXT_SUB }}>
+          {note.text}
+          {note.sum && <div style={{ marginTop: 2, fontSize: "0.92rem", color: TEXT_MAIN }}>{note.sum}</div>}
+        </div>
+      )}
     </div>
   );
 };

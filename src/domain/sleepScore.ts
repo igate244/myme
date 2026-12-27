@@ -1,7 +1,7 @@
 // src/domain/sleepScore.ts — 睡眠の点（100点満点。2026-12-27 本人と決めた配点）
 //
 // バンドの記録（BodyDay）から、見るたびに計算する。点はどこにも保存しない＝配点を直せば、前の日の点も全部いっしょに変わる。
-// 寝る時刻は、本人の目標（設定 sleepGoal。はじめは22:00）とくらべる。早く寝た日は減らさない（v2.87。前はいつもの平均とのずれで、早く寝た日も減っていた）。
+// 寝る時刻は、本人の目標（設定 sleepGoal。はじめは22:00）とくらべる。早く寝た日は減らさない（v2.87。前はいつもの平均とのずれで、早く寝た日も減っていた）。減り方は v2.88 でゆるめた（本人「結構厳しい」）。
 // 深い睡眠は点に入れない（バンドの段階分けは当てになりにくいので、表示だけ）。
 // 月のカレンダーや連続日数の「7時間」（SLEEP_TARGET_MIN）とは別物。
 import { formatBedtime, formatMinutes, shiftDate, type BodyDay, type SleepSegment } from "./body";
@@ -14,16 +14,16 @@ export type SleepItemKey = "time" | "bed" | "wake" | "heart";
  */
 export const SLEEP_SCORE = {
   /** 眠った時間（分） */
-  time: { label: "時間", max: 40, points: [[300, 10], [360, 22], [420, 36], [450, 40]] },
+  time: { label: "時間", max: 40, points: [[180, 0], [240, 8], [300, 18], [360, 29], [420, 37], [450, 40]] },
   /** 寝る時刻が、目標より何分おそいか（早いときは満点） */
-  bed: { label: "寝る時刻", max: 25, points: [[30, 25], [120, 0]] },
+  bed: { label: "寝る時刻", max: 25, points: [[30, 25], [180, 0]] },
   /** 途中で起きていた合計（分） */
-  wake: { label: "途中で起きた", max: 20, points: [[20, 20], [60, 0]] },
+  wake: { label: "途中で起きた", max: 20, points: [[20, 20], [90, 0]] },
   /** 睡眠中の平均の心拍が、いつも（前の28日の平均）より何回高いか */
-  heart: { label: "心拍", max: 15, points: [[3, 15], [8, 0]], backDays: 28, need: 7 },
+  heart: { label: "心拍", max: 15, points: [[3, 15], [12, 0]], backDays: 28, need: 7 },
 } as const;
 
-/** 記録が欠けた日は、残りの項目を100点に直して出す。残りの満点がこれより小さい日は点を出さない */
+/** 記録が欠けた日は、残りの項目の割合で出す（取れた点÷残りの満点）。残りの満点がこれより小さい日は点を出さない */
 export const SLEEP_SCORE_MIN_COVER = 60;
 /** 「いつも」を出すのに何日前まで要るか（読む側は、見せる日数よりこれだけ余分に読む） */
 export const SLEEP_SCORE_BACK_DAYS = SLEEP_SCORE.heart.backDays;
@@ -54,7 +54,8 @@ export type SleepScore = {
   /** 0〜100。出せない日は null */
   total: number | null;
   items: SleepScoreItem[];
-  /** 点を付けられた項目の満点の合計（全部そろえば100） */
+  /** 点を付けられた項目で取れた点の合計と、その満点の合計（全部そろえば100） */
+  got: number;
   cover: number;
 };
 
@@ -187,15 +188,17 @@ export const sleepScores = (days: BodyDay[], goal: SleepGoal = DEFAULT_SLEEP_GOA
     const scored = items.filter((i) => i.got !== null);
     const cover = scored.reduce((a, i) => a + i.max, 0);
     const got = scored.reduce((a, i) => a + (i.got as number), 0);
-    out[d.date] = { total: cover < SLEEP_SCORE_MIN_COVER ? null : Math.round((got / cover) * 100), items, cover };
+    out[d.date] = { total: cover < SLEEP_SCORE_MIN_COVER ? null : Math.round((got / cover) * 100), items, got, cover };
   }
   return out;
 };
 
-/** 欠けた項目があるときの説明（全部そろっていれば空） */
-export const coverNote = (s: SleepScore): string => {
-  const missing = s.items.filter((i) => i.got === null).map((i) => i.label);
-  if (missing.length === 0) return "";
-  const names = missing.map((x) => `「${x}」`).join("と");
-  return s.total === null ? `${names}が分からないので、合計の点は出していない` : `${names}が分からないので、残りの${s.cover}点分を100点に直した`;
+/** 欠けた項目があるときの説明（全部そろっていれば null）。sum は「50 / 85 の割合で 59点」の元の数字 */
+export const coverNote = (s: SleepScore): { text: string; sum: string } | null => {
+  const missing = s.items.filter((i) => i.got === null);
+  if (missing.length === 0) return null;
+  const why = `${missing.map((i) => i.label).join("と")}は${missing.every((i) => i.value === "—") ? "測れていない" : "まだ点を付けられない"}ので、`;
+  return s.total === null
+    ? { text: `${why}合計の点は出していない`, sum: "" }
+    : { text: `${why}残り${s.items.length - missing.length}つの割合で計算した`, sum: `${s.got} / ${s.cover} → ${s.total}点` };
 };

@@ -32,43 +32,43 @@ test("満点の合計は100点", () => {
   for (const x of Object.values(SLEEP_SCORE)) assert.equal(Math.max(...x.points.map((p) => p[1])), x.max);
 });
 
-test("時間：7時間半40・7時間36・6時間22・5時間以下10、間は比例", () => {
+test("時間：7時間半40・7時間37・6時間29・5時間18・4時間8・3時間以下0、間は比例", () => {
   const t = (min: number): number => pointsAt(SLEEP_SCORE.time.points, min);
-  assert.deepEqual([600, 450, 420, 360, 300, 120].map(t), [40, 40, 36, 22, 10, 10]);
-  assert.equal(t(390), 29);
-  assert.equal(t(330), 16);
+  assert.deepEqual([600, 450, 420, 360, 300, 240, 180, 60].map(t), [40, 40, 37, 29, 18, 8, 0, 0]);
+  assert.equal(t(390), 33);
+  assert.equal(t(330), 23.5);
 });
 
 test("全部いつもどおりなら100点、内訳を足すと合計になる", () => {
   assert.equal(scoreOf(night(D)).total, 100);
   const s = scoreOf(night(D, { sleep: 380, bed: "23:20", awake: 35, hr: 60 }));
   assert.equal(s.items.reduce((a, i) => a + (i.got as number), 0), s.total);
-  assert.ok((s.total as number) < 80);
+  assert.ok((s.total as number) > 70 && (s.total as number) < 90);
 });
 
-test("寝る時刻：目標より早い日は減らさない。30分おくれまで満点、2時間おくれで0", () => {
+test("寝る時刻：目標より早い日は減らさない。30分おくれまで満点、3時間おくれで0", () => {
   const at22 = (bed: string, goal = "22:00"): { got: number | null; note: string } => sleepScores([night(D, { bed })], { bed: goal })[D].items[1];
-  assert.deepEqual(["19:30", "21:40", "22:00", "22:30", "23:15", "0:00", "2:00"].map((b) => at22(b).got), [25, 25, 25, 25, 13, 0, 0]);
+  assert.deepEqual(["19:30", "21:40", "22:00", "22:30", "23:45", "1:00", "3:00"].map((b) => at22(b).got), [25, 25, 25, 25, 13, 0, 0]);
   assert.deepEqual(["21:40", "22:00", "23:10"].map((b) => at22(b).note), ["より20分早い", "ちょうど", "より1時間10分遅い"]);
   // 0時をまたぐ目標
-  assert.deepEqual(["23:00", "0:30", "1:00", "1:45", "2:30"].map((b) => at22(b, "00:30").got), [25, 25, 25, 13, 0]);
+  assert.deepEqual(["23:00", "0:30", "1:00", "2:15", "3:30"].map((b) => at22(b, "00:30").got), [25, 25, 25, 13, 0]);
   assert.equal(at22("23:00", "00:30").note, "より1時間30分早い");
-  assert.deepEqual(["23:40", "0:10", "1:45"].map((b) => at22(b, "23:45").got), [25, 25, 0]);
+  assert.deepEqual(["23:40", "0:10", "2:45"].map((b) => at22(b, "23:45").got), [25, 25, 0]);
 });
 
 test("目標：はじめは22:00。読めない形も22:00", () => {
   assert.deepEqual([undefined, null, {}, { bed: "25:00" }, { bed: "" }, { bed: 5 }].map((x) => normalizeSleepGoal(x).bed), Array(6).fill("22:00"));
   assert.equal(normalizeSleepGoal({ bed: "00:30" }).bed, "00:30");
-  assert.equal(got(sleepScores([night(D, { bed: "0:00" })])[D], "bed"), 0);
+  assert.equal(got(sleepScores([night(D, { bed: "1:00" })])[D], "bed"), 0);
 });
 
-test("途中で起きた：20分まで満点、60分で0", () => {
-  assert.deepEqual([0, 20, 40, 60, 90].map((awake) => got(scoreOf(night(D, { awake })), "wake")), [20, 20, 10, 0, 0]);
+test("途中で起きた：20分まで満点、90分で0", () => {
+  assert.deepEqual([0, 20, 55, 90, 120].map((awake) => got(scoreOf(night(D, { awake })), "wake")), [20, 20, 10, 0, 0]);
 });
 
-test("心拍：3回高いところから減って、8回で0。低いのは減らさない", () => {
-  assert.deepEqual([45, 55, 58, 63, 70].map((hr) => got(scoreOf(night(D, { hr })), "heart")), [15, 15, 15, 0, 0]);
-  assert.equal(got(scoreOf(night(D, { hr: 60 })), "heart"), 9);
+test("心拍：3回高いところから減って、12回で0。低いのは減らさない", () => {
+  assert.deepEqual([45, 55, 58, 67, 75].map((hr) => got(scoreOf(night(D, { hr })), "heart")), [15, 15, 15, 0, 0]);
+  assert.equal(got(scoreOf(night(D, { hr: 61 })), "heart"), 10);
 });
 
 test("その日は「いつも」に入れない。昔すぎる日も入れない", () => {
@@ -76,22 +76,25 @@ test("その日は「いつも」に入れない。昔すぎる日も入れな�
   assert.match(sleepScores(days)[D].items[3].note, /いつも 55 より約35高い/);
 });
 
-test("心拍や途中で起きた記録が無い日：0点にせず、残りを100点に直す", () => {
+test("心拍や途中で起きた記録が無い日：0点にせず、残りの割合で出す", () => {
   const s = scoreOf(night(D, { hr: null }));
   assert.equal(s.total, 100);
   assert.equal(s.cover, 85);
-  assert.equal(coverNote(s), "「心拍」が分からないので、残りの85点分を100点に直した");
+  assert.deepEqual(coverNote(s), { text: "心拍は測れていないので、残り3つの割合で計算した", sum: "85 / 85 → 100点" });
+  const low = scoreOf(night(D, { hr: null, sleep: 330, bed: "23:30", awake: 55 }));
+  assert.deepEqual([low.got, low.total], [49, 58]);
   assert.equal(scoreOf(night(D, { hr: null, awake: null })).cover, 65);
-  assert.equal(coverNote(scoreOf(night(D))), "");
+  assert.equal(coverNote(scoreOf(night(D))), null);
 });
 
 test("使い始め：いつもの心拍が作れないうちは、心拍を抜く。足りなければ合計を出さない", () => {
   const first = sleepScores([night(D, { sleep: 420 })])[D];
-  assert.deepEqual([got(first, "bed"), got(first, "heart"), first.total], [25, null, Math.round((81 / 85) * 100)]);
+  assert.deepEqual([got(first, "bed"), got(first, "heart"), first.total], [25, null, Math.round((82 / 85) * 100)]);
   assert.match(first.items[3].note, /あと7晩/);
+  assert.match(coverNote(first)?.text ?? "", /心拍はまだ点を付けられないので/);
   const only = sleepScores([normalizeBodyDayPlain(D, { sleepMin: 420, awakeMin: null })])[D];
   assert.equal(only.total, null);
-  assert.match(coverNote(only), /合計の点は出していない/);
+  assert.match(coverNote(only)?.text ?? "", /合計の点は出していない/);
   assert.equal(got(scoreOf(night(D), 6), "heart"), null);
   assert.equal(got(scoreOf(night(D), 7), "heart"), 15);
 });
@@ -122,4 +125,9 @@ test("昼寝した日：途中で起きた時間と心拍は、夜の分だけ�
   const p = (min: number, v: number): string => `${at(D, "22:20") + min * 60000},${v}`;
   const d = night(D, { sleep: 440, awake: 30, hr: 70, stages: stages([[2, 0, 200], [0, 200, 210], [2, 210, 390], [2, 840, 880], [0, 880, 900]]), hrSeries: [p(10, 54), p(100, 55), p(300, 56), p(600, 110), p(850, 65)].join(";") });
   assert.deepEqual(nightOf(d), { awakeMin: 10, outMin: 0, heart: 55 });
+});
+
+test("だいたいの目安：ふつうの夜が低くなりすぎない", () => {
+  const t = (sleep: number, bed: string, awake: number): number | null => scoreOf(night(D, { sleep, bed, awake })).total;
+  assert.deepEqual([t(480, "22:00", 10), t(420, "22:30", 20), t(360, "23:30", 30), t(330, "0:00", 45), t(240, "1:00", 60)], [100, 97, 76, 62, 32]);
 });
