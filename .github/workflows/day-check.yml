@@ -8,6 +8,7 @@ permissions:
 jobs:
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,7 +19,7 @@ jobs:
       - run: npm run build
       - name: 作りものの記録で画面を動かす
         run: |
-          sudo apt-get install -y -q fonts-noto-cjk > /dev/null
+          timeout 60 sudo apt-get install -y -q fonts-noto-cjk > /dev/null || (sudo pkill apt-get; sudo dpkg --configure -a; timeout 60 sudo apt-get install -y -q fonts-noto-cjk)
           npm install --no-save --no-audit --no-fund playwright-core > /dev/null
           cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/day.mjs check/line.mjs .
           export TZ=Asia/Tokyo; node day.mjs > /tmp/day.log 2>&1 & A=$!
