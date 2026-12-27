@@ -2,11 +2,6 @@
 import React from "react";
 import { ACCENT, SURFACE_2, TEXT_MAIN } from "../uiStyles";
 
-/** ホームの写真の高さ（文字を大きくしている人では、上の字と日記の入口が重ならないように一緒に伸びる） */
-export const HERO_HEIGHT = "13rem";
-/** 写真の上の字が、まっ白な写真でも読めるように、上と下だけ暗くする（グラデーションを使うのはここだけ） */
-export const scrim = "linear-gradient(180deg, rgba(20,19,15,0.68), rgba(20,19,15,0.54) 25%, rgba(20,19,15,0.05) 45%, rgba(20,19,15,0.05) 62%, rgba(20,19,15,0.6) 78%, rgba(20,19,15,0.86))";
-
 export const homeCard: React.CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", textAlign: "left", background: SURFACE_2, border: "none", borderRadius: 18, padding: "13px 16px", color: TEXT_MAIN };
 export const Chevron: React.FC = () => <span aria-hidden style={{ color: ACCENT, fontSize: "1.1rem", lineHeight: 1, flexShrink: 0 }}>›</span>;
 export const Icon: React.FC<{ color: string; size?: number; children: React.ReactNode }> = ({ color, size = 20, children }) => (

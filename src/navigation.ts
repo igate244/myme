@@ -56,15 +56,16 @@ export const takeHibiDate = (): string | null => {
   return d;
 };
 
-/** からだを、睡眠のページのその日から始める（ホームの昨夜の睡眠・睡眠の点のチャートから）。1回読んだら消える */
-let pendingSleep: string | null = null;
-export const setSleepDate = (date: string): void => {
-  pendingSleep = date;
+/** からだを、その日の睡眠・歩数・スマホのページから始める（ホームの睡眠の点・歩数・使用時間から）。1回読んだら消える */
+export type BodyStart = { date: string; what: "sleep" | "steps" | "phone" };
+let pendingBody: BodyStart | null = null;
+export const setBodyStart = (start: BodyStart): void => {
+  pendingBody = start;
 };
-export const takeSleepDate = (): string | null => {
-  const d = pendingSleep;
-  pendingSleep = null;
-  return d;
+export const takeBodyStart = (): BodyStart | null => {
+  const s = pendingBody;
+  pendingBody = null;
+  return s;
 };
 
 /** ページ間の移動。App が作って、タブのあるページに渡す */

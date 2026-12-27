@@ -3,7 +3,6 @@
 // 画面はここだけを使う。保存先がクラウドか端末かは backend が受け持つので、同じ処理を2回書かない。
 // 読む：get（読めるまで待つ）／peek（手元の写しをその場で）／画面では useLive
 // 書く：「今の中身から次の中身をつくる」形で渡す。一覧を丸ごと渡して上書きする口は作らない（記録が消えるもとになる）
-import type { HomePhoto } from "../domain/homePhoto";
 import { normalizeShopMemo, type ShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal, type SleepGoal } from "../domain/sleepScore";
 import { backupOps, exportFrom, parseBackup, type ParsedBackup } from "../domain/backup";
@@ -170,10 +169,6 @@ export class RecordStore {
   }
   changeSleepGoal(fn: (goal: SleepGoal) => SleepGoal): Promise<void> {
     return this.setting("sleepGoal", normalizeSleepGoal, fn);
-  }
-  /** ホームの写真の印と見せる位置（写真そのものは savePhotoThumb） */
-  saveHomePhoto(photo: HomePhoto | null): Promise<void> {
-    return this.put("settings", "homePhoto", { value: photo });
   }
   async addBucketItem(input: BucketItemInput): Promise<BucketItem> {
     const item: BucketItem = { ...input, id: newId(), userId: this.uid, createdAt: Date.now() };

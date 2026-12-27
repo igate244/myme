@@ -2,11 +2,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { RATING_LABELS, shiftDate, type BodyDay } from "../../domain/body";
+import type { PhoneMap } from "../../domain/phone";
 import { SLEEP_SCORE_BACK_DAYS, DEFAULT_SLEEP_GOAL, sleepScores, type SleepScore } from "../../domain/sleepScore";
 import { sleepGoalQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { getTodayString } from "../../utils/dateUtils";
-import { cacheRating, fetchBodyDays, fetchRatings, loadCachedBodyDays, loadCachedRatings, saveRating, type RatingMap } from "../../infrastructure/bodyRemote";
+import { cacheRating, fetchBodyDays, fetchPhoneDays, fetchRatings, loadCachedBodyDays, loadCachedPhoneDays, loadCachedRatings, saveRating, type RatingMap } from "../../infrastructure/bodyRemote";
 import { ACCENT, LINE, LINE_2, SECTION_COLORS, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle } from "../uiStyles";
 
 const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
@@ -52,37 +53,48 @@ export const useRatings = () => {
 /** 日記とホームに出す日数。睡眠の点の「いつも」のために、この前の分も余分に読む */
 export const BODY_SHOW_DAYS = 90;
 export type BodyView = { body: BodyDay[]; scores: Record<string, SleepScore> };
-let lastRead: { at: number; list: Promise<BodyDay[]> } | null = null;
 
-/** からだの計測と睡眠の点（ホームと日記で同じ）。読み直すのは5分に1回まで。裏から戻ったときも、朝の記録が届いているか見に行く */
+/** 届いた記録を読む（ホームと日記で同じ）。読み直すのは5分に1回まで。裏から戻ったときも、新しい記録が届いているか見に行く */
+const reader = <T,>(cached: () => T, fetch: (uid: string) => Promise<T>): (() => T) => {
+  let lastRead: { at: number; list: Promise<T> } | null = null;
+  return () => {
+    const { user } = useAuth();
+    const [got, setGot] = useState<T>(cached);
+    useEffect(() => {
+      if (!user) return;
+      let alive = true;
+      const read = (): void => {
+        if (document.visibilityState === "hidden") return;
+        if (!lastRead || Date.now() - lastRead.at >= FRESH_MS) lastRead = { at: Date.now(), list: fetch(user.uid) };
+        const mine = lastRead;
+        mine.list.then(
+          (list) => {
+            if (alive) setGot(() => list);
+          },
+          (e: unknown) => {
+            console.error(e);
+            if (lastRead === mine) lastRead = null; // 読めなかったら、次に開いたときまた読む
+          },
+        );
+      };
+      read();
+      document.addEventListener("visibilitychange", read);
+      return () => {
+        alive = false;
+        document.removeEventListener("visibilitychange", read);
+      };
+    }, [user]);
+    return got;
+  };
+};
+const useBody = reader<BodyDay[]>(loadCachedBodyDays, (uid) => fetchBodyDays(uid, BODY_SHOW_DAYS + SLEEP_SCORE_BACK_DAYS));
+/** スマホの使用時間（中継アプリ1.7〜）。ホームだけが読む */
+export const usePhoneDays = reader<PhoneMap>(loadCachedPhoneDays, (uid) => fetchPhoneDays(uid, BODY_SHOW_DAYS));
+
+/** からだの計測と睡眠の点（ホームと日記で同じ） */
 export const useBodyDays = (): BodyView => {
-  const { user } = useAuth();
   const goal = useLiveOr(sleepGoalQ, DEFAULT_SLEEP_GOAL);
-  const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
-  useEffect(() => {
-    if (!user) return;
-    let alive = true;
-    const read = (): void => {
-      if (document.visibilityState === "hidden") return;
-      if (!lastRead || Date.now() - lastRead.at >= FRESH_MS) lastRead = { at: Date.now(), list: fetchBodyDays(user.uid, BODY_SHOW_DAYS + SLEEP_SCORE_BACK_DAYS) };
-      const mine = lastRead;
-      mine.list.then(
-        (list) => {
-          if (alive) setBody(list);
-        },
-        (e: unknown) => {
-          console.error(e);
-          if (lastRead === mine) lastRead = null; // 読めなかったら、次に開いたときまた読む
-        },
-      );
-    };
-    read();
-    document.addEventListener("visibilitychange", read);
-    return () => {
-      alive = false;
-      document.removeEventListener("visibilitychange", read);
-    };
-  }, [user]);
+  const body = useBody();
   return useMemo(() => {
     const from = shiftDate(getTodayString(), -BODY_SHOW_DAYS);
     return { body: body.filter((d) => d.date >= from), scores: sleepScores(body, goal) };

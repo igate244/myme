@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fullest, joinMemo, NO_MEMO, normalizeShopMemo, undoable, undoMemo, writeMemo } from "../src/domain/shopMemo";
-import { dragPosition, homePhotoScale, normalizeHomePhoto } from "../src/domain/homePhoto";
+import { normalizeHomePhoto } from "../src/domain/homePhoto";
 
 test("買い物メモ：足しただけなら前の中身は残さない。消したら、書き始めたときの中身を残す", () => {
   const a = writeMemo(NO_MEMO, "", "", "牛乳\n卵", 1);
@@ -47,18 +47,4 @@ test("読めない形は空のメモ・写真なし", () => {
   for (const v of [null, undefined, 3, "x", [], { text: 1, before: { text: " " } }]) assert.deepEqual(normalizeShopMemo(v), NO_MEMO);
   for (const v of [null, {}, { id: "" }, "x"]) assert.equal(normalizeHomePhoto(v), null);
   assert.deepEqual(normalizeHomePhoto({ id: "a", x: 400, y: "?" }), { id: "a", x: 100, y: 35 });
-});
-
-test("ホームの写真：はみ出している向きにだけ動き、はしで止まる", () => {
-  const box = { width: 360, height: 226 };
-  const tall = { width: 900, height: 1200 }; // 360×480 で出る。上下に254px はみ出す
-  assert.deepEqual(dragPosition({ x: 50, y: 50 }, 80, -127, box, tall), { x: 50, y: 100 });
-  assert.deepEqual(dragPosition({ x: 50, y: 50 }, 0, 63.5, box, tall), { x: 50, y: 25 });
-  assert.deepEqual(dragPosition({ x: 50, y: 50 }, 0, 9999, box, tall), { x: 50, y: 0 });
-  const wide = { width: 2000, height: 500 };
-  assert.equal(dragPosition({ x: 50, y: 35 }, -100, 50, box, wide).y, 35);
-  assert.ok(dragPosition({ x: 50, y: 35 }, -100, 50, box, wide).x > 50);
-  assert.equal(homePhotoScale({ width: 1200, height: 1600 }), 1);
-  assert.equal(homePhotoScale({ width: 2880, height: 3840 }), 0.5);
-  assert.equal(homePhotoScale({ width: 8600, height: 1720 }), 0.5);
 });

@@ -17,8 +17,8 @@ const SleepScoreChart: React.FC<{ today: string; data: BodyView; onOpen: (date: 
   const known = values.filter((v): v is number => v !== null);
   const latest = dates.filter((_, i) => values[i] !== null).at(-1) ?? today;
   return (
-    <section aria-label="睡眠の点" style={{ ...homeCard, padding: "0 16px 12px" }}>
-      <button type="button" onClick={() => onOpen(latest)} style={{ display: "flex", alignItems: "center", gap: 7, width: "100%", minHeight: 46, padding: 0, background: "transparent", border: "none", color: TEXT_MAIN, textAlign: "left" }}>
+    <section aria-label="睡眠の点" style={{ ...homeCard, padding: "0 16px 10px" }}>
+      <button type="button" onClick={() => onOpen(latest)} style={{ display: "flex", alignItems: "center", gap: 7, width: "100%", minHeight: 42, padding: 0, background: "transparent", border: "none", color: TEXT_MAIN, textAlign: "left" }}>
         <Icon color={SECTION_COLORS.body} size={17}>
           <path d="M20 14.2A8.2 8.2 0 119.8 4a6.6 6.6 0 0010.2 10.2z" />
         </Icon>
@@ -34,7 +34,7 @@ const SleepScoreChart: React.FC<{ today: string; data: BodyView; onOpen: (date: 
           top={100}
           ticks={[0, 50, 100]}
           tickText={String}
-          plotH={72}
+          plotH={54}
           gap={3}
           bars={dates.map((d, i) => ({ key: d, v: values[i], label: values[i] === null ? undefined : String(values[i]), on: d === latest, aria: `${formatDayLabel(d)}の睡眠 ${values[i] === null ? "点なし" : `${values[i]}点`}`, onClick: () => onOpen(d) }))}
         >
