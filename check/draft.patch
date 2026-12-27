@@ -953,7 +953,7 @@ index 7b8e7ff..943fd58 100644
              <ShopMemo style={{ borderRadius: 0, background: "transparent", borderTop: `1px solid ${LINE}`, margin: "3px 0 -6px" }} />
            </TodayTodos>
 diff --git a/src/components/home/MoodPanel.tsx b/src/components/home/MoodPanel.tsx
-index 0559eda..ef22774 100644
+index 0559eda..95389cd 100644
 --- a/src/components/home/MoodPanel.tsx
 +++ b/src/components/home/MoodPanel.tsx
 @@ -1,6 +1,6 @@
@@ -1055,7 +1055,7 @@ index 0559eda..ef22774 100644
 +        {rows.length > 0 && (
 +          <div style={{ display: "flex", alignItems: side === 1 ? "flex-start" : "center", gap: side === 1 ? 4 : 18, padding: side === 1 ? "2px 4px 0" : "2px 10px 0 6px", "--ring": side === 1 ? "min(84px, 23vw)" : "62px" } as React.CSSProperties}>
 +            <button type="button" aria-label={`コンディション：${condition === undefined ? "体調を付けると出る" : (condition.total ?? "点なし")}`} onClick={() => onOpen(date, "condition")} style={{ flex: side === 1 ? "1.25 1 0" : "0 0 auto", minWidth: 72, display: "flex", flexDirection: "column", alignItems: "center", padding: 0, background: "transparent", border: "none" }}>
-+              <span style={{ display: "block", width: "var(--ring)", height: "var(--ring)" }}><Ring mini={side === 1 ? 84 : 62} total={condition?.total ?? null} items={condition?.items ?? NO_ITEMS} look={CONDITION_LOOK} /></span>
++              <span style={{ display: "block", width: "var(--ring)", height: "var(--ring)" }}><Ring mini={side === 1 ? Math.min(84, Math.round(window.innerWidth * 0.23)) : 62} total={condition?.total ?? null} items={condition?.items ?? NO_ITEMS} look={CONDITION_LOOK} /></span>
 +              <span style={{ marginTop: 6, fontSize: side === 1 ? "min(0.74rem, 3.4vw)" : "min(0.64rem, 3vw)", lineHeight: 1.2, color: side === 1 ? TEXT_SUB : TEXT_MUTED, whiteSpace: "nowrap" }}>コンディション</span>
 +            </button>
 +            {side === 1 ? <SideRings items={items} /> : <SideBars items={items} />}
@@ -1067,7 +1067,7 @@ index 0559eda..ef22774 100644
    );
 diff --git a/src/components/home/Side.tsx b/src/components/home/Side.tsx
 new file mode 100644
-index 0000000..e911921
+index 0000000..d36e942
 --- /dev/null
 +++ b/src/components/home/Side.tsx
 @@ -0,0 +1,60 @@
@@ -1083,20 +1083,20 @@ index 0000000..e911921
 +
 +const R = 43;
 +const LAP = 2 * Math.PI * R;
-+/** 1周＝平均。平均をこえた分は、もう1周ぶん上に重ねる */
++/** 1周＝平均。平均をこえた分は、白っぽい線で上に重ねる */
 +export const SideRings: React.FC<{ items: SideItem[] }> = ({ items }) => (
 +  <>
 +    {items.map((x) => {
 +      const share = x.min === null || !x.average ? 0 : Math.min(2, x.min / x.average);
 +      const over = share > 1;
-+      const arc = (part: number, opacity: number): React.ReactNode => <circle cx="50" cy="50" r={R} stroke={x.color} strokeOpacity={opacity} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${part * LAP} ${LAP}`} transform="rotate(-90 50 50)" />;
++      const arc = (part: number, color = x.color): React.ReactNode => <circle cx="50" cy="50" r={R} stroke={color} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${part * LAP} ${LAP}`} transform="rotate(-90 50 50)" />;
 +      return (
 +        <button key={x.key} type="button" disabled={x.min === null} aria-label={spoken(x)} onClick={x.onOpen} style={{ ...press, flex: "1 1 0", display: "flex", flexDirection: "column", alignItems: "center" }}>
 +          <span style={{ height: "var(--ring)", display: "grid", placeItems: "center" }}>
 +            <svg viewBox="0 0 100 100" aria-hidden="true" fill="none" style={{ display: "block", width: "min(62px, 17vw)" }}>
 +              <circle cx="50" cy="50" r={R} stroke={x.min === null ? TEXT_MUTED : LINE_2} strokeWidth={x.min === null ? 2 : 7} strokeDasharray={x.min === null ? "3 7" : undefined} />
-+              {share > 0 && arc(Math.min(1, share), over ? 0.45 : 1)}
-+              {over && arc(share - 1, 1)}
++              {share > 0 && arc(Math.min(1, share))}
++              {over && arc(share - 1, "#fff8ec")}
 +              <text x="50" y="59" textAnchor="middle" fontSize="26" fill={x.min === null ? TEXT_MUTED : TEXT_MAIN} letterSpacing="-0.4">{x.min === null ? "–" : hm(x.min)}</text>
 +            </svg>
 +          </span>
