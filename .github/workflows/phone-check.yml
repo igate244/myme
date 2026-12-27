@@ -23,7 +23,7 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright-core > /dev/null
           cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/web.mjs check/month.mjs . && TZ=Asia/Tokyo node month.mjs && TZ=Asia/Tokyo node web.mjs
       - if: always()
-        run: python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/month/*.png' 780 4 2300
+        run: python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/month/*.png' 600 6 1700
   build:
     if: ${{ !contains(github.event.head_commit.message, '画面だけ') }}
     runs-on: ubuntu-latest
