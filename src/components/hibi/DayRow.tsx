@@ -40,7 +40,7 @@ const DayRow: React.FC<{ date: string; moods: ReturnType<typeof useRatings>; sty
         onDay={(v) => void run(() => store.saveDayRating(date, v), FAILED)}
       />
       {themes.length > 0 && (
-        <div role="group" aria-label="スイッチ" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 7, marginTop: 0 }}>
+        <div role="group" aria-label="スイッチ" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(max(3.5rem, calc((100% - 21px) / 4)), 1fr))", columnGap: 7 }}>
           {themes.map((t) => {
             const on = isOn(switches, date, t.id);
             return (

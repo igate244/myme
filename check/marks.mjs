@@ -45,8 +45,22 @@ const more=async(p,k)=>{await p.getByRole("button",{name:/くわしく/}).nth(k)
 const F={...P,now:FRI,used:300,phone:45};const skipOf=p=>p.evaluate(()=>__fb.tables.settings.phoneSkip?.value??null);const pick=async(p,app,k)=>{await p.getByRole("group",{name:app+"の分け方",exact:true}).getByRole("button",{name:k,exact:true}).click();await p.clock.runFor(400);await settle()};
 const LONG="ゲームのとても長い名前のもの（ためし）";
 const jobs=[
-...["",'side'].flatMap(k=>[["hibi","日記"],["","ホーム"],["body","からだ"]].map(([path,n1])=>[`${n1}_${k||"中"}`,async()=>{const p=await open({...S,long:2,slide:k},path);await settle();const rows=await p.evaluate(()=>{const g=[...document.querySelectorAll('[role=group][aria-label="体調"],[role=group][aria-label="一日"],[role=group][aria-label="スイッチ"]')].map(e=>{const r=e.getBoundingClientRect();return [e.getAttribute("aria-label"),Math.round(r.top),Math.round(r.width),Math.round(r.height)]});return g});console.log("  ",n1,k,JSON.stringify(rows));await shot(p,`${n1}_${k||"中"}`)}])),
-...[[320,1],[360,1],[390,1.3],[320,1.3]].map(([w,s])=>[`幅${w}字${s}`,async()=>{for(const [path,n1] of [["hibi","日記"],["","ホーム"],["body","からだ"]]){const p=await open({...S,long:2},path,w,s);await settle();await shot(p,`幅${w}字${s}_${n1}`)}}]),
+["スイッチ_日記",async()=>{const p=await open(S,"hibi");noName(await txt(p));assert.equal(await row(p),"1:0 2:0 3:1 4:0");await flip(p,"項目1");assert.equal(await row(p),"1:1 2:0 3:1 4:0");assert.deepEqual((await sw(p)).days[D0].sort(),[1,3]);await shot(p,"日記");await flip(p,"項目1");await flip(p,"項目3");assert.equal((await sw(p)).days[D0],undefined);
+  await p.getByRole("switch",{name:"項目2"}).dblclick();await p.clock.runFor(500);assert.equal(await p.locator("textarea").count(),0);const b=await p.getByRole("switch",{name:"項目2"}).boundingBox();assert.ok(b.height>=44&&b.width>=56,JSON.stringify(b))}],
+["使っていない・日記の無い日",async()=>{let p=await open({...P,noMood:1},"hibi");assert.equal(await p.getByRole("group",{name:"スイッチ"}).count(),0);p=await open({now:NIGHT,none:1,bare:1,sw:2,swDays:1},"hibi");await settle();await flip(p,"項目1");await shot(p,"日記_空_2つ")}],
+["動き",async()=>{for(const path of ["hibi",""]){const p=await open({...E0},path);await settle();assert.equal((await mood(p))[D0],undefined);
+  await press(p,"体調 良");assert.equal((await mood(p))[D0],3);await press(p,"体調 良");assert.equal((await mood(p))[D0],undefined,"もう一度押すと消える");
+  await press(p,"一日 2");assert.equal((await day(p))[D0],2);const [a,b]=[await mid(p,"一日 2"),await mid(p,"一日 4")];await touch(p,a,b);assert.equal((await day(p))[D0],4,"すべらせると変わる "+path);assert.equal(await onA(p,"一日 4"),"true");
+  const t0=await txt(p);assert.match(t0,path?/12月27日/:/今日のからだ/);
+  await touch(p,await mid(p,"一日 4"),[(await mid(p,"一日 4"))[0]-8,(await mid(p,"一日 4"))[1]+140]);assert.equal((await day(p))[D0],4,"縦に動かしても変わらない");
+  await p.evaluate(()=>scrollTo(0,0));await p.clock.runFor(300);await touch(p,await mid(p,"一日 1"),[(await mid(p,"一日 1"))[0]+130,(await mid(p,"一日 1"))[1]]);assert.equal((await day(p))[D0],4,"つまみの外からの横払いでは変わらない");assert.match(await txt(p),path?/12月26日/:/12\/26/);
+}}],
+
+...["",'side'].flatMap(k=>[["hibi","日記"],["","ホーム"]].map(([path,n1])=>[`${n1}_${k||"中"}`,async()=>{const p=await open({...S,long:2,slide:k},path);await settle();const t=await p.evaluate(()=>new Set([...document.querySelectorAll('[role=group][aria-label="体調"],[role=group][aria-label="一日"],[role=switch]')].map(e=>Math.round(e.getBoundingClientRect().top))).size);assert.equal(t,2,"2行 "+t);await shot(p,`${n1}_${k||"中"}`)}])),
+["まだの日",async()=>{for(const [path,n1] of [["hibi","日記"],["","ホーム"],["body","からだ"]]){const p=await open(E0,path);await settle();await shot(p,n1+"_まだ")}}],
+["保存できない",async()=>{const p=await open({...E0,failWrites:1},"hibi");await press(p,"体調 良");await p.clock.runFor(9000);assert.match(await txt(p),/保存できなかった/)}],
+["5段階の頃",async()=>{const p=await open({...S,five:1},"hibi");await back(p,4);await settle();assert.match(await txt(p),/前の付け方で 3 \/ 5/);await shot(p,"5段階")}],
+...[[320,1],[360,1],[390,1.3],[320,1.3]].map(([w,sc])=>[`幅${w}字${sc}`,async()=>{for(const [path,n1] of [["hibi","日記"],["body","からだ"]]){const p=await open({...S,long:2},path,w,sc);await settle();await shot(p,`幅${w}字${sc}_${n1}`)}}]),
 ];
 const q=[...jobs];await Promise.all([0,1,2,3].map(async()=>{while(q.length){const [n2,f]=q.shift();await step(n2,f)}}));
 const real=errs.filter(e=>!/reading .update./.test(e)); console.log("エラー",JSON.stringify(real,null,1)); process.exit(real.length?1:0);

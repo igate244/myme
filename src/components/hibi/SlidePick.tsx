@@ -12,7 +12,7 @@ import { choice, LIT_TEXT, NUM, pickedGold, TEXT_MUTED, TEXT_SUB } from "../uiSt
 const START = 6;
 
 /** 1つ分の幅は、これより狭くしない（px）。入らない時（せまい画面で文字を大きくした時）は、一日が次の行に下りる */
-const CELL = 26;
+const CELL = 24;
 
 type Props = { name: string; items: { value: number; text: string }[]; picked: number | undefined; onPick: (v: number | null) => void };
 
@@ -89,7 +89,7 @@ const LEVELS = DAY_LEVELS.map((value) => ({ value, text: String(value) }));
 /** 体調と一日の1行。middle＝5段階の頃のまん中（3）のまま、押し直していない日 */
 const DaySliders: React.FC<{ mood: number | undefined; day: number | undefined; middle: boolean; onMood: (v: number | null) => void; onDay: (v: number | null) => void }> = ({ mood, day, middle, onMood, onDay }) => (
   <>
-    <div style={{ display: "flex", flexWrap: "wrap", columnGap: 14 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", columnGap: 12 }}>
       <SlidePick name="体調" items={MOODS} picked={mood} onPick={onMood} />
       <SlidePick name="一日" items={LEVELS} picked={day} onPick={onDay} />
     </div>
