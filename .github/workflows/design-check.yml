@@ -1,4 +1,4 @@
-# 見た目の見くらべ用（この枝だけ。公開はしない）
+# 見た目を確かめる用（この枝だけ。公開はしない）
 name: design-check
 on:
   push:
@@ -7,7 +7,6 @@ permissions:
   contents: read
 jobs:
   look:
-    if: ${{ !contains(github.event.head_commit.message, 'ページだけ') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,22 +15,18 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test 2>&1 | grep -v "^✔\|^▶" | tail -30; exit ${PIPESTATUS[0]}
-      - name: 3つの見た目を作る
+      - run: npm run build
+      - name: 作る
         run: |
           sudo apt-get install -y -q fonts-noto-cjk fonts-noto-cjk-extra > /dev/null
           npm install --no-save --no-audit --no-fund playwright-core @fontsource-variable/roboto > /dev/null
           git fetch -q --depth=1 origin main && git worktree add -q /tmp/now FETCH_HEAD && ln -s $PWD/node_modules /tmp/now/node_modules
           cp check/fb.ts src/infrastructure/firebaseClient.ts && cp check/fb.ts /tmp/now/src/infrastructure/firebaseClient.ts
-          LOOK=c OUT=/tmp/dist-c node build.mjs && LOOK=b OUT=/tmp/dist-b node build.mjs && (cd /tmp/now && node build.mjs && cp -r dist /tmp/dist-now)
+          npm run build && cp -r dist /tmp/dist-c && (cd /tmp/now && node build.mjs && cp -r dist /tmp/dist-now)
+          cp check/all.mjs check/day.mjs .; python3 -m pip install -q --break-system-packages pillow
+      - name: 動きを確かめる
+        if: always()
+        run: TZ=Asia/Tokyo node day.mjs
       - name: 写す
-        run: cp check/look.mjs . && OTHERS=1 TZ=Asia/Tokyo node look.mjs
-      - if: always()
-        run: python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/look/*.png' 824
-  page:
-    if: contains(github.event.head_commit.message, 'ページだけ')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          sudo apt-get install -y -q fonts-noto-cjk > /dev/null; npm install --no-save --no-package-lock --no-audit --no-fund playwright-core > /dev/null; mkdir -p /tmp/look /tmp/snap; for l in now a b; do mkdir -p /tmp/dist-$l/assets; touch /tmp/dist-$l/assets/x.css; done
-          (cd check/page && python3 -m http.server 5190 >/dev/null 2>&1 &) ; sleep 1; cp check/page.mjs . && node page.mjs; python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/look/*.png' 824
+        if: always()
+        run: TZ=Asia/Tokyo node all.mjs; python3 check/sheet.py '/tmp/look/*.png' 620

@@ -3,22 +3,40 @@
 // 前は「すべて・睡眠・活動・調子」の4つのタブに分かれていた。1ページにして、くわしい分はその場で開く（2026-12-27）。推移は「推移」にだけ置く。
 import React, { useState } from "react";
 import { RATING_LABELS, formatClock, workoutName, type BodyDay } from "../../domain/body";
+import { DAY_LEVELS, DAY_WORDS } from "../../domain/dayRating";
 import { phoneBeforeBed, phoneUntil, useText } from "../../domain/phone";
 import { cardStyle, choice, LINE_2, NUM, soft, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY, StageBar, sleepText, stepsText } from "./charts";
+import { ConditionCard } from "./ConditionCard";
 import { metricOf, type Ctx } from "./metrics";
 import { PHONE_HINT } from "./PhoneCard";
 import { ScoreCard } from "./SleepScoreCard";
 import { SleepTimeline } from "./SleepTimeline";
 
+/** 名前の幅をそろえて、調子と満足度のボタンの始まりを合わせる */
+const PICK_NAME: React.CSSProperties = { width: "3.1rem", fontSize: "0.8rem", color: TEXT_MUTED, whiteSpace: "nowrap" };
+const pickButton = (on: boolean): React.CSSProperties => ({ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 99, fontSize: "min(0.84rem, 3.8vw)", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, cursor: "pointer", fontFamily: "inherit", color: TEXT_SUB, ...choice, ...(on ? soft : {}) });
+
+/** その一日の満足度（1〜5）。ホームに出るのは今日と昨日だけなので、もっと前の日や押しまちがいはここで直す */
+export const DayRatingRow: React.FC<{ rating: number | null; onChange: (r: number | null) => void }> = ({ rating, onChange }) => (
+  <div role="group" aria-label="この日の満足度" style={{ display: "grid", gridTemplateColumns: "auto repeat(5, minmax(0, 1fr))", gap: 6, alignItems: "center", marginTop: 8 }}>
+    <span style={PICK_NAME}>満足度</span>
+    {DAY_LEVELS.map((n) => (
+      <button key={n} type="button" aria-pressed={rating === n} aria-label={`満足度 ${n}${DAY_WORDS[n] ? `（${DAY_WORDS[n]}）` : ""}`} onClick={() => onChange(rating === n ? null : n)} style={pickButton(rating === n)}>
+        {n}
+      </button>
+    ))}
+  </div>
+);
+
 /** その日の調子（3段階）。もう一度押すと消える */
 export const RatingRow: React.FC<{ rating: number | null; onChange: (r: number | null) => void }> = ({ rating, onChange }) => (
   <div role="group" aria-label="この日の調子" style={{ display: "grid", gridTemplateColumns: "auto repeat(3, minmax(0, 1fr))", gap: 6, alignItems: "center" }}>
-    <span style={{ fontSize: "0.8rem", color: TEXT_MUTED, paddingRight: 6 }}>調子</span>
+    <span style={PICK_NAME}>調子</span>
     {[1, 2, 3].map((n) => {
       const on = rating === n;
       return (
-        <button key={n} type="button" aria-pressed={on} onClick={() => onChange(on ? null : n)} style={{ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 99, fontSize: "0.84rem", fontWeight: on ? 600 : 400, cursor: "pointer", fontFamily: "inherit", color: TEXT_SUB, ...choice, ...(on ? soft : {}) }}>
+        <button key={n} type="button" aria-pressed={on} onClick={() => onChange(on ? null : n)} style={pickButton(on)}>
           {RATING_LABELS[n]}
         </button>
       );
@@ -75,6 +93,7 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
   );
   return (
     <>
+      <ConditionCard condition={ctx.conditions[day.date]} phone={ctx.phone} skip={ctx.skip} />
       {/* 点は、開いている間はすぐ下の輪のまん中に出るので、ここには出さない（同じ数字を2つ並べない） */}
       <Block
         title="睡眠"

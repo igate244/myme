@@ -159,7 +159,7 @@ const MONEY_WORDS = /いくら|円|お金|出費|支出|収入|給料|給与|買
 export const plainPick = (question: string): AskPick => ({
   dates: [], ids: [], periods: [], events: [], failed: true,
   words: question.split(/[\s、。？?！!「」『』（）()]+|(?:について|って|から|まで|とか|は|が|を|に|で|の|と|も)(?=\S)/).filter((w) => w && w.length >= 2),
-  days: /調子|睡眠|寝|歩|疲れ|体|スマホ|アプリ|スクリーンタイム/.test(question),
+  days: /調子|満足|コンディション|睡眠|寝|歩|疲れ|体|スマホ|アプリ|スクリーンタイム/.test(question),
   money: MONEY_WORDS.test(question) ? { items: [], names: [], dir: "both", balance: /残高|貯金|資産/.test(question), fixed: /固定費|サブスク|毎月/.test(question) } : null,
 });
 
@@ -201,7 +201,7 @@ const pickPrompt = (question: string, today: string, words: string[], talk: stri
   "・ids：ほかの記録の番号（b1、l3 など。関係が深い順に最大30件）\n" +
   "・words：記録に出てきそうな言葉を5〜20個（名前は呼び名・略し方・ひらがなカタカナも）\n" +
   "・periods：質問の期間（「今年」「夏」「先月」などを日付にする。くらべる質問なら両方。期間の話でなければ空。「去年とくらべて」は今年だけでよい、去年の同じ時期はアプリが足す）\n" +
-  "・days：調子・睡眠・歩数・体・スマホの使用時間・部屋の温度・日ごとの出費を、日ごとに並べて見る必要があれば true\n" +
+  "・days：一日の満足度・コンディション・調子・睡眠・歩数・体・スマホの使用時間・部屋の温度・日ごとの出費を、日ごとに並べて見る必要があれば true\n" +
   "・money：お金の明細か残高を見る必要があれば {\"items\":[項目の名前],\"names\":[相手や口座の名前。目次にある書き方で],\"dir\":\"out か in か both\",\"balance\":残高の話なら true,\"fixed\":毎月決まって出るお金・固定費・サブスクの話なら true}。全体の話なら items と names は空。お金に関係なければ null\n" +
   "・events：旅行・行事・買い物など、質問の中の出来事の日にちが日記から分かれば [{\"title\":\"\",\"from\":\"\",\"to\":\"\"}]（最大3つ）\n" +
   talk +

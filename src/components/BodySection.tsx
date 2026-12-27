@@ -7,6 +7,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAuth } from "../auth/AuthContext";
 import type { BodyDay, RoomSummary } from "../domain/body";
 import { shiftDate, withDays, withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
+import { CONDITION, conditionsOf, NO_SKIP } from "../domain/condition";
+import type { DayRatings } from "../domain/dayRating";
+import { useLifeStore } from "../domain/LifeStoreContext";
 import type { PhoneMap } from "../domain/phone";
 import { DEFAULT_SLEEP_GOAL, SLEEP_SCORE_BACK_DAYS, sleepScores } from "../domain/sleepScore";
 import type { RatingMap, RoomDocs } from "../infrastructure/bodyRemote";
@@ -27,10 +30,10 @@ import {
 import { STEPS_TARGET, TabBar, NavButton } from "./body/charts";
 import { type Ctx, type Period, VIEW_PERIODS } from "./body/metrics";
 import AnalysisPage from "./body/AnalysisPage";
-import TodayPage, { RatingRow } from "./body/TodayPage";
+import TodayPage, { DayRatingRow, RatingRow } from "./body/TodayPage";
 import TrendPage from "./body/TrendPage";
 import { useSlideIn, useSwipeDays } from "../hooks/useSwipeDays";
-import { sleepGoalQ } from "../store/queries";
+import { dayRatingsQ, phoneSkipQ, sleepGoalQ } from "../store/queries";
 import { useLiveOr } from "../store/useLive";
 import { takeBodyStart } from "../navigation";
 import SectionHeader from "./SectionHeader";
@@ -51,12 +54,14 @@ import {
 } from "./uiStyles";
 
 const pad2 = (n: number): string => String(n).padStart(2, "0");
+const NO_DAYS: DayRatings = {};
 const toDateStr = (d: Date): string => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
 type Props = { onBack: () => void };
 
 const BodySection: React.FC<Props> = ({ onBack }) => {
   const { user } = useAuth();
+  const store = useLifeStore();
   const [loadedDays, setDays] = useState<BodyDay[]>(() => loadCachedBodyDays());
   // 今日の記録がまだ届いていなくても、今日（までの空の日）を並べる。そうしないと今日の調子を付けられない
   // 今日の日付は毎回見る（アプリを開いたまま日付がまたがれても、新しい今日が足される）
@@ -98,7 +103,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
         fetchBodyDays(user.uid, range + SLEEP_SCORE_BACK_DAYS),
         fetchRatings(user.uid).catch(() => null),
         fetchRoomDocs(user.uid, range).catch(() => null),
-        fetchPhoneDays(user.uid, range).catch((e: unknown) => {
+        fetchPhoneDays(user.uid, range + CONDITION.phone.backDays).catch((e: unknown) => {
           console.error(e);
           return null;
         }),
@@ -145,7 +150,10 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
     }
     return out;
   }, [samples, days]);
-  const ctx: Ctx = useMemo(() => ({ ratings, room, samples, scores, phone }), [ratings, room, samples, scores, phone]);
+  const skip = useLiveOr(phoneSkipQ, NO_SKIP);
+  const dayRatings = useLiveOr(dayRatingsQ, NO_DAYS);
+  const conditions = useMemo(() => conditionsOf(ratings, scores, phone, skip), [ratings, scores, phone, skip]);
+  const ctx: Ctx = useMemo(() => ({ ratings, room, samples, scores, phone, conditions, skip, dayRatings }), [ratings, room, samples, scores, phone, conditions, skip, dayRatings]);
 
   const index = Math.max(0, days.findIndex((d) => d.date === selected)); // 未選択・見つからないときは最新日
   const day: BodyDay | undefined = days[index];
@@ -172,6 +180,14 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
       console.error(e);
       setRatings(cacheRating(before, date, before[date] ?? null));
       setError("調子を保存できませんでした。電波の良いところでもう一度。");
+    });
+  };
+
+  const changeDayRating = (value: number | null): void => {
+    if (!day) return;
+    store.saveDayRating(day.date, value).catch((e: unknown) => {
+      console.error(e);
+      setError("満足度を保存できませんでした。電波の良いところでもう一度。");
     });
   };
 
@@ -268,9 +284,10 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
                       <NavButton label="›" disabled={index <= 0} onClick={() => move(1)} />
                     </div>
                     <RatingRow rating={ratings[day.date] ?? null} onChange={changeRating} />
+                    <DayRatingRow rating={dayRatings[day.date] ?? null} onChange={changeDayRating} />
                   </div>
                   <div ref={sliding} style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-                    <TodayPage day={day} ctx={ctx} phoneFailed={phoneFailed} first={fromHome?.date === day.date && fromHome.what !== "steps" ? fromHome.what : null} />
+                    <TodayPage day={day} ctx={ctx} phoneFailed={phoneFailed} first={fromHome?.date === day.date && (fromHome.what === "sleep" || fromHome.what === "phone") ? fromHome.what : null} />
                   </div>
                 </div>
               )}

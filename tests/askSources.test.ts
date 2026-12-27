@@ -35,6 +35,8 @@ const MARKS: Record<string, { always?: string[]; chosen?: string[] }> = {
   diaryIndex: { chosen: ["要約の印"] },
   "settings/dailyInputs": { always: ["インプットの印"] },
   bodyRatings: { always: ["いい 2日・ふつう 0日・いまいち 1日"], chosen: ["調子が「いい」の日（2日）"] },
+  "settings/dayRatings": { always: ["5が1日・4が1日・3が0日・2が1日", "一日の満足度 平均3.7（3日）"], chosen: ["満足度5、コンディション", "一日の満足度が4以上の日（2日）"] },
+  "settings/phoneSkip": { chosen: ["数えないアプリ：数えないアプリの印"] },
   health: { always: ["睡眠 平均6時間50分"], chosen: ["歩数7001", "寝ている間の心拍57"] },
   phone: { always: ["スマホ 平均3時間12分"], chosen: ["スマホ3時間12分（使ったアプリの印1時間5分）", "寝る前1時間のスマホ25分"] },
   room: { always: ["部屋 平均18.2℃"], chosen: ["部屋18.2℃・湿度51%"] },

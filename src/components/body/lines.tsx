@@ -91,19 +91,24 @@ export const Chips: React.FC<{ items: { label: string; value: string; color?: st
 );
 
 /** 枠と、‹ 題名 › の段 */
-export const LinesCard: React.FC<{ title: string; prev: string; next: string; atLatest: boolean; onMove: (n: 1 | -1) => void; children: React.ReactNode }> = ({ title, prev, next, atLatest, onMove, children }) => (
-  <div style={{ ...cardStyle, marginBottom: 0, padding: "12px 14px 18px" }}>
-    <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0, 1fr) 44px", alignItems: "center" }}>
-      <NavButton label="‹" disabled={false} onClick={() => onMove(-1)} aria={prev} />
-      <div style={{ textAlign: "center", fontSize: "1.1rem", fontWeight: 400, letterSpacing: "0.02em", fontVariantNumeric: "tabular-nums", color: TEXT_MAIN }}>{title}</div>
-      <NavButton label="›" disabled={atLatest} onClick={() => onMove(1)} aria={next} />
-    </div>
+/** onMove が無ければ、題名だけ（月は、上の満足度のグラフの ‹ › で一緒に動く） */
+export const LinesCard: React.FC<{ title: string; prev?: string; next?: string; atLatest?: boolean; onMove?: (n: 1 | -1) => void; children: React.ReactNode }> = ({ title, prev, next, atLatest = false, onMove, children }) => (
+  <div style={{ ...cardStyle, marginBottom: 0, padding: onMove ? "12px 14px 18px" : "16px 14px 18px" }}>
+    {onMove ? (
+      <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0, 1fr) 44px", alignItems: "center" }}>
+        <NavButton label="‹" disabled={false} onClick={() => onMove(-1)} aria={prev} />
+        <div style={{ textAlign: "center", fontSize: "1.1rem", fontWeight: 400, letterSpacing: "0.02em", fontVariantNumeric: "tabular-nums", color: TEXT_MAIN }}>{title}</div>
+        <NavButton label="›" disabled={atLatest} onClick={() => onMove(1)} aria={next} />
+      </div>
+    ) : (
+      <div style={{ padding: "0 4px", fontSize: "0.8rem", fontWeight: 600, color: TEXT_SUB }}>{title}</div>
+    )}
     {children}
   </div>
 );
 
 /** 押す・横になぞる・左右のキーで、横に count 個ならんだうちの1つを選ぶ枠。1つの幅が指より細いので、押した所にいちばん近いものを選ぶ */
-export const Scrub: React.FC<{ count: number; at: number; label: string; text: string; onPick: (i: number) => void; children: React.ReactNode }> = ({ count, at, label, text, onPick, children }) => {
+export const Scrub: React.FC<{ count: number; at: number; label: string; text: string; onPick: (i: number) => void; columns?: React.CSSProperties; children: React.ReactNode }> = ({ count, at, label, text, onPick, columns = GRID, children }) => {
   const plot = useRef<HTMLDivElement>(null);
   const choose = (i: number): void => onPick(Math.min(count - 1, Math.max(0, i)));
   const point = (e: React.PointerEvent): void => {
@@ -129,7 +134,7 @@ export const Scrub: React.FC<{ count: number; at: number; label: string; text: s
       }}
       style={{ marginTop: 16, touchAction: "pan-y", cursor: "pointer", userSelect: "none", WebkitUserSelect: "none", WebkitTapHighlightColor: "transparent" }}
     >
-      <div style={GRID}>
+      <div style={columns}>
         <span />
         <div ref={plot} />
       </div>
@@ -139,7 +144,7 @@ export const Scrub: React.FC<{ count: number; at: number; label: string; text: s
 };
 
 /** 選んだ所の数字。押すと、そこを開く */
-export const Readout: React.FC<{ title: string; open: string; aria: string; disabled?: boolean; onOpen: () => void; parts: { label: string; value: string; sub?: string }[] }> = ({ title, open, aria, disabled, onOpen, parts }) => (
+export const Readout: React.FC<{ title: string; open: string; aria: string; disabled?: boolean; onOpen: () => void; parts: { label: string; value: string; sub?: string; color?: string }[] }> = ({ title, open, aria, disabled, onOpen, parts }) => (
   <button
     type="button"
     disabled={disabled}
@@ -155,7 +160,7 @@ export const Readout: React.FC<{ title: string; open: string; aria: string; disa
       {parts.map((p) => (
         <span key={p.label} style={{ minWidth: 0 }}>
           <span style={{ display: "block", fontSize: "0.66rem", color: TEXT_MUTED, whiteSpace: "nowrap" }}>{p.label}</span>
-          <span style={{ display: "block", fontSize: "0.98rem", marginTop: 1 }}>{p.value}</span>
+          <span style={{ display: "block", fontSize: p.color ? "1.2rem" : "0.98rem", fontWeight: p.color ? 700 : undefined, color: p.color && p.value !== "—" ? p.color : undefined, marginTop: 1 }}>{p.value}</span>
           {p.sub && <span style={{ display: "block", fontSize: "0.62rem", color: TEXT_MUTED, marginTop: 1 }}>{p.sub}</span>}
         </span>
       ))}

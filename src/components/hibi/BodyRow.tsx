@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { RATING_LABELS, shiftDate, type BodyDay } from "../../domain/body";
+import { CONDITION } from "../../domain/condition";
 import type { PhoneMap } from "../../domain/phone";
 import { SLEEP_SCORE_BACK_DAYS, DEFAULT_SLEEP_GOAL, sleepScores, type SleepScore } from "../../domain/sleepScore";
 import { sleepGoalQ } from "../../store/queries";
@@ -94,7 +95,7 @@ const reader = <T,>(cached: () => T, fetch: (uid: string) => Promise<T>): (() =>
 };
 const useBody = reader<BodyDay[]>(loadCachedBodyDays, (uid) => fetchBodyDays(uid, BODY_SHOW_DAYS + SLEEP_SCORE_BACK_DAYS));
 /** スマホの使用時間（中継アプリ1.7〜）。ホームだけが読む */
-export const usePhoneDays = reader<PhoneMap>(loadCachedPhoneDays, (uid) => fetchPhoneDays(uid, BODY_SHOW_DAYS));
+export const usePhoneDays = reader<PhoneMap>(loadCachedPhoneDays, (uid) => fetchPhoneDays(uid, BODY_SHOW_DAYS + CONDITION.phone.backDays));
 
 /** からだの計測と睡眠の点（ホームと日記で同じ） */
 export const useBodyDays = (): BodyView => {
