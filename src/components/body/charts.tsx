@@ -2,7 +2,7 @@
 import React from "react";
 import { formatMinutes } from "../../domain/body";
 import type { BodyDay } from "../../domain/body";
-import { LINE, LINE_2, SURFACE_2, TEXT_SUB, SECTION_COLORS } from "../uiStyles";
+import { LINE, LINE_2, lit, LIT_TEXT, SURFACE_2, TEXT_SUB, SECTION_COLORS } from "../uiStyles";
 import { STAGE_META } from "./SleepTimeline";
 
 export const ACCENT_BODY = SECTION_COLORS.body;
@@ -33,7 +33,7 @@ export const StageBar: React.FC<{ day: BodyDay }> = ({ day }) => {
   const total = parts.reduce((a, p) => a + p.min, 0);
   return (
     <div style={{ marginTop: 12 }}>
-      <div style={{ display: "flex", height: 10, borderRadius: 3, overflow: "hidden", gap: 2 }}>
+      <div style={{ display: "flex", height: 8, borderRadius: 99, overflow: "hidden", gap: 2 }}>
         {parts.map((p) => (
           <div key={p.name} style={{ width: `${(p.min / total) * 100}%`, background: p.color }} />
         ))}
@@ -53,7 +53,7 @@ export const StageBar: React.FC<{ day: BodyDay }> = ({ day }) => {
 /** 切り替えのボタン列。equal=true は横幅いっぱいを等分（1段目）、false は小さめの丸ボタン（2段目） */
 export function TabBar<K extends string>({ tabs, value, onChange, equal }: { tabs: { key: K; label: string }[]; value: K; onChange: (k: K) => void; equal?: boolean }): React.ReactElement {
   return (
-    <div data-side-scroll={equal ? undefined : true} style={equal ? { display: "grid", gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`, gap: 6, padding: 4, borderRadius: 10, background: SURFACE_2, border: `1px solid ${LINE}` } : { display: "flex", gap: 8, overflowX: "auto", padding: "2px 0 4px", scrollbarWidth: "none" }}>
+    <div data-side-scroll={equal ? undefined : true} style={equal ? { display: "grid", gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`, gap: 6, padding: 4, borderRadius: 99, background: SURFACE_2, border: `1px solid ${LINE}` } : { display: "flex", gap: 8, overflowX: "auto", padding: "2px 0 4px", scrollbarWidth: "none" }}>
       {tabs.map((t) => {
         const on = t.key === value;
         return (
@@ -64,8 +64,8 @@ export function TabBar<K extends string>({ tabs, value, onChange, equal }: { tab
             aria-pressed={on}
             style={
               equal
-                ? { all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 7, fontSize: "0.9rem", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", color: on ? "#14130f" : TEXT_SUB, background: on ? ACCENT_BODY : "transparent" }
-                : { all: "unset", boxSizing: "border-box", flexShrink: 0, padding: "8px 14px", borderRadius: 999, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit", color: on ? "#14130f" : TEXT_SUB, background: on ? ACCENT_BODY : SURFACE_2, border: `1px solid ${on ? ACCENT_BODY : LINE_2}` }
+                ? { all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 99, fontSize: "0.88rem", fontWeight: on ? 600 : 400, cursor: "pointer", fontFamily: "inherit", color: on ? LIT_TEXT : TEXT_SUB, background: "transparent", ...(on ? lit : {}) }
+                : { all: "unset", boxSizing: "border-box", flexShrink: 0, padding: "8px 14px", borderRadius: 999, fontSize: "0.85rem", cursor: "pointer", fontFamily: "inherit", color: on ? LIT_TEXT : TEXT_SUB, background: SURFACE_2, border: `1px solid ${on ? "transparent" : LINE_2}`, ...(on ? lit : {}) }
             }
           >
             {t.label}

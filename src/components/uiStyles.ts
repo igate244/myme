@@ -3,27 +3,63 @@
 // 見た目の共通部品。2026年10月に「落ち着いたデザイン」に一新した。
 // 2026-12-19（見た目C）：本人の希望で、ベースはダークのまま暖かみのある落ち着いた色（墨・生成り・砂色）に。
 // 画面の並びは、ホーム（日記・ToDo・残高・知る・遺す）と、下のタブで 日記／年表／VISION／資産（2026-12-26）。
-//   * グラデーション・光彩・すりガラスはやめて、平らな面と細い線で区切る
-//   * 色は基本モノトーン。アクセント（ACCENT）は 1 色だけ、各セクションの色はくすませた色を差し色に使う
+//   * 2026-12-27：本人の仕様書（Dark Glass）と本人の好みを合わせた「うすいガラス」に。枠線はほぼ見えない細さ、面の明るさで浮かせる。ネオン・太い枠・紫や青のグラデーションは使わない
+//   * 色は基本モノトーン。アクセント（ACCENT）は 1 色だけで、塗るのは 1 画面に 1 つ（lit）。ほかの選んだものは soft、各セクションの色はくすませた色を差し色に使う
 // export している名前は旧版と同じなので、画面側はこのファイルを差し替えるだけで新しい見た目になる。
 
 import type { CSSProperties } from "react";
 
 /* ---------------------------------------------------------------- 色 */
 
-export const BG_COLOR = "#14130f";
-export const SURFACE = "#1d1b16";
-export const SURFACE_2 = "#25221c";
-export const LINE = "#2e2a23";
-export const LINE_2 = "#3b362d";
-export const TEXT_MAIN = "#ece6da";
-export const TEXT_SUB = "#c2baab";
-export const TEXT_MUTED = "#8f877a";
-export const ACCENT = "#e2c39b";
+export const BG_COLOR = "#0d0c0b";
+/** 図の点の中や、下から出るシートなど、透けては困る所 */
+export const SOLID = "#1d1b18";
+export const SURFACE = "rgba(255,244,224,0.04)";
+export const SURFACE_2 = "rgba(255,244,224,0.055)";
+export const LINE = "rgba(255,244,224,0.06)";
+export const LINE_2 = "rgba(255,244,224,0.10)";
+export const TEXT_MAIN = "#efe9dd";
+export const TEXT_SUB = "#c7bfb0";
+export const TEXT_MUTED = "#a0978a";
+export const ACCENT = "#e4c59c";
 export const ACCENT_STRONG = "#d4ad7c";
 export const DANGER_COLOR = "#e5786d";
-export const OK_COLOR = "#7fbf9a";
+export const OK_COLOR = "#86c3a0";
 export const WARN_COLOR = "#d9b26f";
+
+/** 大きい数字の太さ */
+export const NUM: CSSProperties = { fontWeight: 400, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.015em" };
+/** 線の絵の太さ */
+export const STROKE = 1.7;
+export const RADIUS = 22;
+
+/**
+ * カードの面。枠線はほとんど見えない細さ（2026-12-27 本人「外枠線をうっすく」）。上から下へのほんのりした明るさで浮かせる。
+ * 本物のぼかし（backdrop-filter）は上の段と下のタブだけ。カードにもかけると、スクロールのなめらかさが3分の2くらいに落ちた
+ */
+export const glass: CSSProperties = {
+  background: "linear-gradient(168deg, rgba(48,44,39,0.78) 0%, rgba(33,30,27,0.80) 34%, rgba(25,23,21,0.86) 100%)",
+  border: "1px solid rgba(255,244,228,0.035)",
+  borderRadius: RADIUS,
+};
+
+/** 下のタブと「AIに聞く」の面（中身が下を通るので、本物のぼかし） */
+export const barGlass: CSSProperties = {
+  background: "rgba(31,28,25,0.86)",
+  border: "1px solid rgba(255,244,228,0.045)",
+  backdropFilter: "blur(22px) saturate(140%)",
+  WebkitBackdropFilter: "blur(22px) saturate(140%)",
+};
+
+/** 金の塗り。いちばん大事な1つだけ（日記・開いているページ・保存など）。1画面に2つ並べない */
+export const lit: CSSProperties = { background: "linear-gradient(180deg, #ecd0aa, #dcbb8f)" };
+/** 金の塗りの上の文字と絵 */
+export const LIT_TEXT = "#1a160f";
+/** 選んだもの（調子・期間など）：うすい金の面と金の文字 */
+export const soft: CSSProperties = { background: "rgba(228,197,156,0.17)", color: "#f0d5ad" };
+export const SOFT_TEXT = "#f0d5ad";
+/** 選んでいないほうのボタン。線は引かず、うすい面だけ */
+export const choice: CSSProperties = { background: SURFACE_2, border: "1px solid transparent" };
 
 /** セクションごとの差し色（彩度を落とした色） */
 export const SECTION_COLORS = {
@@ -34,7 +70,7 @@ export const SECTION_COLORS = {
   quotes: "#c9b48a",
   legacy: "#d1a0c4",
   profile: "#8cc5c0",
-  body: "#d9a38a",
+  body: "#dba68c",
   favorites: "#d99a9a",
 } as const;
 
@@ -49,7 +85,7 @@ export const outerStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
-  background: BG_COLOR,
+  background: "transparent",
   color: TEXT_MAIN,
   fontFamily: FONT_SANS,
   padding: 0,
@@ -60,12 +96,15 @@ export const fixedHeaderStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
-  backgroundColor: BG_COLOR, // 半透明だと下の文字が透けて見えた（2026-10-21）
+  // 半透明だけだと下の文字が透けて見えた（2026-10-21）ので、濃いめの色＋ぼかし
+  background: "rgba(13,12,11,0.84)",
+  backdropFilter: "blur(22px) saturate(140%)",
+  WebkitBackdropFilter: "blur(22px) saturate(140%)",
   zIndex: 100,
   flexShrink: 0,
-  borderBottom: `1px solid ${LINE}`,
-  // 下に背景色のうすいフェード。スクロールした中身が線の下で途中から切れて見えないように（2026-12-20 夜）
-  boxShadow: `0 10px 14px -2px ${BG_COLOR}`,
+  // 左右に消えていく細い線
+  borderBottom: "1px solid transparent",
+  borderImage: `linear-gradient(90deg, transparent, ${"rgba(255,244,228,0.07)"} 50%, transparent) 1`,
   padding: "calc(10px + env(safe-area-inset-top)) 16px 10px",
   position: "sticky",
   top: 0,
@@ -83,9 +122,7 @@ export const scrollAreaStyle: CSSProperties = {
 export const cardStyle: CSSProperties = {
   width: "100%",
   maxWidth: contentMaxWidth,
-  background: SURFACE,
-  border: `1px solid ${LINE}`,
-  borderRadius: 14,
+  ...glass,
   padding: 16,
   marginBottom: 12,
   boxSizing: "border-box",
@@ -111,7 +148,7 @@ export const modalContentStyle: CSSProperties = {
   maxHeight: "88dvh",
   overflowY: "auto",
   margin: 0,
-  backgroundColor: SURFACE,
+  backgroundColor: SOLID,
   border: `1px solid ${LINE}`,
   borderBottom: "none",
   borderRadius: "18px 18px 0 0",
@@ -124,10 +161,10 @@ export const modalContentStyle: CSSProperties = {
 
 export const sectionTitleStyle: CSSProperties = {
   fontSize: "1.1rem",
-  fontWeight: 700,
+  fontWeight: 600,
   margin: "0 0 14px",
   color: TEXT_MAIN,
-  letterSpacing: "0.02em",
+  letterSpacing: "0.06em",
 };
 
 export const labelStyle: CSSProperties = {
@@ -145,7 +182,7 @@ export const inputStyle: CSSProperties = {
   padding: "12px 14px",
   borderRadius: 10,
   border: `1px solid ${LINE_2}`,
-  backgroundColor: BG_COLOR,
+  backgroundColor: "rgba(0,0,0,0.28)",
   color: TEXT_MAIN,
   fontSize: "1rem",
   outline: "none",
@@ -166,9 +203,9 @@ export const primaryButtonStyle: CSSProperties = {
   borderRadius: 10,
   border: "none",
   cursor: "pointer",
-  background: ACCENT,
-  color: "#1a160f",
-  fontWeight: 700,
+  ...lit,
+  color: LIT_TEXT,
+  fontWeight: 600,
   fontSize: "0.95rem",
 };
 
@@ -215,10 +252,10 @@ export const chipStyle = (active: boolean, color = ACCENT): CSSProperties => ({
   fontSize: "0.78rem",
   whiteSpace: "nowrap",
   cursor: "pointer",
-  border: active ? `1px solid ${color}` : `1px solid ${LINE_2}`,
-  background: active ? `${color}1f` : "transparent",
+  border: "1px solid transparent",
+  background: active ? `${color}26` : SURFACE_2,
   color: active ? color : TEXT_MUTED,
-  fontWeight: active ? 700 : 500,
+  fontWeight: active ? 600 : 400,
 });
 
 /** 絞り込みチップを横に並べる行 */
@@ -270,7 +307,7 @@ export const emptyStateStyle: CSSProperties = {
 export const progressTrackStyle: CSSProperties = {
   width: "100%",
   height: 4,
-  background: LINE,
+  background: LINE_2,
   borderRadius: 2,
   overflow: "hidden",
 };
@@ -286,15 +323,15 @@ export const progressFillStyle = (percent: number, color: string): CSSProperties
 /* ------------------------------------------------- 下のタブ（見た目C） */
 
 /** 下のタブの高さ（安全領域を除く） */
-export const NAV_HEIGHT = 64;
+export const NAV_HEIGHT = 68;
 
 /** タブのあるページの、いちばん上の大きな見出し */
 export const pageTitleStyle: CSSProperties = {
-  fontSize: "1.35rem",
-  fontWeight: 800,
+  fontSize: "1.25rem",
+  fontWeight: 600,
   margin: 0,
   color: TEXT_MAIN,
-  letterSpacing: "0.03em",
+  letterSpacing: "0.06em",
 };
 
 /** カードの小見出し（「この日の過去」など） */
@@ -302,7 +339,7 @@ export const cardLabelStyle: CSSProperties = {
   display: "block",
   fontSize: "0.72rem",
   color: TEXT_MUTED,
-  fontWeight: 700,
+  fontWeight: 500,
   marginBottom: 6,
-  letterSpacing: "0.04em",
+  letterSpacing: "0.06em",
 };

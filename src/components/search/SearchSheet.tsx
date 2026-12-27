@@ -14,7 +14,7 @@ import { useDiary } from "../hibi/useDiary";
 import { usePeople } from "../people/usePeople";
 import type { SearchTab } from "./openSearch";
 import { useSearchDocs } from "./useSearchDocs";
-import { BG_COLOR, LINE, LINE_2, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, inputStyle, chipStyle, errorTextStyle, secondaryButtonStyle } from "../uiStyles";
+import { BG_COLOR, LINE, LINE_2, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, inputStyle, chipStyle, errorTextStyle, secondaryButtonStyle, glass } from "../uiStyles";
 
 /** 「すべて」で種類ごとに出す数 */
 const FEW = 3;
@@ -35,7 +35,7 @@ const Highlight: React.FC<{ text: string; words: string[] }> = ({ text, words })
   </>
 );
 
-const rowStyle: React.CSSProperties = { display: "block", width: "100%", textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "10px 12px", marginBottom: 8, color: TEXT_MAIN };
+const rowStyle: React.CSSProperties = { display: "block", width: "100%", textAlign: "left", ...glass, borderRadius: 16, padding: "10px 12px", marginBottom: 8, color: TEXT_MAIN };
 const wrap: React.CSSProperties = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" };
 const slash = (d: string): string => d.replaceAll("-", "/");
 

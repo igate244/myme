@@ -10,7 +10,7 @@ import { DEFAULT_SLEEP_GOAL, SLEEP_SCORE_BACK_DAYS, sleepScores } from "../../do
 import { fetchBodyDays, fetchPhoneDays } from "../../infrastructure/bodyRemote";
 import { dayRatingsQ, phoneSkipQ, sleepGoalQ } from "../../store/queries";
 import { useLive, useLiveOr } from "../../store/useLive";
-import { LINE, TEXT_MAIN, TEXT_MUTED } from "../uiStyles";
+import { TEXT_MAIN, TEXT_MUTED, glass, NUM } from "../uiStyles";
 import { BODY_SHOW_DAYS, usePhoneDays, type useDayBody } from "./BodyRow";
 
 type Old = { days: number; body: BodyDay[]; phone: PhoneMap };
@@ -59,12 +59,12 @@ const DayLine: React.FC<{ date: string; today: string; data: ReturnType<typeof u
   const part = (name: string, value: number, unit: string): React.ReactNode => (
     <span style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
       <span style={{ fontSize: "min(0.74rem, 3.5vw)", color: TEXT_MUTED, marginRight: 6 }}>{name}</span>
-      <span style={{ fontSize: "0.92rem", fontWeight: 700 }}>{value}</span>
+      <span style={{ fontSize: "1.02rem", ...NUM }}>{value}</span>
       <span style={{ fontSize: "0.68rem", color: TEXT_MUTED, marginLeft: 2 }}>{unit}</span>
     </span>
   );
   return (
-    <button type="button" onClick={onOpen} style={{ display: "flex", alignItems: "baseline", gap: "min(16px, 3vw)", width: "100%", boxSizing: "border-box", margin: "-8px 0 18px", padding: "10px 12px", textAlign: "left", background: "transparent", border: `1px solid ${LINE}`, borderRadius: 14, color: TEXT_MAIN }}>
+    <button type="button" onClick={onOpen} style={{ display: "flex", alignItems: "baseline", gap: "min(16px, 3vw)", width: "100%", boxSizing: "border-box", margin: "-8px 0 18px", textAlign: "left", ...glass, padding: "12px 18px", color: TEXT_MAIN }}>
       {total !== null && part("コンディション", total, "点")}
       {mark !== undefined && part(date === today ? "今日の一日" : "この日の一日", mark, "/ 5")}
       <span aria-hidden style={{ flex: 1, textAlign: "right", color: TEXT_MUTED }}>›</span>

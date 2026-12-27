@@ -7,7 +7,7 @@ import { COLLECTION_CATS, QUESTIONS, VALUE_MAX, VALUE_WORDS, addValue, lowerValu
 import type { FavoriteItem, StrategyItem, TruthField } from "../../domain/models";
 import { FEELING_COLOR } from "../favorites/common";
 import { certainty, isTruth, isUnfound, truthLead, truthText } from "../strategy/common";
-import { cardLabelStyle, cardStyle, ACCENT, LINE, LINE_2, SURFACE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { cardLabelStyle, cardStyle, ACCENT, LINE, LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, glass } from "../uiStyles";
 
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
 const linkBtn: React.CSSProperties = { background: "transparent", border: "none", color: ACCENT, padding: 0, fontSize: "0.8rem" };
@@ -34,7 +34,7 @@ export const QuestionCards: React.FC<{ qa: SelfQA; box: BoxId; first?: string; o
               key={q.id}
               type="button"
               onClick={() => onAsk(q.id, false)}
-              style={{ width: "100%", textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "9px 12px", color: TEXT_MAIN }}
+              style={{ width: "100%", textAlign: "left", ...glass, borderRadius: 16, padding: "9px 12px", color: TEXT_MAIN }}
             >
               <span style={{ display: "block", fontSize: "0.74rem", color: TEXT_MUTED }}>{q.text}</span>
               {text ? (
@@ -63,7 +63,7 @@ export const CollectionView: React.FC<{ rows: LikedRow[]; onAdd: (cat: string) =
       {COLLECTION_CATS.map((c) => {
         const items = rows.filter((x) => x.cat === c.id);
         return (
-          <div key={c.id} style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "9px 12px" }}>
+          <div key={c.id} style={{ ...glass, borderRadius: 16, padding: "9px 12px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span style={{ fontSize: "1rem" }}>{c.icon}</span>
               <span style={{ fontSize: "0.88rem", color: TEXT_MAIN, fontWeight: 700 }}>{c.label}</span>
@@ -118,7 +118,7 @@ const Head: React.FC<{ label: string; count?: number; onAdd: () => void }> = ({ 
   </div>
 );
 
-const lineCard: React.CSSProperties = { width: "100%", textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, padding: "9px 12px", color: TEXT_MAIN };
+const lineCard: React.CSSProperties = { width: "100%", textAlign: "left", ...glass, borderRadius: 16, padding: "9px 12px", color: TEXT_MAIN };
 /** 箱の中に出す数。続きは「全部見る」から */
 const SHOW = 5;
 
@@ -279,7 +279,7 @@ export const ValuesView: React.FC<{ values: string[]; onChange: (fn: (cur: strin
       {values.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
           {values.map((v, i) => (
-            <div key={v} style={{ display: "flex", alignItems: "center", gap: 10, background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 10, padding: "7px 12px" }}>
+            <div key={v} style={{ display: "flex", alignItems: "center", gap: 10, ...glass, borderRadius: 10, padding: "7px 12px" }}>
               <span style={{ color: ACCENT, fontWeight: 700, width: 20, fontVariantNumeric: "tabular-nums" }}>{i + 1}</span>
               <span style={{ flex: 1, color: TEXT_MAIN, fontSize: "0.95rem" }}>{v}</span>
               <button

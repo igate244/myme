@@ -9,7 +9,7 @@ import { sleepGoalQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { getTodayString } from "../../utils/dateUtils";
 import { cacheRating, fetchBodyDays, fetchPhoneDays, fetchRatings, loadCachedBodyDays, loadCachedPhoneDays, loadCachedRatings, saveRating, type RatingMap } from "../../infrastructure/bodyRemote";
-import { ACCENT, LINE, LINE_2, SECTION_COLORS, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle } from "../uiStyles";
+import { choice, glass, SECTION_COLORS, soft, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle } from "../uiStyles";
 
 const hm = (min: number): string => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 
@@ -116,11 +116,11 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
   const score = bd ? scores[date]?.total : null;
   if (date > today && bd?.sleepMin == null) return null;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${LINE}`, borderRadius: 14, padding: "6px 6px 6px 12px", marginBottom: 18 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, ...glass, padding: "8px 10px 8px 18px", marginBottom: 18 }}>
       <button
         type="button"
         onClick={onOpen}
-        style={{ flex: 1, minWidth: 0, textAlign: "left", display: "flex", gap: 10, alignItems: "center", background: "transparent", border: "none", padding: "6px 0", color: TEXT_MAIN, overflow: "hidden", whiteSpace: "nowrap" }}
+        style={{ flex: "1 0 auto", maxWidth: "100%", textAlign: "left", display: "flex", gap: 10, alignItems: "center", background: "transparent", border: "none", padding: "6px 0", color: TEXT_MAIN, overflow: "hidden", whiteSpace: "nowrap" }}
       >
         <span style={{ ...cardLabelStyle, marginBottom: 0, color: SECTION_COLORS.body, flexShrink: 0 }}>からだ</span>
         {/* 睡眠・睡眠の点を重ねる（1行だと調子のボタンに押されて切れる）。歩数は出さない（2026-12-27 本人「からだの歩数いらん」。記録は残している） */}
@@ -140,8 +140,10 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
         </span>
         <span style={{ color: TEXT_MUTED, flexShrink: 0 }}>›</span>
       </button>
-      {date <= today &&
-        [1, 2, 3].map((n) => {
+      {/* 字が大きい・画面がせまいときは、ボタンごと次の段へ（左の数字が切れないように） */}
+      {date <= today && (
+        <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
+          {[1, 2, 3].map((n) => {
           const on = ratings[date] === n;
           return (
             <button
@@ -150,12 +152,14 @@ const BodyRow: React.FC<{ date: string; today: string; data: ReturnType<typeof u
               aria-pressed={on}
               aria-label={`調子：${RATING_LABELS[n]}`}
               onClick={() => changeRating(date, on ? null : n)}
-              style={{ flexShrink: 0, padding: "7px 9px", borderRadius: 9, border: `1px solid ${on ? ACCENT : LINE_2}`, background: on ? ACCENT : "transparent", color: on ? "#14130f" : TEXT_SUB, fontSize: "0.78rem", fontWeight: 600 }}
+              style={{ flexShrink: 0, padding: "7px 9px", borderRadius: 99, ...choice, color: TEXT_SUB, ...(on ? soft : {}), fontSize: "0.78rem", fontWeight: on ? 600 : 400 }}
             >
               {RATING_LABELS[n]}
             </button>
           );
-        })}
+          })}
+        </div>
+      )}
     </div>
   );
 };

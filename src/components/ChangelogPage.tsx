@@ -1,7 +1,7 @@
 // src/components/ChangelogPage.tsx — 改訂履歴（設定から開く。中身は src/changelog.ts）
 import React from "react";
 import { CHANGELOG } from "../changelog";
-import { BG_COLOR, LINE, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, secondaryButtonStyle } from "./uiStyles";
+import { BG_COLOR, LINE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, secondaryButtonStyle, glass } from "./uiStyles";
 
 const ChangelogPage: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: BG_COLOR, display: "flex", flexDirection: "column" }}>
@@ -14,7 +14,7 @@ const ChangelogPage: React.FC<{ onClose: () => void }> = ({ onClose }) => (
     </div>
     <div style={{ flex: 1, overflowY: "auto", padding: "14px 14px 32px", maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
       {CHANGELOG.map((r, i) => (
-        <section key={r.version} style={{ background: SURFACE, border: `1px solid ${i === 0 ? `${ACCENT}66` : LINE}`, borderRadius: 14, padding: "12px 14px", marginBottom: 10 }}>
+        <section key={r.version} style={{ ...glass, borderRadius: 16, ...(i === 0 ? { borderColor: `${ACCENT}44` } : {}), padding: "12px 14px", marginBottom: 10 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6 }}>
             <span style={{ fontWeight: 800, color: i === 0 ? ACCENT : TEXT_MAIN }}>v{r.version}</span>
             <span style={{ fontSize: "0.9rem", color: TEXT_MAIN, fontWeight: 700 }}>{r.title}</span>

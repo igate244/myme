@@ -3,7 +3,7 @@
 // calm（VISION）は人ごとの色を使わない落ち着いた色。
 import React from "react";
 import type { FamilyPerson } from "./kiroku/useFamily";
-import { ACCENT, TEXT_SUB } from "./uiStyles";
+import { ACCENT, TEXT_SUB, LINE_2, SOFT_TEXT } from "./uiStyles";
 
 export const ALL = "__all";
 
@@ -39,12 +39,12 @@ const PersonRow: React.FC<{
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            fontWeight: on ? 800 : 600,
+            fontWeight: 600,
             fontSize: label.length >= 2 ? "0.74rem" : "0.9rem",
             letterSpacing: "-0.02em",
-            background: on ? color : calm ? "transparent" : `${color}1a`,
-            color: on ? "#1a160f" : calm ? TEXT_SUB : color,
-            border: `1.5px solid ${on ? color : calm ? "#3b362d" : `${color}77`}`,
+            background: on ? `${color}38` : calm ? "transparent" : `${color}12`,
+            color: on ? (calm || p.id === ALL ? SOFT_TEXT : color) : calm ? TEXT_SUB : color,
+            border: `1px solid ${on ? `${color}88` : calm ? LINE_2 : `${color}2e`}`,
             whiteSpace: "nowrap",
           }}
         >

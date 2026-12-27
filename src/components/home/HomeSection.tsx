@@ -20,12 +20,12 @@ import TopBar from "./TopBar";
 
 /** 半分の幅のタイル（名前も、横に2つ並べるこの大きさも本人が選んだ。v2.81 で小さくしたら「前のサイズのほうがいい」）。手紙の中身や宛先は出さない */
 const Tile: React.FC<{ title: string; sub: string; onClick: () => void; children: React.ReactNode }> = ({ title, sub, onClick, children }) => (
-  <button type="button" onClick={onClick} style={{ ...homeCard, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px" }}>
+  <button type="button" onClick={onClick} style={{ ...homeCard, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: "11px 16px" }}>
     <Icon color={ACCENT} size={22}>
       {children}
     </Icon>
     <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      <strong style={{ fontSize: "0.9rem", lineHeight: 1.3 }}>{title}</strong>
+      <strong style={{ fontSize: "0.92rem", lineHeight: 1.3, fontWeight: 600 }}>{title}</strong>
       <span style={{ fontSize: "0.72rem", lineHeight: 1.3, color: TEXT_MUTED, whiteSpace: "nowrap" }}>{sub}</span>
     </span>
   </button>

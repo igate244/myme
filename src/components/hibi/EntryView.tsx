@@ -8,7 +8,7 @@ import PeopleText from "../people/PeopleText";
 import DiaryPhoto from "./DiaryPhoto";
 import PhotoViewer from "./PhotoViewer";
 import { isPending, resolveRef } from "./uploadQueue";
-import { BG_COLOR, LINE, LINE_2, SURFACE, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, DANGER_COLOR, secondaryButtonStyle } from "../uiStyles";
+import { BG_COLOR, LINE, LINE_2, TEXT_MAIN, TEXT_SUB, TEXT_MUTED, ACCENT, DANGER_COLOR, secondaryButtonStyle, glass } from "../uiStyles";
 
 const WEEK = "日月火水木金土";
 
@@ -33,7 +33,7 @@ const EntryView: React.FC<{ entry: DiaryEntry; backLabel?: string; onClose: () =
         <span style={{ width: 60 }} />
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "14px 14px 32px", maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
-        <section style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 16, padding: "16px 16px 14px" }}>
+        <section style={{ ...glass, borderRadius: 16, padding: "16px 16px 14px" }}>
           <span style={{ display: "block", fontSize: "1rem", lineHeight: 1.85, color: TEXT_MAIN, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
             {e.text ? <PeopleText text={e.text} entryId={e.id} /> : <span style={{ color: TEXT_MUTED }}>（文章なし）</span>}
           </span>

@@ -1,11 +1,11 @@
 // src/components/home/parts.tsx — ホームのカードの共通の形
 import React from "react";
-import { ACCENT, SURFACE_2, TEXT_MAIN } from "../uiStyles";
+import { ACCENT, glass, STROKE, TEXT_MAIN } from "../uiStyles";
 
-export const homeCard: React.CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", textAlign: "left", background: SURFACE_2, border: "none", borderRadius: 18, padding: "13px 16px", color: TEXT_MAIN };
+export const homeCard: React.CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", textAlign: "left", ...glass, padding: "13px 16px", color: TEXT_MAIN };
 export const Chevron: React.FC = () => <span aria-hidden style={{ color: ACCENT, fontSize: "1.1rem", lineHeight: 1, flexShrink: 0 }}>›</span>;
 export const Icon: React.FC<{ color: string; size?: number; children: React.ReactNode }> = ({ color, size = 20, children }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
     {children}
   </svg>
 );

@@ -254,7 +254,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
       <SectionHeader title="からだ" onBack={onBack} accentColor={SECTION_COLORS.body} />
 
       <div style={scrollAreaStyle}>
-        <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 48, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 48, display: "flex", flexDirection: "column", gap: 14 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
 
           {!day ? (
@@ -270,12 +270,12 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
               ) : period === "analysis" ? (
                 <AnalysisPage days={days} ctx={ctx} goal={goal} />
               ) : (
-                <div {...swipe} style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0, touchAction: "pan-y" }}>
-                  <div style={{ ...cardStyle, marginBottom: 0, padding: "6px 14px 14px" }}>
+                <div {...swipe} style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0, touchAction: "pan-y" }}>
+                  <div style={{ ...cardStyle, marginBottom: 0, padding: "8px 18px 16px" }}>
                     <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0, 1fr) 44px", alignItems: "center", margin: "0 -8px 4px" }}>
                       <NavButton label="‹" disabled={index >= days.length - 1 && loading} onClick={() => move(-1)} />
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
-                        <span style={{ fontSize: "1.15rem", fontWeight: 600 }}>{formatDayLabel(day.date)}</span>
+                        <span style={{ fontSize: "1.2rem", fontWeight: 400, letterSpacing: "0.02em", fontVariantNumeric: "tabular-nums" }}>{formatDayLabel(day.date)}</span>
                         {index > 0 && (
                           <button type="button" onClick={() => { setSlide(1); setSelected(null); }} style={{ background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 99, padding: "5px 12px", fontSize: "0.76rem", color: TEXT_SUB, whiteSpace: "nowrap" }}>
                             {days[0].date === todayStr ? "今日へ" : "最新へ"}
@@ -287,7 +287,7 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
                     <RatingRow rating={ratings[day.date] ?? null} onChange={changeRating} />
                     <DayRatingRow rating={dayRatings[day.date] ?? null} onChange={changeDayRating} />
                   </div>
-                  <div ref={sliding} style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+                  <div ref={sliding} style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
                     <TodayPage day={day} ctx={ctx} phoneFailed={phoneFailed} first={fromHome?.date === day.date && (fromHome.what === "sleep" || fromHome.what === "phone") ? fromHome.what : null} />
                   </div>
                 </div>

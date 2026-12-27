@@ -86,9 +86,9 @@ const TodayTodos: React.FC<Props> = ({ today, onOpen, prepare, onPrepared, child
   );
   const rest = open > 0 ? [hidden > 0 && `ほか${hidden}件`, later > 0 && `明日から先 ${later}件`] : [later > NEXT && `ほか${later - NEXT}件`];
   return (
-    <section aria-label="今日のToDo" style={{ ...homeCard, padding: "0 0 6px", overflow: "hidden" }}>
+    <section aria-label="今日のToDo" style={{ ...homeCard, padding: "2px 0 6px", overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", padding: "0 8px 0 15px" }}>
-        <strong style={{ flex: 1, minWidth: 0, fontSize: "0.92rem" }}>
+        <strong style={{ flex: 1, minWidth: 0, fontSize: "0.92rem", fontWeight: 600 }}>
           {!loaded ? "今日" : open > 0 ? "今日" : finished ? "今日の分はおしまい" : "今日のToDoはない"}
           {open > 0 && <span style={{ fontSize: "0.74rem", fontWeight: 500, color: TEXT_MUTED, marginLeft: 8 }}>{open}件</span>}
         </strong>

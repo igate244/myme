@@ -4,7 +4,7 @@ import { appChoices, conditionNote, type Condition, type ConditionKey, type Phon
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import type { PhoneMap } from "../../domain/phone";
 import { useSaving } from "../../store/useSaving";
-import { cardStyle, errorTextStyle, LINE, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { cardStyle, errorTextStyle, LINE, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, LIT_TEXT } from "../uiStyles";
 import { ACCENT_BODY } from "./charts";
 import { Ring, RingRows, ringBox, type RingLook } from "./ScoreRing";
 
@@ -23,7 +23,7 @@ const SkipApps: React.FC<{ phone: PhoneMap; skip: PhoneSkip }> = ({ phone, skip 
   const choices = appChoices(phone, skip);
   if (choices.length === 0) return null;
   return (
-    <div style={{ marginTop: 14, borderRadius: 10, background: SURFACE_2 }}>
+    <div style={{ marginTop: 14, borderRadius: 14, background: SURFACE_2 }}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ width: "100%", minHeight: 44, display: "flex", alignItems: "center", gap: 12, padding: "5px 12px", background: "transparent", border: "none", fontSize: "0.8rem", color: TEXT_SUB, fontFamily: "inherit", textAlign: "left" }}>
         <span style={{ flexShrink: 0 }}>数えないアプリ</span>
         <span style={{ flex: 1, minWidth: 0, textAlign: "right", color: skip.apps.length ? TEXT_MAIN : TEXT_MUTED, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skip.apps.length ? skip.apps.join("、") : "なし"}</span>
@@ -36,7 +36,7 @@ const SkipApps: React.FC<{ phone: PhoneMap; skip: PhoneSkip }> = ({ phone, skip 
             const on = skip.apps.includes(name);
             return (
               <button key={name} type="button" role="checkbox" aria-checked={on} onClick={() => void run(() => store.setPhoneSkip(name, !on), "保存できなかった。もう一度押してみて")} style={{ width: "100%", minHeight: 42, display: "flex", alignItems: "center", gap: 10, padding: "4px 0", background: "transparent", border: "none", borderTop: `1px solid ${LINE}`, fontSize: "0.84rem", color: on ? TEXT_MAIN : TEXT_SUB, fontFamily: "inherit", textAlign: "left" }}>
-                <span aria-hidden style={{ width: 20, height: 20, boxSizing: "border-box", flexShrink: 0, borderRadius: 6, display: "grid", placeItems: "center", fontSize: 13, lineHeight: 1, fontWeight: 700, color: "#1a160f", background: on ? ACCENT_BODY : "transparent", border: `1.5px solid ${on ? ACCENT_BODY : TEXT_MUTED}` }}>{on ? "✓" : ""}</span>
+                <span aria-hidden style={{ width: 20, height: 20, boxSizing: "border-box", flexShrink: 0, borderRadius: 6, display: "grid", placeItems: "center", fontSize: 13, lineHeight: 1, fontWeight: 700, color: LIT_TEXT, background: on ? ACCENT_BODY : "transparent", border: `1.5px solid ${on ? ACCENT_BODY : TEXT_MUTED}` }}>{on ? "✓" : ""}</span>
                 <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
               </button>
             );
@@ -52,7 +52,7 @@ const SkipApps: React.FC<{ phone: PhoneMap; skip: PhoneSkip }> = ({ phone, skip 
 export const ConditionCard: React.FC<{ condition?: Condition; phone: PhoneMap; skip: PhoneSkip }> = ({ condition, phone, skip }) => {
   const note = condition ? conditionNote(condition) : null;
   return (
-    <div style={{ ...cardStyle, marginBottom: 0, padding: "14px 16px" }}>
+    <div style={{ ...cardStyle, marginBottom: 0, padding: "16px 18px 18px" }}>
       <div style={{ fontSize: "0.8rem", color: TEXT_SUB, fontWeight: 600 }}>コンディション</div>
       {!condition ? (
         <div style={{ marginTop: 6, fontSize: "0.78rem", lineHeight: 1.6, color: TEXT_MUTED }}>調子を付けると、睡眠とスマホを合わせた点が出る</div>

@@ -1,6 +1,6 @@
 // src/components/BottomNav.tsx — 下のタブ（ホーム／日記／年表／VISION／資産）。ToDoの全部と「知る」「遺す」はホームの中、からだは日記の中から開く（2026-12-26 本人と決めた並び）
 import React from "react";
-import { BG_COLOR, LINE, NAV_HEIGHT, TEXT_MAIN, TEXT_MUTED, ACCENT } from "./uiStyles";
+import { ACCENT, barGlass, STROKE, TEXT_MAIN, TEXT_MUTED } from "./uiStyles";
 
 export type NavKey = "home" | "hibi" | "timeline" | "korekara" | "money";
 
@@ -48,22 +48,31 @@ const ITEMS: Array<{ key: NavKey; label: string; icon: React.ReactNode }> = [
   },
 ];
 
-/** joined：ホームでは、すぐ上の「AIに聞く」の帯と続きに見えるように、上の線を出さない */
+/** joined：ホームでは、すぐ上の「AIに聞く」と1枚の続きに見せる */
 const BottomNav: React.FC<{ active: NavKey; joined?: boolean; onSelect: (key: NavKey) => void }> = ({ active, joined, onSelect }) => (
-  <nav
-    className="hide-on-kb"
-    style={{
-      position: "fixed",
-      left: 0,
-      right: 0,
-      bottom: 0,
-      zIndex: 200,
-      background: BG_COLOR,
-      borderTop: `1px solid ${joined ? BG_COLOR : LINE}`,
-      paddingBottom: "env(safe-area-inset-bottom)",
-    }}
-  >
-    <div style={{ maxWidth: 600, margin: "0 auto", height: NAV_HEIGHT, display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
+  <>
+    <div aria-hidden="true" className="hide-on-kb nav-fade" />
+    <nav
+      className="hide-on-kb"
+      style={{
+        position: "fixed",
+        left: 0,
+        right: 0,
+        bottom: `calc(${8}px + env(safe-area-inset-bottom))`,
+        margin: "0 auto",
+        width: "calc(100% - 24px)",
+        maxWidth: 560,
+        boxSizing: "border-box",
+        zIndex: 200,
+        ...barGlass,
+        borderRadius: joined ? "0 0 26px 26px" : 26,
+        ...(joined ? { borderTop: "none" } : {}),
+        height: 58,
+        padding: 4,
+        display: "grid",
+        gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+      }}
+    >
       {ITEMS.map((it) => {
         const on = it.key === active;
         return (
@@ -75,25 +84,27 @@ const BottomNav: React.FC<{ active: NavKey; joined?: boolean; onSelect: (key: Na
             style={{
               background: "transparent",
               border: "none",
+              padding: 0,
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
-              gap: 3,
+              gap: 2,
               color: on ? TEXT_MAIN : TEXT_MUTED,
-              fontSize: "0.7rem",
-              fontWeight: on ? 800 : 500,
+              fontSize: "0.66rem",
+              lineHeight: 1.3,
+              fontWeight: on ? 600 : 400,
             }}
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={on ? ACCENT : "currentColor"} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke={on ? ACCENT : "currentColor"} strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               {it.icon}
             </svg>
             {it.label}
           </button>
         );
       })}
-    </div>
-  </nav>
+    </nav>
+  </>
 );
 
 export default BottomNav;

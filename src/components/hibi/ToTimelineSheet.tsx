@@ -27,7 +27,7 @@ import {
   ACCENT,
   TEXT_MAIN,
   TEXT_SUB,
-  TEXT_MUTED,
+  TEXT_MUTED, BG_COLOR,
 } from "../uiStyles";
 
 type Item = TimelineCandidate & { key: string; on: boolean };
@@ -153,7 +153,7 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
                             borderRadius: 5,
                             border: `1.5px solid ${it.on ? ACCENT : TEXT_MUTED}`,
                             background: it.on ? ACCENT : "transparent",
-                            color: "#14130f",
+                            color: BG_COLOR,
                             fontSize: "0.75rem",
                             lineHeight: "16px",
                             textAlign: "center",

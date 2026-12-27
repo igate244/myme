@@ -43,6 +43,7 @@ import {
   TEXT_MAIN,
   TEXT_SUB,
   TEXT_MUTED,
+  soft,
 } from "./uiStyles";
 
 /** 目標日（希望日）に対して、できた日（実績）。差の日数も（2026-12-22） */
@@ -170,10 +171,11 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                   padding: "5px 12px",
                   borderRadius: 999,
                   fontSize: "0.78rem",
-                  fontWeight: planDue ? 700 : 500,
-                  border: `1px solid ${planDue ? ACCENT : LINE_2}`,
-                  background: planDue ? ACCENT : "transparent",
-                  color: planDue ? "#1a160f" : TEXT_SUB,
+                  fontWeight: planDue ? 600 : 400,
+                  border: `1px solid ${planDue ? "transparent" : LINE_2}`,
+                  background: "transparent",
+                  color: TEXT_SUB,
+                  ...(planDue ? soft : {}),
                 }}
               >
                 {planDue ? `${Number(targetMonth(future.today).slice(5, 7))}月の作戦会議` : "作戦会議"}

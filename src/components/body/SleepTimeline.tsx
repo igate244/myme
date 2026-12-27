@@ -6,14 +6,14 @@
 import React from "react";
 import type { BodyDay, RoomSample, SeriesPoint } from "../../domain/body";
 import { formatClock } from "../../domain/body";
-import { ACCENT, ACCENT_STRONG, DANGER_COLOR, LINE, LINE_2, OK_COLOR, TEXT_MUTED, TEXT_SUB, WARN_COLOR, SECTION_COLORS, cardStyle } from "../uiStyles";
+import { ACCENT, DANGER_COLOR, LINE, LINE_2, TEXT_MUTED, TEXT_SUB, SECTION_COLORS, cardStyle } from "../uiStyles";
 
 /** 段階ごとの名前と色。上から順に並べる（覚醒が上、深いが下） */
 export const STAGE_META: { stage: 0 | 1 | 2 | 3; name: string; color: string }[] = [
-  { stage: 0, name: "覚醒", color: WARN_COLOR },
-  { stage: 1, name: "レム", color: OK_COLOR },
-  { stage: 2, name: "浅い", color: ACCENT },
-  { stage: 3, name: "深い", color: ACCENT_STRONG },
+  { stage: 0, name: "覚醒", color: "#d8d2c6" },
+  { stage: 1, name: "レム", color: "#5fa893" },
+  { stage: 2, name: "浅い", color: "#e3c08f" },
+  { stage: 3, name: "深い", color: "#a9713c" },
 ];
 
 const LABEL_W = "4.6rem";

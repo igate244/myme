@@ -8,7 +8,7 @@ import type { Condition } from "../../domain/condition";
 import { familyDates, familyWords, GOOD_EACH, GOOD_FROM, GOOD_NEED, goodDays, readDates, todoDates, type DayRatings } from "../../domain/dayRating";
 import { diaryQ, familyMembersQ, peopleQ, readingLogQ, todosQ } from "../../store/queries";
 import { useLive } from "../../store/useLive";
-import { ACCENT, cardStyle, LINE, LINE_2, OK_COLOR, SURFACE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { ACCENT, cardStyle, LINE, LINE_2, OK_COLOR, SOLID, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { noneStyle, Readout, Scrub } from "./lines";
 
 const PLOT_H = 156;
@@ -18,7 +18,7 @@ const COLS = { display: "grid", gridTemplateColumns: "0.9rem minmax(0, 1fr) 1.7r
 /** 色が見分けにくくても分かるように、満足度は丸、コンディションはひし形。open＝途中までの分（中の抜けた印） */
 const Mark: React.FC<{ kind: "day" | "condition"; size: number; open?: boolean; style?: React.CSSProperties }> = ({ kind, size, open, style }) => {
   const color = kind === "day" ? ACCENT : OK_COLOR;
-  return <span aria-hidden style={{ width: size, height: size, boxSizing: "border-box", flexShrink: 0, borderRadius: kind === "day" ? 99 : 1, transform: kind === "day" ? undefined : "rotate(45deg)", background: open ? SURFACE : color, border: open ? `2px solid ${color}` : undefined, ...style }} />;
+  return <span aria-hidden style={{ width: size, height: size, boxSizing: "border-box", flexShrink: 0, borderRadius: kind === "day" ? 99 : 1, transform: kind === "day" ? undefined : "rotate(45deg)", background: open ? SOLID : color, border: open ? `2px solid ${color}` : undefined, ...style }} />;
 };
 
 export const DayChart: React.FC<{ dates: string[]; at: number; ratings: DayRatings; conditions: Record<string, Condition>; label: string; dayText: string; onPick: (i: number) => void; onOpen: () => void }> = ({ dates, at, ratings, conditions, label, dayText, onPick, onOpen }) => {
@@ -68,7 +68,7 @@ export const DayChart: React.FC<{ dates: string[]; at: number; ratings: DayRatin
                 if (v === null) return null;
                 const open = l.kind === "condition" && conditions[dates[i]].open;
                 const size = (l.kind === "day" ? 6 : 5) + (i === at ? 4 : 0) + (open ? 2 : 0);
-                return <Mark key={`${l.kind}${i}`} kind={l.kind} size={size} open={open} style={{ position: "absolute", left: `${x(i)}%`, top: y(v), margin: `${-size / 2}px 0 0 ${-size / 2}px`, boxShadow: `0 0 0 1.5px ${SURFACE}` }} />;
+                return <Mark key={`${l.kind}${i}`} kind={l.kind} size={size} open={open} style={{ position: "absolute", left: `${x(i)}%`, top: y(v), margin: `${-size / 2}px 0 0 ${-size / 2}px`, boxShadow: `0 0 0 1.5px ${SOLID}` }} />;
               }),
             )}
           </div>
@@ -127,7 +127,7 @@ export const GoodDays: React.FC<{ dates: string[]; ratings: DayRatings }> = ({ d
   const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1.35fr) minmax(0, 1.75fr) minmax(0, 1.35fr)", gap: 12, alignItems: "center" };
   const wait = g.rated < GOOD_NEED ? `満足度が${GOOD_NEED}日分たまると出る（この月は${g.rated}日）` : !g.ready ? `${GOOD_FROM}以上の日と、ほかの日が${GOOD_EACH}日ずつたまると出る（いま ${g.good}日と${g.other}日）` : g.rows.length === 0 ? "この月は、くらべられる記録がない" : null;
   return (
-    <div style={{ ...cardStyle, marginBottom: 0, padding: "14px 16px" }}>
+    <div style={{ ...cardStyle, marginBottom: 0, padding: "16px 18px 18px" }}>
       <div style={{ fontSize: "0.8rem", color: TEXT_SUB, fontWeight: 600 }}>満足度が{GOOD_FROM}以上の日にあったこと</div>
       {wait ? (
         <div style={{ marginTop: 6, fontSize: "0.78rem", lineHeight: 1.6, color: TEXT_MUTED }}>{wait}</div>

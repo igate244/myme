@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { RATING_LABELS, formatClock, workoutName, type BodyDay } from "../../domain/body";
 import { DAY_LEVELS, DAY_WORDS } from "../../domain/dayRating";
 import { phoneBeforeBed, phoneUntil, useText } from "../../domain/phone";
-import { cardStyle, LINE, LINE_2, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { cardStyle, choice, LINE_2, NUM, soft, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY, StageBar, sleepText } from "./charts";
 import { ConditionCard } from "./ConditionCard";
 import { metricOf, type Ctx } from "./metrics";
@@ -15,7 +15,7 @@ import { SleepTimeline } from "./SleepTimeline";
 
 /** 名前の幅をそろえて、調子と満足度のボタンの始まりを合わせる */
 const PICK_NAME: React.CSSProperties = { width: "3.1rem", fontSize: "0.8rem", color: TEXT_MUTED, whiteSpace: "nowrap" };
-const pickButton = (on: boolean): React.CSSProperties => ({ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 8, fontSize: "min(0.86rem, 3.8vw)", whiteSpace: "nowrap", fontWeight: on ? 700 : 500, cursor: "pointer", fontFamily: "inherit", color: on ? "#14130f" : TEXT_SUB, background: on ? ACCENT_BODY : SURFACE_2, border: `1px solid ${on ? ACCENT_BODY : LINE}` });
+const pickButton = (on: boolean): React.CSSProperties => ({ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 99, fontSize: "min(0.84rem, 3.8vw)", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, cursor: "pointer", fontFamily: "inherit", color: TEXT_SUB, ...choice, ...(on ? soft : {}) });
 
 /** その一日の満足度（1〜5）。ホームに出るのは今日と昨日だけなので、もっと前の日や押しまちがいはここで直す */
 export const DayRatingRow: React.FC<{ rating: number | null; onChange: (r: number | null) => void }> = ({ rating, onChange }) => (
@@ -45,7 +45,7 @@ export const RatingRow: React.FC<{ rating: number | null; onChange: (r: number |
 );
 
 const Block: React.FC<{ title: string; value: string; side?: React.ReactNode; sub?: string; open?: boolean; onToggle?: () => void; children?: React.ReactNode }> = ({ title, value, side, sub, open, onToggle, children }) => (
-  <div style={{ ...cardStyle, marginBottom: 0, padding: "12px 16px 16px" }}>
+  <div style={{ ...cardStyle, marginBottom: 0, padding: "14px 18px 18px" }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 32 }}>
       <span style={{ fontSize: "0.8rem", color: TEXT_SUB, fontWeight: 600 }}>{title}</span>
       {onToggle && (
@@ -55,7 +55,7 @@ const Block: React.FC<{ title: string; value: string; side?: React.ReactNode; su
       )}
     </div>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-      <span style={{ fontSize: "1.8rem", fontWeight: 600, lineHeight: 1.2, color: value === "—" ? TEXT_MUTED : TEXT_MAIN }}>{value}</span>
+      <span style={{ fontSize: "2.3rem", ...NUM, lineHeight: 1.15, color: value === "—" ? TEXT_MUTED : TEXT_MAIN }}>{value}</span>
       {side}
     </div>
     {sub && <div style={{ marginTop: 4, fontSize: "0.78rem", color: TEXT_SUB, lineHeight: 1.6 }}>{sub}</div>}
@@ -83,7 +83,7 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
       {list.map((x) => (
         <div key={x.label} style={{ minWidth: 0 }}>
           <div style={{ fontSize: "0.68rem", color: TEXT_MUTED, whiteSpace: "nowrap" }}>{x.label}</div>
-          <div style={{ marginTop: 3, fontSize: "1.05rem", fontWeight: 600, color: x.value === "—" ? TEXT_MUTED : TEXT_MAIN, whiteSpace: "nowrap" }}>
+          <div style={{ marginTop: 3, fontSize: "1.15rem", fontWeight: 400, fontVariantNumeric: "tabular-nums", color: x.value === "—" ? TEXT_MUTED : TEXT_MAIN, whiteSpace: "nowrap" }}>
             {x.value}
             {x.value !== "—" && x.unit && <span style={{ fontSize: "0.68rem", fontWeight: 400, color: TEXT_MUTED, marginLeft: 2 }}>{x.unit}</span>}
           </div>
@@ -98,7 +98,7 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
       <Block
         title="睡眠"
         value={sleepText(day)}
-        side={score?.total == null || open === "sleep" ? undefined : <span style={{ fontSize: "1.4rem", fontWeight: 600, color: ACCENT_BODY, whiteSpace: "nowrap" }}>{score.total}<span style={{ fontSize: "0.74rem", fontWeight: 400, color: TEXT_MUTED, marginLeft: 3 }}>点</span></span>}
+        side={score?.total == null || open === "sleep" ? undefined : <span style={{ fontSize: "1.7rem", ...NUM, color: ACCENT_BODY, whiteSpace: "nowrap" }}>{score.total}<span style={{ fontSize: "0.74rem", fontWeight: 400, color: TEXT_MUTED, marginLeft: 3 }}>点</span></span>}
         sub={day.sleepStartMs === null ? undefined : `${formatClock(day.sleepStartMs)} 〜 ${formatClock(day.sleepEndMs)}${deep === null ? "" : `　深い睡眠 ${Math.round(deep)}%`}`}
         open={open === "sleep"}
         onToggle={day.sleepMin === null ? undefined : toggle("sleep")}
@@ -109,7 +109,7 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
         <>
           <ScoreCard score={score} bedPhone={bedPhone} />
           <SleepTimeline day={day} samples={ctx.samples} />
-          <div style={{ ...cardStyle, marginBottom: 0, padding: "14px 16px" }}>{cells(vitals)}</div>
+          <div style={{ ...cardStyle, marginBottom: 0, padding: "15px 18px" }}>{cells(vitals)}</div>
         </>
       )}
       <Block
@@ -126,13 +126,13 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.name}</span>
               <span style={{ whiteSpace: "nowrap", color: TEXT_SUB }}>{useText(a.min)}</span>
             </div>
-            <div style={{ height: 3, borderRadius: 2, background: LINE_2, marginTop: 5, overflow: "hidden" }}>
-              <div style={{ height: 3, width: `${(a.min / apps[0].min) * 100}%`, background: ACCENT_BODY, opacity: 0.6 }} />
+            <div style={{ height: 2, borderRadius: 2, background: LINE_2, marginTop: 5, overflow: "hidden" }}>
+              <div style={{ height: 2, width: `${(a.min / apps[0].min) * 100}%`, background: ACCENT_BODY, opacity: 0.85 }} />
             </div>
           </div>
         ))}
       </Block>
-      <div style={{ ...cardStyle, marginBottom: 0, padding: "14px 16px" }}>
+      <div style={{ ...cardStyle, marginBottom: 0, padding: "15px 18px" }}>
         {cells([
           { label: "活動カロリー", value: day.kcalActive == null ? "—" : day.kcalActive.toLocaleString("ja-JP"), unit: "kcal" },
           { label: "運動", value: day.workouts.length === 0 ? "—" : `${day.workouts.length}`, unit: "回" },

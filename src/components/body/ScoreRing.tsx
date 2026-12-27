@@ -3,16 +3,15 @@
 // 区切りの長さ＝配点、色＝取れた点、暗い所＝減った分、点線＝計算に入れない項目。
 import React from "react";
 import { ringParts } from "../../domain/scoreRing";
-import { LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, LIT_TEXT } from "../uiStyles";
 
 /** 項目の色と印。色が見分けにくくても読めるように、輪と右の並びに同じ1文字を入れる */
 export type RingLook<K extends string> = Record<K, { color: string; mark: string }>;
 type RingItem<K extends string> = { key: K; label: string; max: number; got: number | null };
-const INK = "#1a160f";
 
 const SIZE = 148;
 const R = 62;
-const W = 20;
+const W = 18;
 const at = (deg: number): [number, number] => [SIZE / 2 + R * Math.sin((deg * Math.PI) / 180), SIZE / 2 - R * Math.cos((deg * Math.PI) / 180)];
 const arc = (from: number, to: number): string => {
   const [x, y] = at(from);
@@ -42,19 +41,19 @@ export const Ring = <K extends string>({ total, items, look, mini }: { total: nu
             <path d={arc(p.from + (mini ? 0 : MARK_AT * 2), p.to)} stroke={TEXT_MUTED} strokeWidth={mini ? 3 : 1.5} strokeDasharray={mini ? "3 7" : "2 4"} />
           ) : (
             <>
-              <path d={arc(p.from, p.to)} stroke={LINE_2} strokeWidth={W} />
-              {p.filled > p.from && <path d={arc(p.from, p.filled)} stroke={color} strokeWidth={W} />}
+              <path d={arc(p.from, p.to)} stroke={LINE_2} strokeWidth={mini ? 13 : W} />
+              {p.filled > p.from && <path d={arc(p.from, p.filled)} stroke={color} strokeWidth={mini ? 13 : W} />}
             </>
           )}
           {!mini && (
-            <text x={x} y={y} dy="0.36em" textAnchor="middle" fontSize={11} fontWeight={700} fill={onColor ? INK : TEXT_SUB}>
+            <text x={x} y={y} dy="0.36em" textAnchor="middle" fontSize={11} fontWeight={700} fill={onColor ? LIT_TEXT : TEXT_SUB}>
               {mark}
             </text>
           )}
         </g>
       );
     })}
-    <text x={SIZE / 2} y={SIZE / 2 + (mini ? 17 : 9)} textAnchor="middle" fontSize={mini ? 48 : total === null ? 24 : 38} fontWeight={700} fill={total === null ? TEXT_MUTED : TEXT_MAIN}>
+    <text x={SIZE / 2} y={SIZE / 2 + (mini ? 17 : 9)} textAnchor="middle" fontSize={mini ? 50 : total === null ? 24 : 42} fontWeight={400} letterSpacing="-0.02em" fill={total === null ? TEXT_MUTED : TEXT_MAIN}>
       {total ?? (mini ? "–" : "—")}
     </text>
     {!mini && (
@@ -73,10 +72,10 @@ export const RingRows = <K extends string>({ items, look }: { items: (RingItem<K
       const off = i.got === null;
       return (
         <div key={i.key} style={{ display: "grid", gridTemplateColumns: "17px minmax(0, 1fr) auto", columnGap: 7, alignItems: "baseline" }}>
-          <span aria-hidden style={{ width: 17, height: 17, boxSizing: "border-box", borderRadius: 4, display: "grid", placeItems: "center", fontSize: 11, lineHeight: 1, fontWeight: 700, color: off ? TEXT_SUB : INK, background: off ? "none" : color, border: off ? `1px dashed ${TEXT_MUTED}` : "none" }}>{mark}</span>
+          <span aria-hidden style={{ width: 17, height: 17, boxSizing: "border-box", borderRadius: 4, display: "grid", placeItems: "center", fontSize: 11, lineHeight: 1, fontWeight: 700, color: off ? TEXT_SUB : LIT_TEXT, background: off ? "none" : color, border: off ? `1px dashed ${TEXT_MUTED}` : "none" }}>{mark}</span>
           <span style={{ fontSize: "0.82rem", color: off ? TEXT_SUB : TEXT_MAIN }}>{i.label}</span>
           <span style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
-            <strong style={{ fontSize: "1.02rem", color: off ? TEXT_MUTED : TEXT_MAIN }}>{off ? "—" : i.got}</strong>
+            <strong style={{ fontSize: "1.06rem", fontWeight: 500, color: off ? TEXT_MUTED : TEXT_MAIN }}>{off ? "—" : i.got}</strong>
             <span style={{ fontSize: "0.7rem", color: TEXT_MUTED }}> / {i.max}</span>
           </span>
           <span style={{ gridColumn: "2 / -1", marginTop: 1, fontSize: "0.72rem", lineHeight: 1.45, color: TEXT_MUTED }}>{i.note}</span>

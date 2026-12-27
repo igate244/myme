@@ -37,7 +37,7 @@ import SearchHost from "./components/search/SearchHost";
 import AskHost from "./components/ask/AskHost";
 import SaveNotice from "./components/SaveNotice";
 import { LinkedAutoImport } from "./components/linked/LinkedAutoImport";
-import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, DANGER_COLOR, NAV_HEIGHT } from "./components/uiStyles";
+import { outerStyle, cardStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, DANGER_COLOR, NAV_HEIGHT, BG_COLOR, TEXT_MAIN, TEXT_MUTED } from "./components/uiStyles";
 
 // 記録の保存先（この端末 / クラウド）は端末ごとに覚えている。切り替えたらアプリを開き直す
 const store = appStore();
@@ -63,8 +63,8 @@ const centeredScreenStyle: React.CSSProperties = {
   display: "flex",
   justifyContent: "center",
   alignItems: "center",
-  background: "#14130f",
-  color: "#ece6da",
+  background: BG_COLOR,
+  color: TEXT_MAIN,
 };
 
 /** 画面が落ちたときの受け皿。データの書き出しだけはできるようにしておく。 */
@@ -91,7 +91,7 @@ const CrashScreen: React.FC<{ error: Error; onReset: () => void }> = ({ error, o
     <div style={{ ...outerStyle, justifyContent: "center", padding: 16 }}>
       <div style={{ ...cardStyle, maxWidth: 480 }}>
         <h2 style={{ ...sectionTitleStyle, marginBottom: 12 }}>表示中に問題が起きました</h2>
-        <p style={{ color: "#8f877a", fontSize: "0.9rem", lineHeight: 1.7, marginTop: 0 }}>
+        <p style={{ color: TEXT_MUTED, fontSize: "0.9rem", lineHeight: 1.7, marginTop: 0 }}>
           記録したデータはこの端末に残っています。念のため書き出してから開き直してください。
         </p>
         <pre

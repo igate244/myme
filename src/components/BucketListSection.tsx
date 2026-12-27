@@ -14,7 +14,7 @@ import {
   inputStyle, textareaStyle, primaryButtonStyle, secondaryButtonStyle,
   modalOverlayStyle, modalContentStyle, addButtonStyle,
   chipStyle, chipRowStyle, errorTextStyle, emptyStateStyle,
-  progressTrackStyle, progressFillStyle, DANGER_COLOR,
+  progressTrackStyle, progressFillStyle, DANGER_COLOR, LINE_2, SURFACE_2, TEXT_MAIN, TEXT_MUTED,
 } from "./uiStyles";
 import { daysUntilDate, getTodayString } from "../utils/dateUtils";
 
@@ -27,11 +27,11 @@ const BUCKET_CATS: Record<string, { label: string; color: string; icon: string }
   skill: { label: "スキル", color: "#d9bd7a", icon: "📚" },
   experience: { label: "体験", color: "#d39bb8", icon: "✨" },
   possession: { label: "欲しい物", color: "#8fc4a1", icon: "🎁" },
-  other: { label: "その他", color: "#8f877a", icon: "🔖" },
+  other: { label: "その他", color: TEXT_MUTED, icon: "🔖" },
 };
 
 const STATUS_OPTS: Array<{ value: BucketStatus; label: string; color: string }> = [
-  { value: "want", label: "未着手", color: "#8f877a" },
+  { value: "want", label: "未着手", color: TEXT_MUTED },
   { value: "doing", label: "挑戦中", color: "#8fb4d4" },
   { value: "done", label: "達成", color: "#8fc4a1" },
 ];
@@ -46,7 +46,7 @@ const getCountdown = (deadline?: string): { text: string; color: string; urgent:
   if (days === null) return null;
   if (days < 0) return { text: `期限切れ (${Math.abs(days)}日経過)`, color: DANGER_COLOR, urgent: true };
   if (days === 0) return { text: "今日が期限", color: "#d9bd7a", urgent: true };
-  return { text: `あと ${days} 日`, color: days <= 7 ? "#d9bd7a" : "#8f877a", urgent: days <= 7 };
+  return { text: `あと ${days} 日`, color: days <= 7 ? "#d9bd7a" : TEXT_MUTED, urgent: days <= 7 };
 };
 
 const BucketListSection: React.FC<Props> = ({ onBack }) => {
@@ -190,7 +190,7 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
           {error && <p style={errorTextStyle}>{error}</p>}
 
           {loading ? (
-            <p style={{ textAlign: "center", color: "#8f877a", marginTop: 40 }}>読み込み中…</p>
+            <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 40 }}>読み込み中…</p>
           ) : sortedItems.length === 0 ? (
             <p style={emptyStateStyle}>該当する項目がありません。</p>
           ) : (
@@ -207,10 +207,10 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
                     key={item.id}
                     onClick={() => handleEdit(item)}
                     style={{
-                      background: "#25221c",
+                      background: SURFACE_2,
                       borderRadius: 12,
                       padding: 14,
-                      borderLeft: `4px solid ${statusDef?.color ?? "#8f877a"}`,
+                      borderLeft: `4px solid ${statusDef?.color ?? TEXT_MUTED}`,
                       display: "flex",
                       flexDirection: "column",
                       gap: 8,
@@ -227,7 +227,7 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
                           style={{
                             fontSize: "1rem",
                             fontWeight: 700,
-                            color: "#ece6da",
+                            color: TEXT_MAIN,
                             textDecoration: item.status === "done" ? "line-through" : "none",
                           }}
                         >
@@ -263,7 +263,7 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
                             <div style={progressTrackStyle}>
                               <div style={progressFillStyle(progress, "#8fc4a1")} />
                             </div>
-                            <span style={{ fontSize: "0.7rem", color: "#8f877a", whiteSpace: "nowrap" }}>
+                            <span style={{ fontSize: "0.7rem", color: TEXT_MUTED, whiteSpace: "nowrap" }}>
                               {doneCount}/{item.checklist.length}
                             </span>
                           </div>
@@ -319,8 +319,8 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
                 <input type="date" style={inputStyle} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
               </Field>
 
-              <div style={{ padding: 12, background: "#2e2a23", borderRadius: 8, border: "1px solid #2e2a23" }}>
-                <label style={{ display: "block", fontSize: "0.8rem", color: "#8f877a", marginBottom: 8 }}>
+              <div style={{ padding: 12, background: LINE_2, borderRadius: 8, border: `1px solid ${LINE_2}` }}>
+                <label style={{ display: "block", fontSize: "0.8rem", color: TEXT_MUTED, marginBottom: 8 }}>
                   チェックリスト (サブタスク)
                 </label>
                 <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
@@ -366,7 +366,7 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
                         style={{
                           flex: 1,
                           fontSize: "0.85rem",
-                          color: check.isDone ? "#8f877a" : "#ece6da",
+                          color: check.isDone ? TEXT_MUTED : TEXT_MAIN,
                           textDecoration: check.isDone ? "line-through" : "none",
                         }}
                       >

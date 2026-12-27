@@ -68,12 +68,12 @@ import {
   TEXT_SUB,
   TEXT_MUTED,
   ACCENT,
-  LINE,
-  SURFACE,
+  LINE_2,
+  glass,
 } from "./uiStyles";
 
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
-const menuRow: React.CSSProperties = { display: "flex", alignItems: "center", width: "100%", justifyContent: "space-between", background: "transparent", border: "1px solid #2e2a23", borderRadius: 12, padding: "11px 14px", color: "#ece6da", fontSize: "0.9rem", textAlign: "left" };
+const menuRow: React.CSSProperties = { display: "flex", alignItems: "center", width: "100%", justifyContent: "space-between", background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 12, padding: "11px 14px", color: TEXT_MAIN, fontSize: "0.9rem", textAlign: "left" };
 const linkBtn: React.CSSProperties = { background: "transparent", border: "none", color: ACCENT, padding: 0, fontSize: "0.8rem" };
 
 const EMPTY_QA = emptySelfQA();
@@ -286,7 +286,7 @@ const JibunSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen
               key={b.id}
               type="button"
               onClick={() => setBox(b.id)}
-              style={{ textAlign: "left", background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 14, padding: "12px 12px 10px", color: TEXT_MAIN, display: "flex", flexDirection: "column", gap: 4, minHeight: 118 }}
+              style={{ textAlign: "left", ...glass, borderRadius: 16, padding: "12px 12px 10px", color: TEXT_MAIN, display: "flex", flexDirection: "column", gap: 4, minHeight: 118 }}
             >
               <span style={{ fontSize: "1.3rem" }}>{b.icon}</span>
               <span style={{ fontSize: "0.95rem", fontWeight: 700 }}>{b.label}</span>

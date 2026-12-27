@@ -15,7 +15,7 @@ import SectionHeader from "./SectionHeader";
 import {
   outerStyle, scrollAreaStyle, contentMaxWidth, cardStyle,
   inputStyle, textareaStyle, primaryButtonStyle,
-  errorTextStyle, TEXT_SUB, TEXT_MUTED,
+  errorTextStyle, TEXT_SUB, TEXT_MUTED, LINE_2,
 } from "./uiStyles";
 import { useTarget } from "../hooks/useTarget";
 import { calculateAge } from "../utils/dateUtils";
@@ -42,7 +42,7 @@ const SpecField: React.FC<{
   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
     <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
       <label style={{ fontSize: "0.85rem", fontWeight: 700, color: TEXT_SUB }}>{label}</label>
-      {subLabel && <span style={{ fontSize: "0.7rem", color: "#8f877a" }}>{subLabel}</span>}
+      {subLabel && <span style={{ fontSize: "0.7rem", color: TEXT_MUTED }}>{subLabel}</span>}
     </div>
     {children}
   </div>
@@ -114,7 +114,7 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
   return (
     <div style={outerStyle}>
       <SectionHeader title="自分" onBack={onBack} accentColor="#8cc5c0">
-        <div style={{ display: "flex", borderBottom: "1px solid #3b362d" }}>
+        <div style={{ display: "flex", borderBottom: `1px solid ${LINE_2}` }}>
           {TABS.map((tab) => {
             const active = activeTab === tab.key;
             return (
@@ -128,7 +128,7 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
                   background: active ? `${tab.color}20` : "transparent",
                   border: "none",
                   borderBottom: `3px solid ${active ? tab.color : "transparent"}`,
-                  color: active ? tab.color : "#8f877a",
+                  color: active ? tab.color : TEXT_MUTED,
                   fontWeight: active ? 800 : 600,
                   fontSize: "0.9rem",
                 }}
@@ -154,7 +154,7 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
                       onChange={(e) => update("name")(e.target.value)}
                     />
                   </SpecField>
-                  <SpecField label="年齢" color={age !== null ? "#8cc5c0" : "#8f877a"}>
+                  <SpecField label="年齢" color={age !== null ? "#8cc5c0" : TEXT_MUTED}>
                     <div style={{ display: "flex", gap: 8, width: "100%" }}>
                       <input
                         type="date"
@@ -211,7 +211,7 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
           {activeTab === "os" && (
             <>
               <div style={cardStyle}>
-                <div style={{ borderBottom: "1px solid #3b362d", paddingBottom: 8, marginBottom: 12, color: "#d99a9a", fontWeight: 700, letterSpacing: "0.04em", fontSize: "0.85rem" }}>
+                <div style={{ borderBottom: `1px solid ${LINE_2}`, paddingBottom: 8, marginBottom: 12, color: "#d99a9a", fontWeight: 700, letterSpacing: "0.04em", fontSize: "0.85rem" }}>
                   身体・健康
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -225,7 +225,7 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
               </div>
 
               <div style={cardStyle}>
-                <div style={{ borderBottom: "1px solid #3b362d", paddingBottom: 8, marginBottom: 12, color: "#8fb4d4", fontWeight: 700, letterSpacing: "0.04em", fontSize: "0.85rem" }}>
+                <div style={{ borderBottom: `1px solid ${LINE_2}`, paddingBottom: 8, marginBottom: 12, color: "#8fb4d4", fontWeight: 700, letterSpacing: "0.04em", fontSize: "0.85rem" }}>
                   思考・対人
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -235,7 +235,7 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
                   <SpecField label="学習スタイル" subLabel="インプットの癖" color="#a9c6de">
                     {textArea("mindLearning", "#a9c6de")}
                   </SpecField>
-                  <div style={{ height: 1, background: "#3b362d" }} />
+                  <div style={{ height: 1, background: LINE_2 }} />
                   <SpecField label="対人・交流" subLabel="コミュニケーションの傾向" color="#d9bd7a">
                     {textArea("socialStyle", "#d9bd7a")}
                   </SpecField>
@@ -263,8 +263,8 @@ const ProfileSection: React.FC<Props> = ({ onBack }) => {
               <SpecField label="強み" subLabel="苦もなくできること・勝てる領域" color="#8cc5c0">
                 {textArea("strengths", "#8cc5c0", 100)}
               </SpecField>
-              <SpecField label="弱み" subLabel="苦手なこと・つまずきやすいところ" color="#8f877a">
-                {textArea("weaknesses", "#8f877a", 100)}
+              <SpecField label="弱み" subLabel="苦手なこと・つまずきやすいところ" color={TEXT_MUTED}>
+                {textArea("weaknesses", TEXT_MUTED, 100)}
               </SpecField>
             </div>
           )}

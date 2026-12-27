@@ -7,7 +7,7 @@ import { FEW, bedLimit, moodGroups, moodSleepGap, sevenNights, tonightOf, weekPh
 import { useText, type PhoneMap } from "../../domain/phone";
 import type { SleepGoal } from "../../domain/sleepScore";
 import type { RatingMap } from "../../infrastructure/bodyRemote";
-import { cardStyle, LINE, LINE_2, OK_COLOR, SURFACE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { cardStyle, LINE, LINE_2, OK_COLOR, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SOLID } from "../uiStyles";
 import { ACCENT_BODY, WEEK } from "./charts";
 import { PHONE_HINT } from "./PhoneCard";
 
@@ -55,7 +55,7 @@ const TonightCard: React.FC<Props> = ({ days, phone, goal, today }) => {
                 <div style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>{i === 6 ? "昨夜" : WEEK[new Date(y, m - 1, d).getDay()]}</div>
                 <div style={{ width: 22, height: 22, margin: "5px auto", boxSizing: "border-box", borderRadius: 99, display: "grid", placeItems: "center", background: n.ok ? OK_COLOR : "transparent", border: n.ok ? "none" : `1.5px ${n.min === null ? "dashed" : "solid"} ${n.min === null ? LINE_2 : TEXT_MUTED}` }}>
                   {n.ok && (
-                    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke={SURFACE} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+                    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke={SOLID} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
                       <path d="M5 12.5l4.5 4.5L19 7.5" />
                     </svg>
                   )}
@@ -89,7 +89,7 @@ const Strip: React.FC<{ groups: MoodGroup[] }> = ({ groups }) => {
             {g.sleeps.map((v, i) => (
               <span key={i} style={{ position: "absolute", left: x(v), top: 11, width: 9, height: 9, marginLeft: -4.5, borderRadius: 99, background: ACCENT_BODY, opacity: 0.6 }} />
             ))}
-            {g.sleep !== null && <span style={{ position: "absolute", left: x(g.sleep), top: 5, width: 3, height: 21, marginLeft: -1.5, borderRadius: 2, background: TEXT_MAIN, boxShadow: `0 0 0 2px ${SURFACE}` }} />}
+            {g.sleep !== null && <span style={{ position: "absolute", left: x(g.sleep), top: 5, width: 3, height: 21, marginLeft: -1.5, borderRadius: 2, background: TEXT_MAIN, boxShadow: `0 0 0 2px ${SOLID}` }} />}
           </div>
           <span style={{ fontSize: "0.95rem", textAlign: "right", color: TEXT_MAIN }}>{g.sleep === null ? "—" : formatMinutes(g.sleep)}</span>
         </div>

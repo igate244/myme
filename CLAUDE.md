@@ -24,12 +24,18 @@
   - `npm run dev` → http://localhost:5173/?demo でログインを省いて見られる
   - ホームは2列のタイル（オーナーの好み）
 - 依存パッケージは増やさない（react / react-dom / dexie / esbuild / tsx、型チェック用に typescript / @types/react / @types/react-dom だけ）。Firebase SDK は gstatic から動的 import
-- 見た目は「落ち着いたデザイン」。グラデーション・光彩・ゲーム風の言い回しは使わない。色は `src/components/uiStyles.ts` のトークンから
+- 見た目は「落ち着いたデザイン」の範囲で。ゲーム風の言い回し・ネオン・太い枠・紫や青のグラデーションは使わない。色と面は `src/components/uiStyles.ts` のトークンから（下の「見た目の決まり」）
 - オーナーへの報告は短く、くだけた日本語で。結果と「スマホで何をすればいいか」だけ
 
 ## 構成（2026-12-19 作り直し → 同日「仕組み3・見た目C」）
 - 前提：毎日の日記は別のアプリ（10年日記）で書いている。MYME は節目・家族の出来事・未来・自分の説明書の場所で、毎日書かせる仕組みは入れない
 - 見た目：暖かみのあるダーク（墨・生成り・砂色）。色は `uiStyles.ts` に集めてある。下のタブ（`BottomNav.tsx`）は ホーム／日記／年表／VISION／資産（2026-12-26 本人と決めた並び。前は年表の次が「お金」で、本人が「資産」に改めて右はしへ。ToDoの全部と CORE はホームの中、からだは日記の中から開く）。右下の「＋」（`WriteButton.tsx`）で何を残すか選ぶと、開いた先ですぐ新規入力が出る（`src/navigation.ts` の setNewIntent / takeNewIntent）
+- **見た目の決まり**（v3.0、2026-12-27。本人の仕様書「Dark Glass UI」＋「さらにブラッシュアップさせてもらって構わない」→ 絵で A 仕様どおり／B 金の光 → 本人「bの外枠線をうっすくしてほしい／元のやつもなかなか良かった。元のに近い印象で、スタイリッシュに」→ 描き直しに「やってくれ！」。戻し先 `keep/before-new-look`＝v2.100）
+  - 面：カードは `...glass`（上が少し明るい半透明の面。枠線はほとんど見えない細さのまま強くしない）。中の小さい面は SURFACE_2、下から出るシートと上に重なるものは透けない SOLID
+  - 金の塗り（`lit`）は1画面に1つだけ：日記の入口・＋・保存など、いちばん押してほしいもの。選んだもの（調子・満足度・期間・人）は `soft`（うすい金の面と金の文字）、選んでいないほうは `choice`（線なしのうすい面）
+  - 大きい数字は `NUM`（太さ400）。太字は見出しと大事な言葉だけ。線の絵の太さは STROKE
+  - 本物のぼかし（backdrop-filter）は上の段と下のタブだけ。カードにもかけるとスクロールが重くなる（測った）。背景のほんのりした光は `index.css` の body::before（動かない1枚）
+  - 下のタブとホームの「AIに聞く」は浮いた1枚の続き。開いているタブは金の絵と明るい文字だけで、塗らない
 - **年表**（`#/timeline`、`KirokuSection.tsx`、`src/components/kiroku/`、集計は `src/domain/timeline.ts`）：旧ライフログ＋旧子どもの記録を1本の年表に。上の家族の丸いアイコン（`PersonRow.tsx`）で目線を切り替え（`isRelated`：出来事の `people`（無い古い記録は自分だけ）か、本文に名前が出てくるもの。子どもの記録はその子）。誕生と毎年の日の始まりは自動で出す（保存はしない）。上に「これから」（近い3つ）と「この日の過去」
   - 家族は `familyMembers`（`role`：partner / child / other。無い古いデータは child）。人物名鑑（画面なし）から名前と誕生日を持ってこられる
   - 毎年の日（結婚記念日など）は appSettings の `annualEvents`（バックアップにも入る）
@@ -158,7 +164,7 @@
   - バックアップには `favorites`・`favoriteGenres`・`favoriteInsights` として入る。これより古いバックアップを読んだときは今の好きなものを消さずに残す
 - アイコン：`scripts/make-icons.py`（Pillow、手元用）で `public/icons/` を作る。2026-12-19 に作り直し（暗い丸＋ひと回りしかけの線と点）
   - 2026-12 時点、オーナーの端末には旧 MYME のときにインストールした「Myme-L」（Vite の初期アイコン）が残っていた。今の manifest は id が違うので Chrome は自動で更新しない。Chrome から入れ直してもらう（データは同じアドレスなのでそのまま）
-- `src/components/uiStyles.ts` 色・共通スタイル（ダーク・モノトーン＋差し色）
+- `src/components/uiStyles.ts` 色・面・共通スタイル（使い方は「見た目の決まり」）
 - `src/domain/` データの形（models.ts）と保存の窓口（LifeStore.ts）
 - `src/infrastructure/` IndexedDB（Dexie）実装、Google ドライブ（drive.file、`MYME_Backup` フォルダ、30世代）、Firebase Auth の読み込み
   - ドライブのトークンは sessionStorage なので、アプリを閉じると切れる。連携の目印と最後の保存時刻を localStorage（`myme.driveLinked` / `myme.lastBackupAt`）に残し、切れていたらホームに「バックアップが止まってる・再開する」を出す

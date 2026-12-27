@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import { yen } from "../../domain/money";
 import { changeSince, monthEnds, monthsBefore, series, within, type Balance, type Spot } from "../../domain/moneyBalance";
 import type { Anchors, BankAccount, BankBook } from "../../domain/moneyBank";
-import { ACCENT, chipStyle, LINE, SURFACE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { ACCENT, chipStyle, LINE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SOLID } from "../uiStyles";
 import BalanceCurve from "./BalanceCurve";
 import BalanceSource from "./BalanceSource";
 import { Card, cardBox, hintStyle, md, Segments, signedYen, textButton, Yen } from "./common";
@@ -68,7 +68,7 @@ const Trend: React.FC<{ label: string; total: Spot[]; items: Item[]; listTitle: 
             </button>
           ))}
         </div>
-        {shown.length > 1 ? <div style={{ margin: "0 -16px" }}><BalanceCurve list={list} months={range} spot={spot} onSpot={setSpot} stay edge={SURFACE} /></div> : <p style={hintStyle}>この期間は記録が1つだけ。</p>}
+        {shown.length > 1 ? <div style={{ margin: "0 -16px" }}><BalanceCurve list={list} months={range} spot={spot} onSpot={setSpot} stay edge={SOLID} /></div> : <p style={hintStyle}>この期間は記録が1つだけ。</p>}
         <p style={{ ...hintStyle, marginTop: 4 }}>線をなぞると、その日の金額が上に出る</p>
       </section>
       {items.length > 1 && (

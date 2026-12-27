@@ -19,9 +19,9 @@ import ShopMemo from "./todo/ShopMemo";
 import SoonEvents from "./todo/SoonEvents";
 import { TodoEditor, TodoForm, TodoRow } from "./todo/TodoParts";
 import { useTodoList } from "./todo/useTodoList";
-import { outerStyle, scrollAreaStyle, contentMaxWidth, errorTextStyle, SURFACE, LINE, TEXT_SUB, TEXT_MUTED, ACCENT, DANGER_COLOR } from "./uiStyles";
+import { outerStyle, scrollAreaStyle, contentMaxWidth, errorTextStyle, TEXT_SUB, TEXT_MUTED, ACCENT, DANGER_COLOR, glass } from "./uiStyles";
 
-const listBox: React.CSSProperties = { background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, overflow: "hidden" };
+const listBox: React.CSSProperties = { ...glass, borderRadius: 16, overflow: "hidden" };
 
 const TodoSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen, onBack }) => {
   const today = useToday(); // 開いたまま日をまたいでも「今日」がずれない
@@ -88,7 +88,7 @@ const TodoSection: React.FC<{ onOpen: OpenFn; onBack: () => void }> = ({ onOpen,
       <div style={{ ...scrollAreaStyle, padding: "10px 12px" }}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 40, minWidth: 0 }}>
           {error && <p style={errorTextStyle}>{error}</p>}
-          <ShopMemo full style={{ background: SURFACE, border: `1px solid ${LINE}`, borderRadius: 12, marginBottom: 12 }} />
+          <ShopMemo full style={{ ...glass, borderRadius: 16, marginBottom: 12 }} />
           <SoonEvents today={today} todos={todos} onPrepare={(title, due) => setComposing({ first: { title, due } })} />
           {!loaded ? (
             <p style={{ textAlign: "center", color: TEXT_MUTED, marginTop: 24 }}>読み込み中…</p>
