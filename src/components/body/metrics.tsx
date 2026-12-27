@@ -24,6 +24,8 @@ export type Metric = {
   text: (v: number) => string;
   /** その日の補足（行の右側・大きい数字の下） */
   sub: (d: BodyDay, c: Ctx) => string;
+  /** 大きい数字の下だけ、別の補足にするとき */
+  tileSub?: (d: BodyDay, c: Ctx) => string;
   /** 棒の高さの基準（最大値の下限）と、棒の下限（0 以外にしたい項目だけ） */
   scaleMax: number;
   floor: number;
@@ -167,6 +169,7 @@ const METRICS: Metric[] = [
       const p = c.phone[d.date];
       return p ? phoneUntil(p) || (p.apps[0]?.name ?? "") : "";
     },
+    tileSub: (d, c) => (c.phone[d.date] ? phoneUntil(c.phone[d.date]) : ""), // アプリはすぐ下に並ぶ
     scaleMax: 240,
     floor: 0,
     top: (max) => Math.max(240, Math.ceil(max / 120) * 120),

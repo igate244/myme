@@ -16,8 +16,8 @@ const tile=p=>p.locator('[role=button]',{hasText:/^スマホ/}); const prev=asyn
   await prev(p); t=await tile(p).innerText(); assert.match(t,/2:43/); assert.doesNotMatch(t,/までの分/); await tile(p).click(); await p.waitForTimeout(400); t=await txt(p); assert.match(t,/のスマホ 2:43/); assert.match(t,/よく使ったアプリ YouTube 1時間10分/); await shot(p,"phone-page");
   await prev(p); t=await txt(p); assert.match(t,/のスマホ 3:26/); await p.getByRole("button",{name:"歩数",exact:true}).click(); await p.waitForTimeout(200); assert.doesNotMatch(await txt(p),/よく使ったアプリ/); 
   await p.getByRole("button",{name:"すべて",exact:true}).click(); await p.getByRole("button",{name:"活動",exact:true}).click(); await p.waitForTimeout(200); assert.doesNotMatch(await txt(p),/よく使ったアプリ/);
-  await p.getByRole("button",{name:"睡眠",exact:true}).click(); await p.waitForTimeout(300); assert.match(await txt(p),/寝る前1時間のスマホ 点には入れない 0分/); await shot(p,"sleep");
-  await prev(p); assert.doesNotMatch(await txt(p),/寝る前1時間/); await prev(p); assert.match(await txt(p),/寝る前1時間のスマホ 点には入れない 29分/); await prev(p); assert.doesNotMatch(await txt(p),/寝る前1時間/);
+  await p.getByRole("button",{name:"睡眠",exact:true}).click(); await p.waitForTimeout(300); assert.match(await txt(p),/寝る前1時間のスマホ\s*点には入れない 0分/); await shot(p,"sleep");
+  await prev(p); assert.doesNotMatch(await txt(p),/寝る前1時間/); await prev(p); assert.match(await txt(p),/寝る前1時間のスマホ\s*点には入れない 29分/); await prev(p); assert.doesNotMatch(await txt(p),/寝る前1時間/);
   await p.getByRole("button",{name:"すべて",exact:true}).click(); await p.waitForTimeout(200); t=await tile(p).innerText(); assert.match(t,/—/); assert.doesNotMatch(t,/中継/); await shot(p,"no-record-day"); for(const k of ["週","月","分析"]){await p.getByRole("button",{name:k,exact:true}).click();await p.waitForTimeout(300)} }
 { const p=await open({}); assert.match(await tile(p).innerText(),/中継アプリ1.7で許可すると入ります/); await tile(p).click(); await p.waitForTimeout(300); assert.match(await txt(p),/スマホの使用時間は、中継アプリ1.7で許可すると入ります。/); await shot(p,"never"); }
 { const p=await open({phone:1,zero:1}); await prev(p); const t=await tile(p).innerText(); assert.match(t,/0:00/); await tile(p).click(); await p.waitForTimeout(300); }

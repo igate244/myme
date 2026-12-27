@@ -84,7 +84,7 @@ export const MetricDetail: React.FC<{ metric: Metric; days: BodyDay[]; ctx: Ctx;
   return (
     <>
       {!hideTile && (
-        <Tile label={`${formatDayLabel(day.date)}の${metric.label}`} value={todayV === null ? "—" : metric.text(todayV)} unit={metric.unit} sub={metric.sub(day, ctx) || undefined} />
+        <Tile label={`${formatDayLabel(day.date)}の${metric.label}`} value={todayV === null ? "—" : metric.text(todayV)} unit={metric.unit} sub={(metric.tileSub ?? metric.sub)(day, ctx) || undefined} />
       )}
       {between}
 
