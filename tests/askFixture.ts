@@ -17,7 +17,8 @@ export const fullRecords = (): AskRecords => {
   r.idx = { d1: { d: "2026-08-13", s: "要約の印", p: ["花子"], t: "", x: "x" } };
   r.inputs = { "2026-12-20": "インプットの印" };
   r.ratings = { "2026-12-20": 1, "2026-12-21": 3, "2026-12-22": 3 };
-  r.body = ["2026-12-20", "2026-12-21", "2026-12-22"].map((d, i) => normalizeBodyDayPlain(d, { sleepMin: [300, 450, 480][i], steps: 7000 + i, hrSleepAvg: 57 }));
+  r.body = ["2026-12-20", "2026-12-21", "2026-12-22"].map((d, i) => normalizeBodyDayPlain(d, { sleepMin: [300, 450, 480][i], steps: 7000 + i, hrSleepAvg: 57, awakeMin: 10, sleepStartMs: new Date(`${d}T00:10:00`).getTime() }));
+  r.sleepGoal = { bed: "23:45" };
   r.room = { "2026-12-20": { temp: 18.24, hum: 51 } };
   r.moodLogs = [{ id: "m", date: "2026-05-01", emotion: "e1", text: "気持ちの記録の印", createdAt: 0 }];
   r.emotions = [{ id: "e1", label: "気持ちの名前の印", group: "hard", hint: "" }];

@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import type { BodyDay, RoomSummary } from "../domain/body";
 import { shiftDate, withEmptyDaysUpTo, formatDayLabel, parseRoomSamples, parseSwitchBotCsv, summarizeRoom } from "../domain/body";
-import { SLEEP_SCORE_BACK_DAYS, sleepScores } from "../domain/sleepScore";
+import { DEFAULT_SLEEP_GOAL, SLEEP_SCORE_BACK_DAYS, sleepScores } from "../domain/sleepScore";
 import type { RatingMap, RoomDocs } from "../infrastructure/bodyRemote";
 import {
   cacheRating,
@@ -29,6 +29,8 @@ import { MetricDetail, SleepPage, ActivityPage } from "./body/MetricPages";
 import AnalysisPage from "./body/AnalysisPage";
 import MonthCalendar from "./body/MonthCalendar";
 import { useSlideIn, useSwipeDays } from "../hooks/useSwipeDays";
+import { sleepGoalQ } from "../store/queries";
+import { useLiveOr } from "../store/useLive";
 import { takeSleepDate } from "../navigation";
 import SectionHeader from "./SectionHeader";
 import {
@@ -68,7 +70,8 @@ const BodySection: React.FC<Props> = ({ onBack }) => {
   const [range, setRange] = useState(90);
   // 睡眠の点の「いつも」を出すために、見せる日数より前の分も読んである（loadedDays）。並べるのは range の分だけ
   const days = useMemo(() => withEmptyDaysUpTo(loadedDays.filter((d) => d.date >= shiftDate(todayStr, -range)), todayStr), [loadedDays, todayStr, range]);
-  const scores = useMemo(() => sleepScores(loadedDays), [loadedDays]);
+  const goal = useLiveOr(sleepGoalQ, DEFAULT_SLEEP_GOAL);
+  const scores = useMemo(() => sleepScores(loadedDays, goal), [loadedDays, goal]);
   const [code, setCode] = useState<string | null>(null);
   const [codeMessage, setCodeMessage] = useState<string | null>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);

@@ -82,7 +82,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
   const spend = dailySpend(money);
   const body = new Map<string, BodyDay>(r.body.map((b) => [b.date, b]));
   const read = finishedByDate(r.books);
-  const score = sleepScores(r.body);
+  const score = sleepScores(r.body, r.sleepGoal);
   const chars = new Map<string, number>();
   for (const e of r.entries) chars.set(e.date, (chars.get(e.date) ?? 0) + e.text.replace(/\s/g, "").length);
   /** お金の記録がある日にちの範囲。範囲の中で明細の無い日は0円 */
@@ -125,7 +125,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
   if (off.length && on.length) out.push(row("土日", off), row("平日", on));
 
   const shown = all.slice(-DAYS_MAX);
-  out.push(`◆ 日ごと${shown.length < all.length ? `（新しいほうの${shown.length}日だけ。上の平均は${all.length}日分）` : ""}。睡眠は起きた日に入る。出費はカードが記録された日で、使った日とずれることがある${shown.some((d) => score[d]?.total != null) ? `。睡眠の点は100点満点（${Object.values(SLEEP_SCORE).map((x) => `${x.label}${x.max}`).join("・")}）` : ""}`);
+  out.push(`◆ 日ごと${shown.length < all.length ? `（新しいほうの${shown.length}日だけ。上の平均は${all.length}日分）` : ""}。睡眠は起きた日に入る。出費はカードが記録された日で、使った日とずれることがある${shown.some((d) => score[d]?.total != null) ? `。睡眠の点は100点満点（${Object.values(SLEEP_SCORE).map((x) => `${x.label}${x.max}`).join("・")}。寝る時刻は目標${r.sleepGoal.bed}とくらべ、早いぶんには減らない）` : ""}`);
   for (const d of shown) {
     const b = body.get(d);
     const p = spend.get(d);

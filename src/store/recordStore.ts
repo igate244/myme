@@ -5,6 +5,7 @@
 // 書く：「今の中身から次の中身をつくる」形で渡す。一覧を丸ごと渡して上書きする口は作らない（記録が消えるもとになる）
 import type { HomePhoto } from "../domain/homePhoto";
 import { normalizeShopMemo, type ShopMemo } from "../domain/shopMemo";
+import { normalizeSleepGoal, type SleepGoal } from "../domain/sleepScore";
 import { backupOps, exportFrom, parseBackup, type ParsedBackup } from "../domain/backup";
 import type { DiaryStyle } from "../domain/aiDiary";
 import { normalizeInputs } from "../domain/dailyInput";
@@ -166,6 +167,9 @@ export class RecordStore {
   }
   changeShopMemo(fn: (memo: ShopMemo) => ShopMemo): Promise<void> {
     return this.setting("shopMemo", normalizeShopMemo, fn);
+  }
+  changeSleepGoal(fn: (goal: SleepGoal) => SleepGoal): Promise<void> {
+    return this.setting("sleepGoal", normalizeSleepGoal, fn);
   }
   /** ホームの写真の印と見せる位置（写真そのものは savePhotoThumb） */
   saveHomePhoto(photo: HomePhoto | null): Promise<void> {

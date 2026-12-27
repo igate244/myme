@@ -18,6 +18,7 @@ import { normalizeReadBook, type ReadBook } from "../domain/readingLog";
 import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../domain/selfAsk";
 import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
+import { normalizeSleepGoal } from "../domain/sleepScore";
 import {
   normalizeAnnualEvents, normalizeBucketItem, normalizeCompanion, normalizeCounterItem, normalizeCounterLog, normalizeCustomEmotions, normalizeDiaryEntry, normalizeExperiment, normalizeFamilyMember, normalizeFavoriteGenres,
   normalizeFavoriteInsights, normalizeFavoriteItem, normalizeGrowthLog, normalizeLegacyItem, normalizeLifeLog, normalizeMoodLog,
@@ -96,6 +97,8 @@ export const annualEventsQ = query(["settings/annualEvents"], (s) => normalizeAn
 export const todosQ = query(["settings/todos"], (s) => normalizeTodos(s.setting("todos")));
 /** 買い物メモ（1つの枠） */
 export const shopMemoQ = query(["settings/shopMemo"], (s) => normalizeShopMemo(s.setting("shopMemo")));
+/** 寝る時刻の目標（睡眠の点でくらべる） */
+export const sleepGoalQ = query(["settings/sleepGoal"], (s) => normalizeSleepGoal(s.setting("sleepGoal")));
 /** ホームの写真（どの写真かの印と、見せる位置） */
 export const homePhotoQ = query(["settings/homePhoto"], (s) => normalizeHomePhoto(s.setting("homePhoto")));
 export const bucketListQ = query(["bucketList"], (s) => s.all("bucketList").map((r) => normalizeBucketItem(r, s.uid)));

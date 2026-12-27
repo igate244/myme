@@ -1,9 +1,10 @@
 // src/domain/sleepScore.ts — 睡眠の点（100点満点。2026-12-27 本人と決めた配点）
 //
 // バンドの記録（BodyDay）から、見るたびに計算する。点はどこにも保存しない＝配点を直せば、前の日の点も全部いっしょに変わる。
+// 寝る時刻は、本人の目標（設定 sleepGoal。はじめは22:00）とくらべる。早く寝た日は減らさない（v2.87。前はいつもの平均とのずれで、早く寝た日も減っていた）。
 // 深い睡眠は点に入れない（バンドの段階分けは当てになりにくいので、表示だけ）。
 // 月のカレンダーや連続日数の「7時間」（SLEEP_TARGET_MIN）とは別物。
-import { bedtimesOf, formatBedtime, formatMinutes, shiftDate, type BodyDay, type SleepSegment } from "./body";
+import { formatBedtime, formatMinutes, shiftDate, type BodyDay, type SleepSegment } from "./body";
 
 export type SleepItemKey = "time" | "bed" | "wake" | "heart";
 
@@ -14,8 +15,8 @@ export type SleepItemKey = "time" | "bed" | "wake" | "heart";
 export const SLEEP_SCORE = {
   /** 眠った時間（分） */
   time: { label: "時間", max: 40, points: [[300, 10], [360, 22], [420, 36], [450, 40]] },
-  /** 寝る時刻が、いつも（前の14日の平均）から何分ずれたか */
-  bed: { label: "寝る時刻", max: 25, points: [[30, 25], [120, 0]], backDays: 14, need: 5 },
+  /** 寝る時刻が、目標より何分おそいか（早いときは満点） */
+  bed: { label: "寝る時刻", max: 25, points: [[30, 25], [120, 0]] },
   /** 途中で起きていた合計（分） */
   wake: { label: "途中で起きた", max: 20, points: [[20, 20], [60, 0]] },
   /** 睡眠中の平均の心拍が、いつも（前の28日の平均）より何回高いか */
@@ -25,7 +26,18 @@ export const SLEEP_SCORE = {
 /** 記録が欠けた日は、残りの項目を100点に直して出す。残りの満点がこれより小さい日は点を出さない */
 export const SLEEP_SCORE_MIN_COVER = 60;
 /** 「いつも」を出すのに何日前まで要るか（読む側は、見せる日数よりこれだけ余分に読む） */
-export const SLEEP_SCORE_BACK_DAYS = Math.max(SLEEP_SCORE.bed.backDays, SLEEP_SCORE.heart.backDays);
+export const SLEEP_SCORE_BACK_DAYS = SLEEP_SCORE.heart.backDays;
+
+/** 寝る時刻の目標（設定 sleepGoal）。bed は「22:00」。変えると、前の日の点も新しい目標で計算し直される */
+export type SleepGoal = { bed: string };
+export const DEFAULT_SLEEP_GOAL: SleepGoal = { bed: "22:00" };
+export const isClock = (v: unknown): v is string => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+export const normalizeSleepGoal = (raw: unknown): SleepGoal => {
+  const bed = (raw as { bed?: unknown } | null | undefined)?.bed;
+  return isClock(bed) ? { bed } : DEFAULT_SLEEP_GOAL;
+};
+/** 時刻 → 正午からの分（22:00=600、0:30=750）。夜中の0時をまたいでも、そのまま引き算できる（body.ts の bedtimesOf と同じ） */
+const fromNoon = (h: number, m: number): number => (h * 60 + m + 720) % 1440;
 
 export type SleepScoreItem = {
   key: SleepItemKey;
@@ -35,7 +47,7 @@ export type SleepScoreItem = {
   got: number | null;
   /** その晩の値（「7:02」「23:40」「42分」「58」）。無ければ「—」 */
   value: string;
-  /** いつもとの差など、ひとこと */
+  /** いつもとの差など、ひとこと。寝る時刻は、目標とくらべた続きの言葉（「より20分早い」） */
   note: string;
 };
 export type SleepScore = {
@@ -114,10 +126,11 @@ const napOnly = (d: BodyDay): boolean => {
 const spanText = (min: number): string => (min < 60 ? `${min}分` : min % 60 === 0 ? `${min / 60}時間` : `${Math.floor(min / 60)}時間${min % 60}分`);
 
 /** 全部の日の点。睡眠の記録が無い日・昼寝だけの日は入らない。days の順番は問わない */
-export const sleepScores = (days: BodyDay[]): Record<string, SleepScore> => {
+export const sleepScores = (days: BodyDay[], goal: SleepGoal = DEFAULT_SLEEP_GOAL): Record<string, SleepScore> => {
   const slept = days.filter((d) => d.sleepMin !== null && d.sleepMin > 0 && !napOnly(d));
   const nights = new Map(slept.map((d) => [d.date, nightOf(d)]));
-  const beds = new Map(bedtimesOf(slept).map((b) => [b.date, b.min]));
+  const [goalH, goalM] = goal.bed.split(":").map(Number);
+  const goalMin = fromNoon(goalH, goalM);
   /** 前の n 日の値（その日は入れない） */
   const before = (date: string, n: number, valueOf: (d: string) => number | null | undefined): number[] => {
     const out: number[] = [];
@@ -143,16 +156,11 @@ export const sleepScores = (days: BodyDay[]): Record<string, SleepScore> => {
     const full = S.time.points[S.time.points.length - 1][0];
 
     let bed = item("bed", null, "—", "寝た時刻の記録なし");
-    const bedAt = beds.get(d.date) ?? (d.sleepStartMs === null ? null : ((t) => (t.getHours() * 60 + t.getMinutes() + 720) % 1440)(new Date(d.sleepStartMs)));
-    if (bedAt !== null) {
-      const list = before(d.date, S.bed.backDays, (x) => beds.get(x));
-      const usual = mean(list);
-      if (usual === null || list.length < S.bed.need) bed = item("bed", null, formatBedtime(bedAt), `いつもの時刻は、あと${S.bed.need - list.length}晩で出せる`);
-      else {
-        const diff = Math.round(bedAt - usual);
-        const at = `いつも ${formatBedtime(usual)}`;
-        bed = item("bed", Math.abs(diff), formatBedtime(bedAt), Math.abs(diff) < 5 ? `${at} とほぼ同じ` : `${at} より${spanText(Math.abs(diff))}${diff > 0 ? "遅い" : "早い"}`);
-      }
+    if (d.sleepStartMs !== null) {
+      const at = new Date(d.sleepStartMs);
+      const bedAt = fromNoon(at.getHours(), at.getMinutes());
+      const late = bedAt - goalMin;
+      bed = item("bed", late, formatBedtime(bedAt), late === 0 ? "ちょうど" : `より${spanText(Math.abs(late))}${late > 0 ? "遅い" : "早い"}`);
     }
 
     let heart = item("heart", null, "—", "心拍の記録なし");

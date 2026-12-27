@@ -3,6 +3,7 @@
 // 記録の種類を足したら：①ここに項目を足す ②store/askRecords.ts で読む ③askSources.ts の一覧に「どう渡すか」を書く ④askDocs.ts か askOverview.ts で文にする。
 // ③を忘れると tests/askSources.test.ts が落ちる。
 import type { BodyDay } from "./body";
+import { DEFAULT_SLEEP_GOAL, type SleepGoal } from "./sleepScore";
 import type { DailyInputs, Ratings } from "./dailyInput";
 import type { DiaryIndex } from "./diaryIndex";
 import type {
@@ -37,6 +38,8 @@ export interface AskRecords {
   /* 調子・からだ・部屋 */
   ratings: Ratings;
   body: BodyDay[];
+  /** 寝る時刻の目標（睡眠の点の計算に使う） */
+  sleepGoal: SleepGoal;
   /** 日付 → その日の部屋の平均 */
   room: Record<string, { temp: number; hum: number }>;
   moodLogs: MoodLog[];
@@ -85,7 +88,7 @@ export interface AskRecords {
 export const emptyRecords = (today: string): AskRecords => ({
   today, entries: [], idx: {}, inputs: {}, ratings: {}, body: [], room: {}, moodLogs: [], emotions: [], lifeLogs: [], growthLogs: [], family: [], annualEvents: [],
   people: { people: [], relations: [] }, companions: [], profile: null, qa: emptySelfQA(), strategies: [], truthFields: [], favorites: [], favoriteGenres: [], favoriteInsights: [],
-  selfBook: undefined, pastAsks: [], books: [], todos: [], shopMemo: "", buckets: [], letters: [], monthPlan: null, money: [], moneyStart: DEFAULT_START_YEAR, moneyMarks: NO_MARKS,
+  selfBook: undefined, pastAsks: [], books: [], todos: [], shopMemo: "", sleepGoal: DEFAULT_SLEEP_GOAL, buckets: [], letters: [], monthPlan: null, money: [], moneyStart: DEFAULT_START_YEAR, moneyMarks: NO_MARKS,
   moneyEvents: [], balance: NO_BALANCE, banks: NO_ANCHORS, counterItems: [], counterLogs: [], experiments: [], failed: [],
 });
 

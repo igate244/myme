@@ -2,7 +2,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { RATING_LABELS, shiftDate, type BodyDay } from "../../domain/body";
-import { SLEEP_SCORE_BACK_DAYS, sleepScores, type SleepScore } from "../../domain/sleepScore";
+import { SLEEP_SCORE_BACK_DAYS, DEFAULT_SLEEP_GOAL, sleepScores, type SleepScore } from "../../domain/sleepScore";
+import { sleepGoalQ } from "../../store/queries";
+import { useLiveOr } from "../../store/useLive";
 import { getTodayString } from "../../utils/dateUtils";
 import { cacheRating, fetchBodyDays, fetchRatings, loadCachedBodyDays, loadCachedRatings, saveRating, type RatingMap } from "../../infrastructure/bodyRemote";
 import { ACCENT, LINE, LINE_2, SECTION_COLORS, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle } from "../uiStyles";
@@ -55,6 +57,7 @@ let lastRead: { at: number; list: Promise<BodyDay[]> } | null = null;
 /** からだの計測と睡眠の点（ホームと日記で同じ）。読み直すのは5分に1回まで。裏から戻ったときも、朝の記録が届いているか見に行く */
 export const useBodyDays = (): BodyView => {
   const { user } = useAuth();
+  const goal = useLiveOr(sleepGoalQ, DEFAULT_SLEEP_GOAL);
   const [body, setBody] = useState<BodyDay[]>(loadCachedBodyDays);
   useEffect(() => {
     if (!user) return;
@@ -82,8 +85,8 @@ export const useBodyDays = (): BodyView => {
   }, [user]);
   return useMemo(() => {
     const from = shiftDate(getTodayString(), -BODY_SHOW_DAYS);
-    return { body: body.filter((d) => d.date >= from), scores: sleepScores(body) };
-  }, [body]);
+    return { body: body.filter((d) => d.date >= from), scores: sleepScores(body, goal) };
+  }, [body, goal]);
 };
 
 /** からだの計測と調子。日付を動かしても読み直さないよう、日記の画面が1つだけ持つ */
