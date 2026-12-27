@@ -379,13 +379,6 @@ export const sleepVsRating = (days: BodyDay[], ratingOf: (date: string) => numbe
   return out;
 };
 
-/** 「いい」の割合（%）を2つのグループでくらべる。日数が足りない・「いい」が1日も無い・差が無いときは、言うことが無いので null */
-export const goodShares = (a: RatingSplit, b: RatingSplit, minN: number): { a: number; b: number } | null => {
-  if (a.n < minN || b.n < minN) return null;
-  const share = (s: RatingSplit): number => Math.round((s.counts[3] / s.n) * 100);
-  return share(a) === share(b) ? null : { a: share(a), b: share(b) };
-};
-
 export type NightStats = { n: number; sleepAvg: number | null; deepPctAvg: number | null };
 
 /** 歩いた日（steps が target 以上）／少なかった日の「その夜の睡眠」。睡眠は起きた日に入るので、翌日の記録を見る */
