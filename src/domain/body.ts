@@ -240,10 +240,10 @@ export const summarizeRoom = (samples: RoomSample[], startMs: number, endMs: num
   };
 };
 
-/* ------------------------------------------------------ その日の調子（3段階） */
+/* ------------------------------------------------------ その日の体調（3段階。前の名前は「調子」） */
 
-/** 1〜3 の調子（2026-12-27 までの記録。今は付けず、読むだけ。domain/dayRating.ts）。自分で付ける記録なので、中継アプリの上書きに巻き込まれないよう別のコレクション（bodyRatings）に置く */
-export const RATING_LABELS: Record<number, string> = { 1: "いまいち", 2: "ふつう", 3: "いい" };
+/** 1〜3 の体調（良・並・悪。2026-12-27 に いい・ふつう・いまいち から名前だけ変えた）。自分で付ける記録なので、中継アプリの上書きに巻き込まれないよう別のコレクション（bodyRatings）に置く */
+export const RATING_LABELS: Record<number, string> = { 1: "悪", 2: "並", 3: "良" };
 
 /** 1〜3 の整数だけ通す。それ以外は null */
 export const normalizeRating = (v: unknown): number | null =>
@@ -292,7 +292,7 @@ export const lineRuns = (values: Array<number | null>): number[][] => {
 
 /**
  * 日の一覧（新しい順）の先頭に、today までの「まだ記録が届いていない日」を空の日として足す。
- * バンドの記録は中継アプリが送ってきた日しか無いので、そのままだと今日の記録が届くまで今日の調子を付けられない。
+ * バンドの記録は中継アプリが送ってきた日しか無いので、そのままだと今日の記録が届くまで今日の体調を付けられない。
  * 足すのは最新の記録の日から最大 maxGap 日ぶん（長く止まっているときに空の日が並びすぎないように）。
  * 記録が1件も無いときは足さない（「まだ届いていません」の案内を出すため）。
  */
@@ -318,7 +318,7 @@ export const withDays = (days: BodyDay[], dates: string[]): BodyDay[] => {
   return more.length === 0 ? days : [...days, ...more].sort((a, b) => (a.date < b.date ? 1 : -1));
 };
 
-/* ------------------------------------------------------------ 分析（睡眠・調子・歩数の関係） */
+/* ------------------------------------------------------------ 分析（睡眠・体調・歩数の関係） */
 
 /** 「2026-11-16」に n 日足す（引くときは負の数） */
 export const shiftDate = (date: string, n: number): string => {
@@ -329,17 +329,17 @@ export const shiftDate = (date: string, n: number): string => {
 
 const meanOf = (xs: number[]): number | null => (xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length);
 
-/** その一日の内訳（n = 分けられる日の数。2＝3・4の日、1＝1・2の日。domain/dayRating.ts の daySides） */
-export type RatingSplit = { n: number; counts: Record<1 | 2, number> };
+/** 体調の内訳（n = 体調が付いている日の数） */
+export type RatingSplit = { n: number; counts: Record<1 | 2 | 3, number> };
 
-/** 睡眠が足りた日／足りない日で、その一日がどう分かれるか。どちらかの記録が無い日は数えない */
+/** 睡眠が足りた日／足りない日で、その日の体調がどう分かれるか。睡眠か体調の記録が無い日は数えない */
 export const sleepVsRating = (days: BodyDay[], ratingOf: (date: string) => number | null): { enough: RatingSplit; short: RatingSplit } => {
-  const make = (): RatingSplit => ({ n: 0, counts: { 1: 0, 2: 0 } });
+  const make = (): RatingSplit => ({ n: 0, counts: { 1: 0, 2: 0, 3: 0 } });
   const out = { enough: make(), short: make() };
   for (const d of days) {
     const j = judgeSleep(d.sleepMin);
     const r = ratingOf(d.date);
-    if (j === "none" || (r !== 1 && r !== 2)) continue;
+    if (j === "none" || (r !== 1 && r !== 2 && r !== 3)) continue;
     const g = j === "enough" ? out.enough : out.short;
     g.n++;
     g.counts[r]++;
@@ -479,17 +479,17 @@ export const kcalByWeekday = (days: BodyDay[]): { avg: number | null; n: number 
   return buckets.map((b) => ({ avg: meanOf(b), n: b.length }));
 };
 
-/** 日のグループの集計：日数・活動カロリーの平均・その夜（翌朝の記録）の睡眠・その一日の内訳 */
+/** 日のグループの集計：日数・活動カロリーの平均・その夜（翌朝の記録）の睡眠・その日の体調の内訳 */
 export type DayGroupStats = { n: number; kcalAvg: number | null; nextSleepAvg: number | null; nextSleepN: number; rating: RatingSplit };
 
 const groupStats = (list: BodyDay[], byDate: Map<string, BodyDay>, ratingOf: (date: string) => number | null): DayGroupStats => {
-  const rating: RatingSplit = { n: 0, counts: { 1: 0, 2: 0 } };
+  const rating: RatingSplit = { n: 0, counts: { 1: 0, 2: 0, 3: 0 } };
   const sleeps: number[] = [];
   for (const d of list) {
     const next = byDate.get(shiftDate(d.date, 1));
     if (next && next.sleepMin !== null && next.sleepMin > 0) sleeps.push(next.sleepMin);
     const r = ratingOf(d.date);
-    if (r === 1 || r === 2) {
+    if (r === 1 || r === 2 || r === 3) {
       rating.n++;
       rating.counts[r]++;
     }

@@ -1,9 +1,9 @@
 // src/domain/dailyInput.ts — その日のインプット（本・曲・映画・言葉）の1行（2026-12-20 夜）
 //
 // 日々に任意の1行。読んだ・聴いた・観た日だけ書く。保存は設定 dailyInputs（{ "YYYY-MM-DD": "…" }）。
-// 調子（3段階、bodyRatings）と並べて、「調子がいまいちの日に手に取ったもの」「よく出てくるもの」を数え、
+// 体調（3段階、bodyRatings）と並べて、「体調が悪い日に手に取ったもの」「よく出てくるもの」を数え、
 // じぶんの好きなもの一覧とつなぐ。AI（日記に聞く・じぶんの下書き・効きそうなもの）にもこの記録を渡す。
-import type { DayRatings, DaySide } from "./dayRating";
+import type { DayRatings } from "./dayRating";
 import type { CollectionItem } from "./selfQA";
 
 export type DailyInputs = Record<string, string>;
@@ -65,24 +65,24 @@ const countUp = (inputs: DailyInputs, dates: string[]): InputCount[] => {
 
 export interface InputStats {
   days: number;
-  /** 1・2の日（昔の調子「いまいち」も）に手に取ったもの */
+  /** 体調が悪（1）の日に手に取ったもの */
   low: InputCount[];
-  /** 3・4の日（昔の調子「いい」も） */
+  /** 体調が良（3）の日 */
   high: InputCount[];
   all: InputCount[];
 }
 
-export const inputStats = (inputs: DailyInputs, sides: Record<string, DaySide>, limit = 10): InputStats => {
+export const inputStats = (inputs: DailyInputs, ratings: Ratings, limit = 10): InputStats => {
   const dates = Object.keys(inputs).sort();
   return {
     days: dates.length,
-    low: countUp(inputs, dates.filter((d) => sides[d] === 1)).slice(0, limit),
-    high: countUp(inputs, dates.filter((d) => sides[d] === 2)).slice(0, limit),
+    low: countUp(inputs, dates.filter((d) => ratings[d] === 1)).slice(0, limit),
+    high: countUp(inputs, dates.filter((d) => ratings[d] === 3)).slice(0, limit),
     all: countUp(inputs, dates).slice(0, limit),
   };
 };
 
-const RATING_WORD: Record<number, string> = { 1: "いまいち", 2: "ふつう", 3: "いい" };
+const RATING_WORD: Record<number, string> = { 1: "悪", 2: "並", 3: "良" };
 
 /** AIに渡す説明（数を数えたもの。なければ空） */
 export const statsHint = (s: InputStats): string => {
@@ -91,8 +91,8 @@ export const statsHint = (s: InputStats): string => {
   return [
     `その日のインプット（本・曲・映画・言葉）の記録：${s.days}日分`,
     s.all.length ? `よく出てくるもの：${fmt(s.all)}` : "",
-    s.low.length ? `一日が1・2（4が最高）の日に手に取ったもの：${fmt(s.low)}` : "",
-    s.high.length ? `一日が3・4の日に手に取ったもの：${fmt(s.high)}` : "",
+    s.low.length ? `体調が悪い日に手に取ったもの：${fmt(s.low)}` : "",
+    s.high.length ? `体調が良い日に手に取ったもの：${fmt(s.high)}` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -108,12 +108,12 @@ export const mergeReading = (inputs: DailyInputs, reading: ReadingByDate): Daily
   return out;
 };
 
-/** その日のメモ（「インプット：…／読み終えた：…／一日：3/4」。なければ空） */
+/** その日のメモ（「インプット：…／読み終えた：…／体調：…」。なければ空） */
 export const dayNote = (d: string, inputs: DailyInputs, ratings: Ratings, reading: ReadingByDate = {}, days: DayRatings = {}): string => {
   const parts: string[] = [];
   if (inputs[d]) parts.push(`インプット：${inputs[d]}`);
   if (reading[d]) parts.push(`読み終えた：${reading[d]}`);
   if (days[d]) parts.push(`その一日：${days[d]}/4`);
-  if (ratings[d]) parts.push(`調子：${RATING_WORD[ratings[d]] ?? ""}`);
+  if (ratings[d]) parts.push(`体調：${RATING_WORD[ratings[d]] ?? ""}`);
   return parts.join("／");
 };

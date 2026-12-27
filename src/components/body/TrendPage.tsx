@@ -5,7 +5,7 @@
 // 月は、いちばん上に今日の一日とコンディションを重ねたグラフ（DayMonth.tsx）。選んでいる日は、下の睡眠などの線と同じ。
 import React, { useEffect, useMemo, useState } from "react";
 import type { BodyDay } from "../../domain/body";
-import { SLEEP_TARGET_MIN, buildMonthGrid, formatDayLabel, formatMinutes, judgeSleep, shiftDate } from "../../domain/body";
+import { RATING_LABELS, SLEEP_TARGET_MIN, buildMonthGrid, formatDayLabel, formatMinutes, judgeSleep, shiftDate } from "../../domain/body";
 import { phoneAverage, phoneChartTop, phoneUntil } from "../../domain/phone";
 import { WEEK_NEED, YEAR_WEEKS, monthMarks, weekMeans, weeksUpTo } from "../../domain/year";
 import { LINE, LINE_2, OK_COLOR, SURFACE_2, TEXT_MAIN, TEXT_MUTED } from "../uiStyles";
@@ -70,7 +70,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
   const sleep = read((d) => byDate.get(d)?.sleepMin);
   // 年の平均には、1日分そろった日だけを入れる。週と月は、途中の日も中の抜けた点で出す
   const use = read((d) => (year ? phoneAverage([ctx.phone[d]])?.min : ctx.phone[d]?.totalMin));
-  const mood = read((d) => ctx.dayRatings[d]);
+  const mood = read((d) => ctx.ratings[d]);
   const metric = extra ? metricOf(extra) : null;
   const more = metric ? read((d) => (byDate.has(d) ? metric.value(byDate.get(d) as BodyDay, ctx) : null)) : [];
 
@@ -90,7 +90,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
     { label: "睡眠の点", value: text(score[at], (v) => String(Math.round(v))) },
     { label: "睡眠", value: text(sleep[at], formatMinutes) },
     { label: "スマホ", value: text(use[at], formatMinutes), sub: until },
-    { label: "一日", value: text(mood[at], (v) => (year ? `${v.toFixed(1)} / 4` : `${v} / 4`)) },
+    { label: "体調", value: text(mood[at], (v) => (year ? `${v.toFixed(1)} / 3` : RATING_LABELS[v])) },
     ...(metric ? [{ label: metric.label, value: text(more[at], (v) => `${metric.text(v)}${metric.unit}`) }] : []),
   ];
 
@@ -152,7 +152,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
           <GoodDays dates={dates} ratings={ctx.dayRatings} />
         </>
       )}
-      <LinesCard title={span === "month" ? "睡眠とスマホ" : title} {...(span === "month" ? {} : nav)}>
+      <LinesCard title={span === "month" ? "睡眠・スマホ・体調" : title} {...(span === "month" ? {} : nav)}>
         <Chips
           items={[
             { label: "平均睡眠", value: slept.length === 0 ? "—" : formatMinutes(slept.reduce((a, b) => a + b, 0) / slept.length) },
@@ -161,11 +161,11 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
           ]}
         />
         {loading && <div style={{ marginTop: 8, textAlign: "center", fontSize: "0.72rem", color: TEXT_MUTED }}>読み込み中…</div>}
-        <Scrub count={slots.length} at={at} label="睡眠の点・睡眠・スマホの使用時間・今日の一日の推移。左右で選ぶ" text={`${year ? `${md(slot[0])}〜${md(day)}` : formatDayLabel(day)} ${parts.map((p) => `${p.label} ${p.value === "—" ? "記録なし" : p.value}`).join("、")}`} onPick={pickAt}>
+        <Scrub count={slots.length} at={at} label="睡眠の点・睡眠・スマホの使用時間・体調の推移。左右で選ぶ" text={`${year ? `${md(slot[0])}〜${md(day)}` : formatDayLabel(day)} ${parts.map((p) => `${p.label} ${p.value === "—" ? "記録なし" : p.value}`).join("、")}`} onPick={pickAt}>
           {line("睡眠の点", score, { points: points(score, (v) => String(Math.round(v))), floor: scoreFloor, top: 100, ticks: [scoreFloor, (scoreFloor + 100) / 2, 100], tickText: String, plotH: 60 }, few, year ? "1点が1週間の平均" : undefined)}
           {line("睡眠", sleep, { points: points(sleep, formatMinutes).map((p) => ({ ...p, strong: !year && judgeSleep(p.v) === "enough" })), floor: sleepFloor, top: sleepTop, ticks: [sleepFloor, SLEEP_TARGET_MIN, sleepTop], tickText: formatMinutes, target: SLEEP_TARGET_MIN, plotH: 84 }, few)}
           {line("スマホの使用時間", use, { points: points(use, formatMinutes).map((p, i) => ({ ...p, open: !year && Boolean(ctx.phone[slots[i][0]] && phoneUntil(ctx.phone[slots[i][0]])) })), floor: 0, top: useTop, ticks: [0, useTop / 2, useTop], tickText: hour, plotH: 60 }, phoneFailed ? "読み込めなかった。電波の良いところで開き直してみて" : Object.keys(ctx.phone).length === 0 ? PHONE_HINT : few)}
-          {span !== "month" && line("今日の一日", mood, { points: points(mood, () => "").map((p) => ({ v: p.v })), floor: 1, top: 4, ticks: [1, 4], tickText: String, plotH: 40 }, few)}
+          {line("体調", mood, { points: points(mood, () => "").map((p) => ({ v: p.v })), floor: 1, top: 3, ticks: [1, 2, 3], tickText: (v) => RATING_LABELS[v], plotH: 40 }, few)}
           {metric && line(metric.label, more, { points: points(more, metric.text), floor: metric.floor, top: moreTop, ticks: [metric.floor, (metric.floor + moreTop) / 2, moreTop], tickText: (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ","), plotH: 60 }, few)}
           <div aria-hidden="true" style={{ ...GRID, fontSize: "0.64rem", lineHeight: 1.2, color: TEXT_MUTED }}>
             <span style={{ textAlign: "right" }}>{year ? "月" : "日"}</span>

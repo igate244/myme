@@ -63,7 +63,7 @@ export const makePairingCode = async (uid: string): Promise<string> => {
   return encodePairingCode(uid, String(user.refreshToken));
 };
 
-/* ------------------------------------------------ その日の調子（users/{uid}/bodyRatings/{日付}。2026-12-27 までの記録。読むだけ） */
+/* ------------------------------------------------ その日の体調（users/{uid}/bodyRatings/{日付}） */
 
 // 3段階にした時に控えの名前も変えた（5段階の値が混ざらないように）
 const RATING_CACHE_KEY = "myme.bodyRatings3";
@@ -88,7 +88,7 @@ const cacheRatings = (map: RatingMap): void => {
   }
 };
 
-/** 付けた調子を全部読む（1日1件なので数はわずか） */
+/** 付けた体調を全部読む（1日1件なので数はわずか） */
 export const fetchRatings = async (uid: string): Promise<RatingMap> => {
   await currentUserOf(uid);
   const { db, mod } = await loadFirestore();
@@ -102,6 +102,24 @@ export const fetchRatings = async (uid: string): Promise<RatingMap> => {
   });
   cacheRatings(map);
   return map;
+};
+
+/** その日の体調を保存する。null で消す */
+export const saveRating = async (uid: string, date: string, rating: number | null): Promise<void> => {
+  await currentUserOf(uid);
+  const { db, mod } = await loadFirestore();
+  const ref = mod.doc(db, "users", uid, "bodyRatings", date);
+  if (rating === null) await mod.deleteDoc(ref);
+  else await mod.setDoc(ref, { rating, scale: 3, updatedAt: Date.now() });
+};
+
+/** 控えの体調を 1 日分だけ書き換える（保存の成功を待たず画面に出すため） */
+export const cacheRating = (map: RatingMap, date: string, rating: number | null): RatingMap => {
+  const next = { ...map };
+  if (rating === null) delete next[date];
+  else next[date] = rating;
+  cacheRatings(next);
+  return next;
 };
 
 /* ------------------------------------------------ 部屋の温湿度（users/{uid}/room/{日付}、中継アプリが書く） */

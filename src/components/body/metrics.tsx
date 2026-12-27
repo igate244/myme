@@ -1,12 +1,13 @@
 // src/components/body/metrics.tsx — からだの画面で共通に使うもの：3つのタブと、「推移」に1つ足して見られる項目の出し方
 import type { BodyDay, RoomSample, RoomSummary } from "../../domain/body";
 import type { Condition, PhoneSkip } from "../../domain/condition";
-import type { DayRatings, DaySide } from "../../domain/dayRating";
+import type { DayRatings } from "../../domain/dayRating";
 import type { PhoneMap } from "../../domain/phone";
 import type { SleepScore } from "../../domain/sleepScore";
+import type { RatingMap } from "../../infrastructure/bodyRemote";
 
 /** 日ごとの付け足しデータ */
-export type Ctx = { sides: Record<string, DaySide>; room: Record<string, RoomSummary>; samples: RoomSample[]; scores: Record<string, SleepScore>; phone: PhoneMap; conditions: Record<string, Condition>; skip: PhoneSkip; dayRatings: DayRatings };
+export type Ctx = { ratings: RatingMap; room: Record<string, RoomSummary>; samples: RoomSample[]; scores: Record<string, SleepScore>; phone: PhoneMap; conditions: Record<string, Condition>; skip: PhoneSkip; dayRatings: DayRatings };
 
 export type Period = "day" | "trend" | "analysis";
 export const VIEW_PERIODS: { key: Period; label: string }[] = [

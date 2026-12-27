@@ -38,7 +38,7 @@ export interface AskRecords {
   entries: DiaryEntry[];
   idx: DiaryIndex;
   inputs: DailyInputs;
-  /* 調子・からだ・部屋 */
+  /* 体調・からだ・部屋 */
   ratings: Ratings;
   body: BodyDay[];
   /** スマホの使用時間（日付ごと） */

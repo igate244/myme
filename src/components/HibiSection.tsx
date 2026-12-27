@@ -2,7 +2,7 @@
 //
 //   * 「10年日記の写真を取り込む」で過去の写真（2025_12_6-1.jpg の形）を日付の日記につける（hibi/PastPhotoImport）
 //
-// 毎日の日記を10年日記から引っ越せるようにした場所。からだ（睡眠）もこの日の分を一緒に出す。
+// 毎日の日記を10年日記から引っ越せるようにした場所。体調と一日は、日記のカードの中で押す。
 //   * 上で日付を動かす（押すとカレンダー）。その日の日記 → その日のからだ → 同じ日の過去の日記（10年日記の「10年」）
 //   * 右下の「＋」で今日の日記を書く。写真は Google ドライブの「MYME 日記写真」に置く
 //   * 下の「10年日記から取り込む」で書き出しファイルを読み込む（何度でも。二重にはならない）
@@ -20,6 +20,7 @@ import { useGeminiKey } from "./ai/useGeminiKey";
 import { indexEntries } from "../domain/diaryIndex";
 import { finishedByDate } from "../domain/readingLog";
 import { getTodayString } from "../utils/dateUtils";
+import { useRatings } from "../hooks/useBodyDays";
 import { useToday } from "../hooks/useToday";
 import PhotoViewer from "./hibi/PhotoViewer";
 import { birthdayOf, personLine } from "../domain/people";
@@ -29,7 +30,7 @@ import { readingLogQ } from "../store/queries";
 import { useLive } from "../store/useLive";
 import LoadError from "./LoadError";
 import DayMoney from "./money/DayMoney";
-import BodyRow, { useDayBody } from "./hibi/BodyRow";
+import DayRow from "./hibi/DayRow";
 import { EntryBody, inSideScroll, onDoubleTap } from "./hibi/EntryBody";
 import { TodoSuggest, useTodoSuggest } from "./hibi/TodoSuggest";
 import UploadBar from "./hibi/UploadBar";
@@ -151,7 +152,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     ) : null;
 
   const suggest = useTodoSuggest(geminiKey, today);
-  const dayBody = useDayBody();
+  const moods = useRatings();
 
   // 読書記録で読み終えた本（その日だけ1行出す。手で書く「インプット」の欄は 2026-12-26 に外した）
   const books = useLive(readingLogQ).data?.books;
@@ -289,21 +290,19 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
                 <EntryBody e={e} big onPhoto={(refs, index) => setPhoto({ refs, index })} />
                 <DraftNote entry={e} first={e.id === todays[0]?.id} editing={editing !== null} onOpen={() => setEditing({ entry: e, date: e.date })} onAdd={(refs) => addPhotosTo(e.date, refs, e.id)} />
                 {timelineLink(e)}
+                {date <= today && e.id === todays[todays.length - 1].id && <DayRow date={date} moods={moods} style={{ marginTop: 16 }} />}
               </section>
             ))
           ) : (
-            <button
-              type="button"
-              onClick={() => setEditing({ entry: null, date })}
-              style={{ width: "100%", padding: "28px 16px", marginBottom: 12, borderRadius: 16, border: `1px dashed ${LINE_2}`, background: "transparent", color: TEXT_SUB, fontSize: "0.95rem" }}
-            >
-              ✎ {hasDraft ? "書きかけの続きを書く" : date === today ? "今日の日記を書く" : "この日の日記を書く"}
-            </button>
+            <div style={{ marginBottom: 12, borderRadius: 16, border: `1px dashed ${LINE_2}` }}>
+              <button type="button" onClick={() => setEditing({ entry: null, date })} style={{ width: "100%", padding: "28px 16px", background: "transparent", border: "none", color: TEXT_SUB, fontSize: "0.95rem" }}>
+                ✎ {hasDraft ? "書きかけの続きを書く" : date === today ? "今日の日記を書く" : "この日の日記を書く"}
+              </button>
+              {date <= today && <DayRow date={date} moods={moods} style={{ padding: "0 15px 11px" }} />}
+            </div>
           )}
 
           {diary.loaded && <UnlinkedPhotos key={`photos-${date}`} date={date} entries={diary.entries} editing={editing !== null} onAdd={(refs) => addPhotosTo(date, refs, todays[0]?.id)} />}
-
-          <BodyRow date={date} today={today} data={dayBody} onOpen={() => { setBodyStart({ date, what: "condition" }); onOpen("body"); }} />
 
           {/* その日が誕生日の人（人間図鑑から取り込んだ人） */}
           {people.book.people
@@ -351,7 +350,14 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           )}
 
           <div style={{ marginTop: 32, paddingTop: 16, borderTop: `1px solid ${LINE}`, display: "flex", flexDirection: "column", gap: 8 }}>
-            <button type="button" onClick={() => onOpen("body")} style={{ ...secondaryButtonStyle, width: "100%" }}>
+            <button
+              type="button"
+              onClick={() => {
+                if (date <= today) setBodyStart({ date, what: "condition" });
+                onOpen("body");
+              }}
+              style={{ ...secondaryButtonStyle, width: "100%" }}
+            >
               からだをくわしく見る
             </button>
             <button type="button" onClick={() => fileRef.current?.click()} style={{ ...secondaryButtonStyle, width: "100%" }}>
