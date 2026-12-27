@@ -1,16 +1,19 @@
-// src/components/hibi/SlidePick.tsx — 段を1つ選ぶスライダー（体調・一日）。押しても、つまみをすべらせても選べる
+// src/components/hibi/SlidePick.tsx — 体調（良・並・悪）と一日（1〜4）を選ぶスライダー。日記・ホーム・からだの「今日」で同じ
 //
+// 溝の中を金のつまみがすべる。押しても、つまみをすべらせても選べる（2026-12-27 本人「丸の選択よりスライダー系の方がスタイリッシュじゃないか」→ 絵を見て「滑るで」）。
 // まだ選んでいない間は、つまみを出さない（真ん中に置くと、付けたように見える）。選んだ所をもう一度押すと消える。
 // すべらせるのは、つまみをつかんだときだけ。ほかの所から始めた横の動きは、日記の「前の日・次の日」に渡す。縦に動かしたら画面が送られて、選んだものは変わらない。
 import React, { useRef, useState } from "react";
-import { ACCENT, choice, LINE_2, LIT_TEXT, NUM, pickedGold, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { RATING_LABELS } from "../../domain/body";
+import { DAY_LEVELS } from "../../domain/dayRating";
+import { choice, LIT_TEXT, NUM, pickedGold, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 
 /** これだけ横に動いたら、押したのでなく、すべらせている（px） */
 const START = 6;
 
-type Props = { name: string; items: { value: number; text: string }[]; picked: number | undefined; onPick: (v: number | null) => void; look?: "groove" | "line" };
+type Props = { name: string; items: { value: number; text: string }[]; picked: number | undefined; onPick: (v: number | null) => void };
 
-const SlidePick: React.FC<Props> = ({ name, items, picked, onPick, look = "groove" }) => {
+const SlidePick: React.FC<Props> = ({ name, items, picked, onPick }) => {
   const box = useRef<HTMLDivElement>(null);
   const grab = useRef<{ x: number; y: number; from: number } | null>(null);
   /** すべらせた直後の「押した」は数えない（選んだ所が消えてしまう） */
@@ -34,7 +37,6 @@ const SlidePick: React.FC<Props> = ({ name, items, picked, onPick, look = "groov
     setDrag(null);
   };
   const moving = { transition: drag === null ? "left 0.2s ease-out" : "none" };
-  const line = look === "line";
   return (
     <div role="group" aria-label={name} style={{ flex: `${n} 1 0`, minWidth: 0 }}>
       <div aria-hidden style={{ fontSize: "0.7rem", lineHeight: 1.2, color: TEXT_MUTED }}>{name}</div>
@@ -61,24 +63,14 @@ const SlidePick: React.FC<Props> = ({ name, items, picked, onPick, look = "groov
         onTouchEnd={(e) => slid.current && e.stopPropagation()} // すべらせた分で、日付が動かないように
         style={{ position: "relative", height: 46, touchAction: "pan-y", userSelect: "none" }}
       >
-        {line ? (
-          <span aria-hidden style={{ position: "absolute", left: `${50 / n}%`, right: `${50 / n}%`, top: 14, height: 2, borderRadius: 9, background: LINE_2 }} />
-        ) : (
-          <span aria-hidden style={{ position: "absolute", left: 0, right: 0, top: 6, height: 34, borderRadius: 99, boxSizing: "border-box", ...choice }} />
-        )}
-        {pos >= 0 &&
-          (line ? (
-            <span aria-hidden style={{ position: "absolute", left: `${((pos + 0.5) / n) * 100}%`, top: 5, width: 20, height: 20, marginLeft: -10, borderRadius: 99, background: ACCENT, boxShadow: "0 1px 6px rgba(0,0,0,0.5)", ...moving }} />
-          ) : (
-            <span aria-hidden style={{ position: "absolute", left: `calc(${(pos / n) * 100}% + 3px)`, top: 9, width: `calc(${100 / n}% - 6px)`, height: 28, borderRadius: 99, ...pickedGold, boxShadow: "0 1px 6px rgba(0,0,0,0.35)", ...moving }} />
-          ))}
+        <span aria-hidden style={{ position: "absolute", left: 0, right: 0, top: 6, height: 34, borderRadius: 99, boxSizing: "border-box", ...choice }} />
+        {pos >= 0 && <span aria-hidden style={{ position: "absolute", left: `calc(${(pos / n) * 100}% + 3px)`, top: 9, width: `calc(${100 / n}% - 6px)`, height: 28, borderRadius: 99, ...pickedGold, boxShadow: "0 1px 6px rgba(0,0,0,0.35)", ...moving }} />}
         <div style={{ position: "absolute", inset: 0, display: "flex" }}>
           {items.map((x, i) => {
             const on = pos >= 0 && near === i;
             return (
-              <button key={x.value} type="button" aria-pressed={at === i} aria-label={`${name} ${x.text}`} onClick={() => !slid.current && onPick(at === i ? null : x.value)} style={{ position: "relative", flex: "1 1 0", minWidth: 0, padding: 0, background: "transparent", border: "none", WebkitTapHighlightColor: "transparent", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: line ? "flex-end" : "center", color: on ? (line ? ACCENT : LIT_TEXT) : line ? TEXT_MUTED : TEXT_SUB, fontSize: line ? "min(0.78rem, 4vw)" : "min(0.92rem, 4.4vw)", lineHeight: 1, ...NUM, fontWeight: on ? 600 : 400 }}>
-                {line && !on && <span aria-hidden style={{ position: "absolute", top: 12, width: 6, height: 6, borderRadius: 99, background: TEXT_MUTED, opacity: 0.7 }} />}
-                <span style={{ paddingBottom: line ? 3 : 0 }}>{x.text}</span>
+              <button key={x.value} type="button" aria-pressed={at === i} aria-label={`${name} ${x.text}`} onClick={() => !slid.current && onPick(at === i ? null : x.value)} style={{ flex: "1 1 0", minWidth: 0, padding: 0, background: "transparent", border: "none", WebkitTapHighlightColor: "transparent", color: on ? LIT_TEXT : TEXT_SUB, fontSize: "min(0.92rem, 4.4vw)", lineHeight: 1, ...NUM, fontWeight: on ? 600 : 400 }}>
+                {x.text}
               </button>
             );
           })}
@@ -88,4 +80,18 @@ const SlidePick: React.FC<Props> = ({ name, items, picked, onPick, look = "groov
   );
 };
 
-export default SlidePick;
+const MOODS = [3, 2, 1].map((value) => ({ value, text: RATING_LABELS[value] }));
+const LEVELS = DAY_LEVELS.map((value) => ({ value, text: String(value) }));
+
+/** 体調と一日の1行。middle＝5段階の頃のまん中（3）のまま、押し直していない日 */
+const DaySliders: React.FC<{ mood: number | undefined; day: number | undefined; middle: boolean; onMood: (v: number | null) => void; onDay: (v: number | null) => void }> = ({ mood, day, middle, onMood, onDay }) => (
+  <>
+    <div style={{ display: "flex", gap: 14 }}>
+      <SlidePick name="体調" items={MOODS} picked={mood} onPick={onMood} />
+      <SlidePick name="一日" items={LEVELS} picked={day} onPick={onDay} />
+    </div>
+    {middle && <div style={{ fontSize: "0.7rem", color: TEXT_MUTED, textAlign: "right" }}>一日は、前の付け方で 3 / 5</div>}
+  </>
+);
+
+export default DaySliders;

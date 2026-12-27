@@ -2,48 +2,15 @@
 //
 // 前は「すべて・睡眠・活動・調子（体調）」の4つのタブに分かれていた。1ページにして、くわしい分はその場で開く（2026-12-27）。推移は「推移」にだけ置く。
 import React, { useState } from "react";
-import { RATING_LABELS, formatClock, workoutName, type BodyDay } from "../../domain/body";
-import { DAY_LEVELS } from "../../domain/dayRating";
+import { formatClock, workoutName, type BodyDay } from "../../domain/body";
 import { phoneBeforeBed, phoneUntil, useText } from "../../domain/phone";
-import { cardStyle, choice, LINE_2, NUM, pickedGold, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { cardStyle, LINE_2, NUM, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY, StageBar, sleepText } from "./charts";
 import { ConditionCard } from "./ConditionCard";
 import { metricOf, type Ctx } from "./metrics";
 import { PHONE_HINT } from "./PhoneCard";
 import { ScoreCard } from "./SleepScoreCard";
 import { SleepTimeline } from "./SleepTimeline";
-
-const pickButton = (on: boolean): React.CSSProperties => ({ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 99, fontSize: "min(0.84rem, 3.8vw)", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, cursor: "pointer", fontFamily: "inherit", color: TEXT_SUB, ...choice, ...(on ? pickedGold : {}) });
-
-/** 名前の幅をそろえて、体調と一日のボタンの始まりを合わせる */
-const PICK_NAME: React.CSSProperties = { width: "2.1rem", fontSize: "0.8rem", color: TEXT_MUTED, whiteSpace: "nowrap" };
-
-/** その日の体調（良・並・悪）。もう一度押すと消える */
-export const RatingRow: React.FC<{ rating: number | null; onChange: (r: number | null) => void }> = ({ rating, onChange }) => (
-  <div role="group" aria-label="この日の体調" style={{ display: "grid", gridTemplateColumns: "auto repeat(3, minmax(0, 1fr))", gap: 6, alignItems: "center", marginTop: 8 }}>
-    <span style={PICK_NAME}>体調</span>
-    {[3, 2, 1].map((n) => (
-      <button key={n} type="button" aria-pressed={rating === n} aria-label={`体調 ${RATING_LABELS[n]}`} onClick={() => onChange(rating === n ? null : n)} style={pickButton(rating === n)}>
-        {RATING_LABELS[n]}
-      </button>
-    ))}
-  </div>
-);
-
-/** その一日の総評（1〜4）。middle＝5段階の頃のまん中（3）のまま、押し直していない日 */
-export const DayRatingRow: React.FC<{ rating: number | null; middle: boolean; onChange: (r: number | null) => void }> = ({ rating, middle, onChange }) => (
-  <>
-    <div role="group" aria-label="この日の一日" style={{ display: "grid", gridTemplateColumns: "auto repeat(4, minmax(0, 1fr))", gap: 6, alignItems: "center", marginTop: 8 }}>
-      <span style={PICK_NAME}>一日</span>
-      {DAY_LEVELS.map((n) => (
-        <button key={n} type="button" aria-pressed={rating === n} aria-label={`一日 ${n}`} onClick={() => onChange(rating === n ? null : n)} style={pickButton(rating === n)}>
-          {n}
-        </button>
-      ))}
-    </div>
-    {middle && <div style={{ marginTop: 6, fontSize: "0.72rem", color: TEXT_MUTED, textAlign: "right" }}>前の付け方では 3 / 5</div>}
-  </>
-);
 
 const Block: React.FC<{ title: string; value: string; side?: React.ReactNode; sub?: string; open?: boolean; onToggle?: () => void; children?: React.ReactNode }> = ({ title, value, side, sub, open, onToggle, children }) => (
   <div style={{ ...cardStyle, marginBottom: 0, padding: "14px 18px 18px" }}>

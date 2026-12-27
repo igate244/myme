@@ -39,16 +39,40 @@ const touch=async(p,a,b,steps=8)=>{const c=await p.context().newCDPSession(p);aw
 const mid=async(p,n)=>{const b=await p.getByRole("button",{name:n,exact:true}).first().boundingBox();return [b.x+b.width/2,b.y+b.height/2]};
 const E0={...S,noMood:1,from:1,swDays:40};
 const jobs=[
-...["A","B"].flatMap(k=>[
-["動き_"+k,async()=>{for(const path of ["hibi",""]){const p=await open({...E0,slide:k},path);await settle();assert.equal((await mood(p))[D0],undefined);
+["スイッチ_日記",async()=>{const p=await open(S,"hibi");noName(await txt(p));assert.equal(await row(p),"1:0 2:0 3:1 4:0");await flip(p,"項目1");assert.equal(await row(p),"1:1 2:0 3:1 4:0");assert.deepEqual((await sw(p)).days[D0].sort(),[1,3]);await shot(p,"日記");await flip(p,"項目1");await flip(p,"項目3");assert.equal((await sw(p)).days[D0],undefined);
+  await p.getByRole("switch",{name:"項目2"}).dblclick();await p.clock.runFor(500);assert.equal(await p.locator("textarea").count(),0);const b=await p.getByRole("switch",{name:"項目2"}).boundingBox();assert.ok(b.height>=44&&b.width>=60,JSON.stringify(b))}],
+["使っていない・日記の無い日",async()=>{let p=await open({...P,noMood:1},"hibi");assert.equal(await p.getByRole("group",{name:"スイッチ"}).count(),0);p=await open({now:NIGHT,none:1,bare:1,sw:2,swDays:1},"hibi");await settle();await flip(p,"項目1");await shot(p,"日記_空_2つ")}],
+["過去の日は、その日のテーマの印",async()=>{const p=await open({...S,old:1},"hibi");await back(p,39);await settle();assert.match(await row(p),/^1:/);await back(p,2);await settle();assert.match(await row(p),/^9:1/)}],
+["保存できない時",async()=>{const p=await open({...S,failWrites:1},"hibi");await flip(p,"項目1");await p.clock.runFor(9000);assert.match(await txt(p),/保存できなかった/)}],
+["スイッチ_ホーム",async()=>{const p=await open({...S,days:60});noName(await txt(p));assert.equal(await row(p),"1:0 2:0 3:1 4:0");await flip(p,"項目2");assert.deepEqual((await sw(p)).days[D0].sort(),[2,3]);await shot(p,"ホーム")}],
+["分析",async()=>{const p=await open(S,"body");await tab(p,"分析");let t=await txt(p);noName(t);clean(t);assert.match(t,/オンの日とオフの日/);assert.match(t,/その夜の睡眠が\d+分短い|睡眠の点が\d+点低い/);console.log(t.match(/オンの日とオフの日.{0,260}/)[0]);await shot(p,"分析_閉じ");await openAll(p);t=await txt(p);assert.match(t,/その夜から次の日/);await shot(p,"分析_開く")}],
+["分析_少ない",async()=>{const p=await open({...S,swDays:6},"body");await tab(p,"分析");const t=await txt(p);assert.match(t,/まだ分からない/);assert.doesNotMatch(t,/その夜の睡眠が/);await openAll(p);assert.match(await txt(p),/7日ずつたまると/);await shot(p,"分析_少ない")}],
+["分析_付けていない",async()=>{const p=await open(P,"body");await tab(p,"分析");assert.doesNotMatch(await txt(p),/オンの日とオフの日/)}],
+["設定",async()=>{const p=await open({...S,sw:3,old:1},"settings");await settle();await shot(p,"設定_閉じ");const go=async n=>{await p.getByRole("button",{name:n,exact:true}).click();await p.clock.runFor(300)};await go("スイッチ1 項目1");await shot(p,"設定_開く");
+  await p.getByLabel("名前",{exact:true}).fill("項目7");await p.getByRole("button",{name:/名前だけ直す/}).click();await p.clock.runFor(500);let v=await sw(p);assert.equal(v.themes.find(x=>x.id===1).name,"項目7");assert.equal(v.slots[0].length,2);
+  await go("スイッチ1 項目7");await p.getByLabel("名前",{exact:true}).fill("項目8");await p.getByRole("button",{name:/別のテーマに/}).click();await p.clock.runFor(500);v=await sw(p);assert.equal(v.themes.length,5);assert.equal(v.slots[0].at(-1).from,D0);assert.equal(v.themes.find(x=>x.id===v.slots[0].at(-1).theme).name,"項目8");
+  await go("スイッチ1 項目8");await go("前のテーマ 項目7 に戻す");await p.clock.runFor(300);v=await sw(p);assert.equal(v.slots[0].at(-1).theme,1);assert.equal(v.themes.length,4);assert.ok(Object.values(v.days).flat().includes(9));
+  await go("スイッチ4 空き");await p.getByLabel("名前",{exact:true}).fill("項目4");await go("この名前で使う");await p.clock.runFor(300);assert.ok((await sw(p)).slots[3][0].theme>0);
+  await go("スイッチ2 項目2");await p.getByRole("button",{name:/この枠を使わない/}).click();await p.clock.runFor(500);assert.equal((await sw(p)).slots[1].at(-1).theme,0)}],
+["設定_初めて",async()=>{const p=await open({...P},"settings");await settle();await p.getByRole("button",{name:"スイッチ1 空き"}).click();await p.clock.runFor(200);await shot(p,"設定_初めて")}],
+...[[320,1],[360,1],[390,1.3],[320,1.3]].map(([w,s])=>[`幅${w}字${s}`,async()=>{let p=await open({...S,five:1,long:s!==1},"hibi",w,s);await settle();await shot(p,`幅${w}字${s}_日記`);p=await open(S,"",w,s);await shot(p,`幅${w}字${s}_ホーム`);p=await open(S,"body",w,s);await tab(p,"分析");await openAll(p);await shot(p,`幅${w}字${s}_分析`);p=await open({...S,old:1},"settings",w,s);await settle();await p.getByRole("button",{name:/^スイッチ1 /}).click();await p.clock.runFor(200);await shot(p,`幅${w}字${s}_設定`)}]),
+
+["動き",async()=>{for(const path of ["hibi",""]){const p=await open({...E0},path);await settle();assert.equal((await mood(p))[D0],undefined);
   await press(p,"体調 良");assert.equal((await mood(p))[D0],3);await press(p,"体調 良");assert.equal((await mood(p))[D0],undefined,"もう一度押すと消える");
   await press(p,"一日 2");assert.equal((await day(p))[D0],2);const [a,b]=[await mid(p,"一日 2"),await mid(p,"一日 4")];await touch(p,a,b);assert.equal((await day(p))[D0],4,"すべらせると変わる "+path);assert.equal(await onA(p,"一日 4"),"true");
   const t0=await txt(p);assert.match(t0,path?/12月27日/:/今日のからだ/);
   await touch(p,await mid(p,"一日 4"),[(await mid(p,"一日 4"))[0]-8,(await mid(p,"一日 4"))[1]+140]);assert.equal((await day(p))[D0],4,"縦に動かしても変わらない");
   await p.evaluate(()=>scrollTo(0,0));await p.clock.runFor(300);await touch(p,await mid(p,"一日 1"),[(await mid(p,"一日 1"))[0]+130,(await mid(p,"一日 1"))[1]]);assert.equal((await day(p))[D0],4,"つまみの外からの横払いでは変わらない");assert.match(await txt(p),path?/12月26日/:/12\/26/);
 }}],
-["絵_"+k,async()=>{let p=await open({...S,slide:k},"hibi");await settle();await shot(p,k+"_日記");p=await open({...E0,slide:k},"hibi");await settle();await shot(p,k+"_日記_まだ");p=await open({...S,slide:k});await settle();await shot(p,k+"_ホーム");p=await open({...E0,slide:k});await settle();await shot(p,k+"_ホーム_まだ")}],
-...[[320,1],[320,1.3]].map(([w,s])=>[`${k}_幅${w}字${s}`,async()=>{let p=await open({...S,slide:k},"hibi",w,s);await settle();await shot(p,`${k}_幅${w}字${s}_日記`);p=await open({...S,slide:k},"",w,s);await settle();await shot(p,`${k}_幅${w}字${s}_ホーム`)}])])
+
+["まだの日",async()=>{let p=await open(E0,"hibi");await settle();await shot(p,"日記_まだ");p=await open(E0);await settle();await shot(p,"ホーム_まだ")}],
+["からだ",async()=>{const p=await open({...E0},"body");await settle();let t=await txt(p);clean(t);assert.match(t,/体調 良 並 悪 一日 1 2 3 4/);await press(p,"体調 良");assert.equal((await mood(p))[D0],3);await press(p,"一日 2");const [a,b]=[await mid(p,"一日 2"),await mid(p,"一日 3")];await touch(p,a,b);assert.equal((await day(p))[D0],3);assert.match(await txt(p),/12\/27/);await shot(p,"からだ");await press(p,"一日 3");assert.equal((await day(p))[D0],0);
+  await touch(p,await mid(p,"一日 1"),[(await mid(p,"一日 1"))[0]+130,(await mid(p,"一日 1"))[1]]);assert.match(await txt(p),/12\/26/);
+  await tab(p,"推移");t=await txt(p);clean(t);assert.match(t,/3・4の日にあったこと/);await shot(p,"推移")}],
+["5段階の頃の分",async()=>{const p=await open({...S,five:1},"hibi");await back(p,4);await settle();assert.match(await txt(p),/前の付け方で 3 \/ 5/);await press(p,"一日 2");assert.doesNotMatch(await txt(p),/前の付け方で/)}],
+["保存できない時_スライダー",async()=>{const p=await open({...E0,failWrites:1},"hibi");await press(p,"体調 良");await p.clock.runFor(9000);assert.match(await txt(p),/保存できなかった/);assert.equal(await onA(p,"体調 良"),"false")}],
+...[[320,1],[320,1.3]].map(([w,s])=>[`からだ_幅${w}字${s}`,async()=>{const p=await open(S,"body",w,s);await settle();await shot(p,`からだ_幅${w}字${s}`)}]),
+["AIに渡す記録に、スイッチが無い",async()=>{const p=await open(S);const reads=await p.evaluate(()=>JSON.stringify(__fb.reads));assert.doesNotMatch(await txt(p),/undefined/);console.log("読んだ所",reads.slice(0,80))}],
 ];
 const q=[...jobs];await Promise.all([0,1,2,3].map(async()=>{while(q.length){const [n2,f]=q.shift();await step(n2,f)}}));
 const real=errs.filter(e=>!/reading .update./.test(e)); console.log("エラー",JSON.stringify(real,null,1)); process.exit(real.length?1:0);
