@@ -1,0 +1,24 @@
+# 確かめ用（この枝だけ。公開はしない）
+name: home-check
+on:
+  push:
+    branches: [claude/home-check]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test 2>&1 | grep -v "^✔\|^▶" | tail -40; exit ${PIPESTATUS[0]}
+      - name: 作りものの記録で画面を動かす
+        run: |
+          sudo apt-get install -y -q fonts-noto-cjk > /dev/null
+          npm install --no-save --no-audit --no-fund playwright-core > /dev/null
+          cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/web.mjs ./web-check.mjs && TZ=Asia/Tokyo node web-check.mjs
+      - if: always()
+        run: python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/shots/*.png' 393 6 1500
