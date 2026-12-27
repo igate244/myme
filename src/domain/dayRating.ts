@@ -4,7 +4,6 @@
 // 前は5段階の満足度（設定 dayRatings）だった。その記録は書きかえず、読むときに合わせる（「前に戻して」で元の形に戻れるように）：
 //   5→4、4→3（本人の言葉）、2と1はそのまま。まん中の3は、どちらにも寄せずに、付けていない日として出す（押し直してもらう）
 // 体調（bodyRatings の良・並・悪）は別のもの。計算の点（condition.ts のコンディション）とも混ぜない。
-import { shiftDate } from "./body";
 import type { DiaryEntry, FamilyMember, TodoItem } from "./models";
 import { namesOf, type Person } from "./people";
 import type { ReadBook } from "./readingLog";
@@ -40,12 +39,6 @@ export const mergeDayMarks = (five: DayRatings, marks: DayRatings): DayRatings =
 };
 /** 5段階のまん中（3）のまま、まだ押し直していない日 */
 export const middleDays = (five: DayRatings, marks: DayRatings): string[] => Object.keys(five).filter((d) => five[d] === 3 && marks[d] === undefined).sort();
-
-/** この時刻から「今日」を付けられるようにする */
-export const EVENING = 18;
-/** ホームで先に出す日。夜は今日。朝と昼は、付け忘れた昨日があれば昨日（無ければ欄を出さない） */
-export const firstDayToRate = (ratings: DayRatings, today: string, hour: number): "today" | "yesterday" | null =>
-  hour >= EVENING ? "today" : ratings[shiftDate(today, -1)] === undefined ? "yesterday" : ratings[today] !== undefined ? "today" : null;
 
 /* ------------------------------------------------------------ 3・4の日にあったこと */
 

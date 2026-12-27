@@ -1,6 +1,6 @@
 // src/components/home/HomeSection.tsx — 開いたら最初に出る画面（2026-12-26 本人の案のダッシュボード → 写真の案 → 12-27 写真を外して情報を増やした）
 //
-// 上から、日付と日記の入口（1段。下に送っても残る）・からだ（コンディションの輪、睡眠・スマホの数字と14日分の線）・今日の一日（1〜4。夜と、付け忘れた翌朝だけ）・ToDoと買い物メモ・誕生日（1行）・残高（横いっぱい）・知ると遺す。いちばん下に「AIに聞く」の帯を固定（2026-12-26 夜、3案から本人が選んだ「手もとで聞く」）。どれも要点だけ（くわしくは押した先）。
+// 上から、日付と日記の入口（1段。下に送っても残る）・からだ（コンディションの輪、睡眠・スマホの小さい輪、体調と一日を押す1行）・ToDoと買い物メモ・誕生日（1行）・残高（横いっぱい）・知ると遺す。いちばん下に「AIに聞く」の帯を固定（2026-12-26 夜、3案から本人が選んだ「手もとで聞く」）。どれも要点だけ（くわしくは押した先）。
 // 飾りの写真は 2026-12-27 に外した（本人「ホームの写真のとこは消して情報量を増やそう」）。
 // 用事が無い日も下が空かないように、先の ToDo を出す。右下の＋は置かない（足すのは欄の中から）。
 import React, { useCallback, useState } from "react";
@@ -12,7 +12,6 @@ import ShopMemo from "../todo/ShopMemo";
 import { ACCENT, contentMaxWidth, LINE, outerStyle, scrollAreaStyle, TEXT_MUTED } from "../uiStyles";
 import BalanceCard from "./BalanceCard";
 import BirthdayCard from "./BirthdayCard";
-import DayCard from "./DayCard";
 import MoodPanel from "./MoodPanel";
 import { homeCard, Icon } from "./parts";
 import TodayTodos from "./TodayTodos";
@@ -48,7 +47,6 @@ const HomeSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       <div className="under-top-bar" style={{ ...scrollAreaStyle, padding: "6px 12px 10px" }}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
           <MoodPanel data={body} phone={phone} onOpen={openBody} />
-          <DayCard />
           <TodayTodos today={today} onOpen={onOpen} prepare={prepare} onPrepared={prepared}>
             <ShopMemo style={{ borderRadius: 0, background: "transparent", borderTop: `1px solid ${LINE}`, margin: "3px 0 -6px" }} />
           </TodayTodos>

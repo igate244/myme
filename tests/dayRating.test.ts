@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { familyDates, familyWords, firstDayToRate, goodDays, mergeDayMarks, middleDays, normalizeDayMarks, normalizeDayRatings, readDates, todoDates } from "../src/domain/dayRating.ts";
+import { familyDates, familyWords, goodDays, mergeDayMarks, middleDays, normalizeDayMarks, normalizeDayRatings, readDates, todoDates } from "../src/domain/dayRating.ts";
 import type { DiaryEntry, FamilyMember } from "../src/domain/models.ts";
 import type { Person } from "../src/domain/people.ts";
 
@@ -24,15 +24,6 @@ test("5段階の頃の分：5→4、4→3、2と1はそのまま。3は寄せず
   const middle = middleDays(five, marks);
   assert.deepEqual(middle, ["d3"]);
   assert.equal(five.d2, 4);
-});
-
-test("ホームで先に出す日：夜は今日、付け忘れた翌朝は昨日。昨日があれば昼までは出さない", () => {
-  assert.equal(firstDayToRate({}, T, 21), "today");
-  assert.equal(firstDayToRate({ [Y]: 3 }, T, 18), "today");
-  assert.equal(firstDayToRate({}, T, 6), "yesterday");
-  assert.equal(firstDayToRate({ [Y]: 3 }, T, 6), null);
-  assert.equal(firstDayToRate({ [Y]: 3, [T]: 4 }, T, 12), "today");
-  assert.equal(firstDayToRate({ "2026-12-31": 3 }, "2027-01-01", 6), null); // 年をまたぐ
 });
 
 const entry = (date: string, text: string): DiaryEntry => ({ id: date, date, text, tags: [], source: "myme", createdAt: 0, updatedAt: 0 });
