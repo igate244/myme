@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>MYMEの見た目 見くらべ</title>
+<meta name="claude:search" content="MYMEというアプリの見た目を3つ見くらべるページ。今の形、A（仕様どおりの暗いガラス）、B（金色を縁の光として残した案）を、上のボタンで同じ画面のまま切りかえる。ホーム・からだの今日と推移・日記の4画面。中身は作りものの記録。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#000;color:#fff;font:15px/1.5 system-ui,"Noto Sans JP",sans-serif;overflow:hidden}
+header{padding:8px 10px;display:grid;gap:6px;background:#2b2b2e}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:#17171a;border-radius:10px;padding:3px}
+.row button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#d2d2d6;font:inherit;font-weight:500;white-space:nowrap;padding:0 4px}
+.row button[aria-pressed=true]{background:#fff;color:#111;font-weight:700}
+#s button{min-height:40px;font-size:14px}#s button[aria-pressed=true]{background:#55555c;color:#fff}
+button:focus-visible{outline:2px solid #7ab8ff;outline-offset:1px}
+p{margin:0;font-size:13px;color:#c4c4c9;text-align:center}
+main{flex:1;position:relative;display:flex;justify-content:center;gap:16px}
+figure{margin:0;position:absolute;inset:0;visibility:hidden}figure.on{visibility:visible}
+figcaption{display:none}iframe{border:0;width:100%;height:100%;display:block;background:#0a0a0b}
+@media(min-width:1000px){#l{display:none}main{padding:12px 16px 16px}figure{position:static;visibility:visible;width:400px;display:flex;flex-direction:column;gap:6px}figcaption{display:block;text-align:center;font-weight:600}iframe{border-radius:24px}}
+</style></head><body>
+<header><div class="row" id="l" role="group" aria-label="見た目"></div><div class="row" id="s" role="group" aria-label="画面"></div><p>中身は作りものの記録。下に送って見られるよ（中のボタンは動かない）</p></header>
+<main id="m"></main>
+<script>{
+const L=[["now","今"],["a","A 仕様どおり"],["b","B 金の光"]],S=[["home","ホーム"],["today","からだ"],["trend","推移"],["diary","日記"]];
+let look="b",screen="home";const $=i=>document.getElementById(i),m=$("m");
+for(const [k,n] of L){const f=document.createElement("figure");f.dataset.k=k;const c=document.createElement("figcaption");c.textContent=n;const i=document.createElement("iframe");i.title=n;f.append(c,i);m.append(f)}
+const frame=k=>m.querySelector(`[data-k=${k}] iframe`);
+const top_=k=>{try{return frame(k).contentWindow.scrollY}catch{return 0}};
+const row=(id,list,get,set)=>{for(const [k,n] of list){const b=document.createElement("button");b.type="button";b.textContent=n;b.dataset.k=k;b.onclick=()=>set(k);$(id).append(b)}};
+const paint=()=>{for(const b of $("l").children)b.setAttribute("aria-pressed",b.dataset.k===look);for(const b of $("s").children)b.setAttribute("aria-pressed",b.dataset.k===screen);for(const f of m.children)f.classList.toggle("on",f.dataset.k===look)};
+const load=()=>{for(const [k] of L)frame(k).src=`f/${k}-${screen}.html`};
+row("l",L,0,k=>{const y=top_(look);look=k;try{frame(k).contentWindow.scrollTo(0,y)}catch{}paint()});
+row("s",S,0,k=>{screen=k;load();paint()});
+load();paint();
+}</script></body></html>

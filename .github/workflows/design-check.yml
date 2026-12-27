@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   look:
+    if: ${{ !contains(github.event.head_commit.message, 'ページだけ') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,3 +27,11 @@ jobs:
         run: cp check/look.mjs . && OTHERS=1 TZ=Asia/Tokyo node look.mjs
       - if: always()
         run: python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/look/*.png' 824
+  page:
+    if: contains(github.event.head_commit.message, 'ページだけ')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get install -y -q fonts-noto-cjk > /dev/null; npm install --no-save --no-package-lock --no-audit --no-fund playwright-core > /dev/null; mkdir -p /tmp/look /tmp/snap; for l in now a b; do mkdir -p /tmp/dist-$l/assets; touch /tmp/dist-$l/assets/x.css; done
+          (cd check/page && python3 -m http.server 5190 >/dev/null 2>&1 &) ; sleep 1; cp check/page.mjs . && node page.mjs; python3 -m pip install -q --break-system-packages pillow; python3 check/sheet.py '/tmp/look/*.png' 824
