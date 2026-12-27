@@ -79,11 +79,7 @@ const TodayPage: React.FC<{ day: BodyDay; ctx: Ctx; phoneFailed: boolean; first:
       <Block
         title="睡眠"
         value={sleepText(day)}
-<<<<<<< HEAD
-        side={score?.total == null ? undefined : <span style={{ fontSize: "1.7rem", ...NUM, color: ACCENT_BODY, whiteSpace: "nowrap" }}>{score.total}<span style={{ fontSize: "0.74rem", fontWeight: 400, color: TEXT_MUTED, marginLeft: 3 }}>点</span></span>}
-=======
-        side={score?.total == null || open === "sleep" ? undefined : <span style={{ fontSize: "1.4rem", fontWeight: 600, color: ACCENT_BODY, whiteSpace: "nowrap" }}>{score.total}<span style={{ fontSize: "0.74rem", fontWeight: 400, color: TEXT_MUTED, marginLeft: 3 }}>点</span></span>}
->>>>>>> origin/main
+        side={score?.total == null || open === "sleep" ? undefined : <span style={{ fontSize: "1.7rem", ...NUM, color: ACCENT_BODY, whiteSpace: "nowrap" }}>{score.total}<span style={{ fontSize: "0.74rem", fontWeight: 400, color: TEXT_MUTED, marginLeft: 3 }}>点</span></span>}
         sub={day.sleepStartMs === null ? undefined : `${formatClock(day.sleepStartMs)} 〜 ${formatClock(day.sleepEndMs)}${deep === null ? "" : `　深い睡眠 ${Math.round(deep)}%`}`}
         open={open === "sleep"}
         onToggle={day.sleepMin === null ? undefined : toggle("sleep")}
