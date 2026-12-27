@@ -65,7 +65,7 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
     ...(data.body.length > 0
       ? [{ what: "sleep" as const, name: "睡眠", value: total !== null ? String(total) : min === null ? null : hm(min), unit: total !== null ? "点" : undefined, note: total !== null && min ? hm(min) : "", values: totals, average: scoreAverage, averageText: scoreAverage === null ? "" : `平均 ${Math.round(scoreAverage)}` }]
       : []),
-    ...(uses.some((v) => v !== null) ? [{ what: "phone" as const, name: "スマホ", value: used === null ? null : hm(used), note: until ? "いままで" : "", values: uses, average: useAverage?.min ?? null, averageText: useAverage ? `平均 ${hm(useAverage.min)}` : "" }] : []),
+    ...(uses.some((v) => v !== null) ? [{ what: "phone" as const, name: "スマホ", value: used === null ? null : hm(used), note: until ? "今のところ" : "", values: uses, average: useAverage?.min ?? null, averageText: useAverage ? `平均 ${hm(useAverage.min)}` : "" }] : []),
   ];
   const alone = rows.length === 0;
   const go = (i: number): void => {

@@ -179,7 +179,7 @@ const TrendPage: React.FC<Props> = ({ today, days, ctx, phoneFailed, selected, l
         </Scrub>
         <Readout title={year ? `${md(slot[0])}〜${md(day)} の平均` : formatDayLabel(day)} open={year ? "この月を見る" : "この日を開く"} aria={year ? `${ym(day)}を見る` : `${formatDayLabel(day)}を開く`} onOpen={() => (year ? go("month", day) : onOpenDay(day))} parts={parts} />
 
-        <div style={{ marginTop: 14, fontSize: "0.72rem", color: TEXT_MUTED }}>ほかの項目を重ねて見る</div>
+        <div style={{ marginTop: 14, fontSize: "0.72rem", color: TEXT_MUTED }}>ほかの項目も並べる</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
           {EXTRAS.map((e) => {
             const on = e.key === extra;
