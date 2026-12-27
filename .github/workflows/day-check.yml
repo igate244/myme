@@ -1,0 +1,24 @@
+# 確かめ用（この枝だけ。公開はしない）
+name: day-check
+on:
+  push:
+    branches: [claude/graph-check]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - name: 写す
+        run: |
+          timeout 60 sudo apt-get install -y -q fonts-noto-cjk > /dev/null || (sudo pkill apt-get; sudo dpkg --configure -a; timeout 60 sudo apt-get install -y -q fonts-noto-cjk)
+          npm install --no-save --no-audit --no-fund playwright-core @fontsource-variable/roboto > /dev/null
+          cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/marks.mjs line.mjs
+          TZ=Asia/Tokyo node line.mjs
+      - if: always()
+        run: python3 -m pip install -q --break-system-packages pillow; python3 check/dump.py '/tmp/line/*.png'
