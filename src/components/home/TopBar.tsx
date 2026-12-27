@@ -22,7 +22,7 @@ const PILL = "4.7rem";
 const tool: React.CSSProperties = { width: KEY, height: 46, padding: 0, border: "none", background: "transparent", color: TEXT_SUB, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
 const pill: React.CSSProperties = { height: 38, minWidth: 0, boxSizing: "border-box", overflow: "hidden", border: "none", borderRadius: 99, padding: "0 12px 0 10px", display: "inline-flex", alignItems: "center", gap: 5, fontSize: "0.86rem", fontWeight: 600, whiteSpace: "nowrap" };
 
-/** 日記の入口。書いた日は「書いた」の印になる（話す・写真は、書いた日もその日記に足せる） */
+/** 日記の入口。書いていない日は「日記」、書いた日はチェックだけ（話す・写真は、書いた日もその日記に足せる） */
 const DiaryKeys: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen }) => {
   const diary = useDiary();
   const [seen, setSeen] = useState(0);
@@ -46,6 +46,7 @@ const DiaryKeys: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen 
   const photos = written.flatMap((e) => e.photos ?? []);
   const videos = photos.filter((p) => isVideo(resolveRef(p))).length;
   const count = written.reduce((n, e) => n + charCount(e.text), 0);
+  // 画面では字数を出さない（2026-12-27 本人「書いてればチェックマークでオーケー」）。読み上げにだけ使う
   const facts = [count > 0 && `${count.toLocaleString("ja-JP")}字`, photos.length > videos && `写真${photos.length - videos}枚`, videos > 0 && `動画${videos}本`].filter((f): f is string => Boolean(f));
   const done = written.length > 0 && !draft;
   return (
@@ -56,12 +57,12 @@ const DiaryKeys: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen 
         disabled={!diary.loaded}
         aria-label={done ? `今日の日記を見る（${facts.join("・") || "書いた"}）` : draft ? "日記の続きを書く" : "日記を書く"}
         onClick={() => (written.length > 0 ? show() : write("diary"))}
-        style={{ ...pill, width: done ? undefined : PILL, background: "transparent", ...(done || !diary.loaded ? {} : lit), color: done ? TEXT_MAIN : INK }}
+        style={{ ...pill, ...(done ? { width: KEY, padding: 0, justifyContent: "center" } : { width: PILL }), background: "transparent", ...(done || !diary.loaded ? {} : lit), color: done ? TEXT_MAIN : INK }}
       >
-        <Icon color={done ? ACCENT : diary.loaded ? INK : "transparent"} size={16}>
-          {done ? <path d="M5 12l5 5 9-10" strokeWidth="2.8" /> : <path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z" />}
+        <Icon color={done ? ACCENT : diary.loaded ? INK : "transparent"} size={done ? 20 : 16}>
+          {done ? <path d="M5 12l5 5 9-10" strokeWidth="2.4" /> : <path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z" />}
         </Icon>
-        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", opacity: diary.loaded ? 1 : 0 }}>{done ? (facts[0] ?? "書いた") : draft ? "続き" : "日記"}</span>
+        {!done && <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", opacity: diary.loaded ? 1 : 0 }}>{draft ? "続き" : "日記"}</span>}
       </button>
       <button type="button" aria-label="日記を話して書く" onClick={() => write("voice")} style={{ ...tool, height: 44 }}>
         <Icon color={TEXT_MAIN}>
