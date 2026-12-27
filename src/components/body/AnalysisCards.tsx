@@ -1,75 +1,21 @@
-// src/components/body/TonightCards.tsx — 分析のいちばん上：今夜の一手（とこの7晩）・体調の差・この7日
+// src/components/body/AnalysisCards.tsx — 分析のいちばん上：体調の差・この7日
 //
-// 計算は domain/tonight.ts。スマホの多い少ないは責めない（色も言葉も付けない）。
+// 計算は domain/analysis.ts。スマホの多い少ないは責めない（色も言葉も付けない）。
 import React from "react";
 import { RATING_LABELS, bedtimesOf, formatBedtime, formatMinutes, shiftDate, weekCompare, type BodyDay } from "../../domain/body";
-import { FEW, bedLimit, moodGroups, moodSleepGap, sevenNights, tonightOf, weekPhone, type MoodGroup } from "../../domain/tonight";
+import { FEW, moodGroups, moodSleepGap, weekPhone, type MoodGroup } from "../../domain/analysis";
 import { useText, type PhoneMap } from "../../domain/phone";
-import type { SleepGoal } from "../../domain/sleepScore";
 import type { RatingMap } from "../../infrastructure/bodyRemote";
-import { cardStyle, LINE, LINE_2, OK_COLOR, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SOLID } from "../uiStyles";
-import { ACCENT_BODY, WEEK } from "./charts";
+import { cardStyle, LINE, OK_COLOR, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SOLID } from "../uiStyles";
+import { ACCENT_BODY } from "./charts";
 import { PHONE_HINT } from "./PhoneCard";
 
-type Props = { days: BodyDay[]; ratings: RatingMap; phone: PhoneMap; goal: SleepGoal; target: number; today: string };
+type Props = { days: BodyDay[]; ratings: RatingMap; phone: PhoneMap; target: number; today: string };
 
 const card: React.CSSProperties = { ...cardStyle, marginBottom: 0 };
 const small: React.CSSProperties = { fontSize: "0.72rem", color: TEXT_MUTED, lineHeight: 1.6 };
 const body: React.CSSProperties = { fontSize: "0.86rem", color: TEXT_SUB, lineHeight: 1.75 };
 const Title: React.FC<{ children: React.ReactNode }> = ({ children }) => <div style={{ fontSize: "0.8rem", color: TEXT_SUB, fontWeight: 600 }}>{children}</div>;
-
-const TonightCard: React.FC<Props> = ({ days, phone, goal, today }) => {
-  const limit = bedLimit(goal);
-  const t = tonightOf(days, phone, limit, today);
-  const nights = sevenNights(days, limit, today);
-  const before = sevenNights(days, limit, shiftDate(today, -7));
-  const known = nights.filter((n) => n.min !== null).length;
-  const by = formatBedtime(limit);
-  const [big, why] =
-    t.kind === "bed"
-      ? [`${by}までに寝る`, `この7日は、平均${formatBedtime(t.avg)}に寝てる。${t.wake !== null && t.sleepMin !== null && t.sleepMin > 0 ? `${by}に寝て、いつもの${formatBedtime(t.wake)}ごろに起きると、${useText(Math.round(t.sleepMin / 5) * 5)}くらい眠れる。` : ""}`]
-      : t.kind === "phone"
-        ? [`寝る前のスマホは${t.under}分まで`, `寝る時刻は足りてる。寝る前1時間のスマホが短かった晩は、長かった晩より${useText(Math.round(t.gain))}長く寝てる。`]
-        : t.kind === "keep"
-          ? ["いつもどおりでいい", `この7日は、${t.n}日のうち${t.ok}日が${by}までに寝てる。`]
-          : [`まずは${by}までに寝る`, `あと${t.left}日分の睡眠の記録がたまると、記録から選んで出す。`];
-  return (
-    <div style={card}>
-      <Title>今夜の一手</Title>
-      <div style={{ marginTop: 8, fontSize: "1.45rem", fontWeight: 600, lineHeight: 1.4, color: TEXT_MAIN }}>{big}</div>
-      <div style={{ ...body, marginTop: 6 }}>{why}</div>
-
-      <div style={{ marginTop: 16, paddingTop: 14, borderTop: `1px solid ${LINE}` }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-          <span style={{ fontSize: "0.8rem", color: TEXT_SUB }}><span style={{ color: TEXT_MUTED }}>今週の目標　</span>{by}までに寝た日</span>
-          <span style={{ whiteSpace: "nowrap" }}>
-            <strong style={{ fontSize: "1.3rem", color: TEXT_MAIN }}>{nights.filter((n) => n.ok).length}</strong>
-            <span style={{ fontSize: "0.86rem", color: TEXT_MUTED }}> / 7</span>
-          </span>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", marginTop: 10, textAlign: "center" }}>
-          {nights.map((n, i) => {
-            const [y, m, d] = shiftDate(n.date, -1).split("-").map(Number);
-            return (
-              <div key={n.date} role="img" aria-label={`${m}月${d}日の夜 ${n.min === null ? "記録なし" : `${formatBedtime(n.min)}に寝た`}`}>
-                <div style={{ fontSize: "0.66rem", color: TEXT_MUTED }}>{i === 6 ? "昨夜" : WEEK[new Date(y, m - 1, d).getDay()]}</div>
-                <div style={{ width: 22, height: 22, margin: "5px auto", boxSizing: "border-box", borderRadius: 99, display: "grid", placeItems: "center", background: n.ok ? OK_COLOR : "transparent", border: n.ok ? "none" : `1.5px ${n.min === null ? "dashed" : "solid"} ${n.min === null ? LINE_2 : TEXT_MUTED}` }}>
-                  {n.ok && (
-                    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke={SOLID} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12.5l4.5 4.5L19 7.5" />
-                    </svg>
-                  )}
-                </div>
-                <div style={{ fontSize: "0.62rem", color: n.ok ? TEXT_MAIN : TEXT_MUTED, whiteSpace: "nowrap" }}>{n.min === null ? "–" : formatBedtime(n.min)}</div>
-              </div>
-            );
-          })}
-        </div>
-        {known > 0 && before.some((n) => n.min !== null) && <div style={{ ...small, marginTop: 10 }}>その前の7日は {before.filter((n) => n.ok).length}日</div>}
-      </div>
-    </div>
-  );
-};
 
 /** 睡眠の長さを、1日1つの点で横に並べる。縦の棒は平均 */
 const Strip: React.FC<{ groups: MoodGroup[]; target: number }> = ({ groups, target }) => {
@@ -206,12 +152,11 @@ const WeekCard: React.FC<Props> = ({ days, ratings, phone, today }) => {
   );
 };
 
-const TonightCards: React.FC<Props> = (props) => (
+const AnalysisCards: React.FC<Props> = (props) => (
   <>
-    <TonightCard {...props} />
     <MoodCard {...props} />
     <WeekCard {...props} />
   </>
 );
 
-export default TonightCards;
+export default AnalysisCards;

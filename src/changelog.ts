@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "3.9",
+    date: "2026-12-27",
+    title: "分析から「今夜の一手」を外した",
+    changes: ["からだの「分析」のいちばん上にあった「今夜の一手」と「今週の目標」を外した。体調の差・この7日の平均・オンの日とオフの日は、そのまま"],
+  },
+  {
     version: "3.8",
     date: "2026-12-27",
     title: "睡眠とスマホに目標を付けて、輪を目標で描く",

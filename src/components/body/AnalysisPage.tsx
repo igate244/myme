@@ -1,6 +1,6 @@
 // src/components/body/AnalysisPage.tsx — 分析：睡眠・体調・動いた量の関係を、記録からまとめて見る1ページ
 //
-// 上から：今夜の一手・体調の差・この7日（TonightCards）→「くわしい数字」（閉じてある）に、睡眠の目標に足りない分と連続・睡眠と体調・カロリー・運動・寝た時刻。
+// 上から：体調の差・この7日（AnalysisCards）→「くわしい数字」（閉じてある）に、睡眠の目標に足りない分と連続・睡眠と体調・カロリー・運動・寝た時刻。
 // 集計は domain/body.ts の純粋な関数（テスト済み）。ここは見せるだけ。
 // 記録が少ないうちは数字を出さず「あと◯日」と出す（少ない日数での差は偶然のことが多いので）。
 import React, { useMemo, useState } from "react";
@@ -21,12 +21,11 @@ import {
   weekCompare,
 } from "../../domain/body";
 import type { RatingMap } from "../../infrastructure/bodyRemote";
-import type { SleepGoal } from "../../domain/sleepScore";
 import { cardStyle, LINE, LINE_2, SECTION_COLORS, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import type { Ctx } from "./metrics";
 import RoomLink from "./RoomLink";
 import SwitchCard from "./SwitchCard";
-import TonightCards from "./TonightCards";
+import AnalysisCards from "./AnalysisCards";
 
 const ACCENT = SECTION_COLORS.body;
 /** この日数に満たないグループは比べない */
@@ -186,10 +185,10 @@ const BedtimeChart: React.FC<{ list: Bedtime[]; from: string; to: string; avg: n
   );
 };
 
-type Props = { days: BodyDay[]; ctx: Ctx; goal: SleepGoal };
+type Props = { days: BodyDay[]; ctx: Ctx };
 
 /** くわしい数字：期間を選んで、項目ごとにくらべる（閉じておいて、見たいときに開く） */
-const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx }) => {
+const Details: React.FC<Props> = ({ days, ctx }) => {
   const ratings: RatingMap = ctx.ratings;
   const target = ctx.goals.sleepMin;
   const today = localDate(new Date());
@@ -311,11 +310,11 @@ const Details: React.FC<Omit<Props, "goal">> = ({ days, ctx }) => {
   );
 };
 
-const AnalysisPage: React.FC<Props> = ({ days, ctx, goal }) => {
+const AnalysisPage: React.FC<Props> = ({ days, ctx }) => {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <TonightCards days={days} ratings={ctx.ratings} phone={ctx.phone} goal={goal} target={ctx.goals.sleepMin} today={localDate(new Date())} />
+      <AnalysisCards days={days} ratings={ctx.ratings} phone={ctx.phone} target={ctx.goals.sleepMin} today={localDate(new Date())} />
       <SwitchCard days={days} ctx={ctx} today={localDate(new Date())} />
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...cardStyle, marginBottom: 0, display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", padding: "14px 16px", textAlign: "left", color: TEXT_SUB, fontSize: "0.84rem", fontFamily: "inherit" }}>
         <span>
