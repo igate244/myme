@@ -311,6 +311,17 @@ export const summarizeMonth = (
   return { enough, short, none, avgSleepMin: n === 0 ? null : sum / n, ratingCounts };
 };
 
+/** 折れ線を、記録が続いている所ごとに分ける（何番目か、の並び）。記録の無い日をまたいで線をつながないため */
+export const lineRuns = (values: Array<number | null>): number[][] => {
+  const runs: number[][] = [];
+  values.forEach((v, i) => {
+    if (v === null) return;
+    if (i > 0 && values[i - 1] !== null) runs[runs.length - 1].push(i);
+    else runs.push([i]);
+  });
+  return runs;
+};
+
 /**
  * 日の一覧（新しい順）の先頭に、today までの「まだ記録が届いていない日」を空の日として足す。
  * バンドの記録は中継アプリが送ってきた日しか無いので、そのままだと今日の記録が届くまで今日の調子を付けられない。
@@ -366,6 +377,13 @@ export const sleepVsRating = (days: BodyDay[], ratingOf: (date: string) => numbe
     g.counts[r]++;
   }
   return out;
+};
+
+/** 「いい」の割合（%）を2つのグループでくらべる。日数が足りない・「いい」が1日も無い・差が無いときは、言うことが無いので null */
+export const goodShares = (a: RatingSplit, b: RatingSplit, minN: number): { a: number; b: number } | null => {
+  if (a.n < minN || b.n < minN) return null;
+  const share = (s: RatingSplit): number => Math.round((s.counts[3] / s.n) * 100);
+  return share(a) === share(b) ? null : { a: share(a), b: share(b) };
 };
 
 export type NightStats = { n: number; sleepAvg: number | null; deepPctAvg: number | null };
