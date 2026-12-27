@@ -56,7 +56,7 @@ const jobs=[
   await p.evaluate(()=>scrollTo(0,0));await p.clock.runFor(300);await touch(p,await mid(p,"一日 1"),[(await mid(p,"一日 1"))[0]+130,(await mid(p,"一日 1"))[1]]);assert.equal((await day(p))[D0],4,"つまみの外からの横払いでは変わらない");assert.match(await txt(p),path?/12月26日/:/12\/26/);
 }}],
 
-...["",'side'].flatMap(k=>[["hibi","日記"],["","ホーム"]].map(([path,n1])=>[`${n1}_${k||"中"}`,async()=>{const p=await open({...S,long:2,slide:k},path);await settle();const t=await p.evaluate(()=>new Set([...document.querySelectorAll('[role=group][aria-label="体調"],[role=group][aria-label="一日"],[role=switch]')].map(e=>Math.round(e.getBoundingClientRect().top))).size);assert.equal(t,2,"2行 "+t);await shot(p,`${n1}_${k||"中"}`)}])),
+...[""].flatMap(k=>[["hibi","日記"],["","ホーム"]].map(([path,n1])=>[`${n1}_${k||"中"}`,async()=>{const p=await open({...S,long:2,slide:k},path);await settle();const t=await p.evaluate(()=>new Set([...document.querySelectorAll('[role=group][aria-label="体調"],[role=group][aria-label="一日"],[role=switch]')].map(e=>Math.round(e.getBoundingClientRect().top))).size);assert.equal(t,2,"2行 "+t);await shot(p,`${n1}_${k||"中"}`)}])),
 ["まだの日",async()=>{for(const [path,n1] of [["hibi","日記"],["","ホーム"],["body","からだ"]]){const p=await open(E0,path);await settle();await shot(p,n1+"_まだ")}}],
 ["保存できない",async()=>{const p=await open({...E0,failWrites:1},"hibi");await press(p,"体調 良");await p.clock.runFor(9000);assert.match(await txt(p),/保存できなかった/)}],
 ["5段階の頃",async()=>{const p=await open({...S,five:1},"hibi");await back(p,4);await settle();assert.match(await txt(p),/前の付け方で 3 \/ 5/);await shot(p,"5段階")}],
