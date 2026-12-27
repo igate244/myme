@@ -103,7 +103,7 @@ sh('am force-stop com.android.settings'); sh('input keyevent 3'); time.sleep(2)
 sh('am start -a android.settings.SETTINGS'); time.sleep(20); sh('input keyevent 3'); time.sleep(10)
 sh("am start -a android.intent.action.VIEW -d content://contacts/people || am start -a android.intent.action.MAIN -c android.intent.category.APP_CONTACTS"); time.sleep(15); top = re.findall(r'(?:topResumedActivity|mResumedActivity).*? u0 (\S+?)/', sh('dumpsys activity activities'))[:1]; say('開いた', top)
 sh('input keyevent 26'); time.sleep(10); sh('input keyevent 224'); time.sleep(1); sh('input keyevent 82'); time.sleep(10); sh('input keyevent 3'); time.sleep(3)
-bed = int(time.time() * 1000); d = datetime.datetime.now(JST).date().isoformat()
+skew = int(sh('date +%s%3N')) - int(time.time() * 1000); bed = int(sh('date +%s%3N')) - 1500; say('仮のスマホの時計のずれ（ミリ秒）', skew); d = datetime.datetime.now(JST).date().isoformat()
 prefs(uid=UID, refresh='first', sleepStarts=json.dumps({d: bed})); relay(); time.sleep(10)
 x = sh('cat ' + P); say('許可して開いただけ', re.findall(r'"(?:lastSync|phoneSync)">([^<]*)', x)); shot('sent'); ok('画面に送ったと出る', any(re.search('スマホの使用時間：\\d+日分を送信', y) for y in texts()), texts())
 got = docs('phone'); say('届いた', json.dumps(got, ensure_ascii=False)); g = got.get(d, {}); apps = {a['n']: a['s'] for a in json.loads(g.get('apps', '[]'))}

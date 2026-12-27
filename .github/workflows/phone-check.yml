@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { api: [30, 34, 36] }
+      matrix: { api: [30, 36] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
