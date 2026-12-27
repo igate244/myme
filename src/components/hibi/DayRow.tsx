@@ -11,7 +11,7 @@ import { useRatings } from "../../hooks/useBodyDays";
 import { dayMiddleQ, dayRatingsQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { useSaving } from "../../store/useSaving";
-import { choice, errorTextStyle, NUM, soft, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { choice, errorTextStyle, NUM, pickedGold, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 
 const FAILED = "保存できなかった。電波の良いところでもう一度押してみて";
 
@@ -24,7 +24,7 @@ const Dots: React.FC<{ name: string; items: { value: number; text: string }[]; p
         const on = picked === x.value;
         return (
           <button key={x.value} type="button" aria-pressed={on} aria-label={`${name} ${x.text}`} onClick={() => onPick(on ? null : x.value)} style={{ flex: "1 1 0", minWidth: 0, height: 46, padding: 0, display: "flex", alignItems: "center", background: "transparent", border: "none", WebkitTapHighlightColor: "transparent" }}>
-            <span style={{ width: "min(36px, 100% - 4px)", aspectRatio: "1", boxSizing: "border-box", borderRadius: 99, display: "grid", placeItems: "center", ...choice, color: TEXT_SUB, ...(on ? soft : {}), fontSize: "min(0.92rem, 4.4vw)", lineHeight: 1, ...NUM, fontWeight: on ? 600 : 400 }}>{x.text}</span>
+            <span style={{ width: "min(36px, 100% - 4px)", aspectRatio: "1", boxSizing: "border-box", borderRadius: 99, display: "grid", placeItems: "center", ...choice, color: TEXT_SUB, ...(on ? pickedGold : {}), fontSize: "min(0.92rem, 4.4vw)", lineHeight: 1, ...NUM, fontWeight: on ? 600 : 400 }}>{x.text}</span>
           </button>
         );
       })}

@@ -9,6 +9,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "3.6",
+    date: "2026-12-27",
+    title: "選んだ体調と一日を、はっきり明るく",
+    changes: ["体調（良・並・悪）と一日（1〜4）で選んだボタンを、はっきり明るい金にした。ホーム・日記・からだの今日で同じ色"],
+  },
+  {
     version: "3.5",
     date: "2026-12-27",
     title: "ホームの睡眠とスマホを、小さい輪に",

@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { RATING_LABELS, formatClock, workoutName, type BodyDay } from "../../domain/body";
 import { DAY_LEVELS } from "../../domain/dayRating";
 import { phoneBeforeBed, phoneUntil, useText } from "../../domain/phone";
-import { cardStyle, choice, LINE_2, NUM, soft, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
+import { cardStyle, choice, LINE_2, NUM, pickedGold, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 import { ACCENT_BODY, StageBar, sleepText } from "./charts";
 import { ConditionCard } from "./ConditionCard";
 import { metricOf, type Ctx } from "./metrics";
@@ -13,7 +13,7 @@ import { PHONE_HINT } from "./PhoneCard";
 import { ScoreCard } from "./SleepScoreCard";
 import { SleepTimeline } from "./SleepTimeline";
 
-const pickButton = (on: boolean): React.CSSProperties => ({ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 99, fontSize: "min(0.84rem, 3.8vw)", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, cursor: "pointer", fontFamily: "inherit", color: TEXT_SUB, ...choice, ...(on ? soft : {}) });
+const pickButton = (on: boolean): React.CSSProperties => ({ all: "unset", boxSizing: "border-box", textAlign: "center", padding: "9px 0", borderRadius: 99, fontSize: "min(0.84rem, 3.8vw)", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, cursor: "pointer", fontFamily: "inherit", color: TEXT_SUB, ...choice, ...(on ? pickedGold : {}) });
 
 /** 名前の幅をそろえて、体調と一日のボタンの始まりを合わせる */
 const PICK_NAME: React.CSSProperties = { width: "2.1rem", fontSize: "0.8rem", color: TEXT_MUTED, whiteSpace: "nowrap" };

@@ -58,6 +58,8 @@ export const LIT_TEXT = "#1a160f";
 /** 選んだもの（体調・期間など）：うすい金の面と金の文字 */
 export const soft: CSSProperties = { background: "rgba(228,197,156,0.17)", color: "#f0d5ad" };
 export const SOFT_TEXT = "#f0d5ad";
+/** 体調（良・並・悪）と一日（1〜4）で選んだボタンだけの、はっきり明るい金（2026-12-27 本人「鈍く明るくなるだけなのでもう少し明るくなってほしい」「今日の並とか1,2,3,4のところね」）。ほかの選んだものは soft のまま */
+export const pickedGold: CSSProperties = { background: ACCENT, color: LIT_TEXT };
 /** 選んでいないほうのボタン。線は引かず、うすい面だけ */
 export const choice: CSSProperties = { background: SURFACE_2, border: "1px solid transparent" };
 
