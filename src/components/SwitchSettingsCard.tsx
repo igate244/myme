@@ -1,6 +1,6 @@
 // src/components/SwitchSettingsCard.tsx — 設定：日ごとのスイッチ4つの枠（domain/switches.ts）
 //
-// 名前は、日記とホームのスイッチの上にそのまま出る。名前の例は出さない。
+// 名前は、日記とホームのスイッチの中にそのまま出る。名前の例は出さない。
 import React, { useState } from "react";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import { fixTheme, NAME_MAX, newTheme, onCount, pastThemes, putTheme, SLOTS, themeAt, type DaySwitches, type Theme } from "../domain/switches";

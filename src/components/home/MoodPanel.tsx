@@ -21,7 +21,7 @@ import { dayGoalsQ, phoneSkipQ } from "../../store/queries";
 import { useLiveOr } from "../../store/useLive";
 import { homeCard } from "./parts";
 import DayRow from "../hibi/DayRow";
-import { BIG_RING, SideRings, type SideItem } from "./SideRings";
+import { BIG_RING, LOW, SideRings, type SideItem } from "./SideRings";
 
 /** 体調を付けていない日の輪（どこも塗らない） */
 const NO_ITEMS = (["mood", "sleep", "phone"] as const).map((key) => ({ key, label: CONDITION[key].label, max: CONDITION[key].max, got: 0 }));
@@ -84,15 +84,15 @@ const MoodPanel: React.FC<{ data: BodyView; phone: PhoneMap; onOpen: (date: stri
       <div key={date} style={{ animation: slideIn(slide) }}>
         {/* バンドもスマホの記録もまだ無い間は、押すところだけ */}
         {items.length > 0 && (
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 4, maxWidth: items.length === 1 ? 250 : undefined, margin: "0 auto 14px", padding: "2px 4px 0" }}>
-            <button type="button" aria-label={`コンディション：${condition === undefined ? "体調を付けると出る" : (condition.total ?? "点なし")}`} onClick={() => onOpen(date, "condition")} style={{ flex: "1.25 1 0", minWidth: 72, display: "flex", flexDirection: "column", alignItems: "center", padding: 0, background: "transparent", border: "none" }}>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 4, maxWidth: items.length === 1 ? 250 : undefined, margin: LOW ? "0 auto 8px" : "0 auto 14px", padding: LOW ? "0 4px" : "2px 4px 0", ...(LOW === "b" ? { alignItems: "center", justifyContent: "space-between" } : {}) }}>
+            <button type="button" aria-label={`コンディション：${condition === undefined ? "体調を付けると出る" : (condition.total ?? "点なし")}`} onClick={() => onOpen(date, "condition")} style={{ flex: LOW === "b" ? "0 0 auto" : "1.25 1 0", minWidth: 72, display: "flex", flexDirection: "column", alignItems: "center", padding: 0, background: "transparent", border: "none" }}>
               <Ring mini={BIG_RING} total={condition?.total ?? null} items={condition?.items ?? NO_ITEMS} look={CONDITION_LOOK} />
-              <span style={{ marginTop: 6, fontSize: "min(0.74rem, 3.4vw)", lineHeight: 1.2, color: TEXT_SUB, whiteSpace: "nowrap" }}>コンディション</span>
+              <span style={{ marginTop: LOW ? 3 : 6, fontSize: "min(0.74rem, 3.4vw)", lineHeight: 1.2, color: TEXT_SUB, whiteSpace: "nowrap" }}>コンディション</span>
             </button>
             <SideRings items={items} />
           </div>
         )}
-        <DayRow date={date} moods={moods} style={{ margin: "0 8px", ...(items.length > 0 ? { paddingTop: 12, borderTop: `1px solid ${LINE}` } : {}) }} />
+        <DayRow date={date} moods={moods} style={{ margin: "0 8px", ...(items.length > 0 ? { paddingTop: LOW ? 4 : 12, borderTop: `1px solid ${LINE}` } : {}) }} />
       </div>
     </section>
   );
