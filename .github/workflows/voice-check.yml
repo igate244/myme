@@ -1,0 +1,24 @@
+# 確かめ用（この枝だけ。公開はしない）
+name: voice-check
+on:
+  push:
+    branches: [claude/voice-check]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 写す
+        run: |
+          (timeout 60 sudo apt-get install -y -q fonts-noto-cjk > /dev/null) &
+          npm install --no-audit --no-fund > /dev/null && npm install --no-save --no-audit --no-fund playwright-core > /dev/null
+          wait
+          cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/voice.mjs voice.mjs
+          TZ=Asia/Tokyo timeout 90 node voice.mjs
+      - if: always()
+        run: python3 -m pip install -q --break-system-packages pillow; python3 check/dump.py '/tmp/line/*.png'
