@@ -13,7 +13,7 @@ import { resolveRef } from "../hibi/uploadQueue";
 import { useDiary } from "../hibi/useDiary";
 import SearchButton from "../search/SearchButton";
 import { ACCENT, contentMaxWidth, fixedHeaderStyle, lit, LIT_TEXT, NUM, SURFACE_2, TEXT_MAIN, TEXT_SUB } from "../uiStyles";
-import { Icon } from "./parts";
+import { Icon, MicIcon } from "./parts";
 
 const WEEK = "日月火水木金土";
 const INK = LIT_TEXT;
@@ -65,10 +65,7 @@ const DiaryKeys: React.FC<{ today: string; onOpen: OpenFn }> = ({ today, onOpen 
         {!done && <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", opacity: diary.loaded ? 1 : 0 }}>{draft ? "続き" : "日記"}</span>}
       </button>
       <button type="button" aria-label="日記を話して書く" onClick={() => write("voice")} style={{ ...tool, height: 44 }}>
-        <Icon color={TEXT_MAIN}>
-          <rect x="9" y="3.5" width="6" height="11" rx="3" />
-          <path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3" />
-        </Icon>
+        <MicIcon color={TEXT_MAIN} />
       </button>
       <button type="button" aria-label="日記に写真を入れる" onClick={() => write("photo")} style={{ ...tool, height: 44 }}>
         <Icon color={TEXT_MAIN}>

@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "3.13",
+    date: "2026-12-28",
+    title: "日記の画面からもすぐ話せる",
+    changes: [
+      "日記の右下、「＋」の上にマイクのボタンを足した。押すと、見ている日の日記が開いて、そのまま録音が始まる",
+      "その日の日記がもうあれば、話した分は今の文の下に足す",
+    ],
+  },
+  {
     version: "3.12",
     date: "2026-12-28",
     title: "ホームの3つの輪を低く",

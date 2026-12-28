@@ -9,3 +9,10 @@ export const Icon: React.FC<{ color: string; size?: number; children: React.Reac
     {children}
   </svg>
 );
+/** 「話す」の絵（ホームのいちばん上と、日記の右下で同じもの） */
+export const MicIcon: React.FC<{ color: string; size?: number }> = ({ color, size }) => (
+  <Icon color={color} size={size}>
+    <rect x="9" y="3.5" width="6" height="11" rx="3" />
+    <path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3" />
+  </Icon>
+);

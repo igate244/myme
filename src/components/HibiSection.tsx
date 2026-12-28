@@ -14,7 +14,7 @@ import { useBackClose } from "../hooks/useBackClose";
 import { onHibiJump, setBodyStart, takeFromHome, takeHibiDate, takeNewIntent, type OpenFn } from "../navigation";
 import { addDays } from "../domain/todos";
 import ToTimelineSheet from "./hibi/ToTimelineSheet";
-import Fab from "./Fab";
+import Fab, { VoiceFab } from "./Fab";
 import { askGemini } from "../infrastructure/gemini";
 import { useGeminiKey } from "./ai/useGeminiKey";
 import { indexEntries } from "../domain/diaryIndex";
@@ -224,6 +224,13 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     void processQueue(store).catch((err: unknown) => console.error(err));
   };
 
+  /** 右下の「＋」と「話す」：見ている日の日記を開く（もうあればその日記）。読み終わる前なら、読み終わってから。話すときは開いてすぐ録音 */
+  const write = (voice: boolean): void => {
+    setAutoVoice(voice);
+    if (diary.loaded) setEditing({ entry: todays[0] ?? null, date });
+    else setPendingOpen(date);
+  };
+
   const nav: React.CSSProperties = { background: "transparent", border: "none", color: TEXT_SUB, fontSize: "1.4rem", padding: "4px 14px" };
 
   return (
@@ -279,7 +286,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         </div>
         <div
           key={date}
-          style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 90, minWidth: 0, animation: slide === 0 ? undefined : `${slide > 0 ? "hibiFromRight" : "hibiFromLeft"} 0.22s ease-out` }}
+          style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: 140, minWidth: 0, animation: slide === 0 ? undefined : `${slide > 0 ? "hibiFromRight" : "hibiFromLeft"} 0.22s ease-out` }}
         >
 
           {!diary.loaded ? (
@@ -382,7 +389,8 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         </div>
       </div>
 
-      <Fab label="日記を書く" onClick={() => (diary.loaded ? setEditing({ entry: todays[0] ?? null, date }) : setPendingOpen(date))} />
+      <VoiceFab label="日記を話して書く" onClick={() => write(true)} />
+      <Fab label="日記を書く" onClick={() => write(false)} />
 
       {toTimeline && <ToTimelineSheet entry={toTimeline} geminiKey={geminiKey} onClose={() => setToTimeline(null)} />}
 
