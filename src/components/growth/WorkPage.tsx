@@ -20,9 +20,11 @@ type Props = {
   onClose: () => void;
   /** 下に足すもの（ひとことなど） */
   extra?: (w: Work) => React.ReactNode;
+  /** 画面のいちばん下に置いておくもの（ひとことを書く欄） */
+  footer?: (w: Work) => React.ReactNode;
 };
 
-const WorkPage: React.FC<Props> = ({ works, id, children, onMove, onZoom, canEdit, onEdit, onClose, extra }) => {
+const WorkPage: React.FC<Props> = ({ works, id, children, onMove, onZoom, canEdit, onEdit, onClose, extra, footer }) => {
   const at = Math.max(0, works.findIndex((w) => w.id === id));
   const w = works[at];
   const [shot, setShot] = useState({ id, n: 0 });
@@ -95,6 +97,12 @@ const WorkPage: React.FC<Props> = ({ works, id, children, onMove, onZoom, canEdi
         {w.note && <p style={{ margin: "14px 0 0", paddingLeft: 13, borderLeft: "2px solid rgba(226,195,155,0.32)", fontSize: "0.98rem", lineHeight: 1.75, whiteSpace: "pre-wrap" }}>{w.note}</p>}
         {extra?.(w)}
       </div>
+      {footer && (
+        // 文を書いている指の動きで、前後の作品へめくれないように
+        <div onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} style={{ position: "sticky", bottom: "calc(-20px - env(safe-area-inset-bottom))", marginTop: "auto", padding: "22px 16px calc(14px + env(safe-area-inset-bottom))", marginBottom: "calc(-20px - env(safe-area-inset-bottom))", background: "linear-gradient(180deg, rgba(13,12,11,0), rgba(13,12,11,0.94) 22px)" }}>
+          {footer(w)}
+        </div>
+      )}
     </FullPage>
   );
 };

@@ -1,11 +1,12 @@
 {
   "name": "myme",
   "private": true,
-  "version": "3.17.0",
+  "version": "3.18.0",
   "type": "module",
   "description": "MYME：人生を記録して振り返る、自分用のライフログ（PWA）",
   "scripts": {
     "build": "node build.mjs",
+    "build:family": "node build-family.mjs",
     "dev": "node build.mjs --serve",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"

@@ -1,0 +1,5 @@
+/* 家族用アプリ：MYME と同じ見た目の決まりで、文字だけひと回り大きく（おじいちゃん・おばあちゃんも使うので） */
+@import "../index.css";
+html { font-size: 18px; }
+body { font-size: 1rem; }
+@media (max-width: 340px) { html { font-size: 16.5px; } }

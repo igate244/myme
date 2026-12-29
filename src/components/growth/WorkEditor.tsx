@@ -29,10 +29,12 @@ type Props = {
   error: string | null;
   onSave: (change: (w: Work) => Work) => void;
   onDelete?: () => void;
+  /** 消す前の確かめに添えること */
+  deleteNote?: string;
   onClose: () => void;
 };
 
-const WorkEditor: React.FC<Props> = ({ works, children, saving, error, onSave, onDelete, onClose }) => {
+const WorkEditor: React.FC<Props> = ({ works, children, saving, error, onSave, onDelete, deleteNote = "写真は、ドライブの中には残るよ", onClose }) => {
   const one = works.length === 1 ? works[0] : null;
   const [changed, setChanged] = useState<Partial<Fields>>({});
   const [note, setNote] = useState(one?.note ?? "");
@@ -63,7 +65,7 @@ const WorkEditor: React.FC<Props> = ({ works, children, saving, error, onSave, o
             type="button"
             disabled={saving}
             onClick={() => {
-              if (window.confirm("この作品を消す？（写真は、ドライブの中には残るよ）")) onDelete();
+              if (window.confirm(`この作品を消す？（${deleteNote}）`)) onDelete();
             }}
             style={{ ...secondaryButtonStyle, width: "100%", marginTop: 10, color: DANGER_COLOR, borderColor: LINE_2 }}
           >

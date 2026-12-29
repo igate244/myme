@@ -6,6 +6,7 @@
 import { normalizeShopMemo, type ShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal, type SleepGoal } from "../domain/sleepScore";
 import { normalizeWork, type Work } from "../domain/growth";
+import { normalizeGrowthShare, type GrowthShare, type WorkWord } from "../domain/growthShare";
 import { normalizePhoneSkip, setKind, type AppKind } from "../domain/appKind";
 import { normalizeDayMarks } from "../domain/dayRating";
 import { normalizeDayGoals, type DayGoals } from "../domain/dayGoals";
@@ -171,6 +172,19 @@ export class RecordStore {
   /** 記録だけを消す。ドライブの写真は残る */
   deleteWork(id: string): Promise<void> {
     return this.remove("works", id);
+  }
+  addWorkWord(w: WorkWord): Promise<void> {
+    return this.put("workWords", w.id, w);
+  }
+  deleteWorkWord(id: string): Promise<void> {
+    return this.remove("workWords", id);
+  }
+  changeGrowthShare(fn: (s: GrowthShare) => GrowthShare): Promise<void> {
+    return this.setting("growthShare", normalizeGrowthShare, fn);
+  }
+  /** 家族の写真のための空のファイルを1つ、使えるようにする */
+  addWorkSlot(fileId: string): Promise<void> {
+    return this.put("workSlots", fileId, { at: Date.now() });
   }
   saveFamilyMember(member: FamilyMember): Promise<void> {
     return this.put("familyMembers", member.id, member);

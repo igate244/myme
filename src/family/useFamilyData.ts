@@ -1,0 +1,132 @@
+// src/family/useFamilyData.ts — 開いたらまず端末の控えを出し、裏でサーバーの今の中身に入れかえる
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ApiError, getJson, sendJson } from "./api";
+import { viewOf, type AllData, type FamilyView } from "./data";
+import { getKv, setKv, wipe, type Job } from "./local";
+import { addJobs, dropJob, forgetSent, jobs as readJobs, queueState, runQueue, subscribeQueue, type QueueState } from "./queue";
+
+const FRESH_MS = 2 * 60_000;
+
+export interface FamilyData {
+  view: FamilyView | null;
+  canAdd: boolean;
+  /** 招待されていない（外された） */
+  shut: boolean;
+  /** 今の中身を読めなかった（控えを出しているか、何も無いか） */
+  offline: boolean;
+  queue: QueueState;
+  /** 入れられなかった写真 */
+  bad: Job[];
+  /** 読めなかった写真を読み直すための番号 */
+  version: number;
+  reload: () => Promise<void>;
+  add: (jobs: Job[]) => Promise<void>;
+  drop: (id: string) => Promise<void>;
+  /** サーバーに頼んで、読み直す。だめなら false */
+  change: (method: "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<boolean>;
+}
+
+export const useFamilyData = (uid: string): FamilyData => {
+  const [data, setData] = useState<AllData | null>(null);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [shut, setShut] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [version, setVersion] = useState(0);
+  const queue = useSyncExternalStore(subscribeQueue, queueState);
+  const readAt = useRef(0);
+  const alive = useRef(true);
+
+  const close = useCallback(async (): Promise<void> => {
+    await wipe();
+    if (!alive.current) return;
+    setData(null);
+    setJobs([]);
+    setShut(true);
+  }, []);
+  const showJobs = useCallback(async (): Promise<void> => {
+    const list = await readJobs().catch((): Job[] => []);
+    if (alive.current) setJobs(list);
+  }, []);
+
+  const reload = useCallback(async (): Promise<void> => {
+    try {
+      const next = await getJson<AllData>("all");
+      if (!alive.current) return;
+      readAt.current = Date.now();
+      setShut(false);
+      setOffline(false);
+      setData(next);
+      setVersion((v) => v + 1);
+      await setKv("all", next);
+      await forgetSent(new Set(next.works.map((w) => String((w as { id?: unknown }).id))));
+      await showJobs();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) await close();
+      else {
+        console.error(e);
+        if (alive.current) setOffline(true);
+      }
+    }
+  }, [close, showJobs]);
+
+  const push = useCallback((): void => {
+    runQueue(() => void reload()).then(showJobs, (e: unknown) => {
+      if (e instanceof ApiError && e.status === 403) void close();
+      else console.error(e);
+    });
+  }, [reload, showJobs, close]);
+
+  useEffect(() => {
+    alive.current = true;
+    void (async () => {
+      // 前に別の人が入っていた端末では、その人の控えを出さない
+      if ((await getKv<string>("uid")) !== uid) {
+        await wipe();
+        await setKv("uid", uid);
+      }
+      const kept = await getKv<AllData>("all");
+      if (!alive.current) return;
+      if (kept) setData((cur) => cur ?? kept);
+      await showJobs();
+      await reload();
+      push();
+    })();
+    const back = (): void => {
+      if (document.visibilityState !== "visible") return;
+      push();
+      if (Date.now() - readAt.current > FRESH_MS) void reload();
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("online", back);
+    return () => {
+      alive.current = false;
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("online", back);
+    };
+  }, [uid, reload, push, showJobs]);
+
+  const add = useCallback(async (list: Job[]): Promise<void> => {
+    await addJobs(list);
+    await showJobs();
+    push();
+  }, [push, showJobs]);
+  const drop = useCallback(async (id: string): Promise<void> => {
+    await dropJob(id);
+    await showJobs();
+  }, [showJobs]);
+  const change = useCallback(async (method: "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<boolean> => {
+    try {
+      await sendJson(method, path, body);
+    } catch (e) {
+      console.error(e);
+      if (e instanceof ApiError && e.status === 403 && e.code === "not-invited") await close();
+      return false;
+    }
+    await reload();
+    return true;
+  }, [reload, close]);
+
+  const view = useMemo(() => (data ? viewOf(data, jobs) : null), [data, jobs]);
+  const bad = useMemo(() => jobs.filter((j) => j.bad), [jobs]);
+  return { view, canAdd: data?.canAdd ?? false, shut, offline, queue, bad, version, reload, add, drop, change };
+};

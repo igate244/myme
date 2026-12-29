@@ -2,7 +2,7 @@
 //
 // 払う向きと強さは日記の画面と同じ（右へ払うと前の日、左へ払うと次の日）。使う側の要素には touchAction: "pan-y" を付ける。
 import React, { useLayoutEffect, useRef } from "react";
-import { inSideScroll } from "../components/hibi/EntryBody";
+import { inSideScroll } from "./sideScroll";
 
 /** 画面のはしから始まる横の動きは、スマホの「戻る」なので拾わない（px） */
 const EDGE = 28;

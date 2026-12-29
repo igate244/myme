@@ -33,7 +33,7 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
-  if (url.origin !== location.origin) return; // Firebase の通信などはそのままネットへ
+  if (url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/__/')) return; // Firebase の通信などはそのままネットへ
 
   // 画面遷移：ネット優先（新しい版をすぐ反映）。電波が弱くて返事が遅い・つながらないときは、控えで開く
   // 控えの画面は、この版の JS・CSS とそろえておく（新しい版の画面だけ混ぜると、次にオフラインで開けなくなる）

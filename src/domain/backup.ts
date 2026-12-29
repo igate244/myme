@@ -3,7 +3,8 @@
 // 何をバックアップに入れるかは、下の一覧（TABLE_SECTIONS・SETTING_SECTIONS）だけで決まる。
 // 新しい保存先を足したら、ここに1行足すこと（足し忘れると、戻したときにその記録だけ無くなる）。
 //   入れないもの：APIキーとドライブのつながり（外に出したくない・入れ直せる）、
-//                 日記の要約と写真の小さい絵（作り直せる）、からだの計測（中継アプリが入れたもの。毎朝4時の分には入る）
+//                 日記の要約と写真の小さい絵（作り直せる）、からだの計測（中継アプリが入れたもの。毎朝4時の分には入る）、
+//                 成長を共有している家族の一覧（メールアドレスを外に出さない。前の控えを戻した時に、外した人が戻ってこないように）
 // 読めるバックアップは3種類：
 //   1. MYME の書き出し（今の形・昔の形。項目が無いものは今の記録をそのまま残す）
 //   2. 旧 MYME（宛先ごとの手紙など）
@@ -12,6 +13,7 @@ import { normalizeHomePhoto } from "./homePhoto";
 import { normalizeShopMemo } from "./shopMemo";
 import { normalizeSleepGoal } from "./sleepScore";
 import { normalizeWork } from "./growth";
+import { normalizeWorkWord } from "./growthShare";
 import { normalizePhoneSkip } from "./appKind";
 import { normalizeDayMarks, normalizeDayRatings } from "./dayRating";
 import { normalizeDayGoals } from "./dayGoals";
@@ -80,6 +82,7 @@ export const TABLE_SECTIONS: TableSection[] = [
   { key: "counterLogs", table: "counterLogs", label: "カウンターの記録", read: each(normalizeCounterLog) },
   { key: "growthLogs", table: "growthLogs", label: "子どもの記録", read: each(normalizeGrowthLog) },
   { key: "works", table: "works", label: "子どもの作品", read: each(normalizeWork) }, // 写真そのものはドライブにある
+  { key: "workWords", table: "workWords", label: "作品へのひとこと", read: each(normalizeWorkWord) },
   { key: "familyMembers", table: "familyMembers", label: "家族", read: each((r, _uid, i) => normalizeFamilyMember(r, i)) },
   { key: "moodLogs", table: "moodLogs", label: "気持ちの記録", read: each(normalizeMoodLog) },
   { key: "favorites", table: "favorites", label: "好きなもの", read: (raw, uid) => rawArray(raw).map((r) => ({ ...normalizeFavoriteItem(r, uid), userId: uid })).filter((f) => f.id && f.title) },

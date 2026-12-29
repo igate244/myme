@@ -12,7 +12,9 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onRequest } = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
+const { randomUUID } = require("node:crypto");
 const { GoogleAuth } = require("google-auth-library");
+const { createFamily } = require("./family");
 
 // 動くアカウントは Firebase の管理用サービスアカウント（このプロジェクトにはもともとある。Firestore を読める）。
 // ドライブのファイルもこのアカウントに共有する（src/config.ts の SERVER_BACKUP_ACCOUNT と同じ）
@@ -23,7 +25,7 @@ admin.initializeApp();
 const db = admin.firestore();
 const OWNER = "8YEVD2vfQ1bt5NlRGKwCgHBCSY52"; // firestore.rules と同じ持ち主
 const REGION = "asia-northeast1";
-const SKIP = new Set(["photoThumbs"]); // 写真の小さい絵（作り直せる・重い）は入れない
+const SKIP = new Set(["photoThumbs", "workSlots"]); // 写真の小さい絵（作り直せる・重い）と、家族の写真を受け取る空のファイルの一覧は入れない
 const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/drive"] });
 
 const jstToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date());
@@ -131,4 +133,69 @@ exports.serverBackupNow = onRequest({ region: REGION, cors: ["https://myme-c829c
     await recordError(e);
     res.status(500).json({ ok: false, error: e && e.message ? String(e.message).slice(0, 300) : "failed" });
   }
+});
+
+/* ------------------------------------------------ 家族用アプリ（決まりは family.js） */
+
+const FILES = "https://www.googleapis.com/drive/v3/files";
+const headerOf = (res, name) => (res.headers && (typeof res.headers.get === "function" ? res.headers.get(name) : res.headers[name.toLowerCase()])) || "";
+const partState = (res, total) => {
+  if (res.status === 200 || res.status === 201) return { at: total, done: true };
+  if (res.status !== 308) throw new Error(`写真を受け取れなかった (${res.status})`);
+  const m = /-(\d+)$/.exec(String(headerOf(res, "range")));
+  return { at: m ? Number(m[1]) + 1 : 0, done: false };
+};
+const drive = {
+  async size(id) {
+    const c = await auth.getClient();
+    const r = await c.request({ url: `${FILES}/${encodeURIComponent(id)}?fields=size,trashed` });
+    return r.data.trashed ? -1 : Number(r.data.size || 0);
+  },
+  async read(id, max) {
+    const c = await auth.getClient();
+    if ((await drive.size(id)) > max) return null;
+    const r = await c.request({ url: `${FILES}/${encodeURIComponent(id)}?alt=media`, responseType: "arraybuffer" });
+    return Buffer.from(r.data);
+  },
+  /** ドライブが作る縮めた絵（長い辺 2400px） */
+  async preview(id) {
+    const c = await auth.getClient();
+    const r = await c.request({ url: `${FILES}/${encodeURIComponent(id)}?fields=thumbnailLink` });
+    const link = r.data.thumbnailLink;
+    if (!link || !/^https:\/\/[\w.-]+\.googleusercontent\.com\//.test(link)) return null;
+    const p = await c.request({ url: link.replace(/=s\d+[^=]*$/, "=s2400"), responseType: "arraybuffer" });
+    return Buffer.from(p.data);
+  },
+  async start(id, name, type, size) {
+    const c = await auth.getClient();
+    const r = await c.request({
+      url: `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=resumable&fields=id`,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(size) },
+      body: JSON.stringify({ name, mimeType: type }),
+    });
+    const url = headerOf(r, "location");
+    if (!url) throw new Error("写真を受け取る準備ができなかった");
+    return url;
+  },
+  async state(url, total) {
+    return partState(await fetch(url, { method: "PUT", redirect: "manual", headers: { "Content-Range": `bytes */${total}` } }), total);
+  },
+  async put(url, bytes, at, total) {
+    return partState(await fetch(url, { method: "PUT", redirect: "manual", headers: { "Content-Range": `bytes ${at}-${at + bytes.length - 1}/${total}` }, body: bytes }), total);
+  },
+};
+const familyApi = createFamily({ db, verify: (t) => admin.auth().verifyIdToken(t), drive, owner: OWNER, newId: () => randomUUID() });
+
+/** 家族用アプリの Hosting の /api/** から来る。ほかのサイトから呼べる印（CORS）は付けない */
+exports.family = onRequest({ region: REGION, memory: "1GiB", timeoutSeconds: 60, concurrency: 8, maxInstances: 4 }, async (req, res) => {
+  const out = await familyApi(
+    { method: req.method, path: req.path, query: req.query, token: (req.get("Authorization") || "").replace(/^Bearer\s+/i, ""), json: req.is("application/json") ? req.body : null, raw: req.rawBody },
+    (e) => logger.error("家族用アプリ", e && e.message ? String(e.message).slice(0, 300) : "失敗"),
+  );
+  res.set("Cache-Control", "private, no-store");
+  res.set("X-Content-Type-Options", "nosniff");
+  res.status(out.status);
+  if (out.bytes) res.type(out.type).send(out.bytes);
+  else res.json(out.json);
 });

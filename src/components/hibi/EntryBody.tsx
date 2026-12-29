@@ -28,14 +28,6 @@ export const onDoubleTap = (id: string, run: () => void) => (ev: React.MouseEven
 export type OpenPhotos = (refs: string[], index: number) => void;
 const viewable = (e: DiaryEntry): string[] => (e.photos ?? []).filter((p) => !isVideo(resolveRef(p)) && !isPending(resolveRef(p)));
 
-/**
- * 横にすべらせる列の中から始まった指の動きか（はみ出しているときだけ）。日をめくるスワイプと取り合わないように、日記の画面が見る
- */
-export const inSideScroll = (target: EventTarget | null): boolean => {
-  const row = (target as HTMLElement | null)?.closest?.("[data-side-scroll]");
-  return Boolean(row && row.scrollWidth > row.clientWidth + 1);
-};
-
 /** 写真は1行に並べ、入り切らない分は横にすべらせて見る（2026-12-26 本人の希望）。4枚目からは少し見切れて、続きがあるのが分かる */
 const photoRow: React.CSSProperties = {
   display: "flex", gap: 6, marginTop: 10, marginRight: -14, paddingRight: 14,

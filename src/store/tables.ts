@@ -17,6 +17,10 @@ export const TABLES = [
   "growthLogs",
   /** 子どもの作品（絵・工作・作文）。写真そのものはドライブで、ここには id だけ */
   "works",
+  /** 作品へのひとこと（本人と家族） */
+  "workWords",
+  /** 家族が入れる写真のために、先に作ってある空のファイル（id がドライブのファイルの id。記録ではない） */
+  "workSlots",
   "familyMembers",
   "moodLogs",
   "favorites",

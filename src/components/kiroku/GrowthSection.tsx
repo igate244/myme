@@ -5,12 +5,13 @@
 import React, { useMemo, useRef, useState } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import type { GrowthLog } from "../../domain/models";
+import type { WorkWord } from "../../domain/growthShare";
 import { NO_FILTER, WORK_KINDS, buildGrowth, filterLogs, filterWorks, gradeOf, nendosOf, photoGroups, type GrowthFilter, type Work } from "../../domain/growth";
 import { useBackClose } from "../../hooks/useBackClose";
 import { useTarget } from "../../hooks/useTarget";
 import { takeNewIntent } from "../../navigation";
-import { growthLogsQ, worksQ } from "../../store/queries";
-import { useLive } from "../../store/useLive";
+import { growthLogsQ, growthShareQ, workWordsQ, worksQ } from "../../store/queries";
+import { useLive, useLiveOr } from "../../store/useLive";
 import { useSaving } from "../../store/useSaving";
 import { getTodayString } from "../../utils/dateUtils";
 import { newId } from "../../utils/id";
@@ -24,6 +25,7 @@ import PhotoWall from "../growth/PhotoWall";
 import WorkAdd from "../growth/WorkAdd";
 import WorkEditor from "../growth/WorkEditor";
 import WorkPage from "../growth/WorkPage";
+import { WordInput, WordList } from "../growth/Words";
 import { PhotoSourceContext, type WorksEntry } from "../growth/growthParts";
 import PhotoPager from "../hibi/PhotoPager";
 import { UploadWaiting } from "../hibi/UploadBar";
@@ -36,6 +38,7 @@ import { LINE_2, TEXT_MUTED, TEXT_SUB, chipStyle, contentMaxWidth, emptyStateSty
 
 const NO_LOGS: GrowthLog[] = [];
 const NO_WORKS: Work[] = [];
+const NO_WORDS: WorkWord[] = [];
 /** しぼりこみの並び（絵で決めた順） */
 const TAGS = [...WORK_KINDS, ...["dialogue", "skill", "event", "daily", "other"].map((id) => ({ id, label: GROWTH_TAGS.find((t) => t.id === id)!.label }))];
 
@@ -53,6 +56,8 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   const made = useLive(worksQ);
   const logs = growth.data ?? NO_LOGS;
   const works = made.data ?? NO_WORKS;
+  const words = useLiveOr(workWordsQ, NO_WORDS);
+  const share = useLive(growthShareQ).data;
   const photos = useMymePhotos();
   const { saving, error, run } = useSaving();
   const children = useMemo(() => people.filter((p) => p.role === "child"), [people]);
@@ -150,6 +155,8 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
       setWorkId(null);
     }
   };
+
+  const addWord = (w: Work, text: string): Promise<boolean> => run(() => store.addWorkWord({ id: newId(), workId: w.id, text, createdAt: Date.now(), byName: share?.me || "自分" /* 家族のアプリでは、今の呼び名で出る */ }));
 
   const zoomTo = (w: Work, start: number): void => {
     const p = w.photos[start];
@@ -268,7 +275,17 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
 
       {entry && <DayWorks entry={entry} children={children} onOpen={(w) => setWorkId(w.id)} onEditAll={() => setEditing(entry.works.map((w) => w.id))} onClose={() => setBundle(null)} />}
       {around.length > 0 && workId && (
-        <WorkPage works={around} id={workId} children={children} onMove={setWorkId} onZoom={zoomTo} onEdit={(w) => setEditing([w.id])} onClose={() => setWorkId(null)} />
+        <WorkPage works={around} id={workId} children={children} onMove={setWorkId} onZoom={zoomTo} onEdit={(w) => setEditing([w.id])}
+          onClose={() => setWorkId(null)}
+          extra={(w) => (
+            <>
+              {/* 自分の作品と記録なので、家族が書いたひとことも消せる */}
+              <WordList words={words.filter((x) => x.workId === w.id).map((x) => ({ id: x.id, name: x.byName, text: x.text, createdAt: x.createdAt, mine: true }))} onDelete={(x) => void run(() => store.deleteWorkWord(x.id), "消せなかった")} />
+              {error && <p style={errorTextStyle}>{error}</p>}
+            </>
+          )}
+          footer={(w) => <WordInput key={w.id} onAdd={(text) => addWord(w, text)} />}
+        />
       )}
       {zoom && <PhotoPager refs={zoom.refs} start={zoom.start} thumb={photos.thumb} full={photos.full} onClose={() => setZoom(null)} />}
       {edited.length > 0 && (

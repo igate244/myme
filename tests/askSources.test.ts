@@ -44,6 +44,7 @@ const MARKS: Record<string, { always?: string[]; chosen?: string[] }> = {
   lifeLogs: { always: ["年表の印"], chosen: ["年表のくわしい印"] },
   growthLogs: { always: ["子どもの記録の印"], chosen: ["逆上がりができた"] },
   works: { always: ["全部で1点。2026年度 1点"], chosen: ["花子の工作", "作品のひとことの印"] },
+  workWords: { chosen: ["家族の名前の印「家族のひとことの印」"] },
   familyMembers: { always: ["花子（子ども、2018-05-10生まれ）"] },
   "settings/annualEvents": { always: ["記念日の印"] },
   "settings/people": { chosen: ["会社の印", "人のメモの印"] },

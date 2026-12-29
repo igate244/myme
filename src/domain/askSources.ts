@@ -42,6 +42,7 @@ export const ASK_SOURCES: AskSource[] = [
   s("lifeLogs", "年表", "always"),
   s("growthLogs", "子どもの記録", "always"),
   s("works", "子どもの作品（だれの・いつ・種類・ひとこと）", "always", "写真そのものは渡さない。毎回渡すのは年度ごとの数だけ。選んで渡すのは、ひとことのある作品"),
+  s("workWords", "作品へのひとこと（本人と家族）", "chosen", "その作品と一緒に渡す"),
   s("familyMembers", "家族", "always"),
   s("settings/annualEvents", "毎年の日（記念日）", "always"),
   s("settings/people", "人と関係（人間図鑑から）", "chosen", "名前が出てくる人の説明だけ"),
@@ -80,6 +81,9 @@ export const ASK_SOURCES: AskSource[] = [
   /* 渡さない */
   s("settings/daySwitches", "日ごとのスイッチ（名前・付けた日）", "never", "本人だけのもの"),
   s("photoThumbs", "写真と動画そのもの", "never", "枚数だけ伝える"),
+  s("settings/growthShare", "成長を共有している家族の一覧", "never", "メールアドレス"),
+  s("settings/growthShareSeen", "家族が最後に開いた時刻", "never", "記録ではない"),
+  s("workSlots", "家族の写真のための空のファイル", "never", "記録ではない"),
   s("settings/widget", "ホーム画面のウィジェット用の写し", "never", "ほかの記録から作ったもの"),
   s("settings/homePhoto", "ホームの写真の位置", "never", "記録ではない"),
   s("settings/geminiKey", "AIの鍵", "never", "鍵"),

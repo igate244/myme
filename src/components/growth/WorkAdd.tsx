@@ -5,19 +5,14 @@
 // 大きい写真は、縮めたり作り直したりせず、元のファイルのまま使う側に渡す（stage）。何十枚もメモリに抱えないように、選んだその場で1枚ずつ。
 import React, { useEffect, useRef, useState } from "react";
 import { gradeOf, kindFields, kindsLabel, type Work, type WorkKind, type WorkPhoto } from "../../domain/growth";
-import { exifThumbOf, shotDateOf } from "../../domain/shotDate";
 import { useBackClose } from "../../hooks/useBackClose";
-import { toDateString } from "../../utils/dateUtils";
 import { newId } from "../../utils/id";
-import { smallOf } from "../../utils/image";
 import FullPage from "../FullPage";
 import WorkFields, { type Fields, type When } from "./WorkFields";
 import { Count } from "./GrowthFeed";
 import { childOf, type GrowthChild } from "./growthParts";
+import { readPhoto } from "./readPhoto";
 import { LINE, LINE_2, SOFT_TEXT, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, errorTextStyle, glass, iconButtonStyle, inputStyle, pickedGold, primaryButtonStyle, secondaryButtonStyle } from "../uiStyles";
-
-/** 一覧用の小さい写真の、長い辺 */
-const SMALL = 800;
 
 interface Item {
   key: string;
@@ -29,33 +24,6 @@ interface Item {
   own: { childId?: string; when?: When; kinds?: WorkKind[] };
   note: string;
 }
-
-const today = (): string => toDateString(new Date());
-
-const shotOf = (file: File, head: Uint8Array): string => {
-  const now = today();
-  const day = shotDateOf(head) ?? (file.lastModified ? toDateString(new Date(file.lastModified)) : now);
-  return day > now ? now : day; // 時計のずれた写真で、先の日付にしない
-};
-
-/** 小さい写真と大きさ。HEIC などブラウザで開けない形は、中に入っている小さい絵だけ使う（元のファイルはそのまま残る） */
-const readPhoto = async (file: File, head: Uint8Array): Promise<{ small: Blob | null; w: number; h: number; type?: string }> => {
-  try {
-    return await smallOf(file, SMALL);
-  } catch (e) {
-    // 写真ではないもの・こわれたものは入れない
-    const heif = /hei[cf]|avif/i.test(file.type) || /\.(hei[cf]|avif|dng)$/i.test(file.name);
-    if (!heif) throw e;
-    const type = file.type || "image/heic";
-    const inside = exifThumbOf(head);
-    if (!inside) return { small: null, w: 4, h: 3, type };
-    try {
-      return { ...(await smallOf(new Blob([inside as BlobPart], { type: "image/jpeg" }), SMALL)), type };
-    } catch {
-      return { small: null, w: 4, h: 3, type };
-    }
-  }
-};
 
 type Props = {
   children: GrowthChild[];
@@ -121,8 +89,7 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
     setReading({ done: 0, all: files.length });
     for (const [i, f] of files.entries()) {
       try {
-        const head = new Uint8Array(await f.slice(0, 256 * 1024).arrayBuffer());
-        const { small, w, h, type } = await readPhoto(f, head);
+        const { small, w, h, type, shot } = await readPhoto(f);
         const ref = await stage(f, small);
         if (!alive.current) {
           unstage([ref]);
@@ -131,7 +98,7 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
         if (type) unseen += 1;
         const url = small && URL.createObjectURL(small);
         if (url) urls.current.push(url);
-        setItems((cur) => [...cur, { key: newId(), photos: [{ ref, w, h, ...(type ? { type } : {}), url }], shot: shotOf(f, head), own: {}, note: "" }]);
+        setItems((cur) => [...cur, { key: newId(), photos: [{ ref, w, h, ...(type ? { type } : {}), url }], shot, own: {}, note: "" }]);
       } catch (e) {
         console.error(e);
         if (e instanceof Error && /quota/i.test(`${e.name} ${e.message}`)) full = true;
