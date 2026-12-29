@@ -37,10 +37,12 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const store = useLifeStore();
   const { user } = useAuth();
   const share = useLive(growthShareQ);
-  const slots = useLive(workSlotsQ).data ?? 0;
+  const slots = useLive(workSlotsQ).data;
   const { saving, error, run } = useSaving();
   const s = share.data ?? { ...NO_SHARE, seen: {} as Record<string, number> };
   const people = sharedWith(s);
+  /** 写真の置き場所ができているか。まだ読めていない間は、できていることにして何も出さない */
+  const ready = share.loading || slots === undefined || (!!s.folderId && slots >= 2);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<SharePerson | null>(null);
   const [me, setMe] = useState<string | null>(null);
@@ -128,36 +130,40 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         )}
       </section>
 
-      {people.length > 0 && (
+      {(people.length > 0 || step || failed || !ready) && (
         <section style={cardStyle}>
           {step ? (
             <p role="status" style={note}>写真の置き場所を、ドライブに用意している{step.all > 0 ? ` ${step.done}/${step.all}` : "…"}</p>
-          ) : (failed || slots < 2) ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-              <span style={{ ...note, flex: 1, margin: 0 }}>{failed ? "ドライブに、写真の置き場所を用意できなかった" : "家族が写真を入れるための用意が、まだできていない"}</span>
+          ) : (failed || !ready) ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: people.length > 0 ? 14 : 0 }}>
+              <span style={{ ...note, flex: 1, margin: 0 }}>{failed ? "ドライブに、写真の置き場所を用意できなかった" : people.length > 0 ? "家族が写真を入れるための用意が、まだできていない" : `用意しておくと、だれかを足す前に、自分で${FAMILY_APP.name}を試せる`}</span>
               <button type="button" onClick={() => void prepare()} style={{ ...secondaryButtonStyle, padding: "7px 13px", fontSize: "0.82rem", flexShrink: 0 }}>
                 用意する
               </button>
             </div>
           ) : null}
-          <label style={labelStyle}>
-            家族のアプリに出る、私の呼び名
-            <input
-              value={me ?? s.me}
-              placeholder="パパ、ママ、名前など"
-              maxLength={20}
-              onChange={(e) => setMe(e.target.value)}
-              onBlur={() => {
-                if (me !== null && me.trim() !== s.me) void run(() => store.changeGrowthShare((cur) => ({ ...cur, me: me.trim() })));
-                setMe(null);
-              }}
-              style={{ ...inputStyle, marginTop: 6, fontWeight: 400 }}
-            />
-          </label>
-          {url && (
-            <button type="button" onClick={() => void send()} style={{ ...secondaryButtonStyle, width: "100%", marginTop: 14 }}>
-              {copied ? "アドレスを写した。LINE などに貼って送ってね" : "アプリのアドレスを送る"}
-            </button>
+          {people.length > 0 && (
+            <>
+              <label style={labelStyle}>
+                家族のアプリに出る、私の呼び名
+                <input
+                  value={me ?? s.me}
+                  placeholder="パパ、ママ、名前など"
+                  maxLength={20}
+                  onChange={(e) => setMe(e.target.value)}
+                  onBlur={() => {
+                    if (me !== null && me.trim() !== s.me) void run(() => store.changeGrowthShare((cur) => ({ ...cur, me: me.trim() })));
+                    setMe(null);
+                  }}
+                  style={{ ...inputStyle, marginTop: 6, fontWeight: 400 }}
+                />
+              </label>
+              {url && (
+                <button type="button" onClick={() => void send()} style={{ ...secondaryButtonStyle, width: "100%", marginTop: 14 }}>
+                  {copied ? "アドレスを写した。LINE などに貼って送ってね" : "アプリのアドレスを送る"}
+                </button>
+              )}
+            </>
           )}
         </section>
       )}

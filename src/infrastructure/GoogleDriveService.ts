@@ -557,9 +557,23 @@ export class GoogleDriveService {
   //
   // サーバーは自分では本人のドライブに新しいファイルを作れない（容量を持っていない）。
   // MYME が「MYME 作品」の中の「家族から」に空のファイルを先に作っておき、フォルダごとサーバーのアカウントに書き込みを許す。
+  // 「MYME 作品」のほうは、本人が入れた写真を家族に見せるために、読むことだけを許す。日記の写真などのフォルダは許さない。
 
-  /** 「家族から」フォルダを用意して、サーバーのアカウントに共有する。もうあれば、共有だけ確かめる */
+  /** フォルダ1つを、サーバーのアカウントに許す。もう許してあれば何もしない */
+  private async letServer(id: string, account: string, role: "reader" | "writer"): Promise<void> {
+    const list = (await this.driveJson<{ permissions?: Array<{ emailAddress?: string; role?: string }> }>(`/${encodeURIComponent(id)}/permissions?fields=${encodeURIComponent("permissions(emailAddress,role)")}`)).permissions ?? [];
+    if (list.some((p) => p.emailAddress?.toLowerCase() === account.toLowerCase() && (p.role === role || p.role === "writer"))) return;
+    await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(id)}/permissions?sendNotificationEmail=false&fields=id`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role, type: "user", emailAddress: account }),
+    });
+  }
+
+  /** 「MYME 作品」と、その中の「家族から」を用意して、サーバーのアカウントに許す。もうあれば、許してあるかだけ確かめる */
   async familyFolder(known: string | undefined, account: string): Promise<string> {
+    const works = await this.getPhotoFolderId("works");
+    await this.letServer(works, account, "reader");
     let id: string | undefined;
     if (known) {
       const f = await this.driveJson<{ trashed?: boolean }>(`/${encodeURIComponent(known)}?fields=id,trashed`).catch((e: unknown) => {
@@ -571,10 +585,9 @@ export class GoogleDriveService {
     if (!id) {
       const q = `mimeType='${FOLDER_MIME}' and appProperties has { key='mymeFamily' and value='1' } and trashed=false`;
       const found = await this.driveJson<{ files?: Array<{ id?: string }> }>(`?q=${encodeURIComponent(q)}&orderBy=createdTime&fields=${encodeURIComponent("files(id)")}&spaces=drive`);
-      id = found.files?.[0]?.id ?? (await this.makeFolder({ name: FAMILY_FOLDER_NAME, parents: [await this.getPhotoFolderId("works")], appProperties: { mymeFamily: "1" } }));
+      id = found.files?.[0]?.id ?? (await this.makeFolder({ name: FAMILY_FOLDER_NAME, parents: [works], appProperties: { mymeFamily: "1" } }));
     }
-    const list = (await this.driveJson<{ permissions?: Array<{ emailAddress?: string; role?: string }> }>(`/${encodeURIComponent(id)}/permissions?fields=${encodeURIComponent("permissions(emailAddress,role)")}`)).permissions ?? [];
-    if (!list.some((p) => p.emailAddress?.toLowerCase() === account.toLowerCase() && p.role === "writer")) await this.shareServerBackupFiles([id], account);
+    await this.letServer(id, account, "writer");
     return id;
   }
 

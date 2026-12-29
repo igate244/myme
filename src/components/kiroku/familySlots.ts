@@ -13,13 +13,17 @@ const AT_ONCE = 5;
 
 let running: Promise<void> | null = null;
 
-/** onStep：何個のうち何個できたか。途中で切れても、できた分はそのまま使える */
+/**
+ * onStep：何個のうち何個できたか。途中で切れても、できた分はそのまま使える。
+ * onStep を渡すのは、本人が「用意する」を押した時だけ。その時は、まだだれも足していなくても作る（招待の前に自分で試せるように）
+ */
 export const refillSlots = (store: LifeStore, onStep?: (done: number, all: number) => void): Promise<void> => {
   running ??= (async () => {
     if (store.backend.kind !== "cloud" || !driveService.isSignedIn) return;
     const share = await store.get(growthShareQ);
     const have = await store.get(workSlotsQ);
-    if (sharedWith(share).length === 0 || (share.folderId && have >= SLOTS_LOW)) return;
+    if (!onStep && sharedWith(share).length === 0 && !share.folderId) return;
+    if (share.folderId && have >= SLOTS_LOW) return;
     const folderId = await driveService.familyFolder(share.folderId, SERVER_BACKUP_ACCOUNT);
     if (folderId !== share.folderId) await store.changeGrowthShare((s) => ({ ...s, folderId }));
     const want = Math.max(0, SLOTS_FULL - have);
