@@ -11,6 +11,7 @@ import type {
   UserProfile, LifeLog, BucketItem, StrategyItem, Companion,
   Experiment, LegacyItem, CounterItem, CounterLog, GrowthLog, FamilyMember, MoodLog, FavoriteItem, DiaryEntry,
 } from "../domain/models";
+import type { Work } from "../domain/growth";
 
 export type MymeDatabase = Dexie & {
   userProfile: Table<UserProfile, string>;
@@ -28,6 +29,7 @@ export type MymeDatabase = Dexie & {
   appSettings: Table<{ id: string; value: unknown }, string>;
   favorites: Table<FavoriteItem, string>;
   diary: Table<DiaryEntry, string>;
+  works: Table<Work, string>;
 };
 
 export const db = new Dexie("MymeDatabase") as MymeDatabase;
@@ -122,4 +124,25 @@ db.version(6).stores({
   appSettings: "id",
   favorites: "id, userId, genreId",
   diary: "id, date",
+});
+
+// --- v7 の変更点（2026-12-29：子どもの作品） ---
+//  * works：絵・工作・作文（写真そのものはドライブ）
+db.version(7).stores({
+  lifeLogs: "id, userId, date",
+  bucketList: "id, userId, status",
+  strategies: "id, userId, category",
+  companions: "id, userId, category",
+  experiments: "id, userId, status",
+  userProfile: "id",
+  legacies: "id, userId, forWho",
+  counterItems: "id, userId, order",
+  counterLogs: "++id, itemId, date, [itemId+date]",
+  growthLogs: "id, childId, date",
+  familyMembers: "id, order",
+  moodLogs: "id, date",
+  appSettings: "id",
+  favorites: "id, userId, genreId",
+  diary: "id, date",
+  works: "id, childId",
 });

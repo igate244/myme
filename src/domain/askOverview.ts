@@ -4,6 +4,7 @@
 import { clip, shiftDay, type AskRecords } from "./askRecords";
 import { monthTable } from "./askDays";
 import { inputStats, mergeReading, statsHint } from "./dailyInput";
+import { workNendo } from "./growth";
 import type { UserProfile } from "./models";
 import { moneyOverview, type MoneyView } from "./moneyAsk";
 import { monthLabel } from "./monthPlan";
@@ -113,6 +114,10 @@ export const buildSelfContext = (r: AskRecords, money: MoneyView, opts: { deep?:
   sec(`年表（人生の出来事、${logs.length}件${logs.length > life ? `のうち新しい${life}件` : ""}）`, logs.slice(-life).map((l) => `- ${l.date} ${clip(l.title, 50)}`));
   const growth = [...r.growthLogs].sort((a, b) => b.date.localeCompare(a.date));
   sec(`子どもの記録（${growth.length}件のうち新しいもの）`, growth.slice(0, deep ? 80 : 15).map((g) => `- ${g.date} ${r.family.find((f) => f.id === g.childId)?.name ?? "子ども"}：${clip(g.content, 50)}`));
+
+  const byYear = new Map<number, number>();
+  for (const w of r.works) byYear.set(workNendo(w) ?? 0, (byYear.get(workNendo(w) ?? 0) ?? 0) + 1);
+  if (r.works.length) sec("子どもの作品（絵・工作・作文の写真）", [`- 全部で${r.works.length}点。${[...byYear].sort(([a], [b]) => b - a).map(([y, n]) => `${y ? `${y}年度` : "時期の分からないもの"} ${n}点`).join("・")}`]);
 
   // これから
   sec("VISION（人生でやりたいこと）", r.buckets.map((b) => `- ${b.title}${b.deadline ? `（${b.deadline}まで）` : ""}【${b.status === "done" ? "できた" : b.status === "doing" ? "やっている" : "まだ"}】`));

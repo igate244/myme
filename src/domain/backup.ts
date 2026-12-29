@@ -11,6 +11,7 @@
 import { normalizeHomePhoto } from "./homePhoto";
 import { normalizeShopMemo } from "./shopMemo";
 import { normalizeSleepGoal } from "./sleepScore";
+import { normalizeWork } from "./growth";
 import { normalizePhoneSkip } from "./appKind";
 import { normalizeDayMarks, normalizeDayRatings } from "./dayRating";
 import { normalizeDayGoals } from "./dayGoals";
@@ -78,6 +79,7 @@ export const TABLE_SECTIONS: TableSection[] = [
   { key: "counterItems", table: "counterItems", label: "カウンター（今は画面なし）", read: each(mine(normalizeCounterItem)) },
   { key: "counterLogs", table: "counterLogs", label: "カウンターの記録", read: each(normalizeCounterLog) },
   { key: "growthLogs", table: "growthLogs", label: "子どもの記録", read: each(normalizeGrowthLog) },
+  { key: "works", table: "works", label: "子どもの作品", read: each(normalizeWork) }, // 写真そのものはドライブにある
   { key: "familyMembers", table: "familyMembers", label: "家族", read: each((r, _uid, i) => normalizeFamilyMember(r, i)) },
   { key: "moodLogs", table: "moodLogs", label: "気持ちの記録", read: each(normalizeMoodLog) },
   { key: "favorites", table: "favorites", label: "好きなもの", read: (raw, uid) => rawArray(raw).map((r) => ({ ...normalizeFavoriteItem(r, uid), userId: uid })).filter((f) => f.id && f.title) },

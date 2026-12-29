@@ -5,6 +5,7 @@
 // 書く：「今の中身から次の中身をつくる」形で渡す。一覧を丸ごと渡して上書きする口は作らない（記録が消えるもとになる）
 import { normalizeShopMemo, type ShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal, type SleepGoal } from "../domain/sleepScore";
+import { normalizeWork, type Work } from "../domain/growth";
 import { normalizePhoneSkip, setKind, type AppKind } from "../domain/appKind";
 import { normalizeDayMarks } from "../domain/dayRating";
 import { normalizeDayGoals, type DayGoals } from "../domain/dayGoals";
@@ -61,7 +62,7 @@ export class RecordStore {
 
   /** よく使う表を先に読み始めておく */
   warmUp(): void {
-    for (const t of ["settings", "diaryMonths", "lifeLogs", "growthLogs", "familyMembers", "bucketList", "legacies", "readingLog"] as const) this.backend.watch(t);
+    for (const t of ["settings", "diaryMonths", "lifeLogs", "growthLogs", "works", "familyMembers", "bucketList", "legacies", "readingLog"] as const) this.backend.watch(t);
   }
 
   /** 手元の写しからその場で読む。まだ読めていなければ undefined */
@@ -152,6 +153,24 @@ export class RecordStore {
   }
   deleteGrowthLog(id: string): Promise<void> {
     return this.remove("growthLogs", id);
+  }
+
+  /** 子どもの作品を足す（何点でも。1点ずつの文書なので、途中で切れても入った分は残る） */
+  async addWorks(works: Work[]): Promise<void> {
+    await Promise.all(works.map((w) => this.put("works", w.id, w)));
+  }
+  /** 今の中身に対して直す（直している間に写真が上がっても、上がった写真を消さない）。もう無ければ何もしない */
+  editWork(id: string, fn: (w: Work) => Work): Promise<void> {
+    return this.backend.change("works", id, (d) => {
+      const now = d && normalizeWork(d);
+      if (!now) return d;
+      const next = fn(now);
+      return next === now ? d : doc(next);
+    });
+  }
+  /** 記録だけを消す。ドライブの写真は残る */
+  deleteWork(id: string): Promise<void> {
+    return this.remove("works", id);
   }
   saveFamilyMember(member: FamilyMember): Promise<void> {
     return this.put("familyMembers", member.id, member);

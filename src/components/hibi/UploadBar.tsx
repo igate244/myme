@@ -10,8 +10,6 @@ import { processQueue, queueCounts, subscribeQueue } from "./uploadQueue";
 
 const UploadBar: React.FC<{ entries: DiaryEntry[]; loaded: boolean }> = ({ entries, loaded }) => {
   const store = useLifeStore();
-  const [waiting, setWaiting] = useState({ photos: 0, videos: 0 });
-  const [pushing, setPushing] = useState(false);
 
   // ドライブにつながっている間に、前の写真の小さい版をクラウドへ（次から連携が切れていても一覧に出る）
   useEffect(() => {
@@ -20,6 +18,15 @@ const UploadBar: React.FC<{ entries: DiaryEntry[]; loaded: boolean }> = ({ entri
     run();
     return driveService.subscribe(run);
   }, [store, loaded, entries]);
+
+  return <UploadWaiting />;
+};
+
+/** 待ちを裏で上げて、待ちがあるときだけ1行出す（日記と、子どもの成長で使う） */
+export const UploadWaiting: React.FC = () => {
+  const store = useLifeStore();
+  const [waiting, setWaiting] = useState({ photos: 0, videos: 0, wifi: false });
+  const [pushing, setPushing] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -55,7 +62,11 @@ const UploadBar: React.FC<{ entries: DiaryEntry[]; loaded: boolean }> = ({ entri
     <div style={{ display: "flex", alignItems: "center", gap: 8, border: `1px solid ${LINE}`, borderRadius: 12, padding: "8px 10px", marginBottom: 12, fontSize: "0.8rem", color: TEXT_SUB }}>
       <span style={{ flex: 1 }}>
         アップ待ち：{[waiting.photos ? `写真${waiting.photos}` : "", waiting.videos ? `動画${waiting.videos}` : ""].filter(Boolean).join("・")}
-        {waiting.videos > 0 && <span style={{ color: TEXT_MUTED }}>（動画はWi-Fiのときに上げる）</span>}
+        {waiting.wifi ? (
+          <span style={{ color: TEXT_MUTED }}>（たくさんあるから、Wi-Fiのときに上げる）</span>
+        ) : (
+          waiting.videos > 0 && <span style={{ color: TEXT_MUTED }}>（動画はWi-Fiのときに上げる）</span>
+        )}
       </span>
       <button type="button" onClick={pushNow} disabled={pushing} style={{ ...secondaryButtonStyle, padding: "5px 10px", fontSize: "0.78rem", flexShrink: 0 }}>
         {pushing ? "上げ中…" : "今すぐ上げる"}

@@ -1,0 +1,138 @@
+// 子どもの成長（文の記録と作品のタイムライン・学年・写真の並べ方）
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { NO_FILTER, buildGrowth, gradeChoices, gradeOf, justify, nendoOf, nendosOf, normalizeWork, photoGroups, type Work } from "../src/domain/growth.ts";
+import { exifThumbOf, shotDateOf } from "../src/domain/shotDate.ts";
+import type { GrowthLog, GrowthTag } from "../src/domain/models.ts";
+
+const log = (id: string, childId: string, date: string, tags: GrowthTag[] = [], at = 1): GrowthLog => ({ id, childId, date, content: id, tags, createdAt: at });
+const work = (id: string, childId: string, when: string | number, over: Partial<Work> = {}): Work => ({ id, childId, ...(typeof when === "string" ? { date: when } : { nendo: when }), kind: "art", photos: [{ ref: `${id}|${id}s`, w: 4, h: 3 }], createdAt: 1, ...over });
+const kids = [{ id: "a", name: "花子", birthDate: "2017-10-01" }, { id: "b", name: "太郎", birthDate: "2021-08-20" }];
+
+test("年度は4月から。3月31日までは前の年度", () => {
+  assert.equal(nendoOf("2026-04-01"), 2026);
+  assert.equal(nendoOf("2027-03-31"), 2026);
+  assert.equal(nendoOf("こわれた日付"), null);
+});
+
+test("学年：4月2日〜翌4月1日生まれが同じ学年", () => {
+  assert.equal(gradeOf("2021-08-20", 2026), "年中");
+  assert.equal(gradeOf("2020-04-02", 2026), "年長");
+  assert.equal(gradeOf("2020-04-01", 2026), "小1");
+  assert.equal(gradeOf("2017-10-01", 2026), "小3");
+  assert.equal(gradeOf("2021-08-20", 2021), "生まれた年");
+  assert.equal(gradeOf("2021-08-20", 2022), "0歳児");
+  assert.equal(gradeOf("2020-04-01", 2020), "0歳児"); // 生まれた年度がそのまま0歳児
+  assert.equal(gradeOf("2021-08-20", 2020), null); // 生まれる前
+  assert.equal(gradeOf(undefined, 2026), null);
+  assert.equal(gradeOf("1000-05-05", 2026), null); // 生まれ年が分からない
+  assert.equal(gradeOf("2000-05-05", 2018), "高3");
+});
+
+test("選べる学年は、今から生まれた年度まで", () => {
+  assert.deepEqual(gradeChoices("2023-08-20", "2026-12-29").map((g) => g.label), ["2歳児", "1歳児", "0歳児", "生まれた年"]);
+  assert.equal(gradeChoices(undefined, "2026-12-29")[0].label, "2026年度");
+});
+
+test("タイムライン：文も作品も、あった時期の新しい順。記録は1件も落とさない", () => {
+  const logs = [log("l1", "a", "2026-11-15"), log("l2", "b", "2025-04-08"), log("l3", "消した子", "2024-01-01"), log("l4", "a", "")];
+  const works = [work("w1", "b", "2026-11-28"), work("w2", "b", 2025), work("w3", "a", "2026-01-10", { createdAt: 999 })];
+  const g = buildGrowth(logs, works, kids);
+  assert.deepEqual(g.map((x) => x.nendo), [2026, 2025, 2023, 2021, 2017, null]);
+  assert.deepEqual(g[0].entries.map((e) => e.key), ["works-b-2026-11-28", "log-l1"]);
+  // あとから入れても、古い作品は古い所へ。日付の分からないものは年度のいちばん下
+  assert.deepEqual(g[1].entries.map((e) => e.key), ["works-a-2026-01-10", "log-l2", "works-b-n2025"]);
+  assert.equal(g.flatMap((x) => x.entries).filter((e) => e.type === "log").length, logs.length);
+  assert.equal(g.flatMap((x) => x.entries).filter((e) => e.type === "birth").length, 2);
+});
+
+test("同じ子の同じ日の作品は1枚にまとめ、入れた順のまま。ほかの子とは混ぜない", () => {
+  const works = [work("w2", "b", "2026-10-30", { createdAt: 12 }), work("w1", "b", "2026-10-30", { createdAt: 11 }), work("w3", "a", "2026-10-30")];
+  const [g] = buildGrowth([], works, []);
+  assert.deepEqual(g.entries.map((e) => (e.type === "works" ? e.works.map((w) => w.id) : [])), [["w1", "w2"], ["w3"]]);
+});
+
+test("絞りこみ：子ども・種類・印・年度", () => {
+  const logs = [log("l1", "a", "2026-11-15", ["event"]), log("l2", "b", "2026-09-12", ["dialogue"]), log("l3", "b", "2025-06-01", ["dialogue"])];
+  const works = [work("w1", "b", "2026-11-28"), work("w2", "b", "2026-05-05", { kind: "craft" })];
+  const keys = (f: Partial<typeof NO_FILTER>): string[] => buildGrowth(logs, works, kids, { ...NO_FILTER, ...f }).flatMap((g) => g.entries.map((e) => e.key));
+  assert.deepEqual(keys({ child: "b", tag: "dialogue" }), ["log-l2", "log-l3"]);
+  assert.deepEqual(keys({ tag: "craft" }), ["works-b-2026-05-05"]);
+  assert.deepEqual(keys({ tag: "dialogue", nendo: 2025 }), ["log-l3"]);
+  assert.deepEqual(keys({ child: "a" }), ["log-l1", "birth-a"]);
+  assert.deepEqual(nendosOf(logs, works), [2026, 2025]);
+});
+
+test("写真だけのページ：写真のある作品を、年度ごとにタイムラインと同じ順で", () => {
+  const works = [work("w1", "b", "2026-11-28"), work("w2", "a", 2026), work("w3", "a", "2025-05-05"), work("w4", "a", "2025-06-06", { photos: [] })];
+  assert.deepEqual(photoGroups(works).map((g) => [g.nendo, g.works.map((w) => w.id)]), [[2026, ["w1", "w2"]], [2025, ["w3"]]]);
+});
+
+test("作品：こわれた所があっても、写真と作品は残す", () => {
+  assert.equal(normalizeWork({ kind: "art" }), null);
+  const w = normalizeWork({ id: "x", childId: 3, date: "2026-02-31", nendo: 2025, kind: "なにか", photos: [{ ref: "a|b", w: 0 }, { w: 3 }, null], note: "  ", createdAt: "x" });
+  assert.deepEqual(w, { id: "x", childId: "", nendo: 2025, kind: "art", photos: [{ ref: "a|b", w: 1, h: 1 }], createdAt: 0 });
+  // 今の形はそのまま行って帰ってくる
+  const full = work("y", "a", "2026-01-01", { note: "「おうち」", by: "x@example.com", byName: "ばあば" });
+  assert.deepEqual(normalizeWork(JSON.parse(JSON.stringify(full))), full);
+});
+
+test("敷きつめ：1枚も落とさず、はみ出さず、最後の段のほかは横幅ぴったり", () => {
+  const ratios = [1.4, 0.7, 1, 1.4, 1.5, 0.75, 1.33, 1.33, 0.7, 5, 0.1, 1, 1.5];
+  for (const width of [280, 350, 560]) {
+    const rows = justify(ratios, width, 110, 4);
+    assert.deepEqual(rows.flatMap((r) => r.tiles.map((t) => t.index)), ratios.map((_, i) => i));
+    rows.forEach((r, i) => {
+      const w = r.tiles.reduce((n, t) => n + t.width, 0) + 4 * (r.tiles.length - 1);
+      assert.ok(w <= width + 0.01, `${width} の ${i} 段目が ${w}`);
+      if (i < rows.length - 1) assert.ok(Math.abs(w - width) < 0.01);
+      assert.ok(r.height > 50 && r.height < 260, `${width} の ${i} 段目の高さ ${r.height}`);
+    });
+  }
+  assert.deepEqual(justify([], 300, 100, 4), []);
+  // 縦長が1枚だけでも、大きくのばさない
+  assert.equal(justify([0.7], 350, 110, 4)[0].height, 110);
+});
+
+const exif = (le: boolean, date: string, sub = true): Uint8Array => {
+  const b = new Uint8Array(200);
+  const v = new DataView(b.buffer);
+  b.set([0xff, 0xd8, 0xff, 0xe1, 0, 0, 0x45, 0x78, 0x69, 0x66, 0, 0]);
+  const at = 12;
+  v.setUint16(at, le ? 0x4949 : 0x4d4d);
+  v.setUint16(at + 2, 42, le);
+  v.setUint32(at + 4, 8, le);
+  v.setUint16(at + 8, 1, le);
+  v.setUint16(at + 10, sub ? 0x8769 : 0x0132, le);
+  v.setUint32(at + 18, sub ? 40 : 80, le);
+  v.setUint16(at + 40, 1, le);
+  v.setUint16(at + 42, 0x9003, le);
+  v.setUint32(at + 50, 80, le);
+  [...`${date} 10:20:30`].forEach((c, i) => (b[at + 80 + i] = c.charCodeAt(0)));
+  return b;
+};
+test("撮った日：写真の中の日付を読む。無い・こわれているときは null", () => {
+  assert.equal(shotDateOf(exif(true, "2025:10:30")), "2025-10-30");
+  assert.equal(shotDateOf(exif(false, "2025:10:30")), "2025-10-30");
+  assert.equal(shotDateOf(exif(true, "2024:03:01", false)), "2024-03-01");
+  assert.equal(shotDateOf(exif(true, "0000:00:00")), null);
+  assert.equal(shotDateOf(exif(true, "2025:10:30").subarray(0, 60)), null);
+  assert.equal(shotDateOf(new Uint8Array(20)), null);
+});
+
+test("開けない形（HEIC など）：中の小さい絵を取り出す。無い・こわれているときは null", () => {
+  assert.equal(exifThumbOf(exif(true, "2025:10:30")), null);
+  const b = exif(false, "2025:10:30");
+  const v = new DataView(b.buffer);
+  v.setUint32(12 + 22, 104); // 次の一覧
+  v.setUint16(12 + 104, 2);
+  v.setUint16(12 + 106, 0x0201);
+  v.setUint32(12 + 114, 140);
+  v.setUint16(12 + 118, 0x0202);
+  v.setUint32(12 + 126, 6);
+  b.set([0xff, 0xd8, 1, 2, 0xff, 0xd9], 12 + 140);
+  assert.deepEqual(exifThumbOf(b), new Uint8Array([0xff, 0xd8, 1, 2, 0xff, 0xd9]));
+  assert.equal(exifThumbOf(b.subarray(0, 154)), null);
+  const w = normalizeWork({ id: "x", childId: "a", nendo: 2025, kind: "art", photos: [{ ref: "a", w: 4, h: 3, type: "image/heic" }], createdAt: 0 });
+  assert.equal(w?.photos[0].type, "image/heic");
+});

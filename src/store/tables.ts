@@ -15,6 +15,8 @@ export const TABLES = [
   "counterItems",
   "counterLogs",
   "growthLogs",
+  /** 子どもの作品（絵・工作・作文）。写真そのものはドライブで、ここには id だけ */
+  "works",
   "familyMembers",
   "moodLogs",
   "favorites",

@@ -6,7 +6,7 @@ import { fetchBodyDays, fetchPhoneDays, fetchRatings, fetchRoomDocs, loadCachedB
 import type { Query } from "./queries";
 import {
   annualEventsQ, bucketListQ, companionsQ, dailyInputsQ, dayGoalsQ, dayMiddleQ, dayRatingsQ, diaryIndexQ, diaryQ, familyMembersQ, favoriteGenresQ, favoriteInsightsQ, favoritesQ, growthLogsQ, legaciesQ, lifeLogsQ,
-  moneyBalanceQ, moneyBanksQ, moneyEventsQ, moneyMarksQ, moneyQ, moneyStartYearQ, monthPlanQ, oldRecordsQ, peopleQ, phoneSkipQ, profileQ, readingLogQ, selfAskQ, selfQAQ, shopMemoQ, sleepGoalQ, strategiesQ, todosQ, truthFieldsQ,
+  moneyBalanceQ, moneyBanksQ, moneyEventsQ, moneyMarksQ, moneyQ, moneyStartYearQ, monthPlanQ, oldRecordsQ, peopleQ, phoneSkipQ, profileQ, readingLogQ, selfAskQ, selfQAQ, shopMemoQ, sleepGoalQ, strategiesQ, todosQ, truthFieldsQ, worksQ,
 } from "./queries";
 
 interface Reader {
@@ -45,7 +45,7 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string):
     ),
     { money: none.money, moneyStart: none.moneyStart, moneyMarks: none.moneyMarks, moneyEvents: none.moneyEvents, balance: none.balance, banks: none.banks },
   );
-  const [entries, idx, inputs, ratings, body, phone, room, lifeLogs, growthLogs, family, annualEvents, people, companions, profile, qa, strategies, truthFields, favorites, favoriteGenres, favoriteInsights, pastAsks, reading, todos, shop, buckets, letters, monthPlan, sleepGoal, dayGoals, dayRatings, dayMiddle, phoneSkip, old, bought] =
+  const [entries, idx, inputs, ratings, body, phone, room, lifeLogs, growthLogs, works, family, annualEvents, people, companions, profile, qa, strategies, truthFields, favorites, favoriteGenres, favoriteInsights, pastAsks, reading, todos, shop, buckets, letters, monthPlan, sleepGoal, dayGoals, dayRatings, dayMiddle, phoneSkip, old, bought] =
     await Promise.all([
       q("日記", diaryQ, none.entries),
       q("日記の要約", diaryIndexQ, none.idx),
@@ -56,6 +56,7 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string):
       read("部屋の温度", fetchRoomDocs(uid, BODY_DAYS), loadCachedRoomDocs),
       q("年表", lifeLogsQ, none.lifeLogs),
       q("子どもの記録", growthLogsQ, none.growthLogs),
+      q("子どもの作品", worksQ, none.works),
       q("家族", familyMembersQ, none.family),
       q("毎年の日", annualEventsQ, none.annualEvents),
       q("人", peopleQ, none.people),
@@ -83,7 +84,7 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string):
       money,
     ]);
   return {
-    today, entries, idx, inputs, ratings, body, phone, room: roomAverages(room), lifeLogs, growthLogs, family, annualEvents, people, companions, profile, qa, strategies, truthFields,
+    today, entries, idx, inputs, ratings, body, phone, room: roomAverages(room), lifeLogs, growthLogs, works, family, annualEvents, people, companions, profile, qa, strategies, truthFields,
     favorites, favoriteGenres, favoriteInsights, pastAsks, books: reading.books, todos, shopMemo: shop.text, buckets, letters, monthPlan, sleepGoal, dayGoals, dayRatings, dayMiddle, phoneSkip, ...old, ...bought, failed,
   };
 };
