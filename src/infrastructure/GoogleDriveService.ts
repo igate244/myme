@@ -33,6 +33,35 @@ const PHOTO_CACHE = "myme-photo-thumbs";
 const TOKEN_STORAGE_KEY = "myme.driveToken";
 /** 毎朝4時のサーバーのバックアップの置き場所（アプリのバックアップとは別のフォルダ。アプリの「戻す」の一覧には出ない） */
 const SERVER_FOLDER_NAME = "MYME 毎朝";
+/**
+ * MYME のフォルダは全部、この1つの中に置く（2026-12-29 本人「MYMEというフォルダ作ってその下における？トップがごちゃごちゃしてきてる」）。
+ * 本人がほかの所に作った同じ名前のフォルダと混ざらないように、名前ではなく MYME だけに見える印（appProperties）で見分ける。
+ */
+export const HOME_FOLDER_NAME = "MYME";
+/** 前から一番上にあったフォルダ。名前は変えない（毎朝の ToDo の知らせが名前で読む） */
+const OLD_TOPS = [FOLDER_NAME, PHOTO_FOLDER_NAME, WORKS_FOLDER_NAME, SERVER_FOLDER_NAME];
+const HOME_KEY = "myme.driveHome";
+/** 前からのフォルダを移し終えた印。移したあとに本人が別の所へ動かしたら、そのままにする */
+const TIDIED_KEY = "myme.driveTidied";
+const FOLDER_MIME = "application/vnd.google-apps.folder";
+const local = {
+  get: (k: string): string | null => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set: (k: string, v: string): void => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* 控えられなければ、次も探すだけ */
+    }
+  },
+};
+/** 同じ端末で2つ開いていても、「MYME」を探す・作るのは1つずつ（2つできないように） */
+const oneAtATime = <T>(name: string, fn: () => Promise<T>): Promise<T> => (typeof navigator !== "undefined" && navigator.locks ? (navigator.locks.request(name, fn) as Promise<T>) : fn());
 const DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files";
 const DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
 
@@ -314,6 +343,7 @@ export class GoogleDriveService {
       window.google.accounts.oauth2.revoke(token.accessToken);
     }
     this.folderId = null;
+    this.home = null;
     this.photoFolders.clear();
     this.setToken(null);
     try {
@@ -381,6 +411,85 @@ export class GoogleDriveService {
     return res.arrayBuffer();
   }
 
+  /* ------------------------------------------------ 「MYME」フォルダ（ほかのフォルダは全部この中） */
+
+  private home: Promise<string> | null = null;
+
+  /** 「MYME」フォルダの id。無ければ作る。同時に頼まれても1回だけ */
+  private homeId(): Promise<string> {
+    this.home ??= oneAtATime("myme-drive-home", () => this.findHome()).catch((e: unknown) => {
+      this.home = null; // 失敗は覚えない
+      throw e;
+    });
+    return this.home;
+  }
+
+  private async driveJson<T>(path: string): Promise<T> {
+    return (await (await this.authorizedFetch(`${DRIVE_FILES_URL}${path}`)).json()) as T;
+  }
+
+  private async findHome(): Promise<string> {
+    const known = local.get(HOME_KEY);
+    if (known) {
+      const f = await this.driveJson<{ trashed?: boolean }>(`/${encodeURIComponent(known)}?fields=id,trashed`).catch((e: unknown) => {
+        if (e instanceof Error && e.message.includes("(404)")) return null;
+        throw e;
+      });
+      if (f && !f.trashed) return known;
+    }
+    // ほかの端末が先に作っていたら、それを使う（いくつかあれば、いちばん古いもの）
+    const q = `mimeType='${FOLDER_MIME}' and appProperties has { key='mymeHome' and value='1' } and trashed=false`;
+    const found = await this.driveJson<{ files?: Array<{ id?: string }> }>(`?q=${encodeURIComponent(q)}&orderBy=createdTime&fields=${encodeURIComponent("files(id)")}&spaces=drive`);
+    const id = found.files?.[0]?.id ?? (await this.makeFolder({ name: HOME_FOLDER_NAME, appProperties: { mymeHome: "1" } }));
+    local.set(HOME_KEY, id);
+    return id;
+  }
+
+  private async makeFolder(meta: Record<string, unknown>): Promise<string> {
+    const r = await this.authorizedFetch(`${DRIVE_FILES_URL}?fields=id`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...meta, mimeType: FOLDER_MIME }) });
+    const id = ((await r.json()) as { id?: string }).id;
+    if (!id) throw new Error("ドライブにフォルダを作れなかった");
+    return id;
+  }
+
+  /**
+   * 一番上に並んでいた MYME のフォルダを「MYME」の中へ移す（1回だけ）。置き場所を変えるだけで、中身・名前・id はそのまま。
+   * 途中で失敗したら、次につながった時に残りだけ移す。もう中にあるもの・本人が別の所へ動かしたものには触らない。
+   * shared：サーバーに共有してあるファイル。移したあとも共有が残っているかを見て、外れていたら付け直す
+   */
+  tidyFolders(shared: { ids: string[]; account: string } | null): Promise<void> {
+    this.tidying ??= oneAtATime("myme-drive-tidy", () => this.moveOldFolders(shared)).finally(() => {
+      this.tidying = null;
+    });
+    return this.tidying;
+  }
+  private tidying: Promise<void> | null = null;
+
+  private async moveOldFolders(shared: { ids: string[]; account: string } | null): Promise<void> {
+    if (local.get(TIDIED_KEY) === "1" || !this.isSignedIn) return;
+    const names = OLD_TOPS.map((n) => `name='${n}'`).join(" or ");
+    const found = (await this.driveJson<{ files?: Array<{ id?: string; parents?: string[] }> }>(`?q=${encodeURIComponent(`mimeType='${FOLDER_MIME}' and (${names}) and trashed=false`)}&fields=${encodeURIComponent("files(id,parents)")}&pageSize=100&spaces=drive`)).files ?? [];
+    if (found.length > 0) {
+      const home = await this.homeId();
+      // 「MYME」と同じ所（一番上）にあるものだけを移す
+      const top = (await this.driveJson<{ parents?: string[] }>(`/${encodeURIComponent(home)}?fields=parents`)).parents?.[0];
+      for (const f of found) {
+        const at = f.parents?.[0];
+        if (!f.id || at === home || at !== top) continue;
+        await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(f.id)}?addParents=${encodeURIComponent(home)}&removeParents=${encodeURIComponent(at ?? "root")}&fields=id,parents`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+      }
+    }
+    for (const id of shared?.ids ?? []) {
+      const list = (await this.driveJson<{ permissions?: Array<{ emailAddress?: string; role?: string }> }>(`/${encodeURIComponent(id)}/permissions?fields=${encodeURIComponent("permissions(emailAddress,role)")}`)).permissions ?? [];
+      if (shared && !list.some((p) => p.emailAddress?.toLowerCase() === shared.account.toLowerCase() && p.role === "writer")) await this.shareServerBackupFiles([id], shared.account);
+    }
+    local.set(TIDIED_KEY, "1");
+  }
+
   private async getFolderId(): Promise<string> {
     if (this.folderId) return this.folderId;
 
@@ -400,16 +509,8 @@ export class GoogleDriveService {
       return existingId;
     }
 
-    const createResponse = await this.authorizedFetch(`${DRIVE_FILES_URL}?fields=id`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }),
-    });
-    const created = (await createResponse.json()) as { id?: string };
-    if (!created.id) throw new Error("バックアップ用フォルダを作成できませんでした");
-
-    this.folderId = created.id;
-    return created.id;
+    this.folderId = await this.makeFolder({ name: FOLDER_NAME, parents: [await this.homeId()] });
+    return this.folderId;
   }
 
   /* ------------------------------------------------ 毎朝4時のサーバーのバックアップ用のファイル */
@@ -427,13 +528,7 @@ export class GoogleDriveService {
 
   /** フォルダ「MYME 毎朝」と2つのファイルを作り、サーバーのサービスアカウントに編集者で共有する（押した操作の中で呼ぶ） */
   async setupServerBackupFiles(shareWith: string): Promise<{ folderId: string; backupFileId: string; todoFileId: string }> {
-    const make = async (meta: Record<string, unknown>, content?: string, mime = "application/json"): Promise<string> => {
-      if (content === undefined) {
-        const r = await this.authorizedFetch(`${DRIVE_FILES_URL}?fields=id`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(meta) });
-        const id = ((await r.json()) as { id?: string }).id;
-        if (!id) throw new Error("ドライブにフォルダを作れなかった");
-        return id;
-      }
+    const make = async (meta: Record<string, unknown>, content: string, mime: string): Promise<string> => {
       const boundary = `myme-${Date.now().toString(36)}`;
       const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ ...meta, mimeType: mime.split(";")[0] })}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n${content}\r\n--${boundary}--`;
       const r = await this.authorizedFetch(`${DRIVE_UPLOAD_URL}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body });
@@ -448,7 +543,7 @@ export class GoogleDriveService {
         body: JSON.stringify({ role: "writer", type: "user", emailAddress: shareWith }),
       });
     };
-    const folderId = await make({ name: SERVER_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" });
+    const folderId = await this.makeFolder({ name: SERVER_FOLDER_NAME, parents: [await this.homeId()] });
     const backupFileId = await make({ name: "MYME_毎朝バックアップ.json", parents: [folderId] }, "{}", "application/json");
     const todoFileId = await make({ name: "MYME_ToDo.txt", parents: [folderId] }, "まだ書き出していない\n", "text/plain; charset=UTF-8");
     await share(backupFileId);
@@ -474,14 +569,7 @@ export class GoogleDriveService {
     const res = await this.authorizedFetch(`${DRIVE_FILES_URL}?q=${encodeURIComponent(query)}&fields=${encodeURIComponent("files(id)")}&spaces=drive`);
     const found = ((await res.json()) as { files?: Array<{ id?: string }> }).files?.[0]?.id;
     if (found) return found;
-    const created = await this.authorizedFetch(`${DRIVE_FILES_URL}?fields=id`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder" }),
-    });
-    const id = ((await created.json()) as { id?: string }).id;
-    if (!id) throw new Error("写真のフォルダを作れませんでした");
-    return id;
+    return this.makeFolder({ name, parents: [await this.homeId()] });
   }
 
   /* ---------------------------------------- 過去写真の取り込みだけの、一時的な読み取り許可 */
@@ -512,6 +600,7 @@ export class GoogleDriveService {
     return new Promise((resolve) => {
       const done = (): void => {
         this.folderId = null;
+        this.home = null;
         this.photoFolders.clear();
         this.setToken(null);
         resolve();

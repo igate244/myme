@@ -6,6 +6,7 @@
 // 一度もつないだことがない人には何もしない（日記の「今すぐ上げる」からつなぐ）。
 import { useEffect } from "react";
 import { useLifeStore } from "../domain/LifeStoreContext";
+import { SERVER_BACKUP_ACCOUNT } from "../config";
 import { driveService } from "../infrastructure/GoogleDriveService";
 import { processQueue, subscribeQueue } from "./hibi/uploadQueue";
 
@@ -17,7 +18,20 @@ export const DriveAutoReconnect = (): null => {
     if (!driveService.isConfigured) return;
     let alive = true;
     let busy = false;
-    const push = (): void => void processQueue(store).catch((e: unknown) => console.error(e));
+    // 一番上に並んでいたフォルダを「MYME」の中へ（済んでいれば何もしない。失敗したら、次につながった時に続きから）
+    const tidy = async (): Promise<void> => {
+      if (!driveService.isSignedIn) return;
+      try {
+        const { config } = await store.getServerBackup();
+        await driveService.tidyFolders(config ? { ids: [config.backupFileId, config.todoFileId], account: SERVER_BACKUP_ACCOUNT } : null);
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    const push = (): void => {
+      void processQueue(store).catch((e: unknown) => console.error(e));
+      void tidy();
+    };
 
     const check = async (): Promise<void> => {
       if (!alive || busy || document.visibilityState !== "visible" || !driveService.wasLinked) return;
@@ -40,12 +54,14 @@ export const DriveAutoReconnect = (): null => {
     };
 
     void check();
+    const offD = driveService.subscribe(() => void tidy());
     const offQ = subscribeQueue(() => void check());
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onVisible);
     return () => {
       alive = false;
       offQ();
+      offD();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onVisible);
     };

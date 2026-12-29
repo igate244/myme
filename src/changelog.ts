@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "3.16",
+    date: "2026-12-29",
+    title: "ドライブのフォルダを「MYME」にまとめる",
+    changes: [
+      "Googleドライブの一番上に並んでいた4つのフォルダ（MYME_Backup・MYME 日記写真・MYME 作品・MYME 毎朝）を、「MYME」というフォルダの中に移す。ドライブにつながった時に、1回だけ自動で動く",
+      "変わるのは置き場所だけ。写真も名前もそのままで、毎朝4時のバックアップも今までどおり",
+    ],
+  },
+  {
     version: "3.15",
     date: "2026-12-29",
     title: "子どもの成長を、見やすく入れやすく",
