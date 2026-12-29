@@ -1,0 +1,254 @@
+// 家族用アプリの入口：許した人だけに、成長のことだけを渡す（functions/family.js）
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const require = createRequire(import.meta.url);
+const { createFamily, mailKey } = require("../functions/family.js") as { createFamily: (d: any) => (req: any) => Promise<any>; mailKey: (m: string) => string };
+const { cleanPhoto } = require("../functions/cleanPhoto.js") as { cleanPhoto: (b: Buffer) => { bytes: Buffer; type: string } | null };
+
+const OWNER = "owner-uid";
+type Data = Record<string, any>;
+
+/** にせの Firestore（管理用の部品のうち、使っている分だけ） */
+const fakeDb = (seed: Record<string, Data>) => {
+  const store = new Map<string, Data>(Object.entries(seed));
+  const merge = (a: any, b: any): any => (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(b) ? Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, k in b ? merge(a[k], b[k]) : a[k]])) : b);
+  const snap = (path: string) => ({ id: path.split("/").pop()!, ref: doc(path), exists: store.has(path), data: () => store.get(path), get: (k: string) => store.get(path)?.[k] });
+  const doc = (path: string): any => ({
+    path,
+    get: async () => snap(path),
+    set: async (v: Data, o?: { merge?: boolean }) => void store.set(path, structuredClone(o?.merge ? merge(store.get(path) ?? {}, v) : v)),
+    delete: async () => void store.delete(path),
+  });
+  const collection = (name: string, max = Infinity, keep: (d: Data) => boolean = () => true): any => ({
+    limit: (n: number) => collection(name, n, keep),
+    where: (k: string, _op: string, v: number) => collection(name, max, (d) => d[k] < v),
+    get: async () => ({ docs: [...store.keys()].filter((p) => p.startsWith(`${name}/`) && !p.slice(name.length + 1).includes("/") && keep(store.get(p)!)).slice(0, max).map(snap) }),
+  });
+  const runTransaction = async (fn: any): Promise<any> => {
+    const later: Array<() => Promise<void>> = [];
+    const out = await fn({ get: (r: any) => r.get(), delete: (r: any) => later.push(() => r.delete()), set: (r: any, v: Data) => later.push(() => r.set(v)) });
+    for (const f of later) await f();
+    return out;
+  };
+  return { store, db: { doc, collection, runTransaction } };
+};
+
+const JPEG = (extra: Buffer[] = [], tail = Buffer.alloc(0)): Buffer => {
+  const seg = (m: number, body: Buffer): Buffer => Buffer.concat([Buffer.from([0xff, m, (body.length + 2) >> 8, (body.length + 2) & 255]), body]);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe0, Buffer.from("JFIF\0\x01\x01\0\0\x01\0\x01\0\0", "latin1")), ...extra, seg(0xdb, Buffer.alloc(65, 1)), seg(0xda, Buffer.alloc(10, 2)), Buffer.from([1, 2, 0xff, 0, 3, 0xff, 0xd0, 4]), Buffer.from([0xff, 0xd9]), tail]);
+};
+const seg = (m: number, body: Buffer): Buffer => Buffer.concat([Buffer.from([0xff, m, (body.length + 2) >> 8, (body.length + 2) & 255]), body]);
+/** 向き6と、場所（のつもりの文字）が入った Exif */
+const EXIF = Buffer.concat([Buffer.from("Exif\0\0II*\0\x08\0\0\0", "latin1"), Buffer.from([1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0]), Buffer.from("GPS-SECRET")]);
+
+const setup = (over: Record<string, Data> = {}) => {
+  const { db, store } = fakeDb({
+    [`users/${OWNER}/settings/growthShare`]: { value: { me: "パパ", people: [{ id: "p-yuki", name: "ゆき", email: "Yu.Ki@gmail.com" }, { id: "p-old", name: "外した人", email: "old@example.com", removedAt: 1 }, { id: "p-midori", name: "みどり", email: "midori@example.com" }] } },
+    [`users/${OWNER}/settings/todos`]: { value: [{ title: "SECRET-TODO" }] },
+    [`users/${OWNER}/settings/geminiKey`]: { value: "SECRET-KEY" },
+    [`users/${OWNER}/diaryMonths/2026-12`]: { entries: [{ text: "SECRET-DIARY" }] },
+    [`users/${OWNER}/moneyMonths/2026-12`]: { rows: ["SECRET-MONEY"] },
+    [`users/${OWNER}/lifeLogs/l1`]: { title: "SECRET-LIFE" },
+    [`users/${OWNER}/familyMembers/b`]: { id: "b", name: "太郎", birthDate: "2021-08-20", role: "child", memo: "SECRET-MEMO" },
+    [`users/${OWNER}/familyMembers/a`]: { id: "a", name: "花子", birthDate: "2017-10-01" },
+    [`users/${OWNER}/familyMembers/w`]: { id: "w", name: "SECRET-PARTNER", role: "partner" },
+    [`users/${OWNER}/growthLogs/g1`]: { id: "g1", childId: "b", date: "2026-10-04", content: "自転車に乗れた", tags: ["skill"], createdAt: 1, hidden: "SECRET-FIELD" },
+    [`users/${OWNER}/works/w1`]: { id: "w1", childId: "b", date: "2026-11-28", kind: "art", photos: [{ ref: "DRIVEfull|DRIVEsmall", w: 4, h: 3 }, { ref: "pending:x", w: 1, h: 1 }], createdAt: 2 },
+    [`users/${OWNER}/works/w2`]: { id: "w2", childId: "a", nendo: 2025, kind: "craft", photos: [{ ref: "HEICfull", w: 4, h: 3, type: "image/heic" }], createdAt: 3, by: "p-midori", byName: "みどり" },
+    ...Object.fromEntries(["s1", "s2", "s3"].map((s) => [`users/${OWNER}/workSlots/${s}`, { at: 1 }])),
+    ...over,
+  });
+  const files = new Map<string, Buffer>([["DRIVEfull", JPEG([seg(0xe1, EXIF)], Buffer.from("MOTION-VIDEO"))], ["DRIVEsmall", JPEG()], ["HEICfull", Buffer.from("\0\0\0\x18ftypheic-GPS-SECRET", "latin1")], ["s1", Buffer.alloc(0)], ["s2", Buffer.alloc(0)], ["s3", Buffer.alloc(0)]]);
+  const names = new Map<string, string>();
+  const calls: string[] = [];
+  let lose = false;
+  const drive = {
+    size: async (id: string) => files.get(id)?.length ?? -1,
+    read: async (id: string) => (calls.push(`read ${id}`), files.get(id) ?? Promise.reject(new Error("無い"))),
+    preview: async () => (calls.push("preview"), JPEG([seg(0xe1, EXIF)])),
+    start: async (id: string, name: string) => (names.set(id, name), `https://session/${id}`),
+    state: async (url: string, total: number) => { const n = files.get(url.split("/").pop()!)!.length; return { at: n, done: n === total }; },
+    put: async (url: string, b: Buffer, at: number, total: number) => {
+      const id = url.split("/").pop()!;
+      const cur = files.get(id)!;
+      assert.equal(cur.length, at);
+      files.set(id, Buffer.concat([cur, b]));
+      if (lose) { lose = false; throw new Error("返事が届かない"); }
+      return { at: at + b.length, done: at + b.length === total };
+    },
+  };
+  const users: Record<string, Data> = {
+    owner: { uid: OWNER, email: "me@example.com", email_verified: true, firebase: { sign_in_provider: "google.com" } },
+    ...Object.fromEntries(Object.entries({ yuki: "yuki@gmail.com", midori: "midori@example.com", old: "old@example.com", stranger: "stranger@example.com" }).map(([k, email]) => [k, { uid: `u-${k}`, email, email_verified: true, firebase: { sign_in_provider: "google.com" } }])),
+    unverified: { uid: "x1", email: "midori@example.com", email_verified: false, firebase: { sign_in_provider: "google.com" } },
+    password: { uid: "x2", email: "midori@example.com", email_verified: true, firebase: { sign_in_provider: "password" } },
+    nomail: { uid: "x3", email_verified: true, firebase: { sign_in_provider: "google.com" } },
+  };
+  let n = 0;
+  let clock = Date.UTC(2026, 11, 29, 3);
+  const api = createFamily({ db, drive, owner: OWNER, now: () => clock, newId: () => `up-${++n}-xxxx`, verify: async (t: string) => users[t] ?? Promise.reject(new Error("bad token")) });
+  const call = (who: string | null, method: string, path: string, body?: any, query: Data = {}) => api({ method, path: `/api/${path}`, query, token: who ?? "", json: Buffer.isBuffer(body) ? null : body, raw: Buffer.isBuffer(body) ? body : undefined });
+  const send = async (who: string, bytes: Buffer, small = false): Promise<string> => {
+    const up = await call(who, "POST", "upload", { size: bytes.length, type: "image/jpeg", small });
+    assert.equal(up.status, 200);
+    assert.equal((await call(who, "PUT", `upload/${up.json.id}`, bytes, { at: "0" })).json.done, true);
+    return up.json.id as string;
+  };
+  return { call, store, files, names, calls, send, later: (ms: number) => void (clock += ms), loseNext: () => void (lose = true) };
+};
+
+const W = (id: string, photos: Data[], over: Data = {}): Data => ({ id, childId: "b", date: "2026-12-29", kinds: ["art"], photos, ...over });
+
+test("許していない人・外した人・確認できない人には、どの道でも何も渡さず、何も変えない", async () => {
+  const s = setup();
+  const before = JSON.stringify([...s.store]);
+  const roads: Array<[string, string, any?]> = [["GET", "all"], ["GET", "photo/w1/0/s"], ["GET", "photo/w1/0/l"], ["GET", "photo/none/0/s"], ["POST", "upload", { size: 10 }], ["GET", "upload/up-1-xxxx"], ["PUT", "upload/up-1-xxxx", Buffer.from("x")], ["POST", "works", W("new", [])], ["PUT", "works/w1", {}], ["DELETE", "works/w1"], ["POST", "words", { id: "x", workId: "w1", text: "y" }], ["DELETE", "words/x"], ["GET", "nothing"], ["GET", ""]];
+  for (const who of [null, "bad", "stranger", "old", "unverified", "password", "nomail"])
+    for (const [m, p, b] of roads) {
+      const r = await s.call(who, m, p, b);
+      assert.deepEqual(r, who === null || who === "bad" ? { status: 401, json: { error: "login" } } : { status: 403, json: { error: "not-invited" } }, `${who} ${m} ${p}`);
+    }
+  assert.equal(JSON.stringify([...s.store]), before);
+  assert.deepEqual(s.calls, []);
+});
+
+test("一覧が無い・こわれている時は、だれも入れない。外したらその場で入れなくなる", async () => {
+  for (const value of [undefined, null, {}, { people: "x" }, { people: [null, {}, { id: "p", email: "" }, { id: 3, email: "yuki@gmail.com" }] }]) assert.equal((await setup({ [`users/${OWNER}/settings/growthShare`]: { value } as Data }).call("yuki", "GET", "all")).status, 403);
+  const s = setup();
+  assert.equal((await s.call("yuki", "GET", "all")).status, 200);
+  const share = s.store.get(`users/${OWNER}/settings/growthShare`)!;
+  share.value.people[0].removedAt = 5;
+  assert.equal((await s.call("yuki", "GET", "all")).status, 403);
+  assert.equal((await s.call("yuki", "GET", "photo/w1/0/s")).status, 403);
+});
+
+test("渡すのは成長のことだけ。日記・お金・鍵・ドライブの id・ほかの人のメールは入らない", async () => {
+  const s = setup();
+  const r = await s.call("yuki", "GET", "all");
+  const all = JSON.stringify(r.json);
+  assert.doesNotMatch(all, /SECRET|DRIVE|HEICfull|pending|example\.com|gmail|p-midori/);
+  assert.deepEqual(r.json.me, { id: "p-yuki", name: "ゆき" });
+  assert.deepEqual(r.json.children.map((c: Data) => c.name), ["花子", "太郎"]);
+  assert.deepEqual(r.json.works[0].photos, [{ ref: "w1/0", w: 4, h: 3 }, { ref: "w1/1", w: 1, h: 1, wait: true }]);
+  assert.equal(r.json.works[1].byName, "みどり");
+  assert.equal(r.json.works[1].mine, undefined);
+  assert.deepEqual(Object.keys(r.json).sort(), ["canAdd", "children", "logs", "me", "words", "works"]);
+  assert.ok(s.store.get(`users/${OWNER}/settings/growthShareSeen`)!.value["p-yuki"]);
+  assert.equal((await s.call("midori", "GET", "all")).json.works[1].mine, true);
+});
+
+test("写真は作品の番号でだけ頼める。撮った場所と、うしろの動画は外して渡す", async () => {
+  const s = setup();
+  const l = await s.call("yuki", "GET", "photo/w1/0/l");
+  assert.equal(l.type, "image/jpeg");
+  assert.equal(l.bytes.includes("GPS-SECRET"), false);
+  assert.equal(l.bytes.includes("MOTION"), false);
+  assert.ok(l.bytes.includes(Buffer.from([0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6])), "向きが残っていない");
+  assert.equal((await s.call("yuki", "GET", "photo/w1/0/s")).status, 200);
+  // HEIC は外し方が分からないので、元のままでは渡さない
+  const h = await s.call("yuki", "GET", "photo/w2/0/l");
+  assert.equal(h.type, "image/jpeg");
+  assert.equal(h.bytes.includes("GPS-SECRET"), false);
+  for (const p of ["photo/w1/1/s", "photo/w1/9/s", "photo/DRIVEfull/0/l", "photo/none/0/s", "photo/w1/0/x", "photo/w1/-1/s", "photo/w1/0/s/x", "photo/../settings/s", "photo/w1%2F..%2F/0/s"]) assert.equal((await s.call("yuki", "GET", p)).status, 404, p);
+});
+
+test("写真を入れる：空のファイルに書き、だれが入れたかが残る。同じものを2回送っても1つ", async () => {
+  const s = setup();
+  const pic = JPEG([seg(0xe1, EXIF)]);
+  const [full, small] = [await s.send("yuki", pic), await s.send("yuki", JPEG(), true)];
+  const body = W("w-new", [{ full, small, w: 100, h: 50 }], { kinds: ["writing", "art", "なにか"], note: " はじめて " , by: "p-midori", byName: "うそ" });
+  assert.deepEqual(await s.call("yuki", "POST", "works", body), { status: 200, json: { ok: true } });
+  assert.deepEqual(await s.call("yuki", "POST", "works", body), { status: 200, json: { ok: true } });
+  const w = s.store.get(`users/${OWNER}/works/w-new`)!;
+  assert.deepEqual({ ...w, photos: w.photos.length, createdAt: 0 }, { id: "w-new", childId: "b", date: "2026-12-29", kind: "art", kinds: ["art", "writing"], note: "はじめて", photos: 1, createdAt: 0, by: "p-yuki", byName: "ゆき" });
+  const ids = w.photos[0].ref.split("|");
+  assert.deepEqual(s.files.get(ids[0]), pic, "元のファイルのままドライブに残る");
+  assert.match(s.names.get(ids[0])!, /^2026-12-29_ゆき_.*\.jpg$/);
+  assert.equal([...s.store.keys()].filter((k) => k.startsWith("familyUploads/")).length, 0);
+  assert.equal([...s.store.keys()].filter((k) => k.includes("/workSlots/")).length, 1);
+  assert.equal((await s.call("midori", "POST", "works", body)).status, 409);
+  // 空きが足りなくなったら、入れられないと分かる
+  assert.equal((await s.call("yuki", "GET", "all")).json.canAdd, false);
+  await s.send("yuki", pic);
+  assert.deepEqual(await s.call("yuki", "POST", "upload", { size: 5 }), { status: 503, json: { error: "full" } });
+});
+
+test("途中で切れても続きから。写真でないもの・大きすぎるもの・ほかの人の写真は受け取らない", async () => {
+  const s = setup();
+  const pic = Buffer.concat([JPEG().subarray(0, -2), Buffer.alloc(300 * 1024, 7), Buffer.from([0xff, 0xd9])]);
+  const { id } = (await s.call("yuki", "POST", "upload", { size: pic.length })).json;
+  const first = pic.subarray(0, 256 * 1024);
+  s.loseNext();
+  assert.equal((await s.call("yuki", "PUT", `upload/${id}`, first, { at: "0" })).status, 500);
+  assert.deepEqual((await s.call("yuki", "GET", `upload/${id}`)).json, { at: first.length, done: false });
+  assert.deepEqual((await s.call("yuki", "PUT", `upload/${id}`, first, { at: "0" })).json, { at: first.length, done: false }); // 同じ所をもう一度送っても、二重に書かない
+  assert.equal((await s.call("midori", "PUT", `upload/${id}`, pic.subarray(first.length), { at: String(first.length) })).status, 404);
+  assert.equal((await s.call("yuki", "POST", "works", W("early", [{ full: id, w: 1, h: 1 }]))).status, 400); // 上がりきる前
+  assert.deepEqual((await s.call("yuki", "PUT", `upload/${id}`, pic.subarray(first.length), { at: String(first.length) })).json, { at: pic.length, done: true });
+  assert.equal((await s.call("midori", "POST", "works", W("steal", [{ full: id, w: 1, h: 1 }]))).status, 404);
+  assert.equal((await s.call("yuki", "POST", "works", W("twice", [{ full: id, small: id, w: 1, h: 1 }]))).status, 400);
+  assert.equal((await s.call("yuki", "POST", "works", W("drive", [{ full: "DRIVEfull", w: 1, h: 1 }]))).status, 404); // ドライブの id を直に書いてもだめ
+  const bad = (await s.call("yuki", "POST", "upload", { size: 12 })).json.id;
+  assert.equal((await s.call("yuki", "PUT", `upload/${bad}`, Buffer.from("<html></html").subarray(0, 12), { at: "0" })).status, 400);
+  for (const size of [0, -1, 1.5, 61 * 1024 * 1024, "5"]) assert.equal((await s.call("yuki", "POST", "upload", { size })).status, 400);
+});
+
+test("中身のあるファイルには、空きの一覧に入っていても書かない。やめた分の空きは戻る", async () => {
+  const s = setup();
+  s.files.set("s1", Buffer.from("だいじな写真"));
+  for (let i = 0; i < 2; i++) await s.call("yuki", "POST", "upload", { size: 5 });
+  await s.call("yuki", "POST", "upload", { size: 5 });
+  assert.equal(s.files.get("s1")!.toString(), "だいじな写真");
+  assert.equal(s.names.has("s1"), false);
+  s.later(9 * 24 * 3600_000);
+  assert.equal((await s.call("yuki", "POST", "upload", { size: 5 })).status, 200);
+  assert.equal([...s.store.keys()].filter((k) => k.includes("/workSlots/")).length, 1);
+});
+
+test("直す・消すは自分が入れたものだけ。文の記録・ほかの人の作品・持ち主の作品は動かせない", async () => {
+  const s = setup();
+  const next = { childId: "a", nendo: 2024, kinds: ["craft"], note: "直した" };
+  for (const id of ["w1", "w2"]) {
+    assert.equal((await s.call("yuki", "PUT", `works/${id}`, next)).status, 403);
+    assert.equal((await s.call("yuki", "DELETE", `works/${id}`)).status, 403);
+  }
+  assert.equal((await s.call("yuki", "DELETE", "works/none")).status, 404);
+  assert.equal((await s.call("midori", "PUT", "works/w2", next)).status, 200);
+  assert.deepEqual(s.store.get(`users/${OWNER}/works/w2`), { id: "w2", photos: [{ ref: "HEICfull", w: 4, h: 3, type: "image/heic" }], createdAt: 3, by: "p-midori", byName: "みどり", childId: "a", nendo: 2024, kind: "craft", note: "直した" });
+  for (const bad of [{ childId: "w" }, { childId: "だれ" }, { nendo: undefined, date: "2026-02-31" }, { nendo: undefined, date: "2099-01-01" }, { kinds: [] }, { kinds: "art" }]) assert.equal((await s.call("midori", "PUT", "works/w2", { ...next, ...bad })).status, 400, JSON.stringify(bad));
+  assert.equal((await s.call("midori", "DELETE", "works/w2")).status, 200);
+  assert.ok(s.files.has("HEICfull"), "ドライブの写真は残る");
+});
+
+test("ひとこと：名前はサーバーが付ける。消せるのは自分のだけ", async () => {
+  const s = setup();
+  assert.equal((await s.call("yuki", "POST", "words", { id: "c1", workId: "w1", text: " すてきだね ", byName: "うそ" })).status, 200);
+  assert.equal((await s.call("owner", "POST", "words", { id: "c2", workId: "w1", text: "ありがとう" })).status, 200);
+  assert.deepEqual((await s.call("midori", "GET", "all")).json.words.map((x: Data) => [x.name, x.text, x.mine]), [["ゆき", "すてきだね", undefined], ["パパ", "ありがとう", undefined]]);
+  for (const b of [{ id: "c3", workId: "none", text: "x" }, { id: "c3", workId: "w1", text: "  " }, { id: "a/b", workId: "w1", text: "x" }]) assert.notEqual((await s.call("yuki", "POST", "words", b)).status, 200);
+  assert.equal((await s.call("midori", "DELETE", "words/c1")).status, 403);
+  assert.equal((await s.call("yuki", "DELETE", "words/c2")).status, 403);
+  assert.equal((await s.call("yuki", "DELETE", "words/c1")).status, 200);
+});
+
+test("メールの書き方のゆれ・写真の中身の外し方", () => {
+  assert.equal(mailKey(" Yu.Ki@GMAIL.com "), "yuki@gmail.com");
+  assert.equal(mailKey("yuki@googlemail.com"), "yuki@gmail.com");
+  assert.equal(mailKey("a.b@example.com"), "a.b@example.com");
+  assert.equal(mailKey("こわれた"), "");
+  assert.equal(cleanPhoto(JPEG().subarray(0, 40)), null); // 途中で切れている
+  assert.equal(cleanPhoto(Buffer.from("<svg onload=alert(1)>")), null);
+  const chunk = (t: string, d: Buffer): Buffer => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); return Buffer.concat([l, Buffer.from(t), d, Buffer.alloc(4)]); };
+  const png = Buffer.concat([Buffer.from("\x89PNG\r\n\x1a\n", "latin1"), chunk("IHDR", Buffer.alloc(13)), chunk("tEXt", Buffer.from("SECRET")), chunk("eXIf", Buffer.from("SECRET")), chunk("IDAT", Buffer.from("え")), chunk("IEND", Buffer.alloc(0)), Buffer.from("SECRET")]);
+  assert.equal(cleanPhoto(png)!.bytes.includes("SECRET"), false);
+  const part = (t: string, d: Buffer): Buffer => { const l = Buffer.alloc(4); l.writeUInt32LE(d.length); return Buffer.concat([Buffer.from(t), l, d, Buffer.alloc(d.length & 1)]); };
+  const inner = Buffer.concat([Buffer.from("WEBP"), part("VP8X", Buffer.from([0x0c, 0, 0, 0, 1, 0, 0, 1, 0, 0])), part("VP8 ", Buffer.from("えかき")), part("EXIF", Buffer.from("SECRET"))]);
+  const len = Buffer.alloc(4);
+  len.writeUInt32LE(inner.length);
+  const webp = cleanPhoto(Buffer.concat([Buffer.from("RIFF"), len, inner]))!;
+  assert.equal(webp.bytes.includes("SECRET"), false);
+  assert.equal(webp.bytes.readUInt32LE(4), webp.bytes.length - 8);
+});

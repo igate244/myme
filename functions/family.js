@@ -1,0 +1,315 @@
+// functions/family.js — 家族用アプリの入口（2026-12-29、本人「ここだけ特定の人（家族）と共有」「こっちが決めた人しか入れないように」）
+//
+// 家族は Firestore にもドライブにも直接さわれない（firestore.rules は持ち主だけのまま）。全部ここを通す。
+//   1. Google のログイン（ID トークン）を確かめる
+//   2. 確認済みのメールが、持ち主の作った一覧（settings/growthShare）にいるかを、毎回見る。外したらその場で使えなくなる
+//   3. 渡すのは、子どもの名前と誕生日・成長の記録・作品・ひとことだけ。日記・お金・ドライブのファイルの id は渡さない
+//   4. 写真は「どの作品の何枚目か」でだけ頼める。中の撮った場所などは外してから渡す（cleanPhoto.js）
+//   5. 家族の写真は、MYME が先に作っておいた空のファイル（workSlots）に書く（サーバーは自分ではドライブに新しいファイルを作れない）
+// ここは firebase の部品を直接呼ばない（tests/family.test.ts で、にせの部品を渡して確かめる）。
+const { cleanPhoto, kindOf } = require("./cleanPhoto");
+
+const ID = /^[\w-]{1,128}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const KINDS = ["art", "craft", "writing"];
+const MB = 1024 * 1024;
+const PART = 8 * MB;
+const STEP = 256 * 1024;
+const MAX_FILE = 60 * MB;
+/** これより大きい写真は1回で返せない（上限32MB）ので、ドライブが作る縮めたものを渡す */
+const MAX_READ = 25 * MB;
+const WEEK = 8 * 24 * 3600_000;
+
+class Stop extends Error {
+  constructor(status, code) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+const stop = (status, code) => {
+  throw new Stop(status, code);
+};
+
+/** 同じ人の書き方のゆれをそろえる。Gmail は「.」を入れても入れなくても同じ人 */
+const mailKey = (mail) => {
+  const m = String(mail || "").trim().toLowerCase();
+  const at = m.lastIndexOf("@");
+  if (at < 1) return "";
+  const host = m.slice(at + 1) === "googlemail.com" ? "gmail.com" : m.slice(at + 1);
+  const name = m.slice(0, at);
+  return `${host === "gmail.com" ? name.replace(/\./g, "") : name}@${host}`;
+};
+
+const isDay = (v) => {
+  if (typeof v !== "string" || !DAY.test(v)) return false;
+  const t = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === v;
+};
+const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const list = (v) => (Array.isArray(v) ? v : []);
+
+const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
+  const root = `users/${owner}`;
+  const doc = (path) => db.doc(`${root}/${path}`);
+  const rows = async (table) => (await db.collection(`${root}/${table}`).get()).docs.map((d) => ({ ...d.data(), id: d.id }));
+
+  /** だれか。一覧にいなければ、何も渡さずに終わる */
+  const who = async (token) => {
+    let t;
+    try {
+      t = token ? await verify(token) : null;
+    } catch {
+      t = null;
+    }
+    if (!t) stop(401, "login");
+    const snap = await doc("settings/growthShare").get();
+    const share = (snap.exists && snap.get("value")) || {};
+    if (t.uid === owner) return { id: "owner", name: text(share.me, 20) || "自分", owner: true };
+    if (!t.email || t.email_verified !== true || !t.firebase || t.firebase.sign_in_provider !== "google.com") stop(403, "not-invited");
+    const key = mailKey(t.email);
+    const p = key ? list(share.people).find((x) => x && !x.removedAt && typeof x.id === "string" && x.id !== "owner" && mailKey(x.email) === key) : null;
+    if (!p) stop(403, "not-invited");
+    return { id: p.id, name: text(p.name, 20) || "家族", owner: false };
+  };
+
+  /** 本人が入れたもの（by なし）と、家族が入れたものを見分ける */
+  const mine = (me, by) => (me.owner ? !by : by === me.id);
+
+  const childrenOf = (members) =>
+    members
+      .filter((m) => (m.role || "child") === "child")
+      .sort((a, b) => String(a.birthDate || "9999").localeCompare(String(b.birthDate || "9999")) || (a.order || 0) - (b.order || 0))
+      .map((m) => ({ id: m.id, name: text(m.name, 40), ...(typeof m.birthDate === "string" ? { birthDate: m.birthDate } : {}) }));
+
+  /** 家族に渡す形。知らない項目は渡さない */
+  const workOut = (me, w) => ({
+    id: w.id,
+    childId: w.childId,
+    ...(w.date ? { date: w.date } : {}),
+    ...(w.nendo !== undefined ? { nendo: w.nendo } : {}),
+    kind: w.kind,
+    ...(Array.isArray(w.kinds) ? { kinds: w.kinds } : {}),
+    // ドライブの id の代わりに「作品の id/何枚目か」
+    photos: list(w.photos).map((p, i) => ({ ref: `${w.id}/${i}`, w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(String(p.ref).startsWith("pending:") ? { wait: true } : {}) })),
+    ...(w.note ? { note: w.note } : {}),
+    createdAt: w.createdAt || 0,
+    ...(w.byName ? { byName: w.byName } : {}),
+    ...(mine(me, w.by) ? { mine: true } : {}),
+  });
+
+  const all = async (me) => {
+    const [members, logs, works, words, slots, seen] = await Promise.all([
+      rows("familyMembers"),
+      rows("growthLogs"),
+      rows("works"),
+      rows("workWords"),
+      db.collection(`${root}/workSlots`).limit(3).get(),
+      doc("settings/growthShareSeen").get(),
+    ]);
+    const last = (seen.exists && seen.get("value")) || {};
+    if (!me.owner && !(now() - (last[me.id] || 0) < 10 * 60_000)) await doc("settings/growthShareSeen").set({ value: { [me.id]: now() } }, { merge: true });
+    return {
+      me: { id: me.id, name: me.name },
+      children: childrenOf(members),
+      logs: logs.map((g) => ({ id: g.id, childId: g.childId, date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0 })),
+      works: works.map((w) => workOut(me, w)),
+      words: words.map((x) => ({ id: x.id, workId: x.workId, name: x.byName || "自分", text: x.text, createdAt: x.createdAt || 0, ...(mine(me, x.by) ? { mine: true } : {}) })),
+      canAdd: slots.docs.length >= 2,
+    };
+  };
+
+  const photo = async (id, n, size) => {
+    const snap = await doc(`works/${id}`).get();
+    const p = snap.exists ? list(snap.data().photos)[n] : null;
+    if (!p || typeof p.ref !== "string" || p.ref.startsWith("pending:")) stop(404, "none");
+    const [full, small] = p.ref.split("|");
+    if (size === "l") {
+      const got = await drive.read(full, MAX_READ).catch(() => null);
+      const clean = got && cleanPhoto(got);
+      if (clean) return clean;
+      // HEIC・とても大きい写真は、ドライブが作った縮めた絵（中身はやはり外してから）
+      const made = await drive.preview(full).catch(() => null);
+      const ok = made && cleanPhoto(made);
+      if (ok) return ok;
+    }
+    const got = small ? await drive.read(small, MAX_READ).catch(() => null) : await drive.preview(full).catch(() => null);
+    const clean = got && cleanPhoto(got);
+    return clean || stop(404, "none");
+  };
+
+  /* ---------------------------------------------- 写真を受け取る（8MBずつ、続きから送れる） */
+
+  const uploadRef = (id) => db.doc(`familyUploads/${id}`);
+  const upload = async (me, id) => {
+    const snap = await uploadRef(id).get();
+    const u = snap.exists ? snap.data() : null;
+    if (!u || u.by !== me.id) stop(404, "none");
+    return u;
+  };
+
+  /** 途中でやめたままの分の、空のファイルを返す */
+  const tidy = async () => {
+    const old = await db.collection("familyUploads").where("createdAt", "<", now() - WEEK).limit(10).get();
+    for (const d of old.docs) {
+      const u = d.data();
+      if (!u.done && (await drive.size(u.fileId).catch(() => -1)) === 0) await doc(`workSlots/${u.fileId}`).set({ at: now() });
+      await d.ref.delete();
+    }
+  };
+
+  const EXT = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/heic": ".heic", "image/heif": ".heic", "image/avif": ".avif" };
+  const startUpload = async (me, body) => {
+    const size = body.size;
+    const type = typeof body.type === "string" && EXT[body.type] ? body.type : "image/jpeg";
+    if (!Number.isInteger(size) || size < 1 || size > MAX_FILE) stop(400, "size");
+    await tidy().catch(() => undefined);
+    const id = newId();
+    for (let i = 0; i < 6; i++) {
+      const free = (await db.collection(`${root}/workSlots`).limit(12).get()).docs;
+      if (free.length === 0) stop(503, "full");
+      const slot = free[Math.floor(Math.random() * free.length)];
+      // 同じ空きを2人で取らない
+      const got = await db.runTransaction(async (t) => {
+        const cur = await t.get(slot.ref);
+        if (!cur.exists) return false;
+        t.delete(slot.ref);
+        t.set(uploadRef(id), { by: me.id, fileId: slot.id, size, type, at: 0, done: false, createdAt: now() });
+        return true;
+      });
+      if (!got) continue;
+      // もう中身のあるファイルには、ぜったいに書かない
+      if ((await drive.size(slot.id).catch(() => -1)) !== 0) {
+        await uploadRef(id).delete();
+        continue;
+      }
+      const day = new Date(now() + 9 * 3600_000).toISOString().slice(0, 10);
+      const session = await drive.start(slot.id, `${day}_${me.name}_${id.slice(0, 6)}${body.small ? "_小" : ""}${EXT[type]}`, type, size);
+      await uploadRef(id).set({ session }, { merge: true });
+      return { id };
+    }
+    return stop(503, "busy");
+  };
+  const uploadState = async (me, id) => {
+    const u = await upload(me, id);
+    if (u.done || !u.session) return { at: u.done ? u.size : u.at, done: u.done };
+    const s = await drive.state(u.session, u.size);
+    if (s.at !== u.at || s.done) await uploadRef(id).set({ at: s.at, done: s.done }, { merge: true });
+    return s;
+  };
+  const putPart = async (me, id, at, bytes) => {
+    const u = await upload(me, id);
+    if (u.done) return { at: u.size, done: true };
+    if (at !== u.at) return { at: u.at, done: false };
+    const end = at + bytes.length;
+    if (bytes.length < 1 || bytes.length > PART || end > u.size || (end < u.size && bytes.length % STEP !== 0)) stop(400, "part");
+    if (at === 0 && !kindOf(bytes)) stop(400, "not-photo");
+    const s = await drive.put(u.session, bytes, at, u.size);
+    await uploadRef(id).set({ at: s.at, done: s.done }, { merge: true });
+    return s;
+  };
+
+  /* ---------------------------------------------- 作品とひとこと */
+
+  const fields = async (body) => {
+    const child = childrenOf(await rows("familyMembers")).find((c) => c.id === body.childId);
+    if (!child) stop(400, "child");
+    const year = new Date(now() + 9 * 3600_000).getUTCFullYear();
+    const tomorrow = new Date(now() + 33 * 3600_000).toISOString().slice(0, 10);
+    const when = isDay(body.date) && body.date <= tomorrow ? { date: body.date } : Number.isInteger(body.nendo) && body.nendo > 1950 && body.nendo <= year ? { nendo: body.nendo } : stop(400, "when");
+    const kinds = KINDS.filter((k) => list(body.kinds).includes(k));
+    if (kinds.length === 0) stop(400, "kind");
+    const note = text(body.note, 2000);
+    return { childId: child.id, ...when, kind: kinds[0], ...(kinds.length > 1 ? { kinds } : {}), ...(note ? { note } : {}) };
+  };
+
+  const addWork = async (me, body) => {
+    if (typeof body.id !== "string" || !ID.test(body.id)) stop(400, "id");
+    const ref = doc(`works/${body.id}`);
+    const old = await ref.get();
+    // 返事が届かなくてもう一度送ってきた時は、2つ作らない
+    if (old.exists) return mine(me, old.data().by) ? { ok: true } : stop(409, "taken");
+    const base = await fields(body);
+    const sent = list(body.photos);
+    if (sent.length < 1 || sent.length > 30) stop(400, "photos");
+    const used = [];
+    const fileOf = async (id) => {
+      if (typeof id !== "string" || !ID.test(id)) stop(400, "photos");
+      const u = await upload(me, id);
+      if (!u.done || used.includes(id)) stop(400, "photos");
+      used.push(id);
+      return u;
+    };
+    const photos = [];
+    for (const p of sent) {
+      const full = await fileOf(p && p.full);
+      const small = p.small ? await fileOf(p.small) : null;
+      const side = (v) => (Number.isFinite(v) && v > 0 && v < 100_000 ? Math.round(v) : 1);
+      photos.push({ ref: small ? `${full.fileId}|${small.fileId}` : full.fileId, w: side(p.w), h: side(p.h), ...(p.type && full.type !== "image/jpeg" ? { type: full.type } : {}) });
+    }
+    await ref.set({ id: body.id, ...base, photos, createdAt: now(), ...(me.owner ? {} : { by: me.id, byName: me.name }) });
+    for (const id of used) await uploadRef(id).delete();
+    return { ok: true };
+  };
+
+  /** 自分が入れたものだけ */
+  const own = async (me, path) => {
+    const snap = await doc(path).get();
+    if (!snap.exists) stop(404, "none");
+    if (!mine(me, snap.data().by)) stop(403, "not-yours");
+    return snap.data();
+  };
+  const editWork = async (me, id, body) => {
+    const { date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, ...rest } = await own(me, `works/${id}`);
+    await doc(`works/${id}`).set({ ...rest, ...(await fields(body)) });
+    return { ok: true };
+  };
+  const drop = async (me, path) => {
+    await own(me, path);
+    await doc(path).delete(); // ドライブの写真は残る
+    return { ok: true };
+  };
+  const addWord = async (me, body) => {
+    const t = text(body.text, 500);
+    if (typeof body.id !== "string" || !ID.test(body.id) || typeof body.workId !== "string" || !ID.test(body.workId) || !t) stop(400, "word");
+    if (!(await doc(`works/${body.workId}`).get()).exists) stop(404, "none");
+    const ref = doc(`workWords/${body.id}`);
+    const old = await ref.get();
+    if (old.exists) return mine(me, old.data().by) ? { ok: true } : stop(409, "taken");
+    await ref.set({ id: body.id, workId: body.workId, text: t, createdAt: now(), byName: me.name, ...(me.owner ? {} : { by: me.id }) });
+    return { ok: true };
+  };
+
+  const route = async ({ method, path, query, token, json, raw }) => {
+    // いちばん先に、だれかを確かめる。だめなら、その道があるかどうかも教えない
+    const me = await who(token);
+    const [a, b, c, d, extra] = String(path).replace(/^\/api\//, "").split("/");
+    if (extra !== undefined || (b !== undefined && !ID.test(b))) stop(404, "none");
+    const body = json && typeof json === "object" ? json : {};
+    const is = (m, name, depth) => method === m && a === name && [b, c, d].filter((x) => x !== undefined).length === depth;
+    if (is("GET", "all", 0)) return { json: await all(me) };
+    if (is("GET", "photo", 3) && /^\d{1,2}$/.test(c) && (d === "s" || d === "l")) return photo(b, Number(c), d);
+    if (is("POST", "upload", 0)) return { json: await startUpload(me, body) };
+    if (is("GET", "upload", 1)) return { json: await uploadState(me, b) };
+    if (is("PUT", "upload", 1)) return { json: await putPart(me, b, Number(query && query.at), raw || Buffer.alloc(0)) };
+    if (is("POST", "works", 0)) return { json: await addWork(me, body) };
+    if (is("PUT", "works", 1)) return { json: await editWork(me, b, body) };
+    if (is("DELETE", "works", 1)) return { json: await drop(me, `works/${b}`) };
+    if (is("POST", "words", 0)) return { json: await addWord(me, body) };
+    if (is("DELETE", "words", 1)) return { json: await drop(me, `workWords/${b}`) };
+    return stop(404, "none");
+  };
+
+  /** 返事：{ status, json } か { status, bytes, type }。中の事情は外に出さない */
+  return async (req, log = () => undefined) => {
+    try {
+      return { status: 200, ...(await route(req)) };
+    } catch (e) {
+      if (e instanceof Stop) return { status: e.status, json: { error: e.code } };
+      log(e);
+      return { status: 500, json: { error: "failed" } };
+    }
+  };
+};
+
+module.exports = { createFamily, mailKey };
