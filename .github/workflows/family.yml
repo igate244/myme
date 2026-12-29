@@ -41,6 +41,13 @@ jobs:
           $FB hosting:sites:get "$SITE" > /dev/null 2>&1 || $FB hosting:sites:create "$SITE"
           # 入口のサーバーを先に（画面だけ先に出て、つながらないことがないように）
           $FB deploy --config firebase.family.json --only functions:default:family --force
+          # この新しいアドレスからも、Google のログインを使えるようにする（今あるものは消さずに、1つ足すだけ）
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" > /dev/null 2>&1
+          CONF=https://identitytoolkit.googleapis.com/admin/v2/projects/myme-c829c/config
+          AUTH="Authorization: Bearer $(gcloud auth print-access-token)"
+          curl -fsS -H "$AUTH" -H "x-goog-user-project: myme-c829c" "$CONF" > "$RUNNER_TEMP/conf.json"
+          NEXT=$(node -e 'const c=require(process.argv[1]).authorizedDomains;if(!Array.isArray(c)||!c.length)process.exit(1);console.log(JSON.stringify({authorizedDomains:[...new Set([...c,process.argv[2]+".web.app"])]}))' "$RUNNER_TEMP/conf.json" "$SITE")
+          curl -fsS -X PATCH -H "$AUTH" -H "x-goog-user-project: myme-c829c" -H "Content-Type: application/json" -d "$NEXT" "$CONF?updateMask=authorizedDomains" > /dev/null
           $FB target:apply hosting family "$SITE" --config firebase.family.json
           $FB deploy --config firebase.family.json --only hosting:family
       - name: 鍵を消す

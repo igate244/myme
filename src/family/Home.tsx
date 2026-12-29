@@ -122,7 +122,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
         <header style={fixedHeaderStyle}>
           <div style={{ width: "100%", maxWidth: contentMaxWidth }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: "2.6rem" }}>
-              <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: "1.3rem", fontWeight: 600, letterSpacing: "0.06em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{FAMILY_APP.name}</h1>
+              <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: "min(1.3rem, 6.2vw)", fontWeight: 600, letterSpacing: "0.04em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{FAMILY_APP.name}</h1>
               {v && !empty && (
                 <button type="button" onClick={() => setSheet("filter")} style={{ ...roundButton, ...(narrowed ? { ...soft, borderColor: "transparent", fontWeight: 600 } : {}) }}>
                   {narrowed ? "しぼってる" : "しぼる"}
@@ -305,7 +305,7 @@ const ChildRow: React.FC<{ list: GrowthChild[]; value: string | null; today: str
 /** 送っている途中・止まっている・入れられなかった、の1行 */
 const Sending: React.FC<{ data: FamilyData }> = ({ data }) => {
   const { queue, bad } = data;
-  const line: React.CSSProperties = { ...glass, borderRadius: 16, padding: "11px 16px", marginBottom: 12, fontSize: "0.86rem", lineHeight: 1.6, color: TEXT_SUB };
+  const line: React.CSSProperties = { ...glass, borderRadius: 16, padding: "11px 16px", margin: "0 0 12px", fontSize: "0.86rem", lineHeight: 1.6, color: TEXT_SUB };
   const why = { offline: "電波のいい所で、続きから送るよ", full: "写真の置き場所がいっぱい。空いたら送るから、そのままで大丈夫", login: "ログインし直すと、続きから送るよ", error: "うまく送れなかった。少ししたら、また送るよ" };
   return (
     <>

@@ -91,6 +91,8 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
     // 学年は子どもでちがうので、えらび直してもらう
     if (typeof nendo === "number") setNendo("old");
   };
+  // えらんだら、「えらんでね」は消す
+  useEffect(() => setError(null), [child, nendo, kinds]);
   const count = one ? Math.min(1, shots.length) : shots.length;
   const lack = !child ? "だれの作品か、えらんでね" : nendo === "old" ? "いつの作品か、えらんでね" : kinds.length === 0 ? "どんな作品か、えらんでね" : null;
   const save = async (): Promise<void> => {
@@ -207,7 +209,7 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
             )}
             <div style={{ position: "sticky", bottom: 0, margin: "auto -16px calc(-20px - env(safe-area-inset-bottom))", padding: "28px 16px calc(16px + env(safe-area-inset-bottom))", background: `linear-gradient(180deg, rgba(13,12,11,0), rgba(13,12,11,0.94) 26px)` }}>
               {error && <p role="alert" style={{ ...errorTextStyle, margin: "0 0 10px", textAlign: "center" }}>{error}</p>}
-              <button type="button" onClick={() => void save()} disabled={reading !== null || saving} style={{ ...bigButton, ...(lack || reading ? { background: SURFACE_2, color: TEXT_MUTED, border: `1px solid ${LINE_2}` } : {}) }}>
+              <button type="button" onClick={() => void save()} disabled={reading !== null || saving} style={{ ...bigButton, ...(lack || reading ? { background: "#24211d", color: TEXT_MUTED, border: `1px solid ${LINE_2}` } : {}) }}>
                 {saving ? "入れている…" : `${count}点を入れる`}
               </button>
             </div>

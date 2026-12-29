@@ -230,11 +230,11 @@ const AddSheet: React.FC<{ saving: boolean; problem: (email: string) => string |
         <h3 style={sectionTitleStyle}>家族を足す</h3>
         <label style={labelStyle}>
           呼び名
-          <input value={name} maxLength={20} placeholder="おばあちゃん" onChange={(e) => setName(e.target.value)} style={{ ...inputStyle, marginTop: 6, fontWeight: 400 }} />
+          <input value={name} maxLength={20} placeholder="おばあちゃん" onChange={(e) => { setName(e.target.value); setError(null); }} style={{ ...inputStyle, marginTop: 6, fontWeight: 400 }} />
         </label>
         <label style={{ ...labelStyle, marginTop: 14 }}>
           Google のメールアドレス
-          <input value={email} type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" autoComplete="off" placeholder="family@example.com" onChange={(e) => setEmail(e.target.value)} style={{ ...inputStyle, marginTop: 6, fontWeight: 400 }} />
+          <input value={email} type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" autoComplete="off" placeholder="family@example.com" onChange={(e) => { setEmail(e.target.value); setError(null); }} style={{ ...inputStyle, marginTop: 6, fontWeight: 400 }} />
         </label>
         {error && <p style={errorTextStyle}>{error}</p>}
         <p style={{ margin: "14px 0 16px", fontSize: "0.82rem", lineHeight: 1.8, color: TEXT_MUTED }}>このアドレスの Google でログインした人だけが開けるよ。足したあと、家族用アプリのアドレスを自分で送ってね。</p>
