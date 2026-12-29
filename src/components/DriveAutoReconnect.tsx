@@ -9,6 +9,7 @@ import { useLifeStore } from "../domain/LifeStoreContext";
 import { SERVER_BACKUP_ACCOUNT } from "../config";
 import { driveService } from "../infrastructure/GoogleDriveService";
 import { processQueue, subscribeQueue } from "./hibi/uploadQueue";
+import { refillSlots } from "./kiroku/familySlots";
 
 const REFRESH_ON_OPEN_MS = 30 * 60_000;
 
@@ -31,6 +32,7 @@ export const DriveAutoReconnect = (): null => {
     const push = (): void => {
       void processQueue(store).catch((e: unknown) => console.error(e));
       void tidy();
+      void refillSlots(store).catch((e: unknown) => console.error(e));
     };
 
     const check = async (): Promise<void> => {

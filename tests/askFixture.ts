@@ -31,6 +31,7 @@ export const fullRecords = (): AskRecords => {
   r.moodLogs = [{ id: "m", date: "2026-05-01", emotion: "e1", text: "気持ちの記録の印", createdAt: 0 }];
   r.emotions = [{ id: "e1", label: "気持ちの名前の印", group: "hard", hint: "" }];
   r.lifeLogs = [{ id: "l", userId: "u", date: "2020-04-01", title: "年表の印", detail: "年表のくわしい印", tags: [], createdAt: 0 }];
+  r.workWords = [{ id: "ww", workId: "w", by: "p", byName: "家族の名前の印", text: "家族のひとことの印", createdAt: 0 }];
   r.works = [{ id: "w", childId: "c1", date: "2026-10-30", kind: "craft", photos: [{ ref: "写真の印|写真の印", w: 4, h: 3 }], note: "作品のひとことの印", createdAt: 0 }];
   r.growthLogs = [{ id: "g", childId: "c1", date: "2026-06-01", content: "子どもの記録の印。逆上がりができた", tags: [], createdAt: 0 }];
   r.family = [{ id: "c1", name: "花子", order: 0, birthDate: "2018-05-10", role: "child" }];

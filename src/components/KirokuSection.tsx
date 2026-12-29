@@ -10,6 +10,8 @@ import GrowthSection from "./kiroku/GrowthSection";
 import MembersSheet from "./kiroku/MembersSheet";
 import MyTimeline from "./kiroku/MyTimeline";
 import { useFamily } from "./kiroku/useFamily";
+import SharePage from "./kiroku/SharePage";
+import { useLifeStore } from "../domain/LifeStoreContext";
 import SearchButton from "./search/SearchButton";
 import { outerStyle, secondaryButtonStyle } from "./uiStyles";
 
@@ -28,8 +30,13 @@ const KirokuSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   const family = useFamily();
   const [side, setSide] = useState<Side>(() => sideOfTarget(peekTarget()) ?? sideOfIntent(peekNewIntent()) ?? last);
   const [showMembers, setShowMembers] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  // 共有はクラウドに保存しているときだけ（端末だけの記録は、家族のアプリから読めない）
+  const canShare = useLifeStore().backend.kind === "cloud";
+  const share = side === "growth" && canShare;
   last = side;
   useBackClose(showMembers, () => setShowMembers(false));
+  useBackClose(sharing, () => setSharing(false));
 
   // もうこのタブにいるときに、検索や「何を残す？」で反対側のものを選んだとき
   useEffect(() => {
@@ -56,8 +63,8 @@ const KirokuSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
         />
       </h1>
       <SearchButton tab="timeline" />
-      <button type="button" onClick={() => onOpen("settings")} style={{ ...secondaryButtonStyle, padding: "6px 12px", fontSize: "min(0.8rem, 3.6vw)", whiteSpace: "nowrap", flexShrink: 0 }}>
-        設定
+      <button type="button" onClick={() => (share ? setSharing(true) : onOpen("settings"))} style={{ ...secondaryButtonStyle, padding: "6px 12px", fontSize: "min(0.8rem, 3.6vw)", whiteSpace: "nowrap", flexShrink: 0 }}>
+        {share ? "共有" : "設定"}
       </button>
     </div>
   );
@@ -66,6 +73,7 @@ const KirokuSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   return (
     <div style={outerStyle}>
       {side === "mine" ? <MyTimeline family={family} head={head} onOpen={onOpen} onMembers={members} /> : <GrowthSection people={family.people} head={head} onMembers={members} />}
+      {sharing && <SharePage onClose={() => setSharing(false)} />}
       {showMembers && (
         <MembersSheet
           members={family.members}

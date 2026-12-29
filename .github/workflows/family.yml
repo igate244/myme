@@ -1,0 +1,48 @@
+# 家族用アプリ（src/family）と、その入口のサーバー（functions/family.js）を公開する。
+# 手で動かした時だけ。MYME の公開（deploy.yml）とは別なので、失敗しても MYME には影響しない。
+# 公開先のアドレスと名前は src/family/app.json。
+name: family
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: family
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:family
+      - run: npm ci --no-audit --no-fund
+        working-directory: functions
+      - name: 鍵を置く
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+      - name: 公開する
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: |
+          SITE=$(node -p "require('./src/family/app.json').site")
+          test -n "$SITE" || { echo "src/family/app.json に site が無い"; exit 1; }
+          FB="npx --yes firebase-tools@14 --project myme-c829c --non-interactive"
+          $FB hosting:sites:get "$SITE" > /dev/null 2>&1 || $FB hosting:sites:create "$SITE"
+          # 入口のサーバーを先に（画面だけ先に出て、つながらないことがないように）
+          $FB deploy --config firebase.family.json --only functions:default:family --force
+          $FB target:apply hosting family "$SITE" --config firebase.family.json
+          $FB deploy --config firebase.family.json --only hosting:family
+      - name: 鍵を消す
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"

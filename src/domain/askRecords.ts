@@ -15,6 +15,7 @@ import type {
 } from "./models";
 import { DEFAULT_START_YEAR, type MoneyRow } from "./money";
 import type { Work } from "./growth";
+import type { WorkWord } from "./growthShare";
 import { NO_BALANCE, type Balance } from "./moneyBalance";
 import { NO_ANCHORS, type Anchors } from "./moneyBank";
 import { NO_MARKS, type MoneyEvent, type MoneyMarks } from "./moneyInsight";
@@ -63,6 +64,7 @@ export interface AskRecords {
   lifeLogs: LifeLog[];
   growthLogs: GrowthLog[];
   works: Work[];
+  workWords: WorkWord[];
   family: FamilyMember[];
   annualEvents: AnnualEvent[];
   people: PeopleBook;
@@ -102,7 +104,7 @@ export interface AskRecords {
 }
 
 export const emptyRecords = (today: string): AskRecords => ({
-  today, entries: [], idx: {}, inputs: {}, ratings: {}, dayRatings: {}, dayMiddle: [], phoneSkip: NO_SKIP, body: [], phone: {}, room: {}, moodLogs: [], emotions: [], lifeLogs: [], growthLogs: [], works: [], family: [], annualEvents: [],
+  today, entries: [], idx: {}, inputs: {}, ratings: {}, dayRatings: {}, dayMiddle: [], phoneSkip: NO_SKIP, body: [], phone: {}, room: {}, moodLogs: [], emotions: [], lifeLogs: [], growthLogs: [], works: [], workWords: [], family: [], annualEvents: [],
   people: { people: [], relations: [] }, companions: [], profile: null, qa: emptySelfQA(), strategies: [], truthFields: [], favorites: [], favoriteGenres: [], favoriteInsights: [],
   selfBook: undefined, pastAsks: [], books: [], todos: [], shopMemo: "", sleepGoal: DEFAULT_SLEEP_GOAL, dayGoals: DEFAULT_GOALS, buckets: [], letters: [], monthPlan: null, money: [], moneyStart: DEFAULT_START_YEAR, moneyMarks: NO_MARKS,
   moneyEvents: [], balance: NO_BALANCE, banks: NO_ANCHORS, counterItems: [], counterLogs: [], experiments: [], failed: [],

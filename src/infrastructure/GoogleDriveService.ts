@@ -25,6 +25,8 @@ const FOLDER_NAME = "MYME_Backup";
 export const PHOTO_FOLDER_NAME = "MYME 日記写真";
 /** 子どもの作品の写真の置き場所（2026-12-29〜）。日記の写真とは分ける */
 export const WORKS_FOLDER_NAME = "MYME 作品";
+/** 「MYME 作品」の中の、家族が入れた写真 */
+const FAMILY_FOLDER_NAME = "家族から";
 export type PhotoPlace = "diary" | "works";
 const PLACE_FOLDER: Record<PhotoPlace, string> = { diary: PHOTO_FOLDER_NAME, works: WORKS_FOLDER_NAME };
 /** 一度つないだ印（自動でつなぎ直すかどうか） */
@@ -549,6 +551,39 @@ export class GoogleDriveService {
     await share(backupFileId);
     await share(todoFileId);
     return { folderId, backupFileId, todoFileId };
+  }
+
+  /* ------------------------------------------------ 家族が入れる写真の置き場所 */
+  //
+  // サーバーは自分では本人のドライブに新しいファイルを作れない（容量を持っていない）。
+  // MYME が「MYME 作品」の中の「家族から」に空のファイルを先に作っておき、フォルダごとサーバーのアカウントに書き込みを許す。
+
+  /** 「家族から」フォルダを用意して、サーバーのアカウントに共有する。もうあれば、共有だけ確かめる */
+  async familyFolder(known: string | undefined, account: string): Promise<string> {
+    let id: string | undefined;
+    if (known) {
+      const f = await this.driveJson<{ trashed?: boolean }>(`/${encodeURIComponent(known)}?fields=id,trashed`).catch((e: unknown) => {
+        if (e instanceof Error && e.message.includes("(404)")) return null;
+        throw e;
+      });
+      if (f && !f.trashed) id = known;
+    }
+    if (!id) {
+      const q = `mimeType='${FOLDER_MIME}' and appProperties has { key='mymeFamily' and value='1' } and trashed=false`;
+      const found = await this.driveJson<{ files?: Array<{ id?: string }> }>(`?q=${encodeURIComponent(q)}&orderBy=createdTime&fields=${encodeURIComponent("files(id)")}&spaces=drive`);
+      id = found.files?.[0]?.id ?? (await this.makeFolder({ name: FAMILY_FOLDER_NAME, parents: [await this.getPhotoFolderId("works")], appProperties: { mymeFamily: "1" } }));
+    }
+    const list = (await this.driveJson<{ permissions?: Array<{ emailAddress?: string; role?: string }> }>(`/${encodeURIComponent(id)}/permissions?fields=${encodeURIComponent("permissions(emailAddress,role)")}`)).permissions ?? [];
+    if (!list.some((p) => p.emailAddress?.toLowerCase() === account.toLowerCase() && p.role === "writer")) await this.shareServerBackupFiles([id], account);
+    return id;
+  }
+
+  /** 中身の無いファイルを1つ作る。家族の写真が入る時に、名前も変わる */
+  async emptyFile(folderId: string): Promise<string> {
+    const r = await this.authorizedFetch(`${DRIVE_FILES_URL}?fields=id`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "（これから家族の写真が入る）", mimeType: "image/jpeg", parents: [folderId] }) });
+    const id = ((await r.json()) as { id?: string }).id;
+    if (!id) throw new Error("ドライブにファイルを作れなかった");
+    return id;
   }
 
   /* ------------------------------------------------------------ 日記の写真 */

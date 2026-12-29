@@ -65,12 +65,12 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     if (!t) stop(401, "login");
     const snap = await doc("settings/growthShare").get();
     const share = (snap.exists && snap.get("value")) || {};
-    if (t.uid === owner) return { id: "owner", name: text(share.me, 20) || "自分", owner: true };
+    if (t.uid === owner) return { id: "owner", name: text(share.me, 20) || "自分", owner: true, share };
     if (!t.email || t.email_verified !== true || !t.firebase || t.firebase.sign_in_provider !== "google.com") stop(403, "not-invited");
     const key = mailKey(t.email);
     const p = key ? list(share.people).find((x) => x && !x.removedAt && typeof x.id === "string" && x.id !== "owner" && mailKey(x.email) === key) : null;
     if (!p) stop(403, "not-invited");
-    return { id: p.id, name: text(p.name, 20) || "家族", owner: false };
+    return { id: p.id, name: text(p.name, 20) || "家族", owner: false, share };
   };
 
   /** 本人が入れたもの（by なし）と、家族が入れたものを見分ける */
@@ -109,12 +109,15 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     ]);
     const last = (seen.exists && seen.get("value")) || {};
     if (!me.owner && !(now() - (last[me.id] || 0) < 10 * 60_000)) await doc("settings/growthShareSeen").set({ value: { [me.id]: now() } }, { merge: true });
+    // 呼び名は、今の一覧のもの（あとで変えたら、前のひとことの名前も変わる）
+    const names = new Map(list(me.share.people).map((p) => [p && p.id, p && text(p.name, 20)]));
+    const nameOf = (x) => (x.by ? names.get(x.by) || x.byName || "家族" : text(me.share.me, 20) || "家族");
     return {
       me: { id: me.id, name: me.name },
       children: childrenOf(members),
       logs: logs.map((g) => ({ id: g.id, childId: g.childId, date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0 })),
       works: works.map((w) => workOut(me, w)),
-      words: words.map((x) => ({ id: x.id, workId: x.workId, name: x.byName || "自分", text: x.text, createdAt: x.createdAt || 0, ...(mine(me, x.by) ? { mine: true } : {}) })),
+      words: words.map((x) => ({ id: x.id, workId: x.workId, name: nameOf(x), text: x.text, createdAt: x.createdAt || 0, ...(mine(me, x.by) ? { mine: true } : {}) })),
       canAdd: slots.docs.length >= 2,
     };
   };

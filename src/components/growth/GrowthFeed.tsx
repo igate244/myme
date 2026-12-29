@@ -7,7 +7,7 @@ import { gradeOf, kindsLabel, kindsOf, nendoOf, type GrowthGroup } from "../../d
 import { formatExactAge } from "../../utils/dateUtils";
 import { growthTag } from "../kiroku/common";
 import WorkThumb from "./WorkThumb";
-import { ageText, childOf, type GrowthChild, type WorksEntry } from "./growthParts";
+import { ageText, childOf, dayText, type GrowthChild, type WorksEntry } from "./growthParts";
 import { LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, glass } from "../uiStyles";
 
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
@@ -20,11 +20,13 @@ const DATE = "2.9rem";
 
 const clampLines = (n: number): React.CSSProperties => ({ display: "-webkit-box", WebkitLineClamp: n, WebkitBoxOrient: "vertical", overflow: "hidden" });
 
-const Head: React.FC<{ child: GrowthChild; age: string; tags: string }> = ({ child, age, tags }) => (
+const Head: React.FC<{ child: GrowthChild; age: string; tags: string; /** 右に出す日付（左の線を出さないとき） */ day?: string }> = ({ child, age, tags, day }) => (
   <span style={{ display: "flex", alignItems: "center", gap: 7, height: HEAD, padding: "0 12px", minWidth: 0 }}>
+    {day !== undefined && <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: child.color, flexShrink: 0 }} />}
     <span style={{ fontSize: "0.84rem", fontWeight: 600, color: TEXT_MAIN, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{child.name}</span>
     <span style={{ fontSize: "0.76rem", color: TEXT_MUTED, whiteSpace: "nowrap", flexShrink: 0 }}>{age}</span>
-    {tags && (
+    {day && <span style={{ marginLeft: "auto", fontSize: "0.78rem", color: TEXT_MUTED, whiteSpace: "nowrap", flexShrink: 0 }}>{day}</span>}
+    {tags && day === undefined && (
       <span style={{ marginLeft: "auto", fontSize: "0.66rem", color: TEXT_MUTED, background: "rgba(236,230,218,0.06)", borderRadius: 999, padding: "2px 9px", whiteSpace: "nowrap", flexShrink: 0 }}>{tags}</span>
     )}
   </span>
@@ -134,9 +136,11 @@ type Props = {
   onLog: (log: GrowthLog) => void;
   onWorks: (entry: WorksEntry) => void;
   onBirth?: () => void;
+  /** 左の線を出さず、日付をカードの中に入れる（家族用のアプリ。文字が大きくても、せまくならない） */
+  plain?: boolean;
 };
 
-const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, onWorks, onBirth }) => (
+const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, onWorks, onBirth, plain }) => (
   <>
     {groups.map((g, gi) => (
       <section key={g.nendo ?? "none"}>
@@ -153,22 +157,27 @@ const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, on
               : glass;
           return (
             // 遠くの行は描かない（何百件あっても軽いように）
-            <div key={e.key} style={{ position: "relative", display: "grid", gridTemplateColumns: `${DATE} minmax(0, 1fr)`, paddingBottom: 12, contentVisibility: "auto", containIntrinsicSize: `auto ${birth ? 56 : e.type === "log" ? 104 : 188}px` }}>
+            <div key={e.key} style={{ position: "relative", display: "grid", gridTemplateColumns: plain ? "minmax(0, 1fr)" : `${DATE} minmax(0, 1fr)`, paddingBottom: plain ? 14 : 12, contentVisibility: "auto", containIntrinsicSize: `auto ${birth ? 56 : e.type === "log" ? 104 : 188}px` }}>
+              {!plain && (
+                <>
               <span aria-hidden="true" style={{ position: "absolute", left: `calc(${DATE} - 9px)`, top: i === 0 ? 18 : 0, bottom: i === g.entries.length - 1 ? 12 : 0, width: 1, background: "rgba(226,195,155,0.18)" }} />
               <span aria-hidden="true" style={{ position: "absolute", left: `calc(${DATE} - 12.5px)`, top: 14, width: 8, height: 8, borderRadius: 999, background: child.color, boxShadow: "0 0 0 3px #12100f" }} />
               <span style={{ fontSize: "0.68rem", lineHeight: 1.35, color: TEXT_MUTED, textAlign: "right", paddingTop: 11, paddingRight: 19, whiteSpace: "pre" }}>{label}</span>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => (e.type === "log" ? onLog(e.log) : e.type === "works" ? onWorks(e) : onBirth?.())}
                 style={{ display: "block", width: "100%", minWidth: 0, padding: 0, textAlign: "left", color: "inherit", overflow: "hidden", ...card, borderRadius: 18 }}
               >
                 {e.type === "birth" ? (
-                  <span style={{ display: "block", padding: "10px 14px", fontSize: "0.9rem", fontWeight: 500, ...wrap }}>{child.name} 誕生</span>
+                  <span style={{ display: "block", padding: "10px 14px", fontSize: "0.9rem", fontWeight: 500, ...wrap }}>{plain && <span style={{ color: TEXT_MUTED, marginRight: 9, fontSize: "0.8rem" }}>{dayText(e.date)}</span>}{child.name} 誕生</span>
                 ) : (
                   <>
                     <Head
                       child={child}
                       age={e.type === "log" ? formatExactAge(child.birthDate, e.date) : ageText(child, e, e.nendo)}
+                      day={plain ? (e.date ? dayText(e.date) : "") : undefined}
                       tags={e.type === "log" ? e.log.tags.map((t) => growthTag(t).label).join("・") : kindsIn(e)}
                     />
                     {e.type === "log" ? <LogBody log={e.log} /> : <WorksBody entry={e} />}

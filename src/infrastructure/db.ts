@@ -12,6 +12,7 @@ import type {
   Experiment, LegacyItem, CounterItem, CounterLog, GrowthLog, FamilyMember, MoodLog, FavoriteItem, DiaryEntry,
 } from "../domain/models";
 import type { Work } from "../domain/growth";
+import type { WorkWord } from "../domain/growthShare";
 
 export type MymeDatabase = Dexie & {
   userProfile: Table<UserProfile, string>;
@@ -30,6 +31,8 @@ export type MymeDatabase = Dexie & {
   favorites: Table<FavoriteItem, string>;
   diary: Table<DiaryEntry, string>;
   works: Table<Work, string>;
+  workWords: Table<WorkWord, string>;
+  workSlots: Table<{ id: string }, string>;
 };
 
 export const db = new Dexie("MymeDatabase") as MymeDatabase;
@@ -145,4 +148,27 @@ db.version(7).stores({
   favorites: "id, userId, genreId",
   diary: "id, date",
   works: "id, childId",
+});
+
+// --- v8 の変更点（2026-12-29：家族と共有） ---
+//  * workWords：作品へのひとこと　* workSlots：家族の写真のための空のファイル
+db.version(8).stores({
+  lifeLogs: "id, userId, date",
+  bucketList: "id, userId, status",
+  strategies: "id, userId, category",
+  companions: "id, userId, category",
+  experiments: "id, userId, status",
+  userProfile: "id",
+  legacies: "id, userId, forWho",
+  counterItems: "id, userId, order",
+  counterLogs: "++id, itemId, date, [itemId+date]",
+  growthLogs: "id, childId, date",
+  familyMembers: "id, order",
+  moodLogs: "id, date",
+  appSettings: "id",
+  favorites: "id, userId, genreId",
+  diary: "id, date",
+  works: "id, childId",
+  workWords: "id, workId",
+  workSlots: "id",
 });

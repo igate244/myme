@@ -19,6 +19,7 @@ import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal } from "../domain/sleepScore";
 import { normalizeWork } from "../domain/growth";
+import { normalizeGrowthShare, normalizeSeen, normalizeWorkWord } from "../domain/growthShare";
 import { normalizePhoneSkip } from "../domain/appKind";
 import { normalizeDayGoals } from "../domain/dayGoals";
 import { normalizeSwitches } from "../domain/switches";
@@ -92,6 +93,12 @@ export const lifeLogsQ = query(["lifeLogs"], (s) => s.all("lifeLogs").map((r) =>
 export const growthLogsQ = query(["growthLogs"], (s) => s.all("growthLogs").map(normalizeGrowthLog).sort(byDateDesc));
 /** 子どもの作品（絵・工作・作文） */
 export const worksQ = query(["works"], (s) => s.all("works").map(normalizeWork).filter(notNull));
+/** 作品へのひとこと（古い順） */
+export const workWordsQ = query(["workWords"], (s) => s.all("workWords").map(normalizeWorkWord).filter(notNull).sort((a, b) => a.createdAt - b.createdAt));
+/** 成長を共有している家族 */
+export const growthShareQ = query(["settings/growthShare", "settings/growthShareSeen"], (s) => ({ ...normalizeGrowthShare(s.setting("growthShare")), seen: normalizeSeen(s.setting("growthShareSeen")) }));
+/** 家族の写真を入れられる、空のファイルの数 */
+export const workSlotsQ = query(["workSlots"], (s) => s.all("workSlots").length);
 export const familyMembersQ = query(["familyMembers"], (s) =>
   s.all("familyMembers").map((r, i) => normalizeFamilyMember(r, i)).sort((a, b) => a.order - b.order),
 );

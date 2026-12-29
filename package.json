@@ -6,6 +6,7 @@
   "description": "MYME：人生を記録して振り返る、自分用のライフログ（PWA）",
   "scripts": {
     "build": "node build.mjs",
+    "build:family": "node build-family.mjs",
     "dev": "node build.mjs --serve",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"
