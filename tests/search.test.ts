@@ -4,7 +4,7 @@ import { buildDocs, findDocs, fold, hasWords, snippet, splitHits, wordsOf, type 
 import { emptySelfQA } from "../src/domain/selfQA.ts";
 
 const src = (over: Partial<SearchSource> = {}): SearchSource => ({
-  todos: [], life: [], growth: [], people: [{ id: "self", name: "自分" }, { id: "c", name: "太郎" }], buckets: [], letters: [], qa: emptySelfQA(), favorites: [], strategies: [], profile: null, inputs: {}, books: [], ...over,
+  todos: [], life: [], growth: [], works: [], people: [{ id: "self", name: "自分" }, { id: "c", name: "太郎" }], buckets: [], letters: [], qa: emptySelfQA(), favorites: [], strategies: [], profile: null, inputs: {}, books: [], ...over,
 });
 const keys = (s: SearchSource, q: string): string[] => findDocs(buildDocs(s), wordsOf(q)).map((d) => d.key);
 

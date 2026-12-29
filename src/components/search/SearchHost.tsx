@@ -12,6 +12,7 @@ const PLACE: Record<HitTarget["type"], [View, string?]> = {
   day: ["hibi"],
   life: ["timeline"],
   growth: ["timeline"],
+  work: ["timeline"],
   bucket: ["korekara"],
   question: ["jibun"],
   liked: ["jibun"],

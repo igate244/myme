@@ -43,6 +43,7 @@ const MARKS: Record<string, { always?: string[]; chosen?: string[] }> = {
   room: { always: ["部屋 平均18.2℃"], chosen: ["部屋18.2℃・湿度51%"] },
   lifeLogs: { always: ["年表の印"], chosen: ["年表のくわしい印"] },
   growthLogs: { always: ["子どもの記録の印"], chosen: ["逆上がりができた"] },
+  works: { always: ["全部で1点。2026年度 1点"], chosen: ["花子の工作", "作品のひとことの印"] },
   familyMembers: { always: ["花子（子ども、2018-05-10生まれ）"] },
   "settings/annualEvents": { always: ["記念日の印"] },
   "settings/people": { chosen: ["会社の印", "人のメモの印"] },

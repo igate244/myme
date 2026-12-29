@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { buildDocs, type SearchDoc } from "../../domain/search";
 import { emptySelfQA } from "../../domain/selfQA";
-import { bucketListQ, dailyInputsQ, favoritesQ, growthLogsQ, legaciesQ, lifeLogsQ, profileQ, readingLogQ, selfQAQ, strategiesQ, todosQ } from "../../store/queries";
+import { bucketListQ, dailyInputsQ, favoritesQ, growthLogsQ, legaciesQ, lifeLogsQ, profileQ, readingLogQ, selfQAQ, strategiesQ, todosQ, worksQ } from "../../store/queries";
 import { useLive } from "../../store/useLive";
 import { useFamily } from "../kiroku/useFamily";
 
@@ -13,6 +13,7 @@ export const useSearchDocs = (): { docs: SearchDoc[]; loading: boolean; error: b
   const todos = useLive(todosQ);
   const life = useLive(lifeLogsQ);
   const growth = useLive(growthLogsQ);
+  const works = useLive(worksQ);
   const buckets = useLive(bucketListQ);
   const letters = useLive(legaciesQ);
   const qa = useLive(selfQAQ);
@@ -21,13 +22,14 @@ export const useSearchDocs = (): { docs: SearchDoc[]; loading: boolean; error: b
   const profile = useLive(profileQ);
   const inputs = useLive(dailyInputsQ);
   const books = useLive(readingLogQ);
-  const all = [todos, life, growth, buckets, letters, qa, favorites, strategies, profile, inputs, books];
+  const all = [todos, life, growth, works, buckets, letters, qa, favorites, strategies, profile, inputs, books];
   const docs = useMemo(
     () =>
       buildDocs({
         todos: todos.data ?? [],
         life: life.data ?? [],
         growth: growth.data ?? [],
+        works: works.data ?? [],
         people,
         buckets: buckets.data ?? [],
         letters: letters.data ?? [],
@@ -38,7 +40,7 @@ export const useSearchDocs = (): { docs: SearchDoc[]; loading: boolean; error: b
         inputs: inputs.data ?? {},
         books: books.data?.books ?? [],
       }),
-    [todos.data, life.data, growth.data, people, buckets.data, letters.data, qa.data, favorites.data, strategies.data, profile.data, inputs.data, books.data],
+    [todos.data, life.data, growth.data, works.data, people, buckets.data, letters.data, qa.data, favorites.data, strategies.data, profile.data, inputs.data, books.data],
   );
   return { docs, loading: all.some((l) => l.loading), error: all.some((l) => l.error) };
 };

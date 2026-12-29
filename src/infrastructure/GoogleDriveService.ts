@@ -23,6 +23,10 @@ const READ_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const FOLDER_NAME = "MYME_Backup";
 /** 日記の写真の置き場所（2026-12-20〜）。MYMEが作ったフォルダだけ触れる許可なので、MYMEが自分で作る */
 export const PHOTO_FOLDER_NAME = "MYME 日記写真";
+/** 子どもの作品の写真の置き場所（2026-12-29〜）。日記の写真とは分ける */
+export const WORKS_FOLDER_NAME = "MYME 作品";
+export type PhotoPlace = "diary" | "works";
+const PLACE_FOLDER: Record<PhotoPlace, string> = { diary: PHOTO_FOLDER_NAME, works: WORKS_FOLDER_NAME };
 /** 一度つないだ印（自動でつなぎ直すかどうか） */
 const LINKED_KEY = "myme.driveLinked";
 const PHOTO_CACHE = "myme-photo-thumbs";
@@ -103,7 +107,8 @@ export class GoogleDriveService {
   private tokenClient: TokenClient | null = null;
   private token: StoredToken | null = readStoredToken();
   private folderId: string | null = null;
-  private photoFolderId: string | null = null;
+  /** 写真の置き場所ごとのフォルダの id。同時に頼まれても1回だけ探す（フォルダが2つできないように） */
+  private photoFolders = new Map<PhotoPlace, Promise<string>>();
   private photoCache = new Map<string, string>();
   private ready = false;
   private initPromise: Promise<void> | null = null;
@@ -309,7 +314,7 @@ export class GoogleDriveService {
       window.google.accounts.oauth2.revoke(token.accessToken);
     }
     this.folderId = null;
-    this.photoFolderId = null;
+    this.photoFolders.clear();
     this.setToken(null);
     try {
       localStorage.removeItem(LINKED_KEY);
@@ -453,23 +458,29 @@ export class GoogleDriveService {
 
   /* ------------------------------------------------------------ 日記の写真 */
 
-  private async getPhotoFolderId(): Promise<string> {
-    if (this.photoFolderId) return this.photoFolderId;
-    const query = ["mimeType='application/vnd.google-apps.folder'", `name='${PHOTO_FOLDER_NAME}'`, "trashed=false"].join(" and ");
+  private getPhotoFolderId(place: PhotoPlace = "diary"): Promise<string> {
+    const known = this.photoFolders.get(place);
+    if (known) return known;
+    const found = this.findPhotoFolder(PLACE_FOLDER[place]).catch((e: unknown) => {
+      this.photoFolders.delete(place); // 失敗は覚えない
+      throw e;
+    });
+    this.photoFolders.set(place, found);
+    return found;
+  }
+
+  private async findPhotoFolder(name: string): Promise<string> {
+    const query = ["mimeType='application/vnd.google-apps.folder'", `name='${name}'`, "trashed=false"].join(" and ");
     const res = await this.authorizedFetch(`${DRIVE_FILES_URL}?q=${encodeURIComponent(query)}&fields=${encodeURIComponent("files(id)")}&spaces=drive`);
     const found = ((await res.json()) as { files?: Array<{ id?: string }> }).files?.[0]?.id;
-    if (found) {
-      this.photoFolderId = found;
-      return found;
-    }
+    if (found) return found;
     const created = await this.authorizedFetch(`${DRIVE_FILES_URL}?fields=id`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: PHOTO_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }),
+      body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder" }),
     });
     const id = ((await created.json()) as { id?: string }).id;
     if (!id) throw new Error("写真のフォルダを作れませんでした");
-    this.photoFolderId = id;
     return id;
   }
 
@@ -501,7 +512,7 @@ export class GoogleDriveService {
     return new Promise((resolve) => {
       const done = (): void => {
         this.folderId = null;
-        this.photoFolderId = null;
+        this.photoFolders.clear();
         this.setToken(null);
         resolve();
       };
@@ -602,8 +613,8 @@ export class GoogleDriveService {
   }
 
   /** 写真を1枚ドライブに置いて、その id を返す */
-  async uploadPhoto(blob: Blob, fileName: string): Promise<string> {
-    const folderId = await this.getPhotoFolderId();
+  async uploadPhoto(blob: Blob, fileName: string, place: PhotoPlace = "diary"): Promise<string> {
+    const folderId = await this.getPhotoFolderId(place);
     const boundary = `myme-${Date.now().toString(36)}`;
     const metadata = { name: fileName, mimeType: blob.type || "image/jpeg", parents: [folderId] };
     const body = new Blob([

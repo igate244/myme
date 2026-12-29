@@ -11,8 +11,10 @@ export type WriteChoice = { intent: NewIntent; label: string; desc: string; view
 export const WRITE_CHOICES: WriteChoice[] = [
   { intent: "todo", label: "ToDo", desc: "近いうちに", view: "home" },
   { intent: "diary", label: "今日の日記", desc: "日記", view: "hibi" },
-  // 出来事と子どもの成長はどちらも年表なので一つに（書く画面の中で切り替える。子どもで絞っているときは成長から開く）
-  { intent: "life", label: "出来事・成長", desc: "年表", view: "timeline" },
+  // 年表は「私の年表」と「子どもの成長」に分けたので、書くものも分ける（2026-12-29）
+  { intent: "life", label: "出来事", desc: "私の年表", view: "timeline" },
+  { intent: "growth", label: "子どもの記録", desc: "子どもの成長", view: "timeline" },
+  { intent: "work", label: "子どもの作品", desc: "絵・工作・作文の写真", view: "timeline" },
   { intent: "bucket", label: "やりたいこと", desc: "VISION", view: "korekara" },
   { intent: "letter", label: "未来への手紙", desc: "遺す", view: "jibun", tab: "legacy" },
   { intent: "favorite", label: "好き・苦手", desc: "知る", view: "jibun" },
@@ -20,7 +22,10 @@ export const WRITE_CHOICES: WriteChoice[] = [
   { intent: "quote", label: "刺さった言葉", desc: "知る", view: "jibun" },
 ];
 
-const WriteButton: React.FC<{ onPick: (c: WriteChoice) => void }> = ({ onPick }) => {
+/** first：いちばん上に出すもの（その画面でよく書くもの） */
+const WriteButton: React.FC<{ onPick: (c: WriteChoice) => void; first?: NewIntent[] }> = ({ onPick, first = [] }) => {
+  const rank = (c: WriteChoice): number => (first.includes(c.intent) ? first.indexOf(c.intent) : first.length);
+  const choices = [...WRITE_CHOICES].sort((a, b) => rank(a) - rank(b));
   const [open, setOpen] = useState(false);
   useBackClose(open, () => setOpen(false));
   return (
@@ -31,7 +36,7 @@ const WriteButton: React.FC<{ onPick: (c: WriteChoice) => void }> = ({ onPick })
           <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
             <h3 style={sectionTitleStyle}>何を残す？</h3>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-              {WRITE_CHOICES.map((c) => (
+              {choices.map((c) => (
                 <button
                   key={c.intent}
                   type="button"

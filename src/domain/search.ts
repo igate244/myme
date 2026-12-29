@@ -5,6 +5,7 @@
 import type { BucketItem, FavoriteItem, GrowthLog, LegacyItem, LifeLog, StrategyItem, TodoItem, UserProfile } from "./models";
 import type { DailyInputs } from "./dailyInput";
 import type { ReadBook } from "./readingLog";
+import { nendoOf, workKindLabel, type Work } from "./growth";
 import { COLLECTION_CATS, QUESTIONS, likedRows, type SelfQA } from "./selfQA";
 
 export type SearchKind = "diary" | "timeline" | "vision" | "core" | "letter" | "todo";
@@ -19,7 +20,7 @@ export const SEARCH_KINDS: Array<{ id: SearchKind; label: string }> = [
 
 /** 押したら開くもの */
 export type HitTarget =
-  | { type: "todo" | "life" | "growth" | "bucket" | "question" | "liked" | "dislike" | "truth" | "quote" | "letter" | "profile"; id: string }
+  | { type: "todo" | "life" | "growth" | "work" | "bucket" | "question" | "liked" | "dislike" | "truth" | "quote" | "letter" | "profile"; id: string }
   | { type: "values" | "summary"; id: "" }
   /** 日記のその日 */
   | { type: "day"; id: string };
@@ -91,6 +92,7 @@ export interface SearchSource {
   todos: TodoItem[];
   life: LifeLog[];
   growth: GrowthLog[];
+  works: Work[];
   /** 家族（自分は id "self"） */
   people: Array<{ id: string; name: string }>;
   buckets: BucketItem[];
@@ -133,6 +135,8 @@ export const buildDocs = (s: SearchSource): SearchDoc[] => {
   const line: SearchDoc[] = [
     ...s.life.map((l): SearchDoc => ({ key: `life-${l.id}`, kind: "timeline", label: names(l.people) || "出来事", date: l.date, title: l.title, body: l.detail, extra: names(l.people), target: { type: "life", id: l.id } })),
     ...s.growth.map((g): SearchDoc => ({ key: `growth-${g.id}`, kind: "timeline", label: nameOf(g.childId) || "子どもの成長", date: g.date, title: g.content, extra: nameOf(g.childId), target: { type: "growth", id: g.id } })),
+    // 作品は、言葉（ひとこと・だれの・種類）で探せる。ひとことが無いものは種類の名前で出す
+    ...s.works.map((w): SearchDoc => ({ key: `work-${w.id}`, kind: "timeline", label: `${nameOf(w.childId) || "子ども"}の${workKindLabel(w.kind)}`, date: w.date, title: w.note ?? `${workKindLabel(w.kind)}${w.date || w.nendo === undefined ? "" : `（${w.nendo}年度）`}`, extra: `${nameOf(w.childId)} 作品 ${nendoOf(w.date) ?? w.nendo ?? ""}年度`, target: { type: "work", id: w.id } })),
   ];
   docs.push(...line.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")));
 

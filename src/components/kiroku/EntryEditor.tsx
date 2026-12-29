@@ -43,7 +43,7 @@ type Props = {
 
 const EntryEditor: React.FC<Props> = ({ draft, people, children, saving, onSave, onDelete, onClose }) => {
   const isNew = draft.item === null;
-  const [kind, setKind] = useState<"life" | "growth">(draft.kind);
+  const kind = draft.kind; // 私の年表と子どもの成長は面が分かれているので、書く途中で切り替えない（2026-12-29）
   const [date, setDate] = useState(draft.item?.date || getTodayString());
   const [title, setTitle] = useState(draft.kind === "life" ? draft.item?.title ?? "" : "");
   const [body, setBody] = useState(draft.kind === "life" ? draft.item?.detail ?? "" : draft.item?.content ?? "");
@@ -87,19 +87,8 @@ const EntryEditor: React.FC<Props> = ({ draft, people, children, saving, onSave,
   return (
     <div style={modalOverlayStyle} onClick={onClose}>
       <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
-        <h3 style={sectionTitleStyle}>{isNew ? "記録を書く" : "記録を直す"}</h3>
+        <h3 style={sectionTitleStyle}>{`${kind === "life" ? "出来事" : "子どもの記録"}を${isNew ? "書く" : "直す"}`}</h3>
         <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {isNew && children.length > 0 && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6 }}>
-              <button type="button" onClick={() => setKind("life")} style={{ ...chipStyle(kind === "life"), padding: "9px 4px", fontSize: "0.88rem" }}>
-                出来事
-              </button>
-              <button type="button" onClick={() => setKind("growth")} style={{ ...chipStyle(kind === "growth"), padding: "9px 4px", fontSize: "0.88rem" }}>
-                子どもの成長
-              </button>
-            </div>
-          )}
-
           {kind === "growth" && (
             <div>
               <label style={labelStyle}>だれの</label>

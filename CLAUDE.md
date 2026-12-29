@@ -36,6 +36,7 @@
   - 大きい数字は `NUM`（太さ400）。太字は見出しと大事な言葉だけ。線の絵の太さは STROKE
   - 本物のぼかし（backdrop-filter）は上の段と下のタブだけ。カードにもかけるとスクロールが重くなる（測った）。背景のほんのりした光は `index.css` の body::before（動かない1枚）
   - 下のタブとホームの「AIに聞く」は浮いた1枚の続き。開いているタブは金の絵と明るい文字だけで、塗らない
+- **年表**（`#/timeline`）は 2026-12-29（v3.14）から「私の年表」と「子どもの成長」の2つの面。下の「年表を2つに（v3.14）」を先に読む。以下は分ける前の説明で、私の年表（`kiroku/MyTimeline.tsx`）のもとになった形。
 - **年表**（`#/timeline`、`KirokuSection.tsx`、`src/components/kiroku/`、集計は `src/domain/timeline.ts`）：旧ライフログ＋旧子どもの記録を1本の年表に。上の家族の丸いアイコン（`PersonRow.tsx`）で目線を切り替え（`isRelated`：出来事の `people`（無い古い記録は自分だけ）か、本文に名前が出てくるもの。子どもの記録はその子）。誕生と毎年の日の始まりは自動で出す（保存はしない）。上に「これから」（近い3つ）と「この日の過去」
   - 家族は `familyMembers`（`role`：partner / child / other。無い古いデータは child）。人物名鑑（画面なし）から名前と誕生日を持ってこられる
   - 毎年の日（結婚記念日など）は appSettings の `annualEvents`（バックアップにも入る）
@@ -241,7 +242,7 @@ npm run dev   # http://localhost:5173/?demo
 
 ## 年表の詰め（v2.44）
 - KirokuSection の年表カードは小さめ（日付・だれ・印を1行目、タイトル0.86rem、くわしくは1行）。
-- 「何を残す？」（WriteButton）は「出来事・成長」1つ（intent life）。成長は EntryEditor の切り替えで書く。子どもで絞っているときは openNew が成長から開く。intent "growth" は型に残っているが選択肢からは外した。
+- 「何を残す？」（WriteButton）は v3.14 から「出来事」（life）・「子どもの記録」（growth）・「子どもの作品」（work）に分けた。書く画面（EntryEditor）の中での切り替えも無くした。
 
 ## 日記から年表へ（v2.45）
 - 日記のカード（今日の分・この日の過去）の「年表に残す ›」→ hibi/ToTimelineSheet.tsx。Gemini キーがあるときだけ出る。
@@ -296,3 +297,14 @@ npm run dev   # http://localhost:5173/?demo
   - 出費と収入は並べるだけで、足し引き（残り・差し引き）は出さない（本人の希望、2026-12-26）
   - 画面の重なりは `MoneyPage` の `views`（2つまで）。日記へ移るときは積んだ履歴を片付けてから（`toDiary`）。続きから開くのは日記から戻ったときと年表から来たときだけ（`takePlace`）
   - 戻し先：`keep/before-money-insight`（v2.70.6）、`keep/before-money`（v2.69）。本物の明細・金額・店名はコードにもテストにも書かない
+
+## 年表を2つに・子どもの作品（v3.14、2026-12-29）
+- 本人「私の年表と子供の成長にがっつり分けたほうがいい」。`KirokuSection.tsx` は面の切り替えと家族の設定だけ、中身は `kiroku/MyTimeline.tsx`（出来事 `lifeLogs`・誕生・毎年の日）と `kiroku/GrowthSection.tsx`（子どもの記録 `growthLogs`・作品 `works`・子の誕生）。子の誕生だけは両方に出る。人の丸は成長の側だけ。前から残っている記録の形は変えていない。
+- 成長は1本のタイムライン（本人「上が最新で、写真と文字が同じレベルで」）：記録1つ＝カード1枚、写真も文も同じ高さ（`growth/GrowthFeed.tsx`）。順は「あった・作った」時期で、入れた順ではない。同じ子の同じ日の作品は1枚にまとめる。日付の分からない作品（`nendo` だけ）は、その年度のいちばん下に「年中のころ」。計算は `domain/growth.ts`（学年は 4/2〜翌4/1 生まれ、`tests/growth.test.ts`）。
+- 写真だけのページは切らずに敷きつめる（`growth/PhotoWall.tsx`、`justify`。そのために写真の w・h を記録に持つ）。
+- 作品 `works/{id}` = `{id, childId, date か nendo, kind: art|craft|writing, photos: [{ref, w, h}], note?, createdAt, by?, byName?}`。ref は日記の写真と同じ「大きい id|小さい id」。**写真はドライブの「MYME 作品」だけに置く**（本人「保存先は全部私のGoogleドライブに」）。日記とちがって小さい写真もクラウド（photoThumbs）に置かない。端末の控え（Cache Storage）に無い写真は、ドライブにつながっている時だけ読める（`kiroku/mymePhotos.ts`、つながっていなければ「つなぐ」を1つ出す）。
+- 入れる（`growth/WorkAdd.tsx`）：何枚でも選んで全部に付け、ちがう写真だけ押して直す。撮った日は写真の中の Exif（`domain/shotDate.ts`、場所は読まない）→ 無ければファイルの日付。大きいほうは長い辺2400px（作文の字のため）、小さいほうは800px。上げるのは日記と同じ `uploadQueue`（`place: "works"`）。待ちを捨てる判定（`referenced`）は作品も見る。
+- 作品を消しても、ドライブの写真は消さない。
+- `components/growth` は、家族用のアプリ HUGLOG でも使う前提で、日記・お金・ドライブを import しない。写真の読み方は `PhotoSourceContext` で渡す。写真を大きく見る部品は `hibi/PhotoPager.tsx`（見せ方だけ）と `hibi/PhotoViewer.tsx`（日記用）に分けた。
+- 検索は「年表」の種類に作品（ひとこと・だれの・種類・年度）も入る。AIに聞くには、年度ごとの数と、ひとことのある作品だけを渡す（写真は渡さない）。
+- 前の形に戻すときは `keep/before-growth`（v3.13）。`works` の記録は残るので、また戻せば出てくる。

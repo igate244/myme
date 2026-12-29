@@ -18,6 +18,7 @@ import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../doma
 import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal } from "../domain/sleepScore";
+import { normalizeWork } from "../domain/growth";
 import { normalizePhoneSkip } from "../domain/appKind";
 import { normalizeDayGoals } from "../domain/dayGoals";
 import { normalizeSwitches } from "../domain/switches";
@@ -89,6 +90,8 @@ export const diaryIndexQ = query(["diaryIndex"], (s) => {
 export const dailyInputsQ = query(["settings/dailyInputs"], (s) => normalizeInputs(s.setting("dailyInputs")));
 export const lifeLogsQ = query(["lifeLogs"], (s) => s.all("lifeLogs").map((r) => normalizeLifeLog(r, s.uid)).sort(byDateDesc));
 export const growthLogsQ = query(["growthLogs"], (s) => s.all("growthLogs").map(normalizeGrowthLog).sort(byDateDesc));
+/** 子どもの作品（絵・工作・作文） */
+export const worksQ = query(["works"], (s) => s.all("works").map(normalizeWork).filter(notNull));
 export const familyMembersQ = query(["familyMembers"], (s) =>
   s.all("familyMembers").map((r, i) => normalizeFamilyMember(r, i)).sort((a, b) => a.order - b.order),
 );

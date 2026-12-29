@@ -4,7 +4,7 @@
 // 追加のシートを開く。1回読んだら消える。
 import type { HitTarget } from "./domain/search";
 
-export type NewIntent = "life" | "growth" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary" | "voice" | "photo" | "coreReview";
+export type NewIntent = "life" | "growth" | "work" | "truth" | "quote" | "favorite" | "bucket" | "letter" | "todo" | "diary" | "voice" | "photo" | "coreReview";
 
 let pending: NewIntent | null = null;
 
@@ -25,9 +25,21 @@ if (typeof window !== "undefined" && typeof window.location !== "undefined") {
   }
 }
 
+const intentListeners = new Set<() => void>();
 export const setNewIntent = (intent: NewIntent): void => {
   pending = intent;
+  intentListeners.forEach((fn) => fn());
 };
+/** もう開いている画面に頼まれたとき（年表のタブの中で、反対の面のものを選んだとき） */
+export const onIntent = (fn: () => void): (() => void) => {
+  intentListeners.add(fn);
+  return () => {
+    intentListeners.delete(fn);
+  };
+};
+
+/** 受け取らずに見るだけ（どちらの面を出すか決めるとき） */
+export const peekNewIntent = (): NewIntent | null => pending;
 
 export const takeNewIntent = (intent: NewIntent): boolean => {
   if (pending !== intent) return false;
@@ -103,6 +115,8 @@ export const onTarget = (fn: () => void): (() => void) => {
   targetListeners.add(fn);
   return () => targetListeners.delete(fn);
 };
+/** 受け取らずに種類だけ見る（どちらの面を出すか決めるとき） */
+export const peekTarget = (): HitTarget["type"] | null => pendingTarget?.type ?? null;
 /** types のどれかなら受け取る（1回受け取ったら消える） */
 export const takeTarget = (types: ReadonlyArray<HitTarget["type"]>): HitTarget | null => {
   if (!pendingTarget || !types.includes(pendingTarget.type)) return null;

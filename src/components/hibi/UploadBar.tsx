@@ -10,8 +10,6 @@ import { processQueue, queueCounts, subscribeQueue } from "./uploadQueue";
 
 const UploadBar: React.FC<{ entries: DiaryEntry[]; loaded: boolean }> = ({ entries, loaded }) => {
   const store = useLifeStore();
-  const [waiting, setWaiting] = useState({ photos: 0, videos: 0 });
-  const [pushing, setPushing] = useState(false);
 
   // ドライブにつながっている間に、前の写真の小さい版をクラウドへ（次から連携が切れていても一覧に出る）
   useEffect(() => {
@@ -20,6 +18,15 @@ const UploadBar: React.FC<{ entries: DiaryEntry[]; loaded: boolean }> = ({ entri
     run();
     return driveService.subscribe(run);
   }, [store, loaded, entries]);
+
+  return <UploadWaiting />;
+};
+
+/** 待ちを裏で上げて、待ちがあるときだけ1行出す（日記と、子どもの成長で使う） */
+export const UploadWaiting: React.FC = () => {
+  const store = useLifeStore();
+  const [waiting, setWaiting] = useState({ photos: 0, videos: 0 });
+  const [pushing, setPushing] = useState(false);
 
   useEffect(() => {
     let alive = true;

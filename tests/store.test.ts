@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CloudBackend } from "../src/store/cloudBackend.ts";
 import { RecordStore } from "../src/store/recordStore.ts";
-import { bucketListQ, dailyInputsQ, diaryQ, favoritesQ, lifeLogsQ, moneyQ, selfQAQ, todosQ } from "../src/store/queries.ts";
+import { bucketListQ, dailyInputsQ, diaryQ, favoritesQ, lifeLogsQ, moneyQ, selfQAQ, todosQ, worksQ } from "../src/store/queries.ts";
 import type { DiaryEntry, TodoItem } from "../src/domain/models.ts";
 import { FakeFirestore } from "./fakeFirestore.ts";
 
@@ -272,4 +272,39 @@ test("家計の取り込み：出し直した年だけ書きかわり、変わ�
   fake.writes.length = 0;
   await store.importMoney([next]);
   assert.equal(fake.writes.length, 0);
+});
+
+test("作品：足す・直す・消すで、前からある子どもの記録は変わらない。直している間に上がった写真も消えない", async () => {
+  const old = { id: "g1", childId: "c", date: "2020-01-01", content: "はじめて歩いた", tags: ["skill"], createdAt: 5, むかしの項目: 1 };
+  const { store, at, fake } = make({ "growthLogs/g1": old });
+  fake.latency = 5;
+  const w = { id: "w1", childId: "c", date: "2026-01-01", kind: "art" as const, photos: [{ ref: "pending:1", w: 4, h: 3 }], createdAt: 1 };
+  await store.addWorks([w, { ...w, id: "w2" }]);
+  await Promise.all([
+    store.editWork("w1", (x) => ({ ...x, photos: x.photos.map((p) => (p.ref === "pending:1" ? { ...p, ref: "big|small" } : p)) })),
+    store.editWork("w1", (x) => ({ ...x, note: "おうち" })),
+  ]);
+  const [a] = await store.get(worksQ);
+  assert.equal(a.note, "おうち");
+  assert.deepEqual(a.photos, [{ ref: "big|small", w: 4, h: 3 }]);
+  await store.deleteWork("w2");
+  await store.editWork("w2", (x) => ({ ...x, note: "消したものは戻らない" }));
+  assert.equal(at("works/w2"), undefined);
+  assert.deepEqual(at("growthLogs/g1"), old);
+});
+
+test("作品も、書き出して戻すと同じに戻る（毎朝4時の控えからも）", async () => {
+  const works = { w1: { id: "w1", childId: "c", nendo: 2024, kind: "writing", photos: [{ ref: "a|b", w: 3, h: 4 }], note: "作文", createdAt: 1 } };
+  const { store, at } = make({ "works/w1": works.w1, "lifeLogs/l": { id: "l", title: "x", date: "2020-01-01" } });
+  const file = JSON.parse(JSON.stringify(await store.exportAllData()));
+  await store.deleteWork("w1");
+  await store.importData(file);
+  assert.deepEqual(at("works/w1"), works.w1);
+  await store.deleteWork("w1");
+  await store.importData({ kind: "serverBackup", data: { works, lifeLogs: { l: { id: "l", title: "x", date: "2020-01-01" } } } });
+  assert.deepEqual(at("works/w1"), works.w1);
+  // 作品が入っていない前のバックアップを戻しても、今の作品は消えない
+  const { works: _none, ...before } = file;
+  await store.importData(before);
+  assert.deepEqual(at("works/w1"), works.w1);
 });
