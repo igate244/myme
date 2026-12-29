@@ -160,6 +160,11 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
               </div>
             ) : (
               <>
+                {data.notReady && v.works.length > 0 && (
+                  <p role="status" style={{ ...glass, borderRadius: 16, padding: "13px 16px", margin: "0 0 14px", fontSize: "0.88rem", lineHeight: 1.7 }}>
+                    {data.notReady === "owner" ? "写真を出すには、MYME の「子どもの成長」→「共有」で「用意する」を押してね。済んだら、ここに戻ると出るよ" : "写真は、まだ用意しているところ。もう少し待ってね"}
+                  </p>
+                )}
                 {data.offline && <p style={{ ...small, margin: "0 2px 10px" }}>電波が無いみたい。前に見た分を出しているよ</p>}
                 <div role="group" aria-label="見せ方" style={{ display: "flex", background: SURFACE_2, borderRadius: 999, padding: 4, marginBottom: 14 }}>
                   {([["line", "タイムライン"], ["photos", "写真"]] as const).map(([id, label]) => (

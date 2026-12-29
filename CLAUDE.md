@@ -248,6 +248,7 @@ npm run dev   # http://localhost:5173/?demo
 - 文のカードは中身の高さだけ、縦長の写真はカードの横幅いっぱいで高さ 14rem まで、上を見せる（v3.15、本人「文字は詰めていい、余白が勿体ない」）
 - 日記からの候補（v3.17、本人「日記つけたあとも、成長記録に残すべき事項はおすすめする機能」→「この形で足す」）：保存のあと `diaryCandidates` が ToDo と成長の話を1回で聞く（呼ぶ回数は増やさない）。画面は `hibi/DiarySuggest.tsx` の1枠。成長は1〜2件、もとの文（quote）が日記に無いものは捨てる、`alreadyKept` で近い日の同じ話は出さない、閉じた日記は端末の `myme.growthSuggestClosed` に控える。戻し先 `keep/before-diary-grow`（v3.16）
 - 家族用アプリ sukulog と「共有」（v3.18、本人「ここだけ特定の人（家族）と共有」「こっちが決めた人しか入れないように」）：画面は `src/family`、公開は手動の `family.yml`（2つ目のサイト。名前とアドレスは `src/family/app.json` の1か所。名前はどこでも小文字で書く＝本人「sukulogは小文字だよ」）。家族は Firestore にもドライブにも直接さわれず、全部 `functions/family.js` を通る（毎回 `settings/growthShare` の一覧を見る。`firestore.rules` は持ち主だけのまま変えない）。家族の写真は、MYME が先に作った空のファイル（`workSlots`、「MYME 作品」の中の「家族から」）にサーバーが書く。サーバーに許すのは「家族から」の書き込みと「MYME 作品」を読むことだけ。子どもの声・写真の補正・ハートは本人が「全部なくていい」。家族のアドレスはリポジトリに書かない。`functions/family.js` を変えたら `family.yml` を動かすこと。戻し先 `keep/before-family`（v3.17）
+- 写真の用意（v3.19）：`refillSlots` は、押した時（onStep あり）は裏の分に相乗りせず必ず最後までやる（相乗りすると、だれも足していない時に黙って何もしないで終わる）。できない時は例外にして理由を出す。サーバーは `settings/growthShare` の folderId が入るまで `ready:false` を返す。ドライブに断られた写真は 404 `closed`
 - ドライブの置き場所（v3.16、本人「MYMEというフォルダ作ってその下における？」）：新しいフォルダは必ず `homeId()`（「MYME」）の中に作る。「MYME」は名前でなく印（appProperties の mymeHome）で見分ける（本人が別に作った同じ名前のフォルダには触らない）。前からの4つは `tidyFolders` が1回だけ移す（id と名前はそのまま。名前は変えないこと：毎朝の ToDo の知らせが名前で読む）。戻し先 `keep/before-drive-home`（v3.15）
 - アップ待ち（v3.15）：ドライブの許可は1時間で切れ、使っている最中は勝手に取り直さないので、待ちのまま止まっていた。「入れる」「保存」を押した流れで `uploadNow` がつなぎ直す。失敗したものは画面を見ている間、間をあけて自動でやり直す（`UploadWaiting`）
 

@@ -65,10 +65,12 @@ const setup = (over: Record<string, Data> = {}) => {
   const names = new Map<string, string>();
   const calls: string[] = [];
   let lose = false;
+  let shut = false;
+  const no = (): Promise<never> => Promise.reject(Object.assign(new Error("File not found"), { response: { status: 404 } }));
   const drive = {
     size: async (id: string) => files.get(id)?.length ?? -1,
-    read: async (id: string) => (calls.push(`read ${id}`), files.get(id) ?? Promise.reject(new Error("無い"))),
-    preview: async () => (calls.push("preview"), JPEG([seg(0xe1, EXIF)])),
+    read: async (id: string) => (calls.push(`read ${id}`), shut ? no() : files.get(id) ?? Promise.reject(new Error("無い"))),
+    preview: async () => (calls.push("preview"), shut ? no() : JPEG([seg(0xe1, EXIF)])),
     start: async (id: string, name: string) => (names.set(id, name), `https://session/${id}`),
     state: async (url: string, total: number) => { const n = files.get(url.split("/").pop()!)!.length; return { at: n, done: n === total }; },
     put: async (url: string, b: Buffer, at: number, total: number) => {
@@ -97,7 +99,7 @@ const setup = (over: Record<string, Data> = {}) => {
     assert.equal((await call(who, "PUT", `upload/${up.json.id}`, bytes, { at: "0" })).json.done, true);
     return up.json.id as string;
   };
-  return { call, store, files, names, calls, send, later: (ms: number) => void (clock += ms), loseNext: () => void (lose = true) };
+  return { call, store, files, names, calls, send, later: (ms: number) => void (clock += ms), loseNext: () => void (lose = true), shut: () => void (shut = true) };
 };
 
 const W = (id: string, photos: Data[], over: Data = {}): Data => ({ id, childId: "b", date: "2026-12-29", kinds: ["art"], photos, ...over });
@@ -135,7 +137,7 @@ test("渡すのは成長のことだけ。日記・お金・鍵・ドライブ�
   assert.deepEqual(r.json.works[0].photos, [{ ref: "w1/0", w: 4, h: 3 }, { ref: "w1/1", w: 1, h: 1, wait: true }]);
   assert.equal(r.json.works[1].byName, "みどり");
   assert.equal(r.json.works[1].mine, undefined);
-  assert.deepEqual(Object.keys(r.json).sort(), ["canAdd", "children", "logs", "me", "words", "works"]);
+  assert.deepEqual(Object.keys(r.json).sort(), ["canAdd", "children", "logs", "me", "ready", "words", "works"]);
   assert.ok(s.store.get(`users/${OWNER}/settings/growthShareSeen`)!.value["p-yuki"]);
   assert.equal((await s.call("midori", "GET", "all")).json.works[1].mine, true);
 });
@@ -251,4 +253,20 @@ test("メールの書き方のゆれ・写真の中身の外し方", () => {
   const webp = cleanPhoto(Buffer.concat([Buffer.from("RIFF"), len, inner]))!;
   assert.equal(webp.bytes.includes("SECRET"), false);
   assert.equal(webp.bytes.readUInt32LE(4), webp.bytes.length - 8);
+});
+
+test("用意がまだ・ドライブに断られた時は、そうと分かる返事をする", async () => {
+  const s = setup();
+  const share = `users/${OWNER}/settings/growthShare`;
+  assert.equal((await s.call("yuki", "GET", "all")).json.ready, false);
+  assert.equal((await s.call("owner", "GET", "all")).json.owner, true);
+  s.store.set(share, { value: { ...(s.store.get(share) as any).value, folderId: "F-SECRET" } });
+  const r = await s.call("yuki", "GET", "all");
+  assert.equal(r.json.ready, true);
+  assert.ok(!JSON.stringify(r.json).includes("F-SECRET"));
+  assert.equal(r.json.owner, undefined);
+  s.files.delete("DRIVEsmall");
+  assert.deepEqual((await s.call("yuki", "GET", "photo/w1/0/s")).json, { error: "none" });
+  s.shut();
+  for (const size of ["s", "l"]) assert.deepEqual(await s.call("yuki", "GET", `photo/w1/0/${size}`), { status: 404, json: { error: "closed" } });
 });

@@ -8,7 +8,7 @@ const WorkThumb: React.FC<{ photo: string; fit?: "cover" | "contain"; /** はみ
   const box = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     const el = box.current;
@@ -28,10 +28,10 @@ const WorkThumb: React.FC<{ photo: string; fit?: "cover" | "contain"; /** はみ
   useEffect(() => {
     if (!near) return;
     let alive = true;
-    setFailed(false);
+    setFailed(null);
     source.thumb(photo).then(
       (u) => alive && setUrl(u),
-      () => alive && setFailed(true),
+      (e: unknown) => alive && setFailed(source.why?.(e) ?? "写真"),
     );
     return () => {
       alive = false;
@@ -45,7 +45,7 @@ const WorkThumb: React.FC<{ photo: string; fit?: "cover" | "contain"; /** はみ
       {url ? (
         <img src={url} alt={alt} draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: fit, objectPosition: top ? "top" : "center", display: "block" }} />
       ) : (
-        failed && <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.66rem", color: TEXT_MUTED }}>写真</span>
+        failed && <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 4, lineHeight: 1.5, whiteSpace: "pre-line", fontSize: "0.66rem", color: TEXT_MUTED }}>{failed}</span>
       )}
     </span>
   );

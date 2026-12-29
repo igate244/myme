@@ -10,6 +10,8 @@ const FRESH_MS = 2 * 60_000;
 export interface FamilyData {
   view: FamilyView | null;
   canAdd: boolean;
+  /** 写真の用意がまだの時、本人か家族か。済んでいれば null */
+  notReady: "owner" | "family" | null;
   /** 招待されていない（外された） */
   shut: boolean;
   /** 今の中身を読めなかった（控えを出しているか、何も無いか） */
@@ -34,6 +36,7 @@ export const useFamilyData = (uid: string): FamilyData => {
   const [version, setVersion] = useState(0);
   const queue = useSyncExternalStore(subscribeQueue, queueState);
   const readAt = useRef(0);
+  const waiting = useRef(false);
   const alive = useRef(true);
 
   const close = useCallback(async (): Promise<void> => {
@@ -56,6 +59,7 @@ export const useFamilyData = (uid: string): FamilyData => {
       setShut(false);
       setOffline(false);
       setData(next);
+      waiting.current = next.ready === false;
       setVersion((v) => v + 1);
       await setKv("all", next);
       await forgetSent(new Set(next.works.map((w) => String((w as { id?: unknown }).id))));
@@ -94,7 +98,8 @@ export const useFamilyData = (uid: string): FamilyData => {
     const back = (): void => {
       if (document.visibilityState !== "visible") return;
       push();
-      if (Date.now() - readAt.current > FRESH_MS) void reload();
+      // 用意を済ませて戻ってきた時は、すぐ読み直す
+      if (waiting.current || Date.now() - readAt.current > FRESH_MS) void reload();
     };
     document.addEventListener("visibilitychange", back);
     window.addEventListener("online", back);
@@ -128,5 +133,5 @@ export const useFamilyData = (uid: string): FamilyData => {
 
   const view = useMemo(() => (data ? viewOf(data, jobs) : null), [data, jobs]);
   const bad = useMemo(() => jobs.filter((j) => j.bad), [jobs]);
-  return { view, canAdd: data?.canAdd ?? false, shut, offline, queue, bad, version, reload, add, drop, change };
+  return { view, canAdd: data?.canAdd ?? false, notReady: data?.ready === false ? (data.owner ? "owner" : "family") : null, shut, offline, queue, bad, version, reload, add, drop, change };
 };

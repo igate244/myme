@@ -15,6 +15,9 @@ export interface AllData {
   words: Array<{ id: string; workId: string; name: string; text: string; createdAt: number; mine?: boolean }>;
   /** 写真を入れる場所の空きがある */
   canAdd: boolean;
+  /** 写真を見せる用意が済んでいる（本人が MYME の「共有」で押す）。前の控えには無い */
+  ready?: boolean;
+  owner?: boolean;
 }
 
 export interface FamilyView {

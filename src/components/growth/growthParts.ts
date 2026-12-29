@@ -15,6 +15,8 @@ export interface PhotoSource {
   full: (ref: string) => Promise<string>;
   /** 増えたら、読めなかった写真をもう一度読む */
   version: number;
+  /** 読めなかった時に、写真の場所に出す言葉。無ければ「写真」 */
+  why?: (e: unknown) => string;
 }
 
 const none = (): Promise<string> => Promise.reject(new Error("写真の読み方がありません"));

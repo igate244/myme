@@ -63,6 +63,23 @@ try {
 } finally {
   await admin.auth().deleteUser(UID).catch(() => undefined);
 }
+// 用意が済んでいれば、サーバーが写真を読めるか・空のファイルに書けるかを、許可だけ見る（中身も名前も読まない。何も書かない）
+const db = admin.firestore();
+const share = (await db.doc(`users/${OWNER}/settings/growthShare`).get()).get('value') ?? {};
+if (!share.folderId) console.log('-- 写真の用意は、まだ（本人が「用意する」を押す前）');
+else {
+  const { GoogleAuth } = require('google-auth-library');
+  const drive = await new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/drive'] }).getClient();
+  const may = async (id) => (await drive.request({ url: `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=${encodeURIComponent('size,capabilities(canDownload,canEdit,canRename)')}` }).catch(() => ({ data: null }))).data;
+  const refs = (await db.collection(`users/${OWNER}/works`).limit(30).get()).docs.flatMap((d) => (d.data().photos ?? []).flatMap((p) => (String(p.ref).startsWith('pending:') ? [] : String(p.ref).split('|')))).slice(0, 40);
+  const seen = await Promise.all(refs.map(may));
+  const ok = seen.filter((x) => x?.capabilities?.canDownload).length;
+  check('サーバーが写真を読める', ok === refs.length, `${ok}/${refs.length}`);
+  const slots = await db.collection(`users/${OWNER}/workSlots`).get();
+  const some = await Promise.all(slots.docs.slice(0, 5).map((d) => may(d.id)));
+  const free = some.filter((x) => Number(x?.size ?? -1) === 0 && x.capabilities?.canEdit && x.capabilities?.canRename).length;
+  check('サーバーが空のファイルに書ける', some.length > 0 && free === some.length, `${free}/${some.length}（空きは全部で${slots.size}）`);
+}
 const left = await admin.auth().getUser(UID).then(() => true, () => false);
 check('確かめ用の人を消した', !left, left ? '残っている' : '残っていない');
 console.log(bad === 0 ? '全部よかった' : `だめ ${bad}`);

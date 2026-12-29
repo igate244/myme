@@ -17,7 +17,7 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("/sw.js")
-      .then((reg) => document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void reg.update().catch(() => undefined)))
+      .then((reg) => document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void reg?.update()?.catch(() => undefined)))
       .catch(() => undefined);
   });
 }

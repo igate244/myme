@@ -119,26 +119,37 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
       works: works.map((w) => workOut(me, w)),
       words: words.map((x) => ({ id: x.id, workId: x.workId, name: nameOf(x), text: x.text, createdAt: x.createdAt || 0, ...(mine(me, x.by) ? { mine: true } : {}) })),
       canAdd: slots.docs.length >= 2,
+      // 本人が MYME で「用意する」を済ませたか。済むまで、サーバーは写真を読めない
+      ready: Boolean(me.share.folderId),
+      ...(me.owner ? { owner: true } : {}),
     };
   };
+
+  /** ドライブに断られた（まだ許されていない・許しが外れた）。ただ読めないのとは分けて、画面で言えるように */
+  const refused = (e) => [403, 404].includes(Number((e && e.response && e.response.status) || (e && e.status) || (e && e.code)));
 
   const photo = async (id, n, size) => {
     const snap = await doc(`works/${id}`).get();
     const p = snap.exists ? list(snap.data().photos)[n] : null;
     if (!p || typeof p.ref !== "string" || p.ref.startsWith("pending:")) stop(404, "none");
     const [full, small] = p.ref.split("|");
+    let closed = false;
+    const miss = (e) => {
+      if (refused(e)) closed = true;
+      return null;
+    };
     if (size === "l") {
-      const got = await drive.read(full, MAX_READ).catch(() => null);
+      const got = await drive.read(full, MAX_READ).catch(miss);
       const clean = got && cleanPhoto(got);
       if (clean) return clean;
       // HEIC・とても大きい写真は、ドライブが作った縮めた絵（中身はやはり外してから）
-      const made = await drive.preview(full).catch(() => null);
+      const made = await drive.preview(full).catch(miss);
       const ok = made && cleanPhoto(made);
       if (ok) return ok;
     }
-    const got = small ? await drive.read(small, MAX_READ).catch(() => null) : await drive.preview(full).catch(() => null);
+    const got = small ? await drive.read(small, MAX_READ).catch(miss) : await drive.preview(full).catch(miss);
     const clean = got && cleanPhoto(got);
-    return clean || stop(404, "none");
+    return clean || stop(404, closed ? "closed" : "none");
   };
 
   /* ---------------------------------------------- 写真を受け取る（8MBずつ、続きから送れる） */

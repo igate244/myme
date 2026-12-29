@@ -16,7 +16,7 @@ import { newId } from "../../utils/id";
 import FullPage from "../FullPage";
 import { NameDot } from "../growth/Words";
 import { dayText } from "../growth/growthParts";
-import { refillSlots } from "./familySlots";
+import { refillSlots, slotProblem } from "./familySlots";
 import { ACCENT, DANGER_COLOR, LINE, OK_COLOR, TEXT_MUTED, TEXT_SUB, backButtonStyle, cardLabelStyle, cardStyle, errorTextStyle, inputStyle, labelStyle, modalContentStyle, modalOverlayStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle } from "../uiStyles";
 
 const CAN = ["子どもの名前と誕生日・記録・作品を見る", "作品の写真を入れる・ひとことを書く", "自分が入れたものを直す・消す"];
@@ -47,23 +47,26 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [removing, setRemoving] = useState<SharePerson | null>(null);
   const [me, setMe] = useState<string | null>(null);
   const [step, setStep] = useState<{ done: number; all: number } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [made, setMade] = useState(false);
   const [copied, setCopied] = useState(false);
   useBackClose(adding, () => setAdding(false));
   useBackClose(removing !== null, () => setRemoving(null));
 
   /** 写真の置き場所をドライブに用意する。押した操作の中で呼ぶ（ドライブの許可の画面が出ることがある） */
   const prepare = async (): Promise<void> => {
-    setFailed(false);
+    setFailed(null);
+    setMade(false);
     setStep({ done: 0, all: 0 });
     try {
       await driveService.userAction(async () => {
         if (!driveService.isSignedIn) await driveService.accessToken();
         await refillSlots(store, (done, all) => setStep({ done, all }));
       });
+      setMade(true);
     } catch (e) {
       console.error(e);
-      setFailed(true);
+      setFailed(slotProblem(e));
     } finally {
       setStep(null);
     }
@@ -102,6 +105,23 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       }
     >
       {error && <p style={{ ...errorTextStyle, margin: "0 0 10px" }}>{error}</p>}
+      {(step || failed || !ready || made) && (
+        <section style={cardStyle}>
+          <span style={cardLabelStyle}>写真の用意</span>
+          {step ? (
+            <p role="status" style={note}>ドライブに用意している{step.all > 0 ? ` ${step.done}/${step.all}` : "…"}　この画面のまま、少し待ってね</p>
+          ) : made && ready ? (
+            <p role="status" style={{ ...note, color: OK_COLOR }}>✓ 用意できた。これで {FAMILY_APP.name} に写真が出るよ</p>
+          ) : (
+            <>
+              <p style={note}>{failed ?? `先にこれをしないと、${FAMILY_APP.name} に写真が出ないし、家族が写真を入れられないよ。1回押すだけ。`}</p>
+              <button type="button" onClick={() => void prepare()} style={{ ...primaryButtonStyle, borderRadius: 999 }}>
+                {failed ? "もう一度用意する" : "用意する"}
+              </button>
+            </>
+          )}
+        </section>
+      )}
       <section style={cardStyle}>
         <span style={cardLabelStyle}>共有している人</span>
         {share.loading ? (
@@ -124,46 +144,32 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           ))
         )}
         {!share.loading && (
-          <button type="button" onClick={() => setAdding(true)} style={{ ...primaryButtonStyle, borderRadius: 999, marginTop: 6 }}>
+          <button type="button" onClick={() => setAdding(true)} style={{ ...(ready ? primaryButtonStyle : { ...secondaryButtonStyle, width: "100%" }), borderRadius: 999, marginTop: 6 }}>
             家族を足す
           </button>
         )}
       </section>
 
-      {(people.length > 0 || step || failed || !ready) && (
+      {people.length > 0 && (
         <section style={cardStyle}>
-          {step ? (
-            <p role="status" style={note}>写真の置き場所を、ドライブに用意している{step.all > 0 ? ` ${step.done}/${step.all}` : "…"}</p>
-          ) : (failed || !ready) ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: people.length > 0 ? 14 : 0 }}>
-              <span style={{ ...note, flex: 1, margin: 0 }}>{failed ? "ドライブに、写真の置き場所を用意できなかった" : people.length > 0 ? "家族が写真を入れるための用意が、まだできていない" : `用意しておくと、だれかを足す前に、自分で${FAMILY_APP.name}を試せる`}</span>
-              <button type="button" onClick={() => void prepare()} style={{ ...secondaryButtonStyle, padding: "7px 13px", fontSize: "0.82rem", flexShrink: 0 }}>
-                用意する
-              </button>
-            </div>
-          ) : null}
-          {people.length > 0 && (
-            <>
-              <label style={labelStyle}>
-                家族のアプリに出る、私の呼び名
-                <input
-                  value={me ?? s.me}
-                  placeholder="パパ、ママ、名前など"
-                  maxLength={20}
-                  onChange={(e) => setMe(e.target.value)}
-                  onBlur={() => {
-                    if (me !== null && me.trim() !== s.me) void run(() => store.changeGrowthShare((cur) => ({ ...cur, me: me.trim() })));
-                    setMe(null);
-                  }}
-                  style={{ ...inputStyle, marginTop: 6, fontWeight: 400 }}
-                />
-              </label>
-              {url && (
-                <button type="button" onClick={() => void send()} style={{ ...secondaryButtonStyle, width: "100%", marginTop: 14 }}>
-                  {copied ? "アドレスを写した。LINE などに貼って送ってね" : "アプリのアドレスを送る"}
-                </button>
-              )}
-            </>
+          <label style={labelStyle}>
+            家族のアプリに出る、私の呼び名
+            <input
+              value={me ?? s.me}
+              placeholder="パパ、ママ、名前など"
+              maxLength={20}
+              onChange={(e) => setMe(e.target.value)}
+              onBlur={() => {
+                if (me !== null && me.trim() !== s.me) void run(() => store.changeGrowthShare((cur) => ({ ...cur, me: me.trim() })));
+                setMe(null);
+              }}
+              style={{ ...inputStyle, marginTop: 6, fontWeight: 400 }}
+            />
+          </label>
+          {url && (
+            <button type="button" onClick={() => void send()} style={{ ...secondaryButtonStyle, width: "100%", marginTop: 14 }}>
+              {copied ? "アドレスを写した。LINE などに貼って送ってね" : "アプリのアドレスを送る"}
+            </button>
           )}
         </section>
       )}
@@ -174,10 +180,17 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <span style={{ ...cardLabelStyle, marginTop: 14 }}>できないこと</span>
         <Marks list={CANNOT} mark="–" color={TEXT_MUTED} />
       </section>
-      {FAMILY_APP.url && (
-        <a href={FAMILY_APP.url} target="_blank" rel="noopener" style={{ display: "block", textAlign: "center", padding: 12, fontSize: "0.88rem", color: ACCENT, textDecoration: "none" }}>
-          家族のアプリの見え方を見る ›
-        </a>
+      {FAMILY_APP.url && ready && (
+        <>
+          <a href={FAMILY_APP.url} target="_blank" rel="noopener" style={{ display: "block", textAlign: "center", padding: 12, fontSize: "0.88rem", color: ACCENT, textDecoration: "none" }}>
+            家族のアプリの見え方を見る ›
+          </a>
+          {!step && !made && !failed && (
+            <button type="button" onClick={() => void prepare()} style={{ ...quiet, paddingTop: 6, fontSize: "0.8rem", color: TEXT_MUTED }}>
+              写真が出ない時は、用意をやり直す
+            </button>
+          )}
+        </>
       )}
 
       {adding && <AddSheet saving={saving} problem={(mail) => mailProblem(s, mail, user?.email ?? null)} onSave={(n, m) => void add(n, m)} onClose={() => setAdding(false)} />}

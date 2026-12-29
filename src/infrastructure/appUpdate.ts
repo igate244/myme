@@ -30,7 +30,7 @@ export const watchAppUpdate = (): void => {
           window.location.reload();
           return;
         }
-        reg.update().catch(() => undefined);
+        reg?.update()?.catch(() => undefined);
       });
     })
     .catch(() => undefined);
