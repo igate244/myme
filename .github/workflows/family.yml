@@ -38,6 +38,7 @@ jobs:
           SITE=$(node -p "require('./src/family/app.json').site")
           test -n "$SITE" || { echo "src/family/app.json に site が無い"; exit 1; }
           FB="npx --yes firebase-tools@14 --project myme-c829c --non-interactive"
+          # ほかの人が使っているアドレスなら、ここで止まる（何も公開しない）
           $FB hosting:sites:get "$SITE" > /dev/null 2>&1 || $FB hosting:sites:create "$SITE"
           # 入口のサーバーを先に（画面だけ先に出て、つながらないことがないように）
           $FB deploy --config firebase.family.json --only functions:default:family --force
@@ -50,6 +51,10 @@ jobs:
           curl -fsS -X PATCH -H "$AUTH" -H "x-goog-user-project: myme-c829c" -H "Content-Type: application/json" -d "$NEXT" "$CONF?updateMask=authorizedDomains" > /dev/null
           $FB target:apply hosting family "$SITE" --config firebase.family.json
           $FB deploy --config firebase.family.json --only hosting:family
+      - name: 許していない人に何も出ないか、本物のアドレスで確かめる
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: node check-family.mjs
       - name: 鍵を消す
         if: always()
         run: rm -f "$RUNNER_TEMP/sa.json"
