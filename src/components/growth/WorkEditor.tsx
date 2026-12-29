@@ -1,6 +1,6 @@
 // src/components/growth/WorkEditor.tsx — 入れた作品を直す（1点でも、まとめてでも）。まとめて直すときは、変えた所だけが変わる
 import React, { useState } from "react";
-import type { Work } from "../../domain/growth";
+import { kindFields, kindsOf, type Work } from "../../domain/growth";
 import WorkFields, { type Fields, type When } from "./WorkFields";
 import type { GrowthChild } from "./growthParts";
 import { DANGER_COLOR, LINE_2, TEXT_MUTED, errorTextStyle, labelStyle, modalContentStyle, modalOverlayStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, textareaStyle } from "../uiStyles";
@@ -10,13 +10,13 @@ const same = <T,>(list: T[]): T | null => (list.every((x) => JSON.stringify(x) =
 
 /** 変えた所を1点に当てる（日付を付けたら年度は消す、その逆も） */
 const applyTo = (w: Work, f: Partial<Fields>, note?: string): Work => {
-  const { date: _d, nendo: _n, note: _t, ...rest } = w;
+  const { date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, ...rest } = w;
   const when = f.when ?? whenOf(w);
   const text = note === undefined ? w.note : note.trim();
   return {
     ...rest,
     ...(f.childId ? { childId: f.childId } : {}),
-    ...(f.kind ? { kind: f.kind } : {}),
+    ...kindFields(f.kinds ?? kindsOf(w)),
     ...(when?.mode === "date" ? { date: when.date } : when?.mode === "grade" ? { nendo: when.nendo } : {}),
     ...(text ? { note: text } : {}),
   };
@@ -36,7 +36,7 @@ const WorkEditor: React.FC<Props> = ({ works, children, saving, error, onSave, o
   const one = works.length === 1 ? works[0] : null;
   const [changed, setChanged] = useState<Partial<Fields>>({});
   const [note, setNote] = useState(one?.note ?? "");
-  const now: Fields = { childId: same(works.map((w) => w.childId)), when: same(works.map(whenOf)), kind: same(works.map((w) => w.kind)), ...changed };
+  const now: Fields = { childId: same(works.map((w) => w.childId)), when: same(works.map(whenOf)), kinds: same(works.map(kindsOf)), ...changed };
   return (
     <div style={modalOverlayStyle} onClick={onClose}>
       <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>

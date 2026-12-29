@@ -50,7 +50,10 @@ const EntryEditor: React.FC<Props> = ({ draft, people, children, saving, onSave,
   const [lifeTags, setLifeTags] = useState<string[]>(draft.kind === "life" ? draft.item?.tags ?? [] : []);
   const [growthTags, setGrowthTags] = useState<string[]>(draft.kind === "growth" ? draft.item?.tags ?? [] : []);
   const [related, setRelated] = useState<string[]>(draft.kind === "life" ? draft.item?.people ?? draft.people ?? ["self"] : ["self"]);
-  const [childId, setChildId] = useState<string>(draft.kind === "growth" ? draft.item?.childId ?? draft.childId ?? children[0]?.id ?? "" : children[0]?.id ?? "");
+  // ほかのタブの「＋」から来たときは、家族を読み終わる前に開く。えらぶまでは、読み終わった時点の1人目にする
+  // （前は空のまま残って、「保存」を押しても何も起きないことがあった）
+  const [pickedChild, setChildId] = useState<string>(draft.kind === "growth" ? draft.item?.childId ?? draft.childId ?? "" : "");
+  const childId = pickedChild || (children[0]?.id ?? "");
 
   const child = people.find((p) => p.id === childId);
   const age = kind === "growth" && child ? formatExactAge(child.birthDate, date) : "";

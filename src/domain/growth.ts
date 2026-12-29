@@ -13,7 +13,17 @@ export const WORK_KINDS: Array<{ id: WorkKind; label: string }> = [
   { id: "craft", label: "工作" },
   { id: "writing", label: "作文" },
 ];
-export const workKindLabel = (k: string): string => WORK_KINDS.find((x) => x.id === k)?.label ?? "作品";
+const isKind = (k: unknown): k is WorkKind => WORK_KINDS.some((x) => x.id === k);
+
+/** 作品の種類。絵日記は「絵」と「作文」のように、いくつでも付けられる（2026-12-29 本人） */
+export const kindsOf = (w: Pick<Work, "kind" | "kinds">): WorkKind[] => w.kinds ?? [w.kind];
+/** 「絵・作文」 */
+export const kindsLabel = (list: WorkKind[]): string => WORK_KINDS.filter((k) => list.includes(k.id)).map((k) => k.label).join("・");
+/** 種類を記録に入れる形。1つだけなら前からの形（kind だけ）のまま */
+export const kindFields = (list: WorkKind[]): Pick<Work, "kind" | "kinds"> => {
+  const kinds = WORK_KINDS.filter((k) => list.includes(k.id)).map((k) => k.id);
+  return { kind: kinds[0] ?? "art", ...(kinds.length > 1 ? { kinds } : {}) };
+};
 
 export interface WorkPhoto {
   /** ドライブの「大きい写真の id|一覧用の id」。まだ上がっていないものは「pending:控えの id」 */
@@ -33,6 +43,8 @@ export interface Work {
   /** 日付が分からないときの年度 */
   nendo?: number;
   kind: WorkKind;
+  /** 2つ以上のときだけ（kind はその1つ目） */
+  kinds?: WorkKind[];
   photos: WorkPhoto[];
   /** 子どもの言葉・ひとこと */
   note?: string;
@@ -60,7 +72,7 @@ export const normalizeWork = (raw: unknown): Work | null => {
     id: raw.id,
     childId: typeof raw.childId === "string" ? raw.childId : "",
     ...(date ? { date } : nendo !== undefined ? { nendo } : {}),
-    kind: WORK_KINDS.some((k) => k.id === raw.kind) ? (raw.kind as WorkKind) : "art",
+    ...kindFields([...(isKind(raw.kind) ? [raw.kind] : []), ...(Array.isArray(raw.kinds) ? raw.kinds.filter(isKind) : [])]),
     photos,
     ...(note ? { note } : {}),
     createdAt: typeof raw.createdAt === "number" && Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
@@ -127,10 +139,8 @@ export interface GrowthGroup {
 export type GrowthFilter = { child: string | null; tag: string | null; nendo: number | null };
 export const NO_FILTER: GrowthFilter = { child: null, tag: null, nendo: null };
 
-const isKind = (tag: string): tag is WorkKind => WORK_KINDS.some((k) => k.id === tag);
-
 export const filterWorks = (works: Work[], f: GrowthFilter): Work[] =>
-  works.filter((w) => (f.child === null || w.childId === f.child) && (f.tag === null || w.kind === f.tag) && (f.nendo === null || workNendo(w) === f.nendo));
+  works.filter((w) => (f.child === null || w.childId === f.child) && (f.tag === null || (kindsOf(w) as string[]).includes(f.tag)) && (f.nendo === null || workNendo(w) === f.nendo));
 
 export const filterLogs = (logs: GrowthLog[], f: GrowthFilter): GrowthLog[] =>
   logs.filter((g) => (f.child === null || g.childId === f.child) && (f.tag === null || (!isKind(f.tag) && (g.tags as string[]).includes(f.tag))) && (f.nendo === null || nendoOf(g.date) === f.nendo));

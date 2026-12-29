@@ -42,7 +42,7 @@ import DiaryEditor from "./hibi/DiaryEditor";
 import CalendarSheet from "./hibi/CalendarSheet";
 import SearchButton from "./search/SearchButton";
 import PastPhotoImport from "./hibi/PastPhotoImport";
-import { processQueue } from "./hibi/uploadQueue";
+import { processQueue, uploadNow } from "./hibi/uploadQueue";
 import { useLifeStore } from "../domain/LifeStoreContext";
 import {
   outerStyle,
@@ -400,6 +400,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           date={editing.date}
           allTags={allTags}
           onSave={async (e0, prev) => {
+            const upload = uploadNow(store); // 連携が切れていたら、押したこの流れの中でつなぎ直す
             homeAfter.current = false;
             const before = editing.entry?.text;
             const beforeDate = editing.entry?.date;
@@ -416,7 +417,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             indexOne(e, before, beforeDate);
             setSlide(0);
             setDate(e.date);
-            void processQueue(store).catch((err: unknown) => console.error(err));
+            void upload();
           }}
           onDelete={
             editing.entry

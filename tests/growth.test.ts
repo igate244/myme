@@ -1,7 +1,7 @@
 // 子どもの成長（文の記録と作品のタイムライン・学年・写真の並べ方）
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NO_FILTER, buildGrowth, gradeChoices, gradeOf, justify, nendoOf, nendosOf, normalizeWork, photoGroups, type Work } from "../src/domain/growth.ts";
+import { NO_FILTER, buildGrowth, filterWorks, gradeChoices, gradeOf, justify, kindFields, kindsLabel, kindsOf, nendoOf, nendosOf, normalizeWork, photoGroups, type Work } from "../src/domain/growth.ts";
 import { exifThumbOf, shotDateOf } from "../src/domain/shotDate.ts";
 import type { GrowthLog, GrowthTag } from "../src/domain/models.ts";
 
@@ -135,4 +135,17 @@ test("開けない形（HEIC など）：中の小さい絵を取り出す。無
   assert.equal(exifThumbOf(b.subarray(0, 154)), null);
   const w = normalizeWork({ id: "x", childId: "a", nendo: 2025, kind: "art", photos: [{ ref: "a", w: 4, h: 3, type: "image/heic" }], createdAt: 0 });
   assert.equal(w?.photos[0].type, "image/heic");
+});
+
+test("種類はいくつでも：絵日記は、絵でも作文でもしぼれる。1つだけの前からの形は変えない", () => {
+  const diary = work("d", "a", "2026-12-29", kindFields(["writing", "art"]));
+  assert.deepEqual([diary.kind, diary.kinds], ["art", ["art", "writing"]]);
+  assert.deepEqual(normalizeWork(JSON.parse(JSON.stringify(diary))), diary);
+  const old = work("o", "a", "2026-12-28", { kind: "writing" });
+  assert.deepEqual(kindFields(["writing"]), { kind: "writing" });
+  assert.equal("kinds" in (normalizeWork(old) as Work), false);
+  const ids = (tag: string): string[] => filterWorks([diary, old], { ...NO_FILTER, tag }).map((w) => w.id);
+  assert.deepEqual([ids("art"), ids("writing"), ids("craft")], [["d"], ["d", "o"], []]);
+  assert.equal(kindsLabel(kindsOf(diary)), "絵・作文");
+  assert.deepEqual(normalizeWork({ id: "x", kinds: ["なにか", "craft", "craft"] })?.kind, "craft");
 });

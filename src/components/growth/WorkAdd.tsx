@@ -4,7 +4,7 @@
 // 表と裏・何枚も続く作文は「1点にまとめる」。
 // 大きい写真は、縮めたり作り直したりせず、元のファイルのまま使う側に渡す（stage）。何十枚もメモリに抱えないように、選んだその場で1枚ずつ。
 import React, { useEffect, useRef, useState } from "react";
-import { gradeOf, workKindLabel, type Work, type WorkKind, type WorkPhoto } from "../../domain/growth";
+import { gradeOf, kindFields, kindsLabel, type Work, type WorkKind, type WorkPhoto } from "../../domain/growth";
 import { exifThumbOf, shotDateOf } from "../../domain/shotDate";
 import { useBackClose } from "../../hooks/useBackClose";
 import { toDateString } from "../../utils/dateUtils";
@@ -26,7 +26,7 @@ interface Item {
   /** 撮った日 */
   shot: string;
   /** この1点だけ変えたもの */
-  own: { childId?: string; when?: When; kind?: WorkKind };
+  own: { childId?: string; when?: When; kinds?: WorkKind[] };
   note: string;
 }
 
@@ -73,7 +73,7 @@ type Props = {
 
 const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage, onSave, onClose }) => {
   const [items, setItems] = useState<Item[]>([]);
-  const [base, setBase] = useState<Fields>({ childId: childId ?? (children.length === 1 ? children[0].id : null), when: { mode: "shot" }, kind: "art" });
+  const [base, setBase] = useState<Fields>({ childId: childId ?? (children.length === 1 ? children[0].id : null), when: { mode: "shot" }, kinds: null });
   const [picked, setPicked] = useState<string[]>([]);
   const [reading, setReading] = useState<{ done: number; all: number } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -146,13 +146,13 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
     else if (bad > 0) setError(`${bad}枚は読めなかった。ほかの写真はそのまま入れられるよ`);
   };
 
-  const fieldsOf = (it: Item): Fields => ({ childId: it.own.childId ?? base.childId, when: it.own.when ?? base.when, kind: it.own.kind ?? base.kind });
+  const fieldsOf = (it: Item): Fields => ({ childId: it.own.childId ?? base.childId, when: it.own.when ?? base.when, kinds: it.own.kinds ?? base.kinds });
   const chosen = items.filter((i) => picked.includes(i.key));
   const same = <T,>(list: T[]): T | null => (list.every((x) => JSON.stringify(x) === JSON.stringify(list[0])) ? (list[0] ?? null) : null);
   const shown: Fields =
     chosen.length === 0
       ? base
-      : { childId: same(chosen.map((i) => fieldsOf(i).childId)), when: same(chosen.map((i) => fieldsOf(i).when)), kind: same(chosen.map((i) => fieldsOf(i).kind)) };
+      : { childId: same(chosen.map((i) => fieldsOf(i).childId)), when: same(chosen.map((i) => fieldsOf(i).when)), kinds: same(chosen.map((i) => fieldsOf(i).kinds)) };
 
   const change = (next: Partial<Fields>): void => {
     if (chosen.length === 0) {
@@ -178,8 +178,10 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
   };
 
   const noChild = items.some((i) => !fieldsOf(i).childId);
+  const noKind = items.some((i) => !fieldsOf(i).kinds);
+  const lacking = noChild || noKind;
   const save = async (): Promise<void> => {
-    if (items.length === 0 || noChild || reading || saving) return;
+    if (items.length === 0 || lacking || reading || saving) return;
     setError(null);
     setSaving(true);
     const now = Date.now();
@@ -190,7 +192,7 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
         id: newId(),
         childId: f.childId as string,
         ...(when.mode === "grade" ? { nendo: when.nendo } : { date: when.mode === "date" ? when.date : it.shot }),
-        kind: f.kind ?? "art",
+        ...kindFields(f.kinds ?? []),
         photos: it.photos.map(({ url: _url, ...p }) => p),
         ...(it.note.trim() ? { note: it.note.trim() } : {}),
         createdAt: now + i, // 選んだ順に並ぶように
@@ -212,7 +214,7 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
     const child = f.childId ? childOf(children, f.childId) : null;
     const when = f.when?.mode === "grade" ? (gradeOf(child?.birthDate, f.when.nendo) ?? `${f.when.nendo}年度`) : (f.when?.mode === "date" ? f.when.date : it.shot).slice(2).replaceAll("-", "/");
     // 全部と同じものは出さない。撮った日だけは写真ごとにちがうので、いつも出す
-    return [o.childId && child?.name, (o.when || f.when?.mode === "shot") && when, o.kind && workKindLabel(o.kind)].filter(Boolean).join("・");
+    return [o.childId && child?.name, (o.when || f.when?.mode === "shot") && when, o.kinds && kindsLabel(o.kinds)].filter(Boolean).join("・");
   };
 
   const count = items.length;
@@ -229,7 +231,7 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
             </button>
             <h1 style={{ flex: 1, margin: 0, fontSize: "min(1.02rem, 4.4vw)", fontWeight: 600, minWidth: 0, whiteSpace: "nowrap" }}>作品を入れる</h1>
             {count > 0 && (
-              <button type="button" onClick={() => void save()} disabled={noChild || reading !== null || saving} style={{ ...primaryButtonStyle, width: "auto", borderRadius: 999, padding: "9px min(18px, 4vw)", fontSize: "min(0.88rem, 4vw)", whiteSpace: "nowrap" }}>
+              <button type="button" onClick={() => void save()} disabled={lacking || reading !== null || saving} style={{ ...primaryButtonStyle, width: "auto", borderRadius: 999, padding: "9px min(18px, 4vw)", fontSize: "min(0.88rem, 4vw)", whiteSpace: "nowrap" }}>
                 {saving ? "入れてる…" : reading ? `読んでる ${reading.done}/${reading.all}` : `${count}点を入れる`}
               </button>
             )}
@@ -294,7 +296,7 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
                 </div>
               )}
             </section>
-            <p style={{ margin: "14px 2px 9px", fontSize: "0.78rem", color: noChild ? SOFT_TEXT : TEXT_MUTED }}>{noChild ? "だれの作品か、えらんでね" : chosen.length > 0 ? "ほかの写真は、そのまま" : "ちがうものだけ、写真を押して直せるよ"}</p>
+            <p style={{ margin: "14px 2px 9px", fontSize: "0.78rem", color: lacking ? SOFT_TEXT : TEXT_MUTED }}>{noChild ? "だれの作品か、えらんでね" : noKind ? "種類をえらんでね（絵日記は「絵」と「作文」）" : chosen.length > 0 ? "ほかの写真は、そのまま" : "ちがうものだけ、写真を押して直せるよ"}</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 5 }}>
               {items.map((it, i) => {
                 const on = picked.includes(it.key);

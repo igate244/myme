@@ -65,7 +65,7 @@ const KirokuSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
 
   return (
     <div style={outerStyle}>
-      {side === "mine" ? <MyTimeline family={family} head={head} onOpen={onOpen} onMembers={members} /> : <GrowthSection people={family.people} head={head} onOpen={onOpen} onMembers={members} />}
+      {side === "mine" ? <MyTimeline family={family} head={head} onOpen={onOpen} onMembers={members} /> : <GrowthSection people={family.people} head={head} onMembers={members} />}
       {showMembers && (
         <MembersSheet
           members={family.members}

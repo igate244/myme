@@ -1,9 +1,9 @@
 // src/components/growth/GrowthFeed.tsx — 子どもの成長のタイムライン（2026-12-29 本人「上が最新で、写真と文字が同じレベルで見れるといい」）
 //
-// 記録1つにつきカード1枚。写真も文も同じ高さ。左の線に日付と、その子の色の点。
+// 記録1つにつきカード1枚。文のカードは中身の高さだけ（2026-12-29 本人「文字は詰めていい、余白が勿体ない」）。左の線に日付と、その子の色の点。
 import React from "react";
 import type { GrowthLog } from "../../domain/models";
-import { WORK_KINDS, gradeOf, nendoOf, type GrowthGroup } from "../../domain/growth";
+import { gradeOf, kindsLabel, kindsOf, nendoOf, type GrowthGroup } from "../../domain/growth";
 import { formatExactAge } from "../../utils/dateUtils";
 import { growthTag } from "../kiroku/common";
 import WorkThumb from "./WorkThumb";
@@ -13,6 +13,8 @@ import { LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, glass } from "../uiStyles";
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
 const HEAD = "2.25rem";
 const BODY = "8.75rem";
+/** 縦長の写真のカード。横幅いっぱいに出して、上のほうを見せる（全部は押すと見える） */
+const TALL = "14rem";
 /** 日付の幅。文字を大きくしても「11/28」が1行で入る */
 const DATE = "2.9rem";
 
@@ -34,7 +36,7 @@ const LogBody: React.FC<{ log: GrowthLog }> = ({ log }) => {
   const more = rest.join(" ").trim();
   const long = first.length > 34;
   return (
-    <span style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 5, height: BODY, padding: "0 16px 14px", ...wrap }}>
+    <span style={{ display: "flex", flexDirection: "column", gap: 3, padding: "0 12px 12px", ...wrap }}>
       <span style={{ fontSize: long ? "0.92rem" : "1.06rem", fontWeight: 600, color: TEXT_MAIN, lineHeight: 1.5, ...clampLines(more ? 3 : 4) }}>{first}</span>
       {more && <span style={{ fontSize: "0.8rem", color: TEXT_SUB, lineHeight: 1.55, ...clampLines(2) }}>{more}</span>}
     </span>
@@ -52,29 +54,17 @@ const WorksBody: React.FC<{ entry: WorksEntry }> = ({ entry }) => {
   if (shots.length === 1) {
     const [w] = shots;
     const p = w.photos[0];
-    // 縦長の絵は、切ると何の絵か分からなくなるので全部見せる
-    if (p.w / p.h < 1.15) {
-      const shownPhotos = w.photos.slice(0, w.note ? 1 : 2);
-      return (
-        <span style={{ display: "flex", justifyContent: w.note ? "flex-start" : "center", gap: 3, height: BODY, background: "rgba(0,0,0,0.2)" }}>
-          {shownPhotos.map((x, i) => (
-            <span key={x.ref} style={{ position: "relative", display: "block", height: "100%", width: `calc(${BODY} * ${Math.min(1.15, x.w / x.h)})`, minWidth: 0, flexShrink: w.note ? 0 : 1 }}>
-              <WorkThumb photo={x.ref} fit="contain" style={{ background: "transparent" }} />
-              {i === shownPhotos.length - 1 && w.photos.length > shownPhotos.length && <Count n={w.photos.length} />}
-            </span>
-          ))}
-          {w.note && (
-            <span style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", padding: "0 14px 6px", color: TEXT_MAIN, fontSize: "0.88rem", lineHeight: 1.6, ...wrap }}>
-              <span style={clampLines(5)}>{w.note}</span>
-            </span>
-          )}
-        </span>
-      );
-    }
+    const tall = p.w / p.h < 1.15;
+    // 縦長が2枚以上なら、横に2枚ならべる（作文の続き・表と裏）
+    const seen = w.photos.slice(0, tall ? 2 : 1);
     return (
-      <span style={{ display: "block", position: "relative", height: BODY }}>
-        <WorkThumb photo={p.ref} />
-        {w.photos.length > 1 && <Count n={w.photos.length} />}
+      <span style={{ display: "flex", gap: 2, position: "relative", height: tall ? TALL : BODY }}>
+        {seen.map((x) => (
+          <span key={x.ref} style={{ display: "block", flex: 1, minWidth: 0, height: "100%" }}>
+            <WorkThumb photo={x.ref} top={tall} />
+          </span>
+        ))}
+        {w.photos.length > seen.length && <Count n={w.photos.length} />}
         {w.note && (
           <span style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "26px 14px 9px", background: "linear-gradient(180deg, transparent, rgba(13,12,11,0.82))", color: TEXT_MAIN, fontSize: "0.82rem", lineHeight: 1.45, ...wrap }}>
             <span style={clampLines(2)}>{w.note}</span>
@@ -114,7 +104,7 @@ export const Count: React.FC<{ n: number }> = ({ n }) => (
   <span style={{ position: "absolute", right: 6, bottom: 6, fontSize: "0.64rem", color: "#fff", background: "rgba(0,0,0,0.58)", borderRadius: 6, padding: "1px 7px", pointerEvents: "none" }}>{n}枚</span>
 );
 
-const kindsOf = (e: WorksEntry): string => WORK_KINDS.filter((k) => e.works.some((w) => w.kind === k.id)).map((k) => k.label).join("・");
+const kindsIn = (e: WorksEntry): string => kindsLabel(e.works.flatMap(kindsOf));
 
 /** その年度の、それぞれの学年（「花子 小3・太郎 年中」。1人だけのときは学年だけ） */
 export const gradesText = (children: GrowthChild[], nendo: number | null): string =>
@@ -163,7 +153,7 @@ const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, on
               : glass;
           return (
             // 遠くの行は描かない（何百件あっても軽いように）
-            <div key={e.key} style={{ position: "relative", display: "grid", gridTemplateColumns: `${DATE} minmax(0, 1fr)`, paddingBottom: 12, contentVisibility: "auto", containIntrinsicSize: `auto ${birth ? 56 : 188}px` }}>
+            <div key={e.key} style={{ position: "relative", display: "grid", gridTemplateColumns: `${DATE} minmax(0, 1fr)`, paddingBottom: 12, contentVisibility: "auto", containIntrinsicSize: `auto ${birth ? 56 : e.type === "log" ? 104 : 188}px` }}>
               <span aria-hidden="true" style={{ position: "absolute", left: `calc(${DATE} - 9px)`, top: i === 0 ? 18 : 0, bottom: i === g.entries.length - 1 ? 12 : 0, width: 1, background: "rgba(226,195,155,0.18)" }} />
               <span aria-hidden="true" style={{ position: "absolute", left: `calc(${DATE} - 12.5px)`, top: 14, width: 8, height: 8, borderRadius: 999, background: child.color, boxShadow: "0 0 0 3px #12100f" }} />
               <span style={{ fontSize: "0.68rem", lineHeight: 1.35, color: TEXT_MUTED, textAlign: "right", paddingTop: 11, paddingRight: 19, whiteSpace: "pre" }}>{label}</span>
@@ -179,7 +169,7 @@ const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, on
                     <Head
                       child={child}
                       age={e.type === "log" ? formatExactAge(child.birthDate, e.date) : ageText(child, e, e.nendo)}
-                      tags={e.type === "log" ? e.log.tags.map((t) => growthTag(t).label).join("・") : kindsOf(e)}
+                      tags={e.type === "log" ? e.log.tags.map((t) => growthTag(t).label).join("・") : kindsIn(e)}
                     />
                     {e.type === "log" ? <LogBody log={e.log} /> : <WorksBody entry={e} />}
                   </>

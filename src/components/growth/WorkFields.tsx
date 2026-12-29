@@ -11,7 +11,8 @@ export type When = { mode: "shot" } | { mode: "date"; date: string } | { mode: "
 export interface Fields {
   childId: string | null;
   when: When | null;
-  kind: WorkKind | null;
+  /** いくつでも。えらんでいなければ null */
+  kinds: WorkKind[] | null;
 }
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
@@ -33,6 +34,12 @@ const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (
   const child = children.find((c) => c.id === value.childId);
   const w = value.when;
   const grades = gradeChoices(child?.birthDate, today);
+  /** 最後の1つは外さない（種類の無い作品を作らない） */
+  const toggle = (k: WorkKind): void => {
+    const cur = value.kinds ?? [];
+    const next = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k];
+    if (next.length > 0) onChange({ kinds: next });
+  };
   const pickChild = (c: GrowthChild): void => {
     // 学年で付けているときに、まだ生まれていない年度の子に変えたら、いちばん近い年度に直す
     const list = gradeChoices(c.birthDate, today);
@@ -87,10 +94,11 @@ const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (
       <Row label="種類">
         <div style={chips}>
           {WORK_KINDS.map((k) => (
-            <Chip key={k.id} on={value.kind === k.id} onClick={() => onChange({ kind: k.id })}>
+            <Chip key={k.id} on={value.kinds?.includes(k.id) ?? false} onClick={() => toggle(k.id)}>
               {k.label}
             </Chip>
           ))}
+          <span style={{ alignSelf: "center", fontSize: "0.72rem", color: TEXT_MUTED, marginLeft: 2 }}>いくつでも</span>
         </div>
       </Row>
     </div>

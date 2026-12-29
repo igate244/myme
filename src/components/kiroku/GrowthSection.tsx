@@ -8,7 +8,7 @@ import type { GrowthLog } from "../../domain/models";
 import { NO_FILTER, WORK_KINDS, buildGrowth, filterLogs, filterWorks, gradeOf, nendosOf, photoGroups, type GrowthFilter, type Work } from "../../domain/growth";
 import { useBackClose } from "../../hooks/useBackClose";
 import { useTarget } from "../../hooks/useTarget";
-import { setNewIntent, takeNewIntent, type OpenFn } from "../../navigation";
+import { takeNewIntent } from "../../navigation";
 import { growthLogsQ, worksQ } from "../../store/queries";
 import { useLive } from "../../store/useLive";
 import { useSaving } from "../../store/useSaving";
@@ -17,7 +17,7 @@ import { newId } from "../../utils/id";
 import LoadError from "../LoadError";
 import PersonRow, { ALL } from "../PersonRow";
 import PillSwitch from "../PillSwitch";
-import WriteButton from "../WriteButton";
+import WriteButton, { type WriteChoice } from "../WriteButton";
 import DayWorks from "../growth/DayWorks";
 import GrowthFeed, { NendoHead, gradesText } from "../growth/GrowthFeed";
 import PhotoWall from "../growth/PhotoWall";
@@ -27,7 +27,7 @@ import WorkPage from "../growth/WorkPage";
 import { PhotoSourceContext, type WorksEntry } from "../growth/growthParts";
 import PhotoPager from "../hibi/PhotoPager";
 import { UploadWaiting } from "../hibi/UploadBar";
-import { dropStaged, keepStaged, processQueue, stageWork } from "../hibi/uploadQueue";
+import { dropStaged, keepStaged, stageWork, uploadNow } from "../hibi/uploadQueue";
 import EntryEditor, { type EntryDraft, type EntrySave } from "./EntryEditor";
 import { GROWTH_TAGS } from "./common";
 import { useMymePhotos } from "./mymePhotos";
@@ -39,9 +39,15 @@ const NO_WORKS: Work[] = [];
 /** しぼりこみの並び（絵で決めた順） */
 const TAGS = [...WORK_KINDS, ...["dialogue", "skill", "event", "daily", "other"].map((id) => ({ id, label: GROWTH_TAGS.find((t) => t.id === id)!.label }))];
 
-type Props = { people: FamilyPerson[]; head: React.ReactNode; onOpen: OpenFn; onMembers: () => void };
+/** この画面の「＋」は子どものことだけ（2026-12-29 本人「ちゃんと子供の記録に関することだけにして」）。写真か文かで分ける */
+const CHOICES: WriteChoice[] = [
+  { intent: "work", label: "写真を入れる", desc: "絵・工作・作文", view: "timeline" },
+  { intent: "growth", label: "文で書く", desc: "言葉・できたこと・行事", view: "timeline" },
+];
 
-const GrowthSection: React.FC<Props> = ({ people, head, onOpen, onMembers }) => {
+type Props = { people: FamilyPerson[]; head: React.ReactNode; onMembers: () => void };
+
+const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   const store = useLifeStore();
   const growth = useLive(growthLogsQ);
   const made = useLive(worksQ);
@@ -112,12 +118,14 @@ const GrowthSection: React.FC<Props> = ({ people, head, onOpen, onMembers }) => 
 
   /** 写真は選んだ時に端末へ写してある。名前を付けて記録を足せば、ドライブには裏で上がる */
   const addWorks = async (list: Work[]): Promise<void> => {
+    // 1時間たつとドライブとの連携が切れている。押したこの流れの中でつなぎ直す（あとからだと、開き直すまで待ちのままになる）
+    const upload = uploadNow(store);
     const stamp = Date.now();
     const names = new Map<string, string>();
     list.forEach((w, i) => w.photos.forEach((p, k) => names.set(p.ref, `${w.date ?? `${w.nendo}年度`}_${stamp}_${i + 1}${w.photos.length > 1 ? `-${k + 1}` : ""}${exts.current.get(p.ref) ?? ".jpg"}`)));
     await store.addWorks(list);
     await keepStaged(names);
-    void processQueue(store).catch((e: unknown) => console.error(e));
+    void upload();
     setAdding(null);
   };
   /** 元のファイルの種類（.jpg・.png・.heic など）は、ドライブに置く名前でもそのまま */
@@ -249,15 +257,12 @@ const GrowthSection: React.FC<Props> = ({ people, head, onOpen, onMembers }) => 
       </div>
 
       <WriteButton
-        first={["work", "growth"]}
+        only={CHOICES}
+        title={child ? `${child.name}の何を残す？` : "子どもの何を残す？"}
         onPick={(c) => {
-          if ((c.intent === "work" || c.intent === "growth") && children.length === 0) onMembers();
+          if (children.length === 0) onMembers();
           else if (c.intent === "work") setAdding({ pick: true });
-          else if (c.intent === "growth") setDraft({ kind: "growth", item: null, childId: filter.child ?? undefined });
-          else {
-            setNewIntent(c.intent);
-            onOpen(c.view, c.tab);
-          }
+          else setDraft({ kind: "growth", item: null, childId: filter.child ?? undefined });
         }}
       />
 

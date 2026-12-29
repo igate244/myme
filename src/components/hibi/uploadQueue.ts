@@ -145,6 +145,16 @@ const referenced = (pid: string, entries: DiaryEntry[], works: Work[]): boolean 
 const resolveWork = (w: Work): Work => (w.photos.some((p) => resolveRef(p.ref) !== p.ref) ? { ...w, photos: w.photos.map((p) => ({ ...p, ref: resolveRef(p.ref) })) } : w);
 
 let running = false;
+/** 上げはじめ・終わりを知らせる（待ちの数の知らせとは別。いっしょにすると、待ちが残っている間ずっと回り続ける） */
+const workingListeners = new Set<() => void>();
+export const subscribeWorking = (fn: () => void): (() => void) => {
+  workingListeners.add(fn);
+  return () => workingListeners.delete(fn);
+};
+const setRunning = (on: boolean): void => {
+  running = on;
+  workingListeners.forEach((fn) => fn());
+};
 /** 上げている間にも頼まれたか（選んだばかりの写真など）。終わったらもう一回りする */
 let again: { force: boolean } | null = null;
 /** 今まさに上げている途中か（途中でアプリを開き直すとやり直しになる） */
@@ -160,7 +170,7 @@ export const processQueue = async (store: LifeStore, opts: { force?: boolean } =
     return;
   }
   if (!driveService.isSignedIn) return;
-  running = true;
+  setRunning(true);
   again = null;
   try {
     const items = await qdb.items.orderBy("createdAt").toArray();
@@ -224,9 +234,18 @@ export const processQueue = async (store: LifeStore, opts: { force?: boolean } =
     }
   } finally {
     // ここでは知らせない。待ちが減ったときだけ知らせる（毎回知らせると、待ちが残っている間ずっと回り続ける）
-    running = false;
+    setRunning(false);
   }
   const more = again as { force: boolean } | null;
   again = null;
   if (more) await processQueue(store, more);
+};
+
+/**
+ * 「入れる」「保存」を押した流れの中で呼ぶ。ドライブとの連携が切れていたら、ここでつなぎ直しておく
+ * （押した操作の中なら、使っている最中に白い画面が急に出ることにはならない）。返ってきた関数を、記録を残し終わったあとに呼ぶと上げ始める。
+ */
+export const uploadNow = (store: LifeStore): (() => Promise<void>) => {
+  const linked = driveService.isSignedIn || !driveService.wasLinked ? Promise.resolve(true) : driveService.trySilent();
+  return () => linked.then(() => processQueue(store)).catch((e: unknown) => console.error(e));
 };

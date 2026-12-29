@@ -22,10 +22,10 @@ export const WRITE_CHOICES: WriteChoice[] = [
   { intent: "quote", label: "刺さった言葉", desc: "知る", view: "jibun" },
 ];
 
-/** first：いちばん上に出すもの（その画面でよく書くもの） */
-const WriteButton: React.FC<{ onPick: (c: WriteChoice) => void; first?: NewIntent[] }> = ({ onPick, first = [] }) => {
+/** first：いちばん上に出すもの（その画面でよく書くもの）。only：これだけを出す（子どもの成長では、子どものことだけ） */
+const WriteButton: React.FC<{ onPick: (c: WriteChoice) => void; first?: NewIntent[]; only?: WriteChoice[]; title?: string }> = ({ onPick, first = [], only, title = "何を残す？" }) => {
   const rank = (c: WriteChoice): number => (first.includes(c.intent) ? first.indexOf(c.intent) : first.length);
-  const choices = [...WRITE_CHOICES].sort((a, b) => rank(a) - rank(b));
+  const choices = only ?? [...WRITE_CHOICES].sort((a, b) => rank(a) - rank(b));
   const [open, setOpen] = useState(false);
   useBackClose(open, () => setOpen(false));
   return (
@@ -34,7 +34,7 @@ const WriteButton: React.FC<{ onPick: (c: WriteChoice) => void; first?: NewInten
       {open && (
         <div style={modalOverlayStyle} onClick={() => setOpen(false)}>
           <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
-            <h3 style={sectionTitleStyle}>何を残す？</h3>
+            <h3 style={sectionTitleStyle}>{title}</h3>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
               {choices.map((c) => (
                 <button

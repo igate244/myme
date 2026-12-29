@@ -6,7 +6,7 @@ import type { DiaryEntry } from "../../domain/models";
 import { driveService } from "../../infrastructure/GoogleDriveService";
 import { LINE, TEXT_MUTED, TEXT_SUB, secondaryButtonStyle } from "../uiStyles";
 import { backfillThumbs } from "./photoThumbs";
-import { processQueue, queueCounts, subscribeQueue } from "./uploadQueue";
+import { isUploading, processQueue, queueCounts, subscribeQueue, subscribeWorking } from "./uploadQueue";
 
 const UploadBar: React.FC<{ entries: DiaryEntry[]; loaded: boolean }> = ({ entries, loaded }) => {
   const store = useLifeStore();
@@ -27,6 +27,8 @@ export const UploadWaiting: React.FC = () => {
   const store = useLifeStore();
   const [waiting, setWaiting] = useState({ photos: 0, videos: 0, wifi: false });
   const [pushing, setPushing] = useState(false);
+  const [working, setWorking] = useState(isUploading);
+  const [linked, setLinked] = useState(() => driveService.isSignedIn);
 
   useEffect(() => {
     let alive = true;
@@ -35,18 +37,43 @@ export const UploadWaiting: React.FC = () => {
     refresh();
     kick();
     const offQ = subscribeQueue(refresh);
-    const offD = driveService.subscribe(kick);
+    const offW = subscribeWorking(() => alive && setWorking(isUploading()));
+    const offD = driveService.subscribe(() => {
+      if (alive) setLinked(driveService.isSignedIn);
+      kick();
+    });
     const conn = (navigator as Navigator & { connection?: EventTarget }).connection;
     window.addEventListener("online", kick);
     conn?.addEventListener?.("change", kick);
     return () => {
       alive = false;
       offQ();
+      offW();
       offD();
       window.removeEventListener("online", kick);
       conn?.removeEventListener?.("change", kick);
     };
   }, [store]);
+
+  const count = waiting.photos + waiting.videos;
+  // 途中で失敗したものは待ちに残る。画面を見ている間は、間をあけながら自動でやり直す（30秒 → 1分 → … → 8分）
+  useEffect(() => {
+    if (count === 0) return;
+    let wait = 30_000;
+    let timer: ReturnType<typeof setTimeout>;
+    const next = (): void => {
+      timer = setTimeout(() => {
+        setLinked(driveService.isSignedIn);
+        if (document.visibilityState === "visible" && !isUploading()) {
+          void processQueue(store).catch((e: unknown) => console.error(e));
+          wait = Math.min(wait * 2, 8 * 60_000);
+        }
+        next();
+      }, wait);
+    };
+    next();
+    return () => clearTimeout(timer);
+  }, [store, count]);
 
   /** 「今すぐ上げる」：押した流れでドライブにつないでから、動画も含めて全部上げる */
   const pushNow = (): void => {
@@ -57,19 +84,22 @@ export const UploadWaiting: React.FC = () => {
       .finally(() => setPushing(false));
   };
 
-  if (waiting.photos + waiting.videos === 0) return null;
+  if (count === 0) return null;
+  const busy = pushing || working;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8, border: `1px solid ${LINE}`, borderRadius: 12, padding: "8px 10px", marginBottom: 12, fontSize: "0.8rem", color: TEXT_SUB }}>
       <span style={{ flex: 1 }}>
-        アップ待ち：{[waiting.photos ? `写真${waiting.photos}` : "", waiting.videos ? `動画${waiting.videos}` : ""].filter(Boolean).join("・")}
-        {waiting.wifi ? (
+        {busy ? "ドライブに上げているところ" : "アップ待ち"}：{[waiting.photos ? `写真${waiting.photos}` : "", waiting.videos ? `動画${waiting.videos}` : ""].filter(Boolean).join("・")}
+        {busy ? null : !linked ? (
+          <span style={{ color: TEXT_MUTED }}>（ドライブにつなぐと上がる）</span>
+        ) : waiting.wifi ? (
           <span style={{ color: TEXT_MUTED }}>（たくさんあるから、Wi-Fiのときに上げる）</span>
         ) : (
           waiting.videos > 0 && <span style={{ color: TEXT_MUTED }}>（動画はWi-Fiのときに上げる）</span>
         )}
       </span>
-      <button type="button" onClick={pushNow} disabled={pushing} style={{ ...secondaryButtonStyle, padding: "5px 10px", fontSize: "0.78rem", flexShrink: 0 }}>
-        {pushing ? "上げ中…" : "今すぐ上げる"}
+      <button type="button" onClick={pushNow} disabled={busy} style={{ ...secondaryButtonStyle, padding: "5px 10px", fontSize: "0.78rem", flexShrink: 0 }}>
+        {busy ? "上げ中…" : linked ? "今すぐ上げる" : "つないで上げる"}
       </button>
     </div>
   );

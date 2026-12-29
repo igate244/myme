@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { usePhotoSource } from "./growthParts";
 import { SURFACE_2, TEXT_MUTED } from "../uiStyles";
 
-const WorkThumb: React.FC<{ photo: string; fit?: "cover" | "contain"; alt?: string; style?: React.CSSProperties }> = ({ photo, fit = "cover", alt = "", style }) => {
+const WorkThumb: React.FC<{ photo: string; fit?: "cover" | "contain"; /** はみ出す分は下を切る */ top?: boolean; alt?: string; style?: React.CSSProperties }> = ({ photo, fit = "cover", top, alt = "", style }) => {
   const source = usePhotoSource();
   const box = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
@@ -43,7 +43,7 @@ const WorkThumb: React.FC<{ photo: string; fit?: "cover" | "contain"; alt?: stri
   return (
     <span ref={box} style={{ display: "block", position: "relative", width: "100%", height: "100%", overflow: "hidden", background: SURFACE_2, ...style }}>
       {url ? (
-        <img src={url} alt={alt} draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: fit, display: "block" }} />
+        <img src={url} alt={alt} draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: fit, objectPosition: top ? "top" : "center", display: "block" }} />
       ) : (
         failed && <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.66rem", color: TEXT_MUTED }}>写真</span>
       )}

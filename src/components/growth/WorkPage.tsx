@@ -1,6 +1,6 @@
 // src/components/growth/WorkPage.tsx — 作品1点を大きく。横に払うと前後の作品、押すと拡大して見られる
 import React, { useState } from "react";
-import { workKindLabel, workNendo, type Work } from "../../domain/growth";
+import { kindsLabel, kindsOf, workNendo, type Work } from "../../domain/growth";
 import { useSwipeDays } from "../../hooks/useSwipeDays";
 import FullPage from "../FullPage";
 import WorkThumb from "./WorkThumb";
@@ -89,7 +89,7 @@ const WorkPage: React.FC<Props> = ({ works, id, children, onMove, onZoom, canEdi
           <span>{ageText(child, w, workNendo(w))}</span>
         </p>
         <p style={{ margin: "5px 0 0", fontSize: "0.82rem", color: TEXT_MUTED }}>
-          {whenText(child, w)}・{workKindLabel(w.kind)}
+          {whenText(child, w)}・{kindsLabel(kindsOf(w))}
           {w.byName && `・${w.byName}が入れた`}
         </p>
         {w.note && <p style={{ margin: "14px 0 0", paddingLeft: 13, borderLeft: "2px solid rgba(226,195,155,0.32)", fontSize: "0.98rem", lineHeight: 1.75, whiteSpace: "pre-wrap" }}>{w.note}</p>}
