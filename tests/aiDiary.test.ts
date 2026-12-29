@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickEntries, sampleDiary, todoCandidates } from "../src/domain/aiDiary.ts";
+import { alreadyKept, diaryCandidates, pickEntries, sampleDiary } from "../src/domain/aiDiary.ts";
 import type { DiaryEntry, TodoItem } from "../src/domain/models.ts";
 
 const e = (date: string, text: string): DiaryEntry => ({ id: date, date, text, tags: [], source: "myme", createdAt: 1, updatedAt: 1 });
@@ -16,7 +16,7 @@ test("日記に聞く：言葉で絞って古い順に", () => {
 test("やること候補：済んでないのと重ならない・期限は今日以降だけ", async () => {
   const ask = async () => '{"todos":[{"title":"おむつを買う","due":"2026-12-21"},{"title":"牛乳を買う","due":"2020-01-01"},{"title":"","due":null}]}';
   const existing: TodoItem[] = [{ id: "x", title: "牛乳を買う", createdAt: 1, doneAt: "2026-12-01" }];
-  const r = await todoCandidates(ask, e("2026-12-20", "おむつ買わな"), "2026-12-20", existing);
+  const { todos: r } = await diaryCandidates(ask, e("2026-12-20", "おむつ買わな"), "2026-12-20", existing);
   assert.deepEqual(r, [{ title: "おむつを買う", due: "2026-12-21" }, { title: "牛乳を買う" }]);
 });
 
@@ -107,4 +107,49 @@ test("sampleDiary：新しい方から半分、残りは満遍なく、古い順
   assert.equal(out[out.length - 1].date.slice(0, 4), "2099");
   assert.ok(out[0].date.slice(0, 4) < "2050");
   assert.ok(out.every((e, i) => i === 0 || out[i - 1].date <= e.date));
+});
+
+const kids = [{ id: "k1", name: "花子" }, { id: "k2", name: "太郎" }];
+const kept = (childId: string, date: string, content: string) => ({ id: content, childId, date, content, tags: [], createdAt: 1 });
+
+test("日記から成長に残す話：1回でToDoと一緒に聞き、日記に無い話・知らない子・多すぎる分は出さない", async () => {
+  const sent: string[] = [];
+  const day = e("2026-12-20", "太郎が初めて補助輪なしで自転車に乗れた。公園で3回目。花子は「雪って音がしないんだね」と言っていた。夜はカレー。牛乳が切れたので明日買う。");
+  const ask = async (parts: unknown, opts?: { system?: string }) => {
+    sent.push(JSON.stringify(parts) + (opts?.system ?? ""));
+    return JSON.stringify({
+      todos: [{ title: "牛乳を買う", due: "2026-12-21" }],
+      growth: [
+        { childId: "k2", title: "逆上がりができた", detail: "", quote: "太郎が逆上がりをした", tags: ["skill"] }, // 日記に無い文
+        { childId: "zz", title: "だれか", quote: "夜はカレー", tags: [] },
+        { childId: "k2", title: "補助輪なしで自転車に乗れた", detail: "AIが足した話", quote: "太郎が初めて補助輪なしで自転車に乗れた。公園で3回目。", tags: ["skill", "bad"] },
+        { childId: "k1", title: "「雪って音がしないんだね」", quote: "「雪って音がしないんだね」と言っ", tags: ["dialogue"] },
+        { childId: "k1", title: "カレーを食べた", quote: "夜はカレー", tags: ["daily"] },
+      ],
+    });
+  };
+  const r = await diaryCandidates(ask as never, day, "2026-12-20", [], kids, [kept("k1", "2026-12-18", "はじめてスキーをした"), kept("k1", "2025-01-01", "昔の記録")]);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].includes("k2=太郎") && sent[0].includes("はじめてスキーをした") && !sent[0].includes("昔の記録"));
+  assert.deepEqual(r.todos, [{ title: "牛乳を買う", due: "2026-12-21" }]);
+  assert.deepEqual(r.growth, [
+    { childId: "k2", title: "補助輪なしで自転車に乗れた", detail: "太郎が初めて補助輪なしで自転車に乗れた。公園で3回目。", tags: ["skill"] },
+    { childId: "k1", title: "「雪って音がしないんだね」", detail: "", tags: ["dialogue"] },
+  ]);
+  // 子どもがいない・閉じた日記：ToDo だけを聞き、返ってきても出さない
+  const only = await diaryCandidates(ask as never, day, "2026-12-20", []);
+  assert.deepEqual(only.growth, []);
+  assert.ok(!sent[1].includes("growth") && !sent[1].includes("子ども（"));
+  assert.deepEqual(await diaryCandidates(async () => "こわれた返事", day, "2026-12-20", [], kids), { todos: [], growth: [] });
+});
+
+test("もう成長に残した話は、言い回しが少しちがっても出さない。ほかの子・ずっと前・別の話は出す", () => {
+  const c = { childId: "k2", title: "補助輪なしで自転車に乗れた", detail: "" };
+  const has = (childId: string, date: string, content: string): boolean => alreadyKept(c, "2026-12-20", [kept(childId, date, content)]);
+  assert.equal(has("k2", "2026-12-20", "補助輪なしで自転車に乗れた！\n公園で"), true);
+  assert.equal(has("k2", "2026-12-19", "自転車に、補助輪なしで乗れた"), true);
+  assert.equal(has("k2", "2026-12-20", "発表会で最後まで弾けた"), false);
+  assert.equal(has("k1", "2026-12-20", "補助輪なしで自転車に乗れた"), false);
+  assert.equal(has("k2", "2026-10-01", "補助輪なしで自転車に乗れた"), false);
+  assert.equal(has("k2", "こわれた日付", "補助輪なしで自転車に乗れた"), false);
 });

@@ -1,5 +1,5 @@
 // src/domain/aiDiary.ts — 日記と Gemini の受け渡し（2026-12-20）。Gemini を呼ぶ部分は渡された関数に任せる（テストしやすいように）
-import type { DiaryEntry, TodoItem, TodoRepeat } from "./models";
+import type { DiaryEntry, GrowthLog, GrowthTag, TodoItem, TodoRepeat } from "./models";
 
 export type Ask = (
   parts: Array<{ text: string } | { inline_data: { mime_type: string; data: string } }>,
@@ -125,38 +125,118 @@ export const pickEntries = (entries: DiaryEntry[], keywords: string[], opts: { f
   return out.sort((a, b) => a.date.localeCompare(b.date));
 };
 
-/* ------------------------------------------------------------ 日記から「やること」候補 */
+const GROWTH_TAG_IDS: GrowthTag[] = ["daily", "event", "skill", "dialogue", "other"];
+
+/* ------------------------------------------------------------ 日記を保存したあとの候補（ToDo と、子どもの成長） */
 export interface TodoCandidate {
   title: string;
   due?: string;
 }
 
-export const todoCandidates = async (ask: Ask, entry: DiaryEntry, today: string, existing: TodoItem[]): Promise<TodoCandidate[]> => {
-  if (!entry.text.trim()) return [];
-  const res = parse<{ todos?: unknown }>(
+const TODO_RULES =
+  "書いた本人がこれからやらなければいけないこと（買う・払う・連絡する・予約する・持っていく など）だけを抜き出します。" +
+  "もう済んだこと、ほかの人がやること、ただの感想は入れません。無ければ空にします。" +
+  "title は「おむつを買う」のように短く。期限が日記からわかれば due に YYYY-MM-DD、わからなければ null。最大5件。";
+
+/** 日記から「子どもの成長」に残したい話（2026-12-29 本人「日記つけたあとも、成長記録に残すべき事項はおすすめする」） */
+export interface GrowthCandidate {
+  childId: string;
+  title: string;
+  detail: string;
+  tags: GrowthTag[];
+}
+
+const GROWTH_RULES =
+  "子ども本人の成長として、何年もあとに読み返したい話だけを選びます。選ぶのは、初めてできたこと・急にできるようになったこと、その子が言った忘れたくない言葉、発表会や入園などの行事、その子らしさがはっきり出た出来事です。" +
+  "子どもの名前が出てくるだけの話、いつもの世話や遊び・食事・お出かけ、体調や通院、大人の予定や感想は選びません。迷ったら選ばないでください。ほとんどの日は空です。最大2件。" +
+  "日記に書いてあることだけを使い、想像や感想を足しません。だれの話かはっきりしないものは選びません。" +
+  "title は20字くらいまでの言い切り（言葉なら「」でそのまま）。quote には、もとになった日記の文（1〜2文）を1文字も変えずに抜き出します。" +
+  "「もう残した記録」と同じ話は選びません。";
+
+const flat = (t: string): string => t.replace(/[\s、。，．,.!！?？「」『』（）()・…ー〜~]/g, "").toLowerCase();
+const pairs = (t: string): Set<string> => new Set(Array.from({ length: Math.max(0, t.length - 1) }, (_, i) => t.slice(i, i + 2)));
+
+/** もう成長に残してある話か（同じ子の、近い日の記録とくらべる。言い回しが少しちがっても同じ話とみなす） */
+export const alreadyKept = (c: Pick<GrowthCandidate, "childId" | "title" | "detail">, date: string, logs: Array<Pick<GrowthLog, "childId" | "date" | "content">>): boolean => {
+  const day = Date.parse(date);
+  const title = flat(c.title);
+  const mine = pairs(title);
+  return logs.some((g) => {
+    if (g.childId !== c.childId || !(Math.abs(Date.parse(g.date) - day) <= 4 * 86_400_000)) return false;
+    const text = flat(g.content);
+    const head = flat(g.content.split("\n")[0]);
+    if (title && (text.includes(title) || (head.length >= 4 && flat(c.title + c.detail).includes(head)))) return true;
+    const theirs = pairs(text);
+    const hit = [...mine].filter((p) => theirs.has(p)).length;
+    return mine.size >= 3 && hit / mine.size >= 0.6;
+  });
+};
+
+/**
+ * 保存した日記から、ToDo の候補と、子どもの成長に残したい話を1回で聞く（鍵の使用量を増やさないように、1回にまとめる）。
+ * children が空なら ToDo だけ。
+ */
+export const diaryCandidates = async (
+  ask: Ask,
+  entry: DiaryEntry,
+  today: string,
+  existing: TodoItem[],
+  children: Array<{ id: string; name: string }> = [],
+  logs: GrowthLog[] = [],
+): Promise<{ todos: TodoCandidate[]; growth: GrowthCandidate[] }> => {
+  if (!entry.text.trim()) return { todos: [], growth: [] };
+  const kids = children.length > 0;
+  const day = Date.parse(entry.date);
+  const kept = logs.filter((g) => children.some((c) => c.id === g.childId) && Math.abs(Date.parse(g.date) - day) <= 7 * 86_400_000).slice(0, 12);
+  const res = parse<{ todos?: unknown; growth?: unknown }>(
     await ask(
-      [{ text: `日記の日付：${entry.date}（今日は${today}）\n日記：\n${entry.text}` }],
+      [
+        {
+          text:
+            `日記の日付：${entry.date}（今日は${today}）\n` +
+            (kids ? `子ども（id=名前）：${children.map((c) => `${c.id}=${c.name}`).join("、")}\n` : "") +
+            (kids && kept.length > 0 ? `もう残した記録：\n${kept.map((g) => `・${children.find((c) => c.id === g.childId)?.name}：${g.content.replace(/\s+/g, " ").slice(0, 60)}`).join("\n")}\n` : "") +
+            `日記：\n${entry.text}`,
+        },
+      ],
       {
-        system:
-          "日記の中から、書いた本人がこれからやらなければいけないこと（買う・払う・連絡する・予約する・持っていく など）だけを抜き出します。" +
-          "もう済んだこと、ほかの人がやること、ただの感想は入れません。無ければ空にします。" +
-          "title は「おむつを買う」のように短く。期限が日記からわかれば due に YYYY-MM-DD、わからなければ null。最大5件。" +
-          '形式：{"todos":[{"title":"…","due":null}]}',
+        system: kids
+          ? `日記から、次の2つを別々に抜き出します。\n【todos】${TODO_RULES}\n【growth】${GROWTH_RULES}tags は ${GROWTH_TAG_IDS.join("/")}（日常/行事/できること/言葉/その他）から1個。` +
+            '\n形式：{"todos":[{"title":"…","due":null}],"growth":[{"childId":"…","title":"…","quote":"…","tags":["dialogue"]}]}'
+          : `日記の中から、${TODO_RULES}形式：{"todos":[{"title":"…","due":null}]}`,
         json: true,
       },
     ),
   );
   const open = new Set(existing.filter((t) => !t.doneAt).map((t) => t.title.trim()));
-  const list = Array.isArray(res?.todos) ? res.todos : [];
-  const out: TodoCandidate[] = [];
-  for (const t of list) {
-    const o = t as { title?: unknown; due?: unknown };
+  const todos: TodoCandidate[] = [];
+  for (const t of Array.isArray(res?.todos) ? res.todos : []) {
+    const o = (t ?? {}) as { title?: unknown; due?: unknown };
     if (typeof o.title !== "string" || !o.title.trim() || open.has(o.title.trim())) continue;
     const c: TodoCandidate = { title: o.title.trim().slice(0, 60) };
     if (typeof o.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.due) && o.due >= today) c.due = o.due;
-    out.push(c);
+    todos.push(c);
   }
-  return out.slice(0, 5);
+  const growth: GrowthCandidate[] = [];
+  const text = flat(entry.text);
+  for (const t of kids && Array.isArray(res?.growth) ? res.growth : []) {
+    const o = (t ?? {}) as Record<string, unknown>;
+    const title = typeof o.title === "string" ? o.title.trim().slice(0, 60) : "";
+    const said = typeof o.quote === "string" ? o.quote.trim() : "";
+    const quote = flat(said);
+    const head = flat(title);
+    // もとの文が日記に無いもの（AIが足した話）と、だれのことか分からないものは出さない
+    if (!title || quote.length < 4 || !text.includes(quote) || !children.some((c) => c.id === o.childId)) continue;
+    const c: GrowthCandidate = {
+      childId: o.childId as string,
+      title,
+      // 説明は、日記の文をそのまま（見出しとほとんど同じなら付けない）
+      detail: quote.includes(head) && quote.length - head.length <= 5 ? "" : said.slice(0, 300),
+      tags: (Array.isArray(o.tags) ? o.tags : []).filter((x): x is GrowthTag => GROWTH_TAG_IDS.includes(x as GrowthTag)).slice(0, 1),
+    };
+    if (!alreadyKept(c, entry.date, logs) && !growth.some((x) => x.childId === c.childId && x.title === c.title)) growth.push(c);
+  }
+  return { todos: todos.slice(0, 5), growth: growth.slice(0, 2) };
 };
 
 /* ------------------------------------------------------------ 単語帳を過去の日記から作る */
@@ -356,7 +436,6 @@ export interface TimelineCandidate {
 }
 
 const LIFE_TAG_IDS = ["turning_point", "family", "work", "hobby", "other"];
-const GROWTH_TAG_IDS = ["daily", "event", "skill", "dialogue", "other"];
 
 /** 日記1件から、年表に残す候補を出す（話題ごとに広めに最大10件。選ぶのは本人。いきなり登録はしない） */
 export const timelineCandidates = async (ask: Ask, entry: DiaryEntry, family: Array<{ id: string; name: string; role: string }>, words: string[] = []): Promise<TimelineCandidate[]> => {
@@ -387,7 +466,7 @@ export const timelineCandidates = async (ask: Ask, entry: DiaryEntry, family: Ar
     const people = Array.isArray(o.people) ? [...new Set(o.people.filter((x): x is string => typeof x === "string" && ids.has(x)))] : [];
     const childId = typeof o.childId === "string" && children.has(o.childId) ? o.childId : undefined;
     const kind: "life" | "growth" = o.kind === "growth" && childId ? "growth" : "life";
-    const allowed = kind === "growth" ? GROWTH_TAG_IDS : LIFE_TAG_IDS;
+    const allowed: string[] = kind === "growth" ? GROWTH_TAG_IDS : LIFE_TAG_IDS;
     const tags = Array.isArray(o.tags) ? [...new Set(o.tags.filter((x): x is string => typeof x === "string" && allowed.includes(x)))].slice(0, 2) : [];
     out.push({ kind, date, title, detail: typeof o.detail === "string" ? o.detail.trim() : "", people: people.length > 0 ? people : ["self"], childId, tags });
   }

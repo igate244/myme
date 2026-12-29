@@ -32,7 +32,7 @@ import LoadError from "./LoadError";
 import DayMoney from "./money/DayMoney";
 import DayRow from "./hibi/DayRow";
 import { EntryBody, inSideScroll, onDoubleTap } from "./hibi/EntryBody";
-import { TodoSuggest, useTodoSuggest } from "./hibi/TodoSuggest";
+import { DiarySuggest, useDiarySuggest } from "./hibi/DiarySuggest";
 import UploadBar from "./hibi/UploadBar";
 import DraftNote from "./hibi/DraftNote";
 import UnlinkedPhotos from "./hibi/UnlinkedPhotos";
@@ -151,7 +151,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       </button>
     ) : null;
 
-  const suggest = useTodoSuggest(geminiKey, today);
+  const suggest = useDiarySuggest(geminiKey, today);
   const moods = useRatings();
 
   // 読書記録で読み終えた本（その日だけ1行出す。手で書く「インプット」の欄は 2026-12-26 に外した）
@@ -332,7 +332,7 @@ const HibiSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
             </p>
           )}
 
-          {suggest.suggest?.date === date && <TodoSuggest items={suggest.suggest.items} today={today} onAdd={suggest.add} onClose={suggest.close} />}
+          <DiarySuggest key={`suggest-${date}`} suggest={suggest} date={date} today={today} />
 
           <DayMoney key={`money-${date}`} date={date} />
 
