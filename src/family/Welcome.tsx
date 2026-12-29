@@ -29,7 +29,7 @@ export const Welcome: React.FC = () => {
   const app = inside();
   return (
     <Frame>
-      <h1 style={{ margin: "26px 0 4px", fontSize: "1.65rem", fontWeight: 600, letterSpacing: "0.08em" }}>{FAMILY_APP.name}</h1>
+      <h1 style={{ margin: "26px 0 4px", fontSize: "1.65rem", fontWeight: 600, letterSpacing: "0.03em" }}>{FAMILY_APP.name}</h1>
       <p style={{ margin: "0 0 56px", color: TEXT_SUB, fontSize: "0.96rem" }}>{FAMILY_APP.tagline}</p>
       {app === "line" ? (
         <a href={outside()} style={{ ...bigButton, textDecoration: "none" }}>

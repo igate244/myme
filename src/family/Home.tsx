@@ -122,7 +122,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
         <header style={fixedHeaderStyle}>
           <div style={{ width: "100%", maxWidth: contentMaxWidth }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: "2.6rem" }}>
-              <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: "min(1.3rem, 6.2vw)", fontWeight: 600, letterSpacing: "0.04em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{FAMILY_APP.name}</h1>
+              <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: "min(1.3rem, 6.2vw)", fontWeight: 600, letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{FAMILY_APP.name}</h1>
               {v && !empty && (
                 <button type="button" onClick={() => setSheet("filter")} style={{ ...roundButton, ...(narrowed ? { ...soft, borderColor: "transparent", fontWeight: 600 } : {}) }}>
                   {narrowed ? "しぼってる" : "しぼる"}
