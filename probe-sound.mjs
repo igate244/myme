@@ -5,7 +5,7 @@ const require = createRequire(new URL('./functions/index.js', import.meta.url));
 const admin = require('firebase-admin');
 admin.initializeApp({ credential: admin.credential.applicationDefault() });
 const { GoogleAuth } = require('google-auth-library');
-const { planVideo, cleanPart } = require('./functions/cleanVideo.js');
+const { planVideo, cleanPart } = require('./cleanVideo.js');
 const OWNER = /const OWNER = "([^"]+)"/.exec(readFileSync('functions/index.js', 'utf8'))[1];
 const db = admin.firestore();
 const drive = await new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/drive.readonly'] }).getClient();
