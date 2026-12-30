@@ -8,17 +8,9 @@ jobs:
   look:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-        working-directory: functions
-      - env:
-          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
-      - env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
-        run: node probe-sound.mjs
-      - if: always()
-        run: rm -f "$RUNNER_TEMP/sa.json"
+      - name: サーバーが動いている土台（Google の公式）に、ffmpeg が入っているか
+        run: |
+          for I in us-central1-docker.pkg.dev/serverless-runtimes/google-22-full/runtimes/nodejs22 us-central1-docker.pkg.dev/serverless-runtimes/google-24-full/runtimes/nodejs22 gcr.io/buildpacks/google-22/run; do
+            echo "形 == $I"
+            docker run --rm --network none --entrypoint /bin/sh $I -c 'node -v; ffmpeg -hide_banner -version | head -1; ffmpeg -hide_banner -decoders 2>/dev/null | grep -E " (ac3|eac3|pcm_s16be|amrnb|alac|dca) "; ffmpeg -hide_banner -encoders 2>/dev/null | grep " aac "' 2>&1 | tail -12 | sed 's/^/形 /'
+          done
