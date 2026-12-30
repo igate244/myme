@@ -3,9 +3,7 @@
 // 記録1つにつきカード1枚。文のカードは中身の高さだけ（2026-12-29 本人「文字は詰めていい、余白が勿体ない」）。左の線に日付と、その子の色の点。
 import React from "react";
 import type { GrowthLog } from "../../domain/models";
-import { gradeOf, isMovie, kindsLabel, kindsOf, logText, nendoOf, photosOf, type GrowthGroup, type WorkPhoto } from "../../domain/growth";
-import { formatExactAge } from "../../utils/dateUtils";
-import { growthTag } from "../kiroku/common";
+import { gradeOf, isMovie, kindsLabel, kindsOf, logNendo, logText, nendoOf, photosOf, type GrowthGroup, type WorkPhoto } from "../../domain/growth";
 import WorkThumb from "./WorkThumb";
 import { ageText, childOf, dayText, type GrowthChild, type WorksEntry } from "./growthParts";
 import { LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, glass } from "../uiStyles";
@@ -59,6 +57,7 @@ const LogBody: React.FC<{ log: GrowthLog }> = ({ log }) => {
   const { title: first, more: rest } = logText(log);
   const more = rest.replace(/\n+/g, " ");
   const long = first.length > 34;
+  if (!first) return null;
   return (
     <span style={{ display: "flex", flexDirection: "column", gap: 3, padding: "0 12px 12px", ...wrap }}>
       <span style={{ fontSize: long ? "0.92rem" : "1.06rem", fontWeight: 600, color: TEXT_MAIN, lineHeight: 1.5, ...clampLines(more ? 3 : 4) }}>{first}</span>
@@ -198,9 +197,9 @@ const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, on
                   <>
                     <Head
                       child={child}
-                      age={e.type === "log" ? formatExactAge(child.birthDate, e.date) : ageText(child, e, e.nendo)}
+                      age={ageText(child, e, e.type === "log" ? logNendo(e.log) : e.nendo)}
                       day={plain ? (e.date ? dayText(e.date) : "") : undefined}
-                      tags={e.type === "log" ? e.log.tags.map((t) => growthTag(t).label).join("・") : kindsIn(e)}
+                      tags={e.type === "log" ? kindsLabel(e.log.tags) : kindsIn(e)}
                     />
                     {e.type === "log" ? <LogBody log={e.log} /> : <WorksBody entry={e} />}
                     {e.type === "log" && photosOf(e.log).length > 0 && <LogShots photos={photosOf(e.log)} />}

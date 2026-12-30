@@ -684,6 +684,8 @@ export interface GrowthLog {
   createdAt: number;
   /** 付けた写真（作品と同じ形）。無ければ項目ごと無い */
   photos?: WorkPhoto[];
+  /** 日付が分からない（date が空の）ときの年度 */
+  nendo?: number;
 }
 
 export type FamilyRole = "child" | "partner" | "other";
@@ -710,6 +712,7 @@ export const normalizeGrowthLog = (raw: unknown): GrowthLog => {
     relatedLifeLogId: str(r.relatedLifeLogId),
     createdAt: toEpoch(r.createdAt, 0),
     ...(photos.length > 0 ? { photos } : {}),
+    ...(typeof r.nendo === "number" && Number.isInteger(r.nendo) ? { nendo: r.nendo } : {}),
   };
 };
 

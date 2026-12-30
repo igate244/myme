@@ -2,7 +2,6 @@
 import React, { useState } from "react";
 import { isMovie, kindsLabel, kindsOf, logText, workNendo, type Work } from "../../domain/growth";
 import { useSwipeDays } from "../../hooks/useSwipeDays";
-import { growthTag } from "../kiroku/common";
 import FullPage from "../FullPage";
 import VideoPlayer from "./VideoPlayer";
 import WorkThumb from "./WorkThumb";
@@ -45,7 +44,7 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, 
   const child = childOf(children, w.childId);
   const p = w.photos[n];
   const words = w.log && logText(w.log);
-  const what = w.log ? w.log.tags.map((t) => growthTag(t).label).join("・") : kindsLabel(kindsOf(w));
+  const what = kindsLabel(w.log ? w.log.tags : kindsOf(w));
   const arrow = (d: 1 | -1, text: string, label: string): React.ReactElement => (
     <button type="button" aria-label={label} disabled={!works[at + d]} onClick={() => go(d)} style={{ background: "none", border: "none", color: TEXT_SUB, fontSize: "1.3rem", lineHeight: 1, padding: "6px 12px", opacity: works[at + d] ? 1 : 0.25 }}>
       {text}
@@ -110,7 +109,7 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, 
           {[whenText(child, w), what].filter(Boolean).join("・")}
           {w.byName && `・${w.byName}が入れた`}
         </p>
-        {words && <h2 style={{ margin: "16px 0 0", fontSize: "1.2rem", fontWeight: 600, lineHeight: 1.55 }}>{words.title}</h2>}
+        {words?.title && <h2 style={{ margin: "16px 0 0", fontSize: "1.2rem", fontWeight: 600, lineHeight: 1.55 }}>{words.title}</h2>}
         {words?.more && <p style={{ margin: "8px 0 0", fontSize: "0.96rem", lineHeight: 1.8, color: TEXT_SUB, whiteSpace: "pre-wrap" }}>{words.more}</p>}
         {w.note && <p style={{ margin: "14px 0 0", paddingLeft: 13, borderLeft: "2px solid rgba(226,195,155,0.32)", fontSize: "0.98rem", lineHeight: 1.75, whiteSpace: "pre-wrap" }}>{w.note}</p>}
         {extra?.(w)}

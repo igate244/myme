@@ -22,9 +22,6 @@ export const GROWTH_TAGS: Array<{ id: GrowthTag; label: string; color: string }>
 export const lifeTag = (tag: string): { label: string; color: string } =>
   LIFE_TAGS.find((t) => t.id === tag) ?? { label: tag, color: "#8f877a" };
 
-export const growthTag = (tag: string): { label: string; color: string } =>
-  GROWTH_TAGS.find((t) => t.id === tag) ?? { label: tag, color: "#8f877a" };
-
 /** 子どもごとの色（並び順で決める） */
 // 3人目は自分の紫（SELF_COLOR）と、5人目はパートナーのピンクと同じ色だったので変えた（2026-12-20 夜、見分けにくいと本人）
 export const CHILD_COLORS = ["#8fc4a1", "#d9a07a", "#7fb0d9", "#8cc5c0", "#c9bf72"];

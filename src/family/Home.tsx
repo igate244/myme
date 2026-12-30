@@ -1,7 +1,7 @@
 // src/family/Home.tsx — 家族用アプリの本体：タイムラインと写真、しぼる、大きく見る、ひとこと、写真を入れる
 import React, { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { NO_FILTER, buildGrowth, filterLogs, filterWorks, gradeOf, isMovie, logWork, nendosOf, photoGroups, photosOf, type GrowthFilter, type Work } from "../domain/growth";
+import { NO_FILTER, buildGrowth, filterLogs, filterWorks, gradeOf, isMovie, kindsOf, logNendo, logWork, nendosOf, photoGroups, photosOf, type GrowthFilter, type Work } from "../domain/growth";
 import type { GrowthLog } from "../domain/models";
 import FullPage from "../components/FullPage";
 import DayWorks from "../components/growth/DayWorks";
@@ -10,7 +10,7 @@ import PhotoWall from "../components/growth/PhotoWall";
 import WorkEditor from "../components/growth/WorkEditor";
 import WorkPage from "../components/growth/WorkPage";
 import { NameDot, WordInput, WordList } from "../components/growth/Words";
-import { PhotoSourceContext, childOf, dayText, type GrowthChild, type WorksEntry } from "../components/growth/growthParts";
+import { PhotoSourceContext, ageText, childOf, dayText, type GrowthChild, type WorksEntry } from "../components/growth/growthParts";
 import PhotoPager from "../components/hibi/PhotoPager";
 import { ACCENT, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SURFACE_2, contentMaxWidth, fixedHeaderStyle, glass, outerStyle, scrollAreaStyle, sectionTitleStyle, soft } from "../components/uiStyles";
 import { useBackClose } from "../hooks/useBackClose";
@@ -27,6 +27,9 @@ import type { FamilyData } from "./useFamilyData";
 /** しぼる時の言葉。作品の種類と、文の記録の印 */
 const WORK_TAGS = [{ id: "art", label: "絵" }, { id: "craft", label: "工作" }, { id: "writing", label: "作文" }];
 const LOG_TAGS = [{ id: "dialogue", label: "ことば" }, { id: "skill", label: "できた" }, { id: "event", label: "行事" }, { id: "daily", label: "日常" }];
+
+/** その印の付いたものがあるか（写真のページで、選べるしぼりこみを決める） */
+const hasTag = (id: string, works: Work[], logs: GrowthLog[]): boolean => works.some((w) => kindsOf(w).includes(id)) || logs.some((g) => (g.tags as string[]).includes(id));
 
 const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, email }) => {
   const { view: v, queue } = data;
@@ -98,7 +101,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   const saveWork = async (change: (w: Work) => Work): Promise<void> => {
     const w = change(edited[0]);
     setSaving(true);
-    const ok = await data.change("PUT", `works/${w.id}`, { childId: w.childId, ...(w.date ? { date: w.date } : { nendo: w.nendo }), kinds: w.kinds ?? [w.kind], note: w.note ?? "" });
+    const ok = await data.change("PUT", `works/${w.id}`, { childId: w.childId, ...(w.date ? { date: w.date } : { nendo: w.nendo }), kinds: kindsOf(w), note: w.note ?? "" });
     setSaving(false);
     setError(ok ? null : "保存できなかった。電波のいい所で、もう一度やってみてね");
     if (ok) setEditing(null);
@@ -180,7 +183,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
                     <button key={id} type="button" aria-pressed={mode === id} onClick={() => {
                       setMode(id);
                       // 写真だけのページに、写真の無い印のしぼりこみは無い
-                      if (id === "photos" && filter.tag && !WORK_TAGS.some((t) => t.id === filter.tag) && !shotLogs.some((g) => (g.tags as string[]).includes(filter.tag as string))) setFilter((f) => ({ ...f, tag: null }));
+                      if (id === "photos" && filter.tag && !WORK_TAGS.some((t) => t.id === filter.tag) && !hasTag(filter.tag, works ?? [], shotLogs)) setFilter((f) => ({ ...f, tag: null }));
                     }} style={{ flex: 1, border: "none", borderRadius: 999, minHeight: "2.5rem", fontSize: "0.92rem", fontWeight: 600, ...(mode === id ? soft : { background: "transparent", color: TEXT_MUTED }) }}>
                       {label}
                     </button>
@@ -358,10 +361,10 @@ const LogPage: React.FC<{ log: GrowthLog; child: GrowthChild; onClose: () => voi
         <p style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 9, margin: 0 }}>
           <span style={{ width: 9, height: 9, borderRadius: 999, background: child.color, flexShrink: 0 }} />
           <span style={{ fontWeight: 600 }}>{child.name}</span>
-          <span>{formatExactAge(child.birthDate, log.date)}</span>
+          <span>{ageText(child, log, logNendo(log))}</span>
         </p>
         <p style={{ ...small, margin: "4px 0 22px" }}>
-          {log.date.slice(0, 4)}年{dayText(log.date)}
+          {log.date ? `${log.date.slice(0, 4)}年${dayText(log.date)}` : "日付は分からない"}
         </p>
         <h2 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 600, lineHeight: 1.6 }}>{first}</h2>
         {rest.length > 0 && <p style={{ margin: "12px 0 0", lineHeight: 1.9, color: TEXT_SUB, whiteSpace: "pre-wrap" }}>{rest.join("\n").trim()}</p>}
@@ -383,7 +386,7 @@ const FilterSheet: React.FC<{ filter: GrowthFilter; works: Work[]; logs: GrowthL
       <p style={{ ...small, margin: "0 0 8px" }}>見たいもの</p>
       <div style={row}>
         <Pick on={filter.tag === null} onClick={() => onChange({ ...filter, tag: null })}>ぜんぶ</Pick>
-        {[...WORK_TAGS, ...LOG_TAGS.filter((t) => !photosOnly || seen.some((g) => (g.tags as string[]).includes(t.id)))].map((t) => (
+        {[...WORK_TAGS, ...LOG_TAGS.filter((t) => !photosOnly || hasTag(t.id, works, seen))].map((t) => (
           <Pick key={t.id} on={filter.tag === t.id} onClick={() => onChange({ ...filter, tag: t.id })}>
             {t.label}
           </Pick>

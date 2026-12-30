@@ -15,14 +15,41 @@ export const WORK_KINDS: Array<{ id: WorkKind; label: string }> = [
 ];
 const isKind = (k: unknown): k is WorkKind => WORK_KINDS.some((x) => x.id === k);
 
-/** 作品の種類。絵日記は「絵」と「作文」のように、いくつでも付けられる（2026-12-29 本人） */
-export const kindsOf = (w: Pick<Work, "kind" | "kinds">): WorkKind[] => w.kinds ?? [w.kind];
+/** 入れる画面で選べる印。作品の種類と、文の記録の印を1つの並びに（2026-12-30 本人「この選択肢不要になったじゃん」） */
+export const MARKS: Array<{ id: string; label: string }> = [...WORK_KINDS, { id: "dialogue", label: "言動" }, { id: "skill", label: "能力" }, { id: "event", label: "行事" }, { id: "daily", label: "日常" }];
+/** 前からの記録にだけある印。新しくは付けないけれど、読めて直せる */
+const OTHER = { id: "other", label: "その他" };
+export const markLabel = (id: string): string => [...MARKS, OTHER].find((m) => m.id === id)?.label ?? id;
+/** 決まった順にして、同じものは1つに */
+const inOrder = (list: string[]): string[] => {
+  const known = [...MARKS, OTHER].map((m) => m.id).filter((id) => list.includes(id));
+  return [...known, ...new Set(list.filter((id) => !known.includes(id)))];
+};
 /** 「絵・作文」 */
-export const kindsLabel = (list: WorkKind[]): string => WORK_KINDS.filter((k) => list.includes(k.id)).map((k) => k.label).join("・");
-/** 種類を記録に入れる形。1つだけなら前からの形（kind だけ）のまま */
-export const kindFields = (list: WorkKind[]): Pick<Work, "kind" | "kinds"> => {
+export const kindsLabel = (list: string[]): string => inOrder(list).map(markLabel).join("・");
+/** 作品に付いている印。絵日記は「絵」と「作文」のように、いくつでも付けられる（2026-12-29 本人） */
+export const kindsOf = (w: Pick<Work, "kind" | "kinds" | "marks">): string[] => w.marks ?? w.kinds ?? [w.kind];
+/** 印を作品に入れる形。種類が1つだけなら前からの形（kind だけ）のまま。作品の種類でない印があるか、1つも無いときは marks にも残す */
+export const kindFields = (list: string[]): Pick<Work, "kind" | "kinds" | "marks"> => {
   const kinds = WORK_KINDS.filter((k) => list.includes(k.id)).map((k) => k.id);
-  return { kind: kinds[0] ?? "art", ...(kinds.length > 1 ? { kinds } : {}) };
+  return { kind: kinds[0] ?? "art", ...(kinds.length > 1 ? { kinds } : {}), ...(kinds.length === 0 || list.some((x) => !isKind(x)) ? { marks: inOrder(list) } : {}) };
+};
+
+/** 作品として残すか、文の記録として残すか。文があって、絵・工作・作文だけの印ではないものは、文を大きく出す記録に */
+export const isWorkEntry = (e: { photos: number; text: string; marks: string[] }): boolean => e.photos > 0 && (!e.text.trim() || (e.marks.length > 0 && e.marks.every(isKind)));
+
+/** 言葉から、先に付けておく印（1つだけ）。端末の中の言葉合わせだけで、AI には送らない */
+const HINTS: Array<[string, RegExp]> = [
+  ["event", /発表会|運動会|演奏会|音楽会|お遊戯会|学芸会|遠足|入園|入学|卒園|卒業|進級|参観|始業式|終業式|誕生日|七五三|クリスマス|ハロウィン|節分|ひな祭り|お祭り|夏祭り|秋祭り|大会|試合|旅行/],
+  ["dialogue", /「[^」]+」|『[^』]+』|と言った|って言った|と言って|って言って/],
+  ["skill", /はじめて|初めて|できるように|できた|乗れた|歩いた|歩けた|書けた|読めた|弾けた|泳げた|跳べた|登れた/],
+];
+export const guessMark = (text: string): { id: string; word: string } | null => {
+  for (const [id, re] of HINTS) {
+    const word = re.exec(text)?.[0];
+    if (word) return { id, word: Array.from(word).length > 8 ? "" : word };
+  }
+  return null;
 };
 
 export interface WorkPhoto {
@@ -52,6 +79,8 @@ export interface Work {
   kind: WorkKind;
   /** 2つ以上のときだけ（kind はその1つ目） */
   kinds?: WorkKind[];
+  /** 絵・工作・作文でない印も付いているか、印が1つも無いときだけ、その全部（2026-12-30） */
+  marks?: string[];
   photos: WorkPhoto[];
   /** 子どもの言葉・ひとこと */
   note?: string;
@@ -72,6 +101,12 @@ const size = (v: unknown): number => (typeof v === "number" && Number.isFinite(v
 export const normalizePhotos = (raw: unknown): WorkPhoto[] =>
   (Array.isArray(raw) ? raw : []).flatMap((p): WorkPhoto[] => (isObj(p) && typeof p.ref === "string" && p.ref ? [{ ref: p.ref, w: size(p.w), h: size(p.h), ...(text(p.type) ? { type: p.type as string } : {}), ...(p.linked === true ? { linked: true as const } : {}) }] : []));
 
+const marksIn = (raw: Record<string, unknown>): string[] => {
+  if (Array.isArray(raw.marks)) return raw.marks.filter((x): x is string => typeof x === "string" && x !== "");
+  const kinds = [...(isKind(raw.kind) ? [raw.kind] : []), ...(Array.isArray(raw.kinds) ? raw.kinds.filter(isKind) : [])];
+  return kinds.length > 0 ? kinds : ["art"];
+};
+
 /** 読めない1件だけを外す（id の無いもの）。種類や大きさが読めなくても、写真は出す */
 export const normalizeWork = (raw: unknown): Work | null => {
   if (!isObj(raw) || typeof raw.id !== "string" || !raw.id) return null;
@@ -84,7 +119,7 @@ export const normalizeWork = (raw: unknown): Work | null => {
     id: raw.id,
     childId: typeof raw.childId === "string" ? raw.childId : "",
     ...(date ? { date } : nendo !== undefined ? { nendo } : {}),
-    ...kindFields([...(isKind(raw.kind) ? [raw.kind] : []), ...(Array.isArray(raw.kinds) ? raw.kinds.filter(isKind) : [])]),
+    ...kindFields(marksIn(raw)),
     photos: normalizePhotos(raw.photos),
     ...(note ? { note } : {}),
     createdAt: typeof raw.createdAt === "number" && Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
@@ -105,7 +140,7 @@ export const logText = (g: GrowthLog): { title: string; more: string } => {
   return { title, more: rest.join("\n").trim() };
 };
 /** 写真の付いた記録を、作品と同じ画面（大きく見る・写真のページ）で見せる形に */
-export const logWork = (g: GrowthLog): Work => ({ id: logWorkId(g.id), childId: g.childId, ...(isDay(g.date) ? { date: g.date } : {}), kind: "art", photos: photosOf(g), createdAt: g.createdAt, log: g });
+export const logWork = (g: GrowthLog): Work => ({ id: logWorkId(g.id), childId: g.childId, ...(isDay(g.date) ? { date: g.date } : g.nendo !== undefined ? { nendo: g.nendo } : {}), kind: "art", photos: photosOf(g), createdAt: g.createdAt, log: g });
 const withPhotos = (logs: GrowthLog[]): GrowthLog[] => logs.filter((g) => photosOf(g).length > 0);
 
 /* ------------------------------------------------------------ 年度と学年 */
@@ -142,6 +177,7 @@ export const gradeChoices = (birthDate: string | undefined, today: string): Arra
 };
 
 export const workNendo = (w: Work): number | null => nendoOf(w.date) ?? w.nendo ?? null;
+export const logNendo = (g: GrowthLog): number | null => nendoOf(g.date) ?? g.nendo ?? null;
 
 /* ------------------------------------------------------------ タイムライン */
 
@@ -162,17 +198,17 @@ export interface GrowthGroup {
   entries: GrowthEntry[];
 }
 
-/** 絞りこみ：作品の種類か、文の記録の印 */
+/** 絞りこみ：印 */
 export type GrowthFilter = { child: string | null; tag: string | null; nendo: number | null };
 export const NO_FILTER: GrowthFilter = { child: null, tag: null, nendo: null };
 
 export const filterWorks = (works: Work[], f: GrowthFilter): Work[] =>
-  works.filter((w) => (f.child === null || w.childId === f.child) && (f.tag === null || (kindsOf(w) as string[]).includes(f.tag)) && (f.nendo === null || workNendo(w) === f.nendo));
+  works.filter((w) => (f.child === null || w.childId === f.child) && (f.tag === null || kindsOf(w).includes(f.tag)) && (f.nendo === null || workNendo(w) === f.nendo));
 
 export const filterLogs = (logs: GrowthLog[], f: GrowthFilter): GrowthLog[] =>
-  logs.filter((g) => (f.child === null || g.childId === f.child) && (f.tag === null || (!isKind(f.tag) && (g.tags as string[]).includes(f.tag))) && (f.nendo === null || nendoOf(g.date) === f.nendo));
+  logs.filter((g) => (f.child === null || g.childId === f.child) && (f.tag === null || (g.tags as string[]).includes(f.tag)) && (f.nendo === null || logNendo(g) === f.nendo));
 
-const entryNendo = (e: GrowthEntry): number | null => (e.type === "works" ? e.nendo : nendoOf(e.date));
+const entryNendo = (e: GrowthEntry): number | null => (e.type === "works" ? e.nendo : e.type === "log" ? logNendo(e.log) : nendoOf(e.date));
 
 /** 新しい順。日付の分からないものは、その年度のいちばん下 */
 const compare = (a: GrowthEntry, b: GrowthEntry): number => (b.date ?? "").localeCompare(a.date ?? "") || b.at - a.at || a.key.localeCompare(b.key);
@@ -217,7 +253,7 @@ export const photoGroups = (works: Work[], logs: GrowthLog[], f: GrowthFilter = 
 
 /** 記録のある年度（新しい順） */
 export const nendosOf = (logs: GrowthLog[], works: Work[]): number[] =>
-  [...new Set([...logs.map((g) => nendoOf(g.date)), ...works.map(workNendo)])].filter((n): n is number => n !== null).sort((a, b) => b - a);
+  [...new Set([...logs.map(logNendo), ...works.map(workNendo)])].filter((n): n is number => n !== null).sort((a, b) => b - a);
 
 /* ------------------------------------------------------------ 写真を切らずに敷きつめる */
 

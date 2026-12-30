@@ -101,6 +101,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     ...(w.nendo !== undefined ? { nendo: w.nendo } : {}),
     kind: w.kind,
     ...(Array.isArray(w.kinds) ? { kinds: w.kinds } : {}),
+    ...(Array.isArray(w.marks) ? { marks: w.marks } : {}),
     photos: photosOut(w.id, w.photos),
     ...(w.note ? { note: w.note } : {}),
     createdAt: w.createdAt || 0,
@@ -125,7 +126,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     return {
       me: { id: me.id, name: me.name },
       children: childrenOf(members),
-      logs: logs.map((g) => ({ id: g.id, childId: g.childId, date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0, ...(list(g.photos).length > 0 ? { photos: photosOut(LOG_ID + g.id, g.photos) } : {}) })),
+      logs: logs.map((g) => ({ id: g.id, childId: g.childId, date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0, ...(g.nendo !== undefined ? { nendo: g.nendo } : {}), ...(list(g.photos).length > 0 ? { photos: photosOut(LOG_ID + g.id, g.photos) } : {}) })),
       works: works.map((w) => workOut(me, w)),
       words: words.map((x) => ({ id: x.id, workId: x.workId, name: nameOf(x), text: x.text, createdAt: x.createdAt || 0, ...(mine(me, x.by) ? { mine: true } : {}) })),
       canAdd: slots.docs.length >= 2,
@@ -279,16 +280,17 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
 
   /* ---------------------------------------------- 作品とひとこと */
 
-  const fields = async (body) => {
+  /** other：もう付いている、絵・工作・作文でない印。sukulog では選べないので、直しても残す */
+  const fields = async (body, other = null) => {
     const child = childrenOf(await rows("familyMembers")).find((c) => c.id === body.childId);
     if (!child) stop(400, "child");
     const year = new Date(now() + 9 * 3600_000).getUTCFullYear();
     const tomorrow = new Date(now() + 33 * 3600_000).toISOString().slice(0, 10);
     const when = isDay(body.date) && body.date <= tomorrow ? { date: body.date } : Number.isInteger(body.nendo) && body.nendo > 1950 && body.nendo <= year ? { nendo: body.nendo } : stop(400, "when");
     const kinds = KINDS.filter((k) => list(body.kinds).includes(k));
-    if (kinds.length === 0) stop(400, "kind");
+    if (kinds.length === 0 && !other) stop(400, "kind");
     const note = text(body.note, 2000);
-    return { childId: child.id, ...when, kind: kinds[0], ...(kinds.length > 1 ? { kinds } : {}), ...(note ? { note } : {}) };
+    return { childId: child.id, ...when, kind: kinds[0] || "art", ...(kinds.length > 1 ? { kinds } : {}), ...(other && (other.length > 0 || kinds.length === 0) ? { marks: [...kinds, ...other] } : {}), ...(note ? { note } : {}) };
   };
 
   const addWork = async (me, body) => {
@@ -328,8 +330,8 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     return snap.data();
   };
   const editWork = async (me, id, body) => {
-    const { date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, ...rest } = await own(me, `works/${id}`);
-    await doc(`works/${id}`).set({ ...rest, ...(await fields(body)) });
+    const { date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, marks, ...rest } = await own(me, `works/${id}`);
+    await doc(`works/${id}`).set({ ...rest, ...(await fields(body, Array.isArray(marks) ? marks.filter((m) => !KINDS.includes(m)) : null)) });
     return { ok: true };
   };
   const drop = async (me, path) => {

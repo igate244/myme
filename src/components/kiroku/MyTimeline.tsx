@@ -52,13 +52,13 @@ const MyTimeline: React.FC<Props> = ({ family, head, onOpen, onMembers }) => {
   // 印で絞る（もう一度押すと外れる）
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [draft, setDraft] = useState<Extract<EntryDraft, { kind: "life" }> | null>(() => (takeNewIntent("life") ? { kind: "life", item: null } : null));
+  const [draft, setDraft] = useState<EntryDraft | null>(() => (takeNewIntent("life") ? { item: null } : null));
 
   useBackClose(draft !== null, () => setDraft(null));
 
   useTarget(["life"], !life.loading, (t) => {
     const item = lifeLogs.find((l) => l.id === t.id);
-    if (item) setDraft({ kind: "life", item });
+    if (item) setDraft({ item });
   });
 
   const colorOf = useCallback((w: string): string => people.find((p) => p.id === w)?.color ?? TEXT_MUTED, [people]);
@@ -71,11 +71,10 @@ const MyTimeline: React.FC<Props> = ({ family, head, onOpen, onMembers }) => {
 
   const open = (e: TimelineEntry): void => {
     if (e.kind === "event") onMembers();
-    else if (e.kind === "life") setDraft({ kind: "life", item: e.item });
+    else if (e.kind === "life") setDraft({ item: e.item });
   };
 
   const save = async (value: EntrySave): Promise<void> => {
-    if (value.kind !== "life") return;
     const input = { date: value.date, title: value.title, detail: value.detail, tags: value.tags, people: value.people };
     if (await run(() => (value.id ? store.updateLifeLog(value.id, input) : store.addLifeLog(input)))) setDraft(null);
   };
@@ -205,7 +204,7 @@ const MyTimeline: React.FC<Props> = ({ family, head, onOpen, onMembers }) => {
       <WriteButton
         onPick={(c) => {
           if (c.intent === "life") {
-            setDraft({ kind: "life", item: null, people: ["self"] });
+            setDraft({ item: null, people: ["self"] });
             return;
           }
           setNewIntent(c.intent);
@@ -217,7 +216,6 @@ const MyTimeline: React.FC<Props> = ({ family, head, onOpen, onMembers }) => {
         <EntryEditor
           draft={draft}
           people={people}
-          children={[]}
           saving={saving}
           onSave={(v) => void save(v)}
           onDelete={draft.item ? () => draft.item && void remove(draft.item.id) : undefined}

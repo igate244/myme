@@ -28,8 +28,8 @@ export const linkProblem = (text: string): string =>
   /photos\.(app\.goo\.gl|google\.com)/.test(text)
     ? "それはGoogleフォトのリンクだね。フォトの動画は、スマホに保存してから「写真・動画」で付けてね"
     : /drive\.google\.com\/.*folders\//.test(text)
-      ? "それはフォルダのリンクだね。動画そのもののリンクを貼るか、空のまま「選ぶ画面を開く」を押してね"
-      : "ドライブの動画のリンクではないみたい。空のまま「選ぶ画面を開く」を押しても選べるよ";
+      ? "それはフォルダのリンクだね。動画そのもののリンクを貼るか、「ドライブの中から選ぶ」を押してね"
+      : "ドライブの動画のリンクではないみたい。「ドライブの中から選ぶ」からも選べるよ";
 
 /** リンクで載せた動画の、ドライブの id（まだ記録に付けている途中のものは入らない） */
 export const linkedIds = (photos: WorkPhoto[] | undefined): string[] => (photos ?? []).flatMap((p) => (p.linked && !p.ref.startsWith("pending:") ? [splitPhoto(p.ref).full] : []));

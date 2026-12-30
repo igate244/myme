@@ -242,13 +242,18 @@ npm run dev   # http://localhost:5173/?demo
 
 ## 年表の詰め（v2.44）
 - KirokuSection の年表カードは小さめ（日付・だれ・印を1行目、タイトル0.86rem、くわしくは1行）。
-- 「何を残す？」（WriteButton）は v3.14 から「出来事」（life）・「子どもの記録」（growth）・「子どもの作品」（work）に分けた。書く画面（EntryEditor）の中での切り替えも無くした。
-- 「子どもの成長」の＋は、子どものことだけ（v3.15、2026-12-29 本人「ちゃんと子供の記録に関することだけにして」）：「写真を入れる」と「文で書く」の2つ（`GrowthSection` の CHOICES を `WriteButton` の only に渡す）。1人にしぼっている時はその子で開く。ほかの画面の＋は全部出すまま。戻し先 `keep/before-plus-kids`（v3.14）
+- 「何を残す？」（WriteButton）は v3.14 から「出来事」（life）・「子どもの記録」（growth）・「子どもの作品」（work）に分けた。「子どもの記録」と「子どもの作品」は、どちらも同じ `RecordPage` が開く（作品は、開いてすぐ写真えらび）。`EntryEditor` は出来事だけ。
+- 子どもの成長に残す画面は1枚（`kiroku/RecordPage.tsx`、v3.21、2026-12-30 本人「この選択肢不要になったじゃん」→ 絵で「この形で公開して」）：＋で選ばせずにすぐ開く。上に写真・動画と文、下に だれの・いつ・印（`RecordFields.tsx`）、「残す」はいつも下（文字を打っている間は「だれの」もその上に出る。`FullPage` の footer と `.only-on-kb`）。必ず選ぶのは「だれの」と、写真か文のどちらか。黙って1人目の子にしない。日付は写真を撮った日、印は `guessMark`（端末の中の言葉合わせだけ。AI に送らない）。直す画面も同じ。
+  - 残し方：`isWorkEntry` で決める。文があって、絵・工作・作文だけの印でなければ `growthLogs`（文を大きく出す）、それ以外の写真は `works`。直すときは種類を変えない（ひとことの宛て先の id が変わるため）
+  - 印は1つの並び（`MARKS`）。文の記録の `tags` に絵・工作・作文も入る。作品には、作品の種類でない印があるか1つも無いときだけ `marks`（全部の印）を足し、`kind`/`kinds` も前の形で残す。読むときは必ず `kindsOf(w)`。「その他」は、付いている記録でだけ出す
+  - 日付の分からない文の記録は `date: ""` と `nendo`。年度は `logNendo(g)`、年齢は `ageText`（`formatExactAge` に空の日付を渡すと、今の年齢になる）
+  - 書きかけは端末の `myme.recordDraft:new`（直すときは記録の id）。選んだ写真の控えは、書きかけに入っている間は捨てない（`uploadQueue` の `inRecordDraft`）
+  - 戻し先 `keep/before-one-page`（v3.20）
 - 作品の種類はいくつでも（v3.15、本人「絵日記はどのジャンルになるんだ笑」）：2つ以上のときだけ `kinds` を足す（`kind` は1つ目。1つだけなら前からの形のまま）。読むときは必ず `kindsOf(w)`。入れる画面では、はじめは何もえらばない（絵が付いたままにならないように）
 - 文のカードは中身の高さだけ、縦長の写真はカードの横幅いっぱいで高さ 14rem まで、上を見せる（v3.15、本人「文字は詰めていい、余白が勿体ない」）
 - 日記からの候補（v3.17、本人「日記つけたあとも、成長記録に残すべき事項はおすすめする機能」→「この形で足す」）：保存のあと `diaryCandidates` が ToDo と成長の話を1回で聞く（呼ぶ回数は増やさない）。画面は `hibi/DiarySuggest.tsx` の1枠。成長は1〜2件、もとの文（quote）が日記に無いものは捨てる、`alreadyKept` で近い日の同じ話は出さない、閉じた日記は端末の `myme.growthSuggestClosed` に控える。戻し先 `keep/before-diary-grow`（v3.16）
 - 家族用アプリ sukulog と「共有」（v3.18、本人「ここだけ特定の人（家族）と共有」「こっちが決めた人しか入れないように」）：画面は `src/family`、公開は手動の `family.yml`（2つ目のサイト。名前とアドレスは `src/family/app.json` の1か所。名前はどこでも小文字で書く＝本人「sukulogは小文字だよ」）。家族は Firestore にもドライブにも直接さわれず、全部 `functions/family.js` を通る（毎回 `settings/growthShare` の一覧を見る。`firestore.rules` は持ち主だけのまま変えない）。家族の写真は、MYME が先に作った空のファイル（`workSlots`、「MYME 作品」の中の「家族から」）にサーバーが書く。サーバーに許すのは「家族から」の書き込みと「MYME 作品」を読むことだけ。子どもの声・写真の補正・ハートは本人が「全部なくていい」。家族のアドレスはリポジトリに書かない。`functions/family.js` を変えたら `family.yml` を動かすこと。戻し先 `keep/before-family`（v3.17）
-- 文の記録の写真（v3.20、本人「日記みたいな記録として残すのもいいね、ピアノ発表会！＋写真のように」）：`GrowthLog.photos`（作品と同じ形。無い記録は前の形のまま）。大きく見る画面・写真のページ・ひとことでは、`logWork` で作品の形に読みかえる（id は `log-記録のid`。作品の id に `log-` は使わない）。日記の写真を選んだら**その1枚だけ**を「MYME 作品」に写す（日記の写真のフォルダはサーバーに開けない）。選ぶ所は `kiroku/LogPhotos.tsx`、写しは `kiroku/stagedPhotos.ts`
+- 文の記録の写真（v3.20、本人「日記みたいな記録として残すのもいいね、ピアノ発表会！＋写真のように」）：`GrowthLog.photos`（作品と同じ形。無い記録は前の形のまま）。大きく見る画面・写真のページ・ひとことでは、`logWork` で作品の形に読みかえる（id は `log-記録のid`。作品の id に `log-` は使わない）。日記の写真を選んだら**その1枚だけ**を「MYME 作品」に写す（日記の写真のフォルダはサーバーに開けない）。選ぶ所は `kiroku/RecordPage.tsx`、写しは `kiroku/stagedPhotos.ts`
 - 動画（v3.20、本人「動画も載せれるようにしよう！」）：写真と同じ `photos` に、`type: "video/…"` で並べる（小さいほうは最初の1コマ。必ず付ける＝無いと一覧で動画を丸ごと読んでしまう）。1本 `MAX_VIDEO` まで（`functions/family.js` にも同じ数）。再生は `growth/VideoPlayer.tsx` → `utils/videoStream.ts` → `sw.template.js` の `/video-play/`（少しずつ読む。使えない端末は全部読んでから）。家族に渡す時は `functions/cleanVideo.js` が、絵と音と再生にいる箱だけを残して、ほか（撮った場所・機種など）を 0 で塗る。大きさと位置は変えない。**外し方の分からない形は渡さない**。どこを残すかは Firestore の `familyVideos` に控える（一番上の階層。持ち主の記録ではない）。日記の動画はドライブの中で写す（`copyInto`）。戻し先 `keep/before-log-photos`（v3.19）
 - ドライブにある動画をリンクで載せる（v3.20、本人「そのリンクも貼れるといい」）：`drive.file` のまま。リンクから id を取り出し、Google の選ぶ画面（`pickDriveMovie`、`setFileIds`）で選んでもらうと、その1本だけ読めるようになる。写真の並びには `linked: true` で入れ、**動画は動かさない・写さない・消さない**。保存したあと `kiroku/linkedMovies.ts` が、その1本だけサーバーのアカウントに読む許しを付け、どの記録からも外れたら外す（「リンクを知っている全員」には絶対に開かない）
 - 写真の用意（v3.19）：`refillSlots` は、押した時（onStep あり）は裏の分に相乗りせず必ず最後までやる（相乗りすると、だれも足していない時に黙って何もしないで終わる）。できない時は例外にして理由を出す。サーバーは `settings/growthShare` の folderId が入るまで `ready:false` を返す。ドライブに断られた写真は 404 `closed`
@@ -314,7 +319,7 @@ npm run dev   # http://localhost:5173/?demo
 - 成長は1本のタイムライン（本人「上が最新で、写真と文字が同じレベルで」）：記録1つ＝カード1枚、写真も文も同じ高さ（`growth/GrowthFeed.tsx`）。順は「あった・作った」時期で、入れた順ではない。同じ子の同じ日の作品は1枚にまとめる。日付の分からない作品（`nendo` だけ）は、その年度のいちばん下に「年中のころ」。計算は `domain/growth.ts`（学年は 4/2〜翌4/1 生まれ、`tests/growth.test.ts`）。
 - 写真だけのページは切らずに敷きつめる（`growth/PhotoWall.tsx`、`justify`。そのために写真の w・h を記録に持つ）。
 - 作品 `works/{id}` = `{id, childId, date か nendo, kind: art|craft|writing, photos: [{ref, w, h}], note?, createdAt, by?, byName?}`。ref は日記の写真と同じ「大きい id|小さい id」。**写真はドライブの「MYME 作品」だけに置く**（本人「保存先は全部私のGoogleドライブに」）。日記とちがって小さい写真もクラウド（photoThumbs）に置かない。端末の控え（Cache Storage）に無い写真は、ドライブにつながっている時だけ読める（`kiroku/mymePhotos.ts`、つながっていなければ「つなぐ」を1つ出す）。
-- 入れる（`growth/WorkAdd.tsx`）：何枚でも選んで全部に付け、ちがう写真だけ押して直す。撮った日は写真の中の Exif（`domain/shotDate.ts`、場所は読まない）→ 無ければファイルの日付。**大きい写真は縮めず、元のファイルのまま**（本人に「元の大きさのまま残せる」と約束。撮った場所などの情報も元のまま残るので、家族用のアプリで渡す時はサーバーで外す）。一覧用の小さい写真だけ 800px の JPEG を作る。選んだその場で1枚ずつ端末の待ちに写す（`stageWork` → 入れたら `keepStaged`、やめたら `dropStaged`。何十枚でもメモリに抱えない）。上げるのは日記と同じ `uploadQueue`（`place: "works"`、4.5MBを超えたら resumable、合わせて40MBを超える分は Wi-Fi を待つ、大きいほうだけ上がって切れたら `fullId` から続ける）。HEIC などブラウザで開けない形は、中の小さい絵（Exif）を一覧に使い、`photos[].type` を付けて、大きいほうはドライブで開く。待ちを捨てる判定（`referenced`）は作品も見る。
+- 入れる（v3.21 から `kiroku/RecordPage.tsx`）：何枚でも選んで全部に付け、ちがう写真だけ押して直す。撮った日は写真の中の Exif（`domain/shotDate.ts`、場所は読まない）→ 無ければファイルの日付。**大きい写真は縮めず、元のファイルのまま**（本人に「元の大きさのまま残せる」と約束。撮った場所などの情報も元のまま残るので、家族用のアプリで渡す時はサーバーで外す）。一覧用の小さい写真だけ 800px の JPEG を作る。選んだその場で1枚ずつ端末の待ちに写す（`stageWork` → 残したら `keepStagedAs`、外したら `dropIfStaged`。何十枚でもメモリに抱えない）。上げるのは日記と同じ `uploadQueue`（`place: "works"`、4.5MBを超えたら resumable、合わせて40MBを超える分は Wi-Fi を待つ、大きいほうだけ上がって切れたら `fullId` から続ける）。HEIC などブラウザで開けない形は、中の小さい絵（Exif）を一覧に使い、`photos[].type` を付けて、大きいほうはドライブで開く。待ちを捨てる判定（`referenced`）は作品も見る。
 - 作品を消しても、ドライブの写真は消さない。
 - `components/growth` は、家族用のアプリでも使う前提で、日記・お金・ドライブを import しない。写真の読み方は `PhotoSourceContext` で渡す。写真を大きく見る部品は `hibi/PhotoPager.tsx`（見せ方だけ）と `hibi/PhotoViewer.tsx`（日記用）に分けた。
 - 検索は「年表」の種類に作品（ひとこと・だれの・種類・年度）も入る。AIに聞くには、年度ごとの数と、ひとことのある作品だけを渡す（写真は渡さない）。

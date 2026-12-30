@@ -13,8 +13,8 @@ import { askGemini } from "../../infrastructure/gemini";
 import { diaryQ, familyMembersQ, growthLogsQ, todosQ } from "../../store/queries";
 import { useLive, useLiveOr } from "../../store/useLive";
 import { newId } from "../../utils/id";
-import EntryEditor from "../kiroku/EntryEditor";
-import { DiaryPick } from "../kiroku/LogPhotos";
+import DiaryPick from "../kiroku/DiaryPick";
+import RecordPage from "../kiroku/RecordPage";
 import { diaryPhotosOf, dropLog, photoProblem, saveLogWithPhotos, stageDiaryPhoto } from "../kiroku/stagedPhotos";
 import { toPeople } from "../kiroku/useFamily";
 import { ACCENT, LINE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle, glass, secondaryButtonStyle, soft } from "../uiStyles";
@@ -241,21 +241,13 @@ export const DiarySuggest: React.FC<{ suggest: ReturnType<typeof useDiarySuggest
       {log && (
         // 書いている間の横の動きで、日記の日付が変わらないように
         <div onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}>
-          <EntryEditor
+          <RecordPage
             key={log.id}
-            draft={{ kind: "growth", item: log }}
-            people={people}
+            edit={{ log }}
             children={people.filter((p) => p.role === "child")}
-            saving={false}
-            onSave={(v) => {
-              if (v.kind !== "growth") return;
-              void saveLogWithPhotos(store, { ...log, childId: v.childId, date: v.date, content: v.content, tags: v.tags, photos: v.photos }, false).then(
-                () => setEditing(null),
-                (e: unknown) => {
-                  console.error(e);
-                  window.alert("保存できなかった。電波のいい所でもう一度やってみて");
-                },
-              );
+            onSave={async (made) => {
+              await saveLogWithPhotos(store, made.logs[0], false);
+              setEditing(null);
             }}
             onClose={() => setEditing(null)}
           />

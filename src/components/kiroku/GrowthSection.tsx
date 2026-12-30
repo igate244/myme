@@ -2,11 +2,11 @@
 //
 // 子どもの記録（文）と、絵・工作・作文の写真を1本のタイムラインに。写真だけのページもある。
 // 見せ方の部品は components/growth（家族用のアプリでも使う）。ここは MYME の記録・ドライブとつなぐ所。
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import type { GrowthLog } from "../../domain/models";
 import type { WorkWord } from "../../domain/growthShare";
-import { NO_FILTER, WORK_KINDS, buildGrowth, filterLogs, filterWorks, gradeOf, isMovie, logWork, nendosOf, photoGroups, photosOf, type GrowthFilter, type Work } from "../../domain/growth";
+import { MARKS, NO_FILTER, WORK_KINDS, buildGrowth, filterLogs, filterWorks, gradeOf, isMovie, kindsOf, logWork, nendosOf, photoGroups, photosOf, type GrowthFilter, type Work } from "../../domain/growth";
 import { useBackClose } from "../../hooks/useBackClose";
 import { useTarget } from "../../hooks/useTarget";
 import { takeNewIntent } from "../../navigation";
@@ -18,22 +18,18 @@ import { newId } from "../../utils/id";
 import LoadError from "../LoadError";
 import PersonRow, { ALL } from "../PersonRow";
 import PillSwitch from "../PillSwitch";
-import WriteButton, { type WriteChoice } from "../WriteButton";
+import Fab from "../Fab";
 import DayWorks from "../growth/DayWorks";
 import GrowthFeed, { NendoHead, gradesText } from "../growth/GrowthFeed";
 import PhotoWall from "../growth/PhotoWall";
-import WorkAdd from "../growth/WorkAdd";
 import WorkEditor from "../growth/WorkEditor";
 import WorkPage from "../growth/WorkPage";
-import { movieType } from "../growth/readPhoto";
 import { WordInput, WordList } from "../growth/Words";
 import { PhotoSourceContext, type WorksEntry } from "../growth/growthParts";
 import PhotoPager from "../hibi/PhotoPager";
 import { UploadWaiting } from "../hibi/UploadBar";
-import { dropStaged, keepStaged, stageWork, uploadNow } from "../hibi/uploadQueue";
-import EntryEditor, { type EntryDraft, type EntrySave } from "./EntryEditor";
-import { GROWTH_TAGS } from "./common";
-import { dropLog, saveLogWithPhotos } from "./stagedPhotos";
+import RecordPage, { type Editing } from "./RecordPage";
+import { addRecords, dropLog, dropWork, saveLogWithPhotos, saveWork } from "./stagedPhotos";
 import { useMymePhotos } from "./mymePhotos";
 import type { FamilyPerson } from "./useFamily";
 import { LINE_2, TEXT_MUTED, TEXT_SUB, chipStyle, contentMaxWidth, emptyStateStyle, errorTextStyle, fixedHeaderStyle, glass, scrollAreaStyle, secondaryButtonStyle, soft } from "../uiStyles";
@@ -41,14 +37,8 @@ import { LINE_2, TEXT_MUTED, TEXT_SUB, chipStyle, contentMaxWidth, emptyStateSty
 const NO_LOGS: GrowthLog[] = [];
 const NO_WORKS: Work[] = [];
 const NO_WORDS: WorkWord[] = [];
-/** しぼりこみの並び（絵で決めた順） */
-const TAGS = [...WORK_KINDS, ...["dialogue", "skill", "event", "daily", "other"].map((id) => ({ id, label: GROWTH_TAGS.find((t) => t.id === id)!.label }))];
-
-/** この画面の「＋」は子どものことだけ（2026-12-29 本人「ちゃんと子供の記録に関することだけにして」）。写真か文かで分ける */
-const CHOICES: WriteChoice[] = [
-  { intent: "work", label: "写真を入れる", desc: "絵・工作・作文。動画も", view: "timeline" },
-  { intent: "growth", label: "文で書く", desc: "言葉・できたこと・行事。写真・動画も付く", view: "timeline" },
-];
+/** しぼりこみの並び（絵で決めた順）。その他は、付いた記録があるときだけ */
+const TAGS = [...MARKS, { id: "other", label: "その他" }];
 
 type Props = { people: FamilyPerson[]; head: React.ReactNode; onMembers: () => void };
 
@@ -66,8 +56,8 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
 
   const [view, setView] = useState<"line" | "photos">("line");
   const [filter, setFilter] = useState<GrowthFilter>(NO_FILTER);
-  const [adding, setAdding] = useState<{ pick: boolean } | null>(() => (takeNewIntent("work") ? { pick: true } : null));
-  const [draft, setDraft] = useState<Extract<EntryDraft, { kind: "growth" }> | null>(() => (takeNewIntent("growth") ? { kind: "growth", item: null } : null));
+  /** 残す画面。edit があれば、その記録を直す */
+  const [page, setPage] = useState<{ pick?: boolean; edit?: Editing } | null>(() => (takeNewIntent("work") ? { pick: true } : takeNewIntent("growth") ? {} : null));
   /** まとまり（同じ日）を開いているとき、その印。中身はいつも今の記録から出す */
   const [bundle, setBundle] = useState<string | null>(null);
   const [workId, setWorkId] = useState<string | null>(null);
@@ -86,7 +76,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   const around = workId === null ? NO_WORKS : inOrder.some((w) => w.id === workId) ? inOrder : [...works, ...shotLogs.map(logWork)].filter((w) => w.id === workId);
   const edited = useMemo(() => works.filter((w) => editing?.includes(w.id)), [works, editing]);
 
-  useBackClose(draft !== null, () => setDraft(null));
+  useBackClose(page !== null && children.length + (page.edit ? 1 : 0) > 0, () => setPage(null));
   useBackClose(entry !== null, () => setBundle(null));
   useBackClose(around.length > 0, () => setWorkId(null));
   useBackClose(zoom !== null, () => setZoom(null));
@@ -105,7 +95,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
     setWorkId(w.id);
   };
   /** 写真のある記録は大きく見る画面で、文だけなら直す画面で開く */
-  const openLog = (g: GrowthLog): void => (photosOf(g).length > 0 ? openWork(logWork(g)) : setDraft({ kind: "growth", item: g }));
+  const openLog = (g: GrowthLog): void => (photosOf(g).length > 0 ? openWork(logWork(g)) : setPage({ edit: { log: g } }));
 
   /** 選べる年度。選んでいる年度は、子を変えて記録が無くなっても残す（外せるように） */
   const nendos = useMemo(() => {
@@ -114,10 +104,11 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
     return filter.nendo === null || list.includes(filter.nendo) ? list : [...list, filter.nendo].sort((a, b) => b - a);
   }, [logs, shotLogs, works, view, filter.child, filter.nendo]);
   const child = children.find((c) => c.id === filter.child);
-  /** 写真のページで使えるしぼりこみ：作品の種類と、写真の付いた記録にある印 */
-  const onPhotos = (id: string): boolean => WORK_KINDS.some((k) => k.id === id) || shotLogs.some((g) => (g.tags as string[]).includes(id));
+  const hasTag = (id: string, list: GrowthLog[]): boolean => list.some((g) => (g.tags as string[]).includes(id)) || works.some((w) => kindsOf(w).includes(id));
+  /** 写真のページで使えるしぼりこみ：作品の種類と、写真のある記録に付いた印 */
+  const onPhotos = (id: string): boolean => WORK_KINDS.some((k) => k.id === id) || hasTag(id, shotLogs);
   const shownChildren = child ? [child] : children;
-  const tags = TAGS.filter((t) => (view === "photos" ? onPhotos(t.id) : t.id !== "other" || logs.some((g) => (g.tags as string[]).includes("other"))));
+  const tags = TAGS.filter((t) => (view === "photos" ? onPhotos(t.id) : t.id !== "other" || hasTag("other", logs)));
   // 選んだものは先頭に（横に送らなくても、何でしぼっているか見える）
   const chips = [...tags.filter((t) => t.id === filter.tag), ...tags.filter((t) => t.id !== filter.tag)];
 
@@ -125,38 +116,6 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
     setView(v);
     if (v === "photos" && filter.tag && !onPhotos(filter.tag)) setFilter((f) => ({ ...f, tag: null }));
     window.scrollTo(0, 0);
-  };
-
-  const saveLog = async (value: EntrySave): Promise<void> => {
-    if (value.kind !== "growth") return;
-    const old = value.id ? logs.find((g) => g.id === value.id) : undefined;
-    const ok = await run(() =>
-      saveLogWithPhotos(store, { ...(old ?? {}), id: value.id ?? newId(), childId: value.childId, date: value.date, content: value.content, tags: value.tags, photos: value.photos, createdAt: value.createdAt ?? old?.createdAt ?? Date.now() }, !old),
-    );
-    if (ok) setDraft(null);
-  };
-  const removeLog = async (id: string): Promise<void> => {
-    if (await run(() => dropLog(store, id), "削除に失敗しました")) setDraft(null);
-  };
-
-  /** 写真は選んだ時に端末へ写してある。名前を付けて記録を足せば、ドライブには裏で上がる */
-  const addWorks = async (list: Work[]): Promise<void> => {
-    // 1時間たつとドライブとの連携が切れている。押したこの流れの中でつなぎ直す（あとからだと、開き直すまで待ちのままになる）
-    const upload = uploadNow(store);
-    const stamp = Date.now();
-    const names = new Map<string, string>();
-    list.forEach((w, i) => w.photos.forEach((p, k) => names.set(p.ref, `${w.date ?? `${w.nendo}年度`}_${stamp}_${i + 1}${w.photos.length > 1 ? `-${k + 1}` : ""}${exts.current.get(p.ref) ?? ".jpg"}`)));
-    await store.addWorks(list);
-    await keepStaged(names);
-    void upload();
-    setAdding(null);
-  };
-  /** 元のファイルの種類（.jpg・.png・.heic など）は、ドライブに置く名前でもそのまま */
-  const exts = useRef(new Map<string, string>());
-  const stage = async (original: File, small: Blob | null): Promise<string> => {
-    const ref = await stageWork(original, small, original.name, movieType(original) ? { kind: "video" } : {});
-    exts.current.set(ref, (/\.[A-Za-z0-9]{2,5}$/.exec(original.name)?.[0] ?? (original.type.startsWith("video/") ? ".mp4" : original.type === "image/png" ? ".png" : ".jpg")).toLowerCase());
-    return ref;
   };
 
   const saveWorks = async (change: (w: Work) => Work): Promise<void> => {
@@ -167,13 +126,6 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
       if (ids.length > 1) setBundle(null);
     }
   };
-  const removeWork = async (id: string): Promise<void> => {
-    if (await run(() => store.deleteWork(id), "削除に失敗しました")) {
-      setEditing(null);
-      setWorkId(null);
-    }
-  };
-
   const addWord = (w: Work, text: string): Promise<boolean> => run(() => store.addWorkWord({ id: newId(), workId: w.id, text, createdAt: Date.now(), byName: share?.me || "自分" /* 家族のアプリでは、今の呼び名で出る */ }));
 
   const zoomTo = (w: Work, start: number): void => {
@@ -251,7 +203,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
               {works.length === 0 && children.length > 0 && (
                 <div style={{ ...glass, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12, padding: "14px 16px", marginBottom: 16 }}>
                   <span style={{ flex: "1 1 11rem", fontSize: "0.86rem", lineHeight: 1.7, color: TEXT_SUB }}>絵・工作・作文の写真や動画を、何枚でもまとめて入れられるよ</span>
-                  <button type="button" onClick={() => setAdding({ pick: true })} style={{ ...secondaryButtonStyle, border: "none", ...soft, borderRadius: 999, padding: "10px 18px", whiteSpace: "nowrap" }}>
+                  <button type="button" onClick={() => setPage({ pick: true })} style={{ ...secondaryButtonStyle, border: "none", ...soft, borderRadius: 999, padding: "10px 18px", whiteSpace: "nowrap" }}>
                     写真をえらぶ
                   </button>
                 </div>
@@ -281,19 +233,11 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
         </div>
       </div>
 
-      <WriteButton
-        only={CHOICES}
-        title={child ? `${child.name}の何を残す？` : "子どもの何を残す？"}
-        onPick={(c) => {
-          if (children.length === 0) onMembers();
-          else if (c.intent === "work") setAdding({ pick: true });
-          else setDraft({ kind: "growth", item: null, childId: filter.child ?? undefined });
-        }}
-      />
+      <Fab label="子どもの成長に残す" onClick={() => (children.length === 0 ? onMembers() : setPage({}))} />
 
       {entry && <DayWorks entry={entry} children={children} onOpen={openWork} onEditAll={() => setEditing(entry.works.map((w) => w.id))} onClose={() => setBundle(null)} />}
       {around.length > 0 && workId && (
-        <WorkPage works={around} id={workId} play={play} children={children} onMove={setWorkId} onZoom={zoomTo} onEdit={(w) => (w.log ? setDraft({ kind: "growth", item: w.log }) : setEditing([w.id]))}
+        <WorkPage works={around} id={workId} play={play} children={children} onMove={setWorkId} onZoom={zoomTo} onEdit={(w) => setPage({ edit: w.log ? { log: w.log } : { work: w } })}
           onClose={() => setWorkId(null)}
           extra={(w) => (
             <>
@@ -314,27 +258,33 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
           saving={saving}
           error={error}
           onSave={(change) => void saveWorks(change)}
-          onDelete={() => void removeWork(edited[0].id)}
+          marks={TAGS.filter((t) => t.id !== "other" || edited.some((w) => kindsOf(w).includes("other")))}
           onClose={() => setEditing(null)}
         />
       )}
-      {adding && children.length > 0 && <WorkAdd children={children} childId={filter.child} autoPick={adding.pick} stage={stage} unstage={(refs) => void dropStaged(refs).catch((e: unknown) => console.error(e))} onSave={addWorks} onClose={() => setAdding(null)} />}
-      {draft && (
-        <EntryEditor
-          draft={draft}
-          people={people}
+      {page && (page.edit || children.length > 0) && (
+        <RecordPage
+          key={page.edit ? ("log" in page.edit ? page.edit.log.id : page.edit.work.id) : "new"}
           children={children}
-          saving={saving}
-          onSave={(v) => void saveLog(v)}
+          childId={filter.child}
+          edit={page.edit}
+          autoPick={page.pick}
+          onSave={async (made) => {
+            if (!page.edit) await addRecords(store, made);
+            else if ("log" in page.edit) await saveLogWithPhotos(store, made.logs[0], false);
+            else await saveWork(store, made.works[0]);
+            setPage(null);
+          }}
           onDelete={
-            draft.item
-              ? () => {
-                  const id = draft.item?.id;
-                  if (id) void removeLog(id);
-                }
-              : undefined
+            page.edit &&
+            (async () => {
+              if (!page.edit) return;
+              await ("log" in page.edit ? dropLog(store, page.edit.log.id) : dropWork(store, page.edit.work.id));
+              setPage(null);
+              setWorkId(null);
+            })
           }
-          onClose={() => setDraft(null)}
+          onClose={() => setPage(null)}
         />
       )}
     </PhotoSourceContext.Provider>

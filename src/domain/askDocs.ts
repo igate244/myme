@@ -46,11 +46,11 @@ export const buildDocs = (r: AskRecords, withLetters: boolean): AskDoc[] => {
     );
   }
   for (const l of r.lifeLogs) add("l", "年表", l.date, l.title, l.detail, l.people?.length && `関係する人 ${names(l.people)}`, l.tags.length > 0 && `タグ ${l.tags.join("・")}`);
-  for (const g of r.growthLogs) add("g", "子どもの記録", g.date, `${nameOf(g.childId) || "子ども"}：${clip(g.content, 40)}`, g.content);
+  for (const g of r.growthLogs) add("g", "子どもの記録", g.date, `${nameOf(g.childId) || "子ども"}：${clip(g.content, 40)}`, !g.date && g.nendo !== undefined && `${g.nendo}年度（日付は分からない）`, g.content);
   // 作品は何千点にもなるので、ひとことのあるものだけ目次に出す（数は要約で渡す）
   const words = new Map<string, string[]>();
   for (const x of r.workWords) words.set(x.workId, [...(words.get(x.workId) ?? []), `${x.byName}「${x.text}」`]);
-  for (const w of r.works) if (w.note || words.has(w.id)) add("w", "子どもの作品", w.date, `${nameOf(w.childId) || "子ども"}の${kindsLabel(kindsOf(w))}`, !w.date && w.nendo !== undefined && `${w.nendo}年度（日付は分からない）`, w.note && `ひとこと：${w.note}`, words.has(w.id) && `家族のひとこと：${words.get(w.id)?.join("、")}`, w.photos.length > 1 && `写真${w.photos.length}枚`);
+  for (const w of r.works) if (w.note || words.has(w.id)) add("w", "子どもの作品", w.date, `${nameOf(w.childId) || "子ども"}の${kindsLabel(kindsOf(w)) || "写真"}`, !w.date && w.nendo !== undefined && `${w.nendo}年度（日付は分からない）`, w.note && `ひとこと：${w.note}`, words.has(w.id) && `家族のひとこと：${words.get(w.id)?.join("、")}`, w.photos.length > 1 && `写真${w.photos.length}枚`);
   for (const s of r.strategies) {
     const kind = s.kind === "quote" ? "名言" : s.kind === "definition" ? "言葉の定義" : "真理図鑑";
     add("s", kind, s.foundDate, s.title, s.detail, s.source && `出どころ ${s.source}`, field(s) && `分野 ${field(s)}`, ...s.notes.map((n) => `${n.date}に実感：${n.text}`));

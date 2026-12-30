@@ -1,4 +1,4 @@
-// src/components/growth/WorkEditor.tsx — 入れた作品を直す（1点でも、まとめてでも）。まとめて直すときは、変えた所だけが変わる
+// src/components/growth/WorkEditor.tsx — 入れた作品を直す（家族用のアプリでは1点、MYME では何点かまとめて。MYME の1点は kiroku/RecordPage）。まとめて直すときは、変えた所だけが変わる
 import React, { useState } from "react";
 import { kindFields, kindsOf, type Work } from "../../domain/growth";
 import WorkFields, { type Fields, type When } from "./WorkFields";
@@ -10,7 +10,7 @@ const same = <T,>(list: T[]): T | null => (list.every((x) => JSON.stringify(x) =
 
 /** 変えた所を1点に当てる（日付を付けたら年度は消す、その逆も） */
 const applyTo = (w: Work, f: Partial<Fields>, note?: string): Work => {
-  const { date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, ...rest } = w;
+  const { date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, marks: _m, ...rest } = w;
   const when = f.when ?? whenOf(w);
   const text = note === undefined ? w.note : note.trim();
   return {
@@ -31,10 +31,12 @@ type Props = {
   onDelete?: () => void;
   /** 消す前の確かめに添えること */
   deleteNote?: string;
+  /** 選べる印。無ければ作品の種類だけ */
+  marks?: Array<{ id: string; label: string }>;
   onClose: () => void;
 };
 
-const WorkEditor: React.FC<Props> = ({ works, children, saving, error, onSave, onDelete, deleteNote = "写真は、ドライブの中には残るよ", onClose }) => {
+const WorkEditor: React.FC<Props> = ({ works, children, saving, error, onSave, onDelete, deleteNote = "写真は、ドライブの中には残るよ", marks, onClose }) => {
   const one = works.length === 1 ? works[0] : null;
   const [changed, setChanged] = useState<Partial<Fields>>({});
   const [note, setNote] = useState(one?.note ?? "");
@@ -44,13 +46,12 @@ const WorkEditor: React.FC<Props> = ({ works, children, saving, error, onSave, o
       <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
         <h3 style={sectionTitleStyle}>{one ? "作品を直す" : `${works.length}点をまとめて直す`}</h3>
         {!one && <p style={{ margin: "-6px 0 14px", fontSize: "0.8rem", color: TEXT_MUTED }}>えらんだ所だけが変わるよ</p>}
-        <WorkFields value={now} children={children} onChange={(n) => setChanged((c) => ({ ...c, ...n }))} />
-        {one && (
-          <label style={{ ...labelStyle, display: "block", marginTop: 14 }}>
+        <WorkFields value={now} children={children} onChange={(n) => setChanged((c) => ({ ...c, ...n }))} marks={marks} middle={one && (
+          <label style={{ ...labelStyle, display: "block", margin: "3px 0" }}>
             ひとこと（子どもの言葉など。なくてもいい）
             <textarea value={note} onChange={(e) => setNote(e.target.value)} style={{ ...textareaStyle, minHeight: 84, marginTop: 6, fontWeight: 400 }} />
           </label>
-        )}
+        )} />
         {error && <p style={errorTextStyle}>{error}</p>}
         <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
           <button type="button" disabled={saving} onClick={() => onSave((w) => applyTo(w, changed, one ? note : undefined))} style={{ ...primaryButtonStyle, flex: 2 }}>

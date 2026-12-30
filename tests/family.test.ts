@@ -339,3 +339,19 @@ test("家族が送る動画：写真のふりをした別のものは断る。�
   assert.equal(bad.status, 200);
   assert.equal((await s.call("yuki", "PUT", `upload/${bad.json.id}`, Buffer.from("<script>aaaaaaaaaaaa"), { at: "0" })).json.error, "not-photo");
 });
+
+test("印：作品の行事などの印と、日付の無い記録の年度も渡す。sukulog で直しても、ほかの印は消えない", async () => {
+  const s = setup();
+  const at = `users/${OWNER}/works/w2`;
+  s.store.set(at, { ...(s.store.get(at) as Data), marks: ["art", "event"] });
+  s.store.set(`users/${OWNER}/growthLogs/gx`, { id: "gx", childId: "a", date: "", nendo: 2024, content: "むかしの話", tags: ["event"], createdAt: 1 });
+  const v = (await s.call("midori", "GET", "all")).json as { works: Data[]; logs: Data[] };
+  assert.deepEqual(v.works.find((w) => w.id === "w2")?.marks, ["art", "event"]);
+  assert.equal(v.logs.find((g) => g.id === "gx")?.nendo, 2024);
+  const next = { childId: "a", nendo: 2024, note: "" };
+  assert.equal((await s.call("midori", "PUT", "works/w2", { ...next, kinds: ["craft", "event"] })).status, 200);
+  assert.deepEqual([(s.store.get(at) as Data).kind, (s.store.get(at) as Data).marks], ["craft", ["craft", "event"]]);
+  // 作品の種類が1つも無くても、ほかの印があれば直せる
+  assert.equal((await s.call("midori", "PUT", "works/w2", { ...next, kinds: ["event"] })).status, 200);
+  assert.deepEqual([(s.store.get(at) as Data).kind, (s.store.get(at) as Data).marks], ["art", ["event"]]);
+});

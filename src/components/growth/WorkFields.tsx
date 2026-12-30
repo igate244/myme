@@ -1,18 +1,18 @@
-// src/components/growth/WorkFields.tsx — 作品の「だれの・いつの・種類」を選ぶ段（入れるときと直すときで同じ）
+// src/components/growth/WorkFields.tsx — 作品の「だれの・いつの・印」を選ぶ段（何点かまとめて直すときと、家族用のアプリで直すとき）
 import React from "react";
-import { WORK_KINDS, gradeChoices, nendoOf, type WorkKind } from "../../domain/growth";
+import { WORK_KINDS, gradeChoices, nendoOf } from "../../domain/growth";
 import { getTodayString } from "../../utils/dateUtils";
 import type { GrowthChild } from "./growthParts";
 import { TEXT_MUTED, chipStyle, inputStyle } from "../uiStyles";
 
-/** いつの：撮った日（入れるときだけ）・日付・学年だけ */
+/** いつの：撮った日（新しく残すときだけ）・日付・学年だけ */
 export type When = { mode: "shot" } | { mode: "date"; date: string } | { mode: "grade"; nendo: number };
 
 export interface Fields {
   childId: string | null;
   when: When | null;
-  /** いくつでも。えらんでいなければ null */
-  kinds: WorkKind[] | null;
+  /** 印。いくつでも。えらんでいなければ null */
+  kinds: string[] | null;
 }
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
@@ -29,13 +29,13 @@ const Chip: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNo
   </button>
 );
 
-const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (next: Partial<Fields>) => void; /** 撮った日を選べる（入れるとき） */ shot?: boolean }> = ({ value, children, onChange, shot }) => {
+const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (next: Partial<Fields>) => void; /** 選べる印。無ければ作品の種類だけ */ marks?: Array<{ id: string; label: string }>; /** 「いつの」と印のあいだに置くもの（ひとこと） */ middle?: React.ReactNode }> = ({ value, children, onChange, marks = WORK_KINDS, middle }) => {
   const today = getTodayString();
   const child = children.find((c) => c.id === value.childId);
   const w = value.when;
   const grades = gradeChoices(child?.birthDate, today);
-  /** 最後の1つは外さない（種類の無い作品を作らない） */
-  const toggle = (k: WorkKind): void => {
+  /** 最後の1つは外さない */
+  const toggle = (k: string): void => {
     const cur = value.kinds ?? [];
     const next = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k];
     if (next.length > 0) onChange({ kinds: next });
@@ -59,11 +59,6 @@ const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (
       </Row>
       <Row label="いつの">
         <div style={chips}>
-          {shot && (
-            <Chip on={w?.mode === "shot"} onClick={() => onChange({ when: { mode: "shot" } })}>
-              撮った日
-            </Chip>
-          )}
           <Chip on={w?.mode === "grade"} onClick={() => onChange({ when: { mode: "grade", nendo: w?.mode === "date" ? (nendoOf(w.date) ?? grades[0].nendo) : grades[0].nendo } })}>
             学年
           </Chip>
@@ -91,9 +86,10 @@ const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (
           />
         )}
       </Row>
-      <Row label="種類">
+      {middle}
+      <Row label={marks === WORK_KINDS ? "種類" : "印"}>
         <div style={chips}>
-          {WORK_KINDS.map((k) => (
+          {marks.map((k) => (
             <Chip key={k.id} on={value.kinds?.includes(k.id) ?? false} onClick={() => toggle(k.id)}>
               {k.label}
             </Chip>

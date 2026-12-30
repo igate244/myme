@@ -1,7 +1,7 @@
 // 子どもの成長（文の記録と作品のタイムライン・学年・写真の並べ方）
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NO_FILTER, buildGrowth, filterWorks, gradeChoices, gradeOf, justify, kindFields, kindsLabel, kindsOf, logText, nendoOf, nendosOf, normalizeWork, photoGroups, type Work } from "../src/domain/growth.ts";
+import { NO_FILTER, buildGrowth, filterWorks, gradeChoices, gradeOf, guessMark, isWorkEntry, justify, kindFields, kindsLabel, kindsOf, logText, nendoOf, nendosOf, normalizeWork, photoGroups, type Work } from "../src/domain/growth.ts";
 import { driveIdIn, linkProblem, linkedIds } from "../src/components/kiroku/linkedMovies.ts";
 import { exifThumbOf, shotDateOf } from "../src/domain/shotDate.ts";
 import { normalizeGrowthLog, type GrowthLog, type GrowthTag } from "../src/domain/models.ts";
@@ -174,4 +174,47 @@ test("ドライブのリンクから、動画の id だけを取り出す。フ�
   assert.match(linkProblem(`https://drive.google.com/drive/folders/${id}`), /フォルダ/);
   const g = normalizeGrowthLog({ id: "g", childId: "b", date: "2026-11-01", content: "あ", tags: [], createdAt: 1, photos: [{ ref: "F|S", w: 4, h: 3, type: "video/mp4", linked: true }, { ref: "pending:x", w: 1, h: 1, type: "video/mp4", linked: true }, { ref: "A|B", w: 4, h: 3, linked: "x" }] });
   assert.deepEqual(linkedIds(g.photos), ["F"]);
+});
+
+test("印は1つの並び：作品にも行事などを付けられて、どちらの記録もしぼれる。前からの形は変えない", () => {
+  assert.deepEqual(kindFields(["event", "art"]), { kind: "art", marks: ["art", "event"] });
+  assert.deepEqual(kindFields(["writing", "event", "art"]), { kind: "art", kinds: ["art", "writing"], marks: ["art", "writing", "event"] });
+  assert.deepEqual(kindFields([]), { kind: "art", marks: [] }); // 印の無い写真を「絵」にしない
+  assert.equal(kindsLabel(["other", "event", "art", "まえの印"]), "絵・行事・その他・まえの印");
+  const w = normalizeWork({ id: "w", childId: "a", date: "2026-05-01", ...kindFields(["event"]), photos: [{ ref: "x", w: 1, h: 1 }] }) as Work;
+  assert.deepEqual(kindsOf(w), ["event"]);
+  assert.deepEqual(kindsOf(normalizeWork({ id: "n", ...kindFields([]) }) as Work), []);
+  assert.deepEqual(kindsOf(normalizeWork({ id: "o", kind: "craft" }) as Work), ["craft"]);
+  const f = (tag: string) => buildGrowth([log("l", "a", "2026-05-02", ["art", "event"])], [w], [], { ...NO_FILTER, tag }).flatMap((g) => g.entries.map((e) => e.key));
+  assert.deepEqual(f("event"), ["log-l", "works-a-2026-05-01"]);
+  assert.deepEqual(f("art"), ["log-l"]);
+  assert.deepEqual(f("skill"), []);
+});
+
+test("残し方：文があって作品だけの印でなければ文の記録、それ以外の写真は作品", () => {
+  assert.equal(isWorkEntry({ photos: 0, text: "はじめて歩いた", marks: ["art"] }), false);
+  assert.equal(isWorkEntry({ photos: 1, text: "", marks: [] }), true);
+  assert.equal(isWorkEntry({ photos: 1, text: " ", marks: ["event"] }), true);
+  assert.equal(isWorkEntry({ photos: 2, text: "「おうち」", marks: ["art", "writing"] }), true);
+  assert.equal(isWorkEntry({ photos: 2, text: "ピアノ発表会！", marks: ["event"] }), false);
+  assert.equal(isWorkEntry({ photos: 1, text: "たのしかった", marks: [] }), false);
+});
+
+test("言葉から先に付ける印は1つだけ。思い当たらなければ付けない", () => {
+  assert.deepEqual(guessMark("ピアノ発表会！\nドレスで最後まで弾けた"), { id: "event", word: "発表会" });
+  assert.equal(guessMark("「おつきさま、ついてくるね」と帰りの車で")?.id, "dialogue");
+  assert.equal(guessMark("自転車に乗れた")?.id, "skill");
+  assert.equal(guessMark("みんなで公園"), null);
+  assert.equal(guessMark(""), null);
+});
+
+test("日付の分からない文の記録：その年度のいちばん下に出て、年度でしぼれる", () => {
+  const g = normalizeGrowthLog({ id: "g", childId: "b", date: "", nendo: 2025, content: "むかしの話", tags: ["other"], createdAt: 1 });
+  assert.equal(g.nendo, 2025);
+  assert.equal("nendo" in normalizeGrowthLog({ id: "h", date: "2026-01-01", content: "x" }), false);
+  const list = buildGrowth([g, log("n", "b", "2025-06-01"), log("m", "b", "2026-06-01")], [], []);
+  assert.deepEqual(list.map((x) => [x.nendo, x.entries.map((e) => e.key)]), [[2026, ["log-m"]], [2025, ["log-n", "log-g"]]]);
+  assert.deepEqual(nendosOf([g], []), [2025]);
+  assert.equal(buildGrowth([g], [], [], { ...NO_FILTER, nendo: 2025 }).length, 1);
+  assert.equal(buildGrowth([g], [], [], { ...NO_FILTER, nendo: 2026 }).length, 0);
 });

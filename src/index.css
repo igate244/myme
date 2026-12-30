@@ -118,6 +118,13 @@ body {
 html.kb-open .hide-on-kb {
   display: none !important;
 }
+/* 文字を打っている間だけ、「残す」の上に出す段 */
+.only-on-kb { display: none; }
+html.kb-open .only-on-kb { display: flex; }
+
+/* 子どもの成長に残す画面の、写真の段。キーボードで狭くなったら低くして、文の場所を空ける */
+.record-row { height: 124px; }
+@media (max-height: 520px) { .record-row { height: 74px; } .record-row-note { display: none; } }
 
 /* ホーム：書く欄に入ったとき、上に残る段（日付と日記）の下に隠れないようにする */
 html:has(.under-top-bar) {

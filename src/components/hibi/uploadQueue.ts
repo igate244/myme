@@ -114,7 +114,7 @@ export const enqueue = async (kind: UploadItem["kind"], blob: Blob, poster: Blob
 
 /**
  * 作品の写真を、選んだその場で端末に写しておく（元のファイルのまま。何十枚でもメモリに抱えない）。
- * 「入れる」を押したら keepStaged、やめたら dropStaged。どちらも無いまま閉じた分は、6時間たつと捨てる
+ * 「残す」を押したら keepStagedAs、外したら dropIfStaged。どちらも無い分は、書きかけに入っていなければ、6時間たつと捨てる
  */
 export const stageWork = async (original: Blob, small: Blob | null, name: string, more: { kind?: UploadItem["kind"]; from?: string; link?: boolean } = {}): Promise<string> => {
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -122,24 +122,26 @@ export const stageWork = async (original: Blob, small: Blob | null, name: string
   return `${PENDING_PREFIX}${id}`;
 };
 /** names：ドライブに置くときの名前（だれの・いつのが決まってから付ける） */
-export const keepStaged = async (names: Map<string, string>): Promise<void> => {
+const keepStaged = async (names: Map<string, string>): Promise<void> => {
   await qdb.transaction("rw", qdb.items, async () => {
     for (const [ref, name] of names) await qdb.items.update(pendingId(ref), { staged: false, name });
   });
   emit();
 };
-export const dropStaged = async (refs: string[]): Promise<void> => {
-  await qdb.items.bulkDelete(refs.filter(isPending).map(pendingId));
-};
 /** 選んだだけの写真を、だれの・いつのに合わせた名前で待ちに入れる（元のファイルの .jpg・.heic などはそのまま）。前から付いていた写真には触らない */
-export const keepStagedAs = async (photos: WorkPhoto[], date: string): Promise<void> => {
+export const keepStagedAs = async (photos: WorkPhoto[], when: string, nth = 0): Promise<void> => {
   const stamp = Date.now();
   const names = new Map<string, string>();
   for (const [i, p] of photos.entries()) {
     const it = isPending(p.ref) ? await qdb.items.get(pendingId(p.ref)) : undefined;
-    if (it?.staged) names.set(p.ref, `${date}_${stamp}_${i + 1}${(/\.[A-Za-z0-9]{2,5}$/.exec(it.name)?.[0] ?? ".jpg").toLowerCase()}`);
+    if (it?.staged) names.set(p.ref, `${when}_${stamp}_${nth > 0 ? `${nth}-` : ""}${i + 1}${(/\.[A-Za-z0-9]{2,5}$/.exec(it.name)?.[0] ?? (it.kind === "video" ? ".mp4" : it.blob.type === "image/png" ? ".png" : ".jpg")).toLowerCase()}`);
   }
   if (names.size > 0) await keepStaged(names);
+};
+/** 書きかけに入っていた写真のうち、この端末にまだ控えがあるか、もう上がっているもの */
+export const stillHere = async (photos: WorkPhoto[]): Promise<Set<string>> => {
+  const here = await Promise.all(photos.map(async (p) => !isPending(p.ref) || resolveRef(p.ref) !== p.ref || (await qdb.items.where("id").equals(pendingId(p.ref)).count()) > 0));
+  return new Set(photos.filter((_, i) => here[i]).map((p) => p.ref));
 };
 /** 保存しないで閉じた分だけを捨てる（保存した写真は、もう待ちに入っているので残る） */
 export const dropIfStaged = async (refs: string[]): Promise<void> => {
@@ -154,6 +156,15 @@ export const onWifi = (): boolean => {
 };
 
 /** どの日記・作品にも、書きかけの下書きにも入っていない待ち（日記から外した写真など）は上げずに消す。選んですぐのものは残す */
+/** 子どもの成長の書きかけ（recordDraft）に入っている写真。まだ残していないので上げないが、消しもしない */
+export const RECORD_DRAFT = "myme.recordDraft:";
+const inRecordDraft = (pid: string): boolean => {
+  try {
+    return Object.keys(localStorage).some((k) => k.startsWith(RECORD_DRAFT) && (localStorage.getItem(k) ?? "").includes(`${PENDING_PREFIX}${pid}`));
+  } catch {
+    return true; // 読めなければ残しておく
+  }
+};
 const referenced = (pid: string, entries: DiaryEntry[], works: Work[], logs: GrowthLog[]): boolean => {
   const ref = `${PENDING_PREFIX}${pid}`;
   if (works.some((w) => w.photos.some((p) => p.ref === ref))) return true;
@@ -235,7 +246,7 @@ export const processQueue = async (store: LifeStore, opts: { force?: boolean } =
     for (const it of items) {
       if (!driveService.isSignedIn) break;
       if (!referenced(it.id, await store.get(diaryQ), await store.get(worksQ), await store.get(growthLogsQ))) {
-        if (Date.now() - it.createdAt > 6 * 60 * 60_000) {
+        if (Date.now() - it.createdAt > 6 * 60 * 60_000 && !inRecordDraft(it.id)) {
           await qdb.items.delete(it.id);
           emit();
         }
