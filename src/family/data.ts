@@ -1,5 +1,5 @@
 // src/family/data.ts — サーバーから来た中身を、画面で使う形にする
-import { normalizeWork, type Work } from "../domain/growth";
+import { isMovie, normalizeWork, type Work, type WorkPhoto } from "../domain/growth";
 import { normalizeGrowthLog, type GrowthLog } from "../domain/models";
 import type { Word } from "../components/growth/Words";
 import type { GrowthChild } from "../components/growth/growthParts";
@@ -32,14 +32,16 @@ export interface FamilyView {
 
 const isMine = (raw: unknown): boolean => typeof raw === "object" && raw !== null && (raw as { mine?: unknown }).mine === true;
 
+/** HEIC なども、サーバーが見られる形に直して渡すので、ふつうの写真と同じに扱う。動画の印だけ残す */
+const plain = (list: WorkPhoto[]): WorkPhoto[] => list.map((p) => ({ ref: p.ref, w: p.w, h: p.h, ...(isMovie(p) ? { type: p.type } : {}) }));
+
 /** 送っている途中の作品も、入れたその場で並べて見せる（写真は端末の中から） */
-export const jobWork = (j: Job): Work => ({ ...j.work, photos: j.photos.map((p, i) => ({ ref: `job:${j.id}/${i}`, w: p.w, h: p.h })) });
+export const jobWork = (j: Job): Work => ({ ...j.work, photos: plain(j.photos.map((p, i) => ({ ref: `job:${j.id}/${i}`, w: p.w, h: p.h, type: p.type }))) });
 
 export const viewOf = (d: AllData, jobs: Job[]): FamilyView => {
   const works = d.works.flatMap((raw): Work[] => {
     const w = normalizeWork(raw);
-    // HEIC なども、サーバーが見られる形に直して渡すので、ふつうの写真と同じに扱う
-    return w ? [{ ...w, photos: w.photos.map(({ ref, w: pw, h }) => ({ ref, w: pw, h })) }] : [];
+    return w ? [{ ...w, photos: plain(w.photos) }] : [];
   });
   const have = new Set(works.map((w) => w.id));
   const words = new Map<string, Word[]>();
@@ -47,7 +49,10 @@ export const viewOf = (d: AllData, jobs: Job[]): FamilyView => {
   return {
     me: d.me,
     children: d.children.map((c, i) => ({ ...c, color: CHILD_COLORS[i % CHILD_COLORS.length] })),
-    logs: d.logs.map(normalizeGrowthLog),
+    logs: d.logs.map((raw) => {
+      const g = normalizeGrowthLog(raw);
+      return g.photos ? { ...g, photos: plain(g.photos) } : g;
+    }),
     works: [...works, ...jobs.filter((j) => !have.has(j.id) && !j.bad).map(jobWork)],
     mine: new Set(d.works.filter(isMine).map((w) => String((w as { id: unknown }).id))),
     words,

@@ -1,8 +1,9 @@
-// src/family/AddPage.tsx — 写真を入れる（家族用アプリ）。聞くことを4つだけにして、大きく
+// src/family/AddPage.tsx — 写真・動画を入れる（家族用アプリ）。聞くことを4つだけにして、大きく
 import React, { useEffect, useRef, useState } from "react";
-import { WORK_KINDS, gradeChoices, kindFields, type WorkKind } from "../domain/growth";
+import { WORK_KINDS, gradeChoices, isMovie, kindFields, type WorkKind } from "../domain/growth";
 import FullPage from "../components/FullPage";
-import { readPhoto, type ReadPhoto } from "../components/growth/readPhoto";
+import PlayMark from "../components/growth/PlayMark";
+import { TOO_BIG, TooBig, movieType, readPhoto, type ReadPhoto } from "../components/growth/readPhoto";
 import type { GrowthChild } from "../components/growth/growthParts";
 import { LINE_2, SURFACE_2, TEXT_MUTED, errorTextStyle, inputStyle } from "../components/uiStyles";
 import { useBackClose } from "../hooks/useBackClose";
@@ -61,9 +62,10 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
     setError(null);
     let bad = 0;
     let big = 0;
+    let long = 0;
     setReading({ done: 0, all: files.length });
     for (const [i, f] of files.entries()) {
-      if (f.size > MAX_BYTES) big += 1;
+      if (f.size > MAX_BYTES && movieType(f) === null) big += 1;
       else {
         try {
           const p = await readPhoto(f);
@@ -73,15 +75,17 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
           setShots((cur) => [...cur, { ...p, key: newId(), file: f, url }]);
         } catch (e) {
           console.error(e);
-          bad += 1;
+          if (e instanceof TooBig) long += 1;
+          else bad += 1;
         }
       }
       if (!alive.current) return;
       setReading({ done: i + 1, all: files.length });
     }
     setReading(null);
-    if (big > 0) setError(`${big}枚は大きすぎて入れられない（60MBまで）`);
-    else if (bad > 0) setError(`${bad}枚は読めなかった。ほかの写真はそのまま入れられるよ`);
+    if (long > 0) setError(TOO_BIG);
+    else if (big > 0) setError(`${big}枚は大きすぎて入れられない（60MBまで）`);
+    else if (bad > 0) setError(`${bad}枚は読めなかった。ほかはそのまま入れられるよ`);
   };
 
   const birth = children.find((c) => c.id === child)?.birthDate;
@@ -119,7 +123,7 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
       console.error(e);
       if (!alive.current) return;
       setSaving(false);
-      setError("スマホの空きが足りないかも。写真を減らして、もう一度やってみてね");
+      setError("スマホの空きが足りないかも。写真や動画を減らして、もう一度やってみてね");
     }
   };
 
@@ -138,10 +142,10 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
           </>
         }
       >
-        <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => { void read(e.target.files); e.target.value = ""; }} />
+        <input ref={file} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { void read(e.target.files); e.target.value = ""; }} />
         {shots.length === 0 ? (
           <div style={{ padding: "48px 0 0", textAlign: "center" }}>
-            <p style={{ ...small, margin: "0 0 20px" }}>{reading ? `写真を読んでいる ${reading.done}/${reading.all}` : "絵・工作・作文の写真を、何枚でもえらべるよ"}</p>
+            <p style={{ ...small, margin: "0 0 20px" }}>{reading ? `写真を読んでいる ${reading.done}/${reading.all}` : "絵・工作・作文の写真や動画を、何枚でもえらべるよ"}</p>
             {!reading && (
               <button type="button" onClick={() => file.current?.click()} style={bigButton}>
                 写真をえらぶ
@@ -155,6 +159,7 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
               {shots.map((s, i) => (
                 <span key={s.key} style={{ position: "relative", flex: "none", width: "8.2rem", height: "6.4rem", borderRadius: 14, overflow: "hidden", background: SURFACE_2 }}>
                   {s.url ? <img src={s.url} alt={`写真${i + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <span style={{ display: "flex", height: "100%", alignItems: "center", justifyContent: "center", ...small }}>写真</span>}
+                  {isMovie(s) && <PlayMark />}
                   <button type="button" aria-label={`写真${i + 1}を外す`} onClick={() => setShots((cur) => cur.filter((x) => x.key !== s.key))} style={{ position: "absolute", top: 0, right: 0, width: 40, height: 40, padding: 0, background: "none", border: "none" }}>
                     <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, margin: "4px 4px 0 auto", borderRadius: 999, background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: "0.72rem" }}>✕</span>
                   </button>

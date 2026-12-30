@@ -51,15 +51,16 @@ export const smallOf = async (file: Blob, max: number, quality = 0.8): Promise<{
 };
 
 /** 動画の最初のほうの1コマを、長い辺 max px の JPEG にする（一覧の小さい絵） */
-export const videoPoster = (file: Blob, max = 360, quality = 0.72): Promise<Blob> =>
+export const videoPoster = (file: Blob | string, max = 360, quality = 0.72): Promise<Blob> =>
   new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
+    const url = typeof file === "string" ? file : URL.createObjectURL(file);
     const video = document.createElement("video");
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
     const done = (err?: Error, blob?: Blob | null): void => {
-      URL.revokeObjectURL(url);
+      if (typeof file !== "string") URL.revokeObjectURL(url);
+      video.removeAttribute("src"); // 続きを読みに行かせない
       if (blob) resolve(blob);
       else reject(err ?? new Error("動画の絵を作れませんでした"));
     };
@@ -69,10 +70,15 @@ export const videoPoster = (file: Blob, max = 360, quality = 0.72): Promise<Blob
       done(new Error("この動画は読めませんでした"));
     };
     video.onloadedmetadata = () => {
+      // 再生するまで中身を読まない端末（iPhone など）では、音を消して一瞬だけ動かす
+      setTimeout(() => !drawn && void video.play().then(() => (video.pause(), setTimeout(draw, 200)), () => undefined), 4000);
       video.currentTime = Math.min(0.5, (video.duration || 1) / 2);
     };
-    video.onseeked = () => {
+    const draw = (): void => {
+      if (drawn) return;
+      drawn = true;
       clearTimeout(timer);
+      if (!video.videoWidth) return done(new Error("音しか読めない動画でした"));
       const scale = Math.min(1, max / Math.max(video.videoWidth || max, video.videoHeight || max));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round((video.videoWidth || max) * scale));
@@ -82,5 +88,26 @@ export const videoPoster = (file: Blob, max = 360, quality = 0.72): Promise<Blob
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       canvas.toBlob((b) => done(undefined, b), "image/jpeg", quality);
     };
+    let drawn = false;
+    video.onseeked = () => {
+      // 「動いた」の知らせより後に絵が出るブラウザ（Safari など）がある。絵が出たのを待ってから写す
+      const tells = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
+      if (tells) video.requestVideoFrameCallback(draw);
+      setTimeout(draw, tells ? 700 : 150);
+    };
     video.src = url;
+  });
+
+/** 動画の1コマを作れなかった時の、暗い1枚 */
+export const plainPoster = (): Promise<Blob> =>
+  new Promise((resolve, reject) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 480;
+    canvas.height = 270;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#24211d";
+      ctx.fillRect(0, 0, 480, 270);
+    }
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("絵を作れませんでした"))), "image/jpeg", 0.8);
   });

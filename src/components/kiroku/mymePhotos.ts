@@ -6,8 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { splitPhoto } from "../../domain/photos";
 import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
 import { smallOf } from "../../utils/image";
-import type { PhotoSource } from "../growth/growthParts";
-import { isPending, pendingBlob, pendingPoster, resolveRef } from "../hibi/uploadQueue";
+import type { PhotoSource, VideoSource } from "../growth/growthParts";
+import { isPending, pendingBlob, pendingMovie, pendingPoster, resolveRef } from "../hibi/uploadQueue";
 
 export interface MymePhotos extends PhotoSource {
   /** ドライブにつながっていなくて、出せなかった写真がある */
@@ -72,6 +72,17 @@ export const useMymePhotos = (): MymePhotos => {
     const ref = resolveRef(raw);
     return isPending(ref) ? null : `https://drive.google.com/file/d/${encodeURIComponent(splitPhoto(ref).full)}/view`;
   }, []);
+  const video = useCallback(async (raw: string): Promise<VideoSource> => {
+    const ref = resolveRef(raw);
+    const here = isPending(ref) ? await pendingMovie(ref) : null;
+    if (here?.blob) return { blob: here.blob };
+    if (isPending(ref) && !here) throw new Error("ほかの端末で、まだ上がっていない動画");
+    const id = here?.from ?? splitPhoto(ref).full;
+    if (!driveService.isSignedIn) await driveService.signIn();
+    const { size } = await driveService.sizeAndType(id);
+    return { feed: { size, part: 8 * 1024 * 1024, ask: (from, to) => driveService.askRange(id, from, to) }, elsewhere: `https://drive.google.com/file/d/${encodeURIComponent(id)}/view` };
+  }, []);
+  const why = useCallback((e: unknown): string => (e instanceof DriveAuthError ? "ドライブに\nつなぐと見える" : e instanceof Error && /ほかの端末/.test(e.message) ? "入れた端末で\n上げている途中" : "写真"), []);
   const link = useCallback(() => void driveService.signIn().catch((e: unknown) => console.error(e)), []);
-  return useMemo(() => ({ thumb, full, version, needsLink, link, driveUrl }), [thumb, full, version, needsLink, link, driveUrl]);
+  return useMemo(() => ({ thumb, full, video, why, version, needsLink, link, driveUrl }), [thumb, full, video, why, version, needsLink, link, driveUrl]);
 };

@@ -4,18 +4,23 @@
 //   1. Google のログイン（ID トークン）を確かめる
 //   2. 確認済みのメールが、持ち主の作った一覧（settings/growthShare）にいるかを、毎回見る。外したらその場で使えなくなる
 //   3. 渡すのは、子どもの名前と誕生日・成長の記録・作品・ひとことだけ。日記・お金・ドライブのファイルの id は渡さない
-//   4. 写真は「どの作品の何枚目か」でだけ頼める。中の撮った場所などは外してから渡す（cleanPhoto.js）
+//   4. 写真・動画は「どの作品の何枚目か」でだけ頼める。中の撮った場所などは外してから渡す（cleanPhoto.js・cleanVideo.js）
 //   5. 家族の写真は、MYME が先に作っておいた空のファイル（workSlots）に書く（サーバーは自分ではドライブに新しいファイルを作れない）
 // ここは firebase の部品を直接呼ばない（tests/family.test.ts で、にせの部品を渡して確かめる）。
 const { cleanPhoto, kindOf } = require("./cleanPhoto");
+const { planVideo, cleanPart, isVideoHead } = require("./cleanVideo");
 
 const ID = /^[\w-]{1,128}$/;
+/** 文の記録（growthLogs）に付いた写真・ひとことは、作品の id の代わりに「log-記録の id」で頼む（src/domain/growth.ts の LOG_ID と同じ） */
+const LOG_ID = "log-";
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS = ["art", "craft", "writing"];
 const MB = 1024 * 1024;
 const PART = 8 * MB;
 const STEP = 256 * 1024;
 const MAX_FILE = 60 * MB;
+/** 動画1本（ふつうの画質で4分くらい。src/domain/growth.ts の MAX_VIDEO と同じ） */
+const MAX_VIDEO = 500 * MB;
 /** これより大きい写真は1回で返せない（上限32MB）ので、ドライブが作る縮めたものを渡す */
 const MAX_READ = 25 * MB;
 const WEEK = 8 * 24 * 3600_000;
@@ -48,6 +53,7 @@ const isDay = (v) => {
 };
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const list = (v) => (Array.isArray(v) ? v : []);
+const isVideo = (type) => typeof type === "string" && type.startsWith("video/");
 
 const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
   const root = `users/${owner}`;
@@ -82,6 +88,11 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
       .sort((a, b) => String(a.birthDate || "9999").localeCompare(String(b.birthDate || "9999")) || (a.order || 0) - (b.order || 0))
       .map((m) => ({ id: m.id, name: text(m.name, 40), ...(typeof m.birthDate === "string" ? { birthDate: m.birthDate } : {}) }));
 
+  /** ドライブの id の代わりに「作品の id/何枚目か」 */
+  const photosOut = (id, photos) => list(photos).map((p, i) => ({ ref: `${id}/${i}`, w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(String(p.ref).startsWith("pending:") ? { wait: true } : {}) }));
+  /** 作品か、文の記録か */
+  const placeOf = (id) => (id.startsWith(LOG_ID) ? `growthLogs/${id.slice(LOG_ID.length)}` : `works/${id}`);
+
   /** 家族に渡す形。知らない項目は渡さない */
   const workOut = (me, w) => ({
     id: w.id,
@@ -90,8 +101,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     ...(w.nendo !== undefined ? { nendo: w.nendo } : {}),
     kind: w.kind,
     ...(Array.isArray(w.kinds) ? { kinds: w.kinds } : {}),
-    // ドライブの id の代わりに「作品の id/何枚目か」
-    photos: list(w.photos).map((p, i) => ({ ref: `${w.id}/${i}`, w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(String(p.ref).startsWith("pending:") ? { wait: true } : {}) })),
+    photos: photosOut(w.id, w.photos),
     ...(w.note ? { note: w.note } : {}),
     createdAt: w.createdAt || 0,
     ...(w.byName ? { byName: w.byName } : {}),
@@ -115,7 +125,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     return {
       me: { id: me.id, name: me.name },
       children: childrenOf(members),
-      logs: logs.map((g) => ({ id: g.id, childId: g.childId, date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0 })),
+      logs: logs.map((g) => ({ id: g.id, childId: g.childId, date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0, ...(list(g.photos).length > 0 ? { photos: photosOut(LOG_ID + g.id, g.photos) } : {}) })),
       works: works.map((w) => workOut(me, w)),
       words: words.map((x) => ({ id: x.id, workId: x.workId, name: nameOf(x), text: x.text, createdAt: x.createdAt || 0, ...(mine(me, x.by) ? { mine: true } : {}) })),
       canAdd: slots.docs.length >= 2,
@@ -128,18 +138,25 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
   /** ドライブに断られた（まだ許されていない・許しが外れた）。ただ読めないのとは分けて、画面で言えるように */
   const refused = (e) => [403, 404].includes(Number((e && e.response && e.response.status) || (e && e.status) || (e && e.code)));
 
-  const photo = async (id, n, size) => {
-    const snap = await doc(`works/${id}`).get();
+  /** 頼まれた1枚（1本）。まだドライブに上がっていないものは無いのと同じ */
+  const shotOf = async (id, n) => {
+    if (id === LOG_ID) stop(404, "none");
+    const snap = await doc(placeOf(id)).get();
     const p = snap.exists ? list(snap.data().photos)[n] : null;
     if (!p || typeof p.ref !== "string" || p.ref.startsWith("pending:")) stop(404, "none");
     const [full, small] = p.ref.split("|");
+    return { full, small, type: p.type };
+  };
+
+  const photo = async (id, n, size) => {
+    const { full, small, type } = await shotOf(id, n);
     let closed = false;
     const miss = (e) => {
       if (refused(e)) closed = true;
       return null;
     };
     if (size === "l") {
-      const got = await drive.read(full, MAX_READ).catch(miss);
+      const got = isVideo(type) ? null : await drive.read(full, MAX_READ).catch(miss);
       const clean = got && cleanPhoto(got);
       if (clean) return clean;
       // HEIC・とても大きい写真は、ドライブが作った縮めた絵（中身はやはり外してから）
@@ -150,6 +167,43 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     const got = small ? await drive.read(small, MAX_READ).catch(miss) : await drive.preview(full).catch(miss);
     const clean = got && cleanPhoto(got);
     return clean || stop(404, closed ? "closed" : "none");
+  };
+
+  /* ---------------------------------------------- 動画：少しずつ渡す。どこを残すかは1回決めたら控えておく */
+
+  const plans = new Map();
+  const planOf = async (fileId) => {
+    const known = plans.get(fileId);
+    if (known) return known;
+    const ref = db.doc(`familyVideos/${fileId}`);
+    const snap = await ref.get();
+    let plan = snap.exists ? JSON.parse(snap.get("plan")) : null;
+    if (!plan) {
+      const size = await drive.size(fileId);
+      plan = (size > 0 && (await planVideo((from, to) => drive.range(fileId, from, to), size))) || { size, bad: true };
+      const text = JSON.stringify(plan);
+      if (size > 0 && text.length < 900_000) await ref.set({ plan: text, at: now() });
+    }
+    plans.set(fileId, plan);
+    if (plans.size > 20) plans.delete(plans.keys().next().value);
+    return plan;
+  };
+  const video = async (id, n) => {
+    const { full, type } = await shotOf(id, n);
+    if (!isVideo(type)) stop(404, "none");
+    const plan = await planOf(full).catch((e) => (refused(e) ? stop(404, "closed") : Promise.reject(e)));
+    if (plan.bad) stop(415, "cannot-clean"); // 撮った場所を外せない形は、渡さない
+    return { full, plan };
+  };
+  const videoInfo = async (id, n) => ({ size: (await video(id, n)).plan.size });
+  const videoPart = async (id, n, query) => {
+    const from = Number(query && query.from);
+    const to = Number(query && query.to);
+    const { full, plan } = await video(id, n);
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from || to > plan.size || to - from > PART) stop(400, "range");
+    const got = await drive.range(full, from, to).catch((e) => (refused(e) ? stop(404, "closed") : Promise.reject(e)));
+    if (got.length !== to - from) stop(502, "short");
+    return { bytes: cleanPart(plan, got, from), type: "video/mp4" };
   };
 
   /* ---------------------------------------------- 写真を受け取る（8MBずつ、続きから送れる） */
@@ -172,11 +226,11 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     }
   };
 
-  const EXT = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/heic": ".heic", "image/heif": ".heic", "image/avif": ".avif" };
+  const EXT = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/heic": ".heic", "image/heif": ".heic", "image/avif": ".avif", "video/mp4": ".mp4", "video/quicktime": ".mov", "video/3gpp": ".3gp" };
   const startUpload = async (me, body) => {
     const size = body.size;
     const type = typeof body.type === "string" && EXT[body.type] ? body.type : "image/jpeg";
-    if (!Number.isInteger(size) || size < 1 || size > MAX_FILE) stop(400, "size");
+    if (!Number.isInteger(size) || size < 1 || size > (isVideo(type) ? MAX_VIDEO : MAX_FILE)) stop(400, "size");
     await tidy().catch(() => undefined);
     const id = newId();
     for (let i = 0; i < 6; i++) {
@@ -217,7 +271,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     if (at !== u.at) return { at: u.at, done: false };
     const end = at + bytes.length;
     if (bytes.length < 1 || bytes.length > PART || end > u.size || (end < u.size && bytes.length % STEP !== 0)) stop(400, "part");
-    if (at === 0 && !kindOf(bytes)) stop(400, "not-photo");
+    if (at === 0 && !(isVideo(u.type) ? isVideoHead(bytes) : kindOf(bytes))) stop(400, "not-photo");
     const s = await drive.put(u.session, bytes, at, u.size);
     await uploadRef(id).set({ at: s.at, done: s.done }, { merge: true });
     return s;
@@ -238,7 +292,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
   };
 
   const addWork = async (me, body) => {
-    if (typeof body.id !== "string" || !ID.test(body.id)) stop(400, "id");
+    if (typeof body.id !== "string" || !ID.test(body.id) || body.id.startsWith(LOG_ID)) stop(400, "id");
     const ref = doc(`works/${body.id}`);
     const old = await ref.get();
     // 返事が届かなくてもう一度送ってきた時は、2つ作らない
@@ -259,7 +313,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
       const full = await fileOf(p && p.full);
       const small = p.small ? await fileOf(p.small) : null;
       const side = (v) => (Number.isFinite(v) && v > 0 && v < 100_000 ? Math.round(v) : 1);
-      photos.push({ ref: small ? `${full.fileId}|${small.fileId}` : full.fileId, w: side(p.w), h: side(p.h), ...(p.type && full.type !== "image/jpeg" ? { type: full.type } : {}) });
+      photos.push({ ref: small ? `${full.fileId}|${small.fileId}` : full.fileId, w: side(p.w), h: side(p.h), ...(isVideo(full.type) || (p.type && full.type !== "image/jpeg") ? { type: full.type } : {}) });
     }
     await ref.set({ id: body.id, ...base, photos, createdAt: now(), ...(me.owner ? {} : { by: me.id, byName: me.name }) });
     for (const id of used) await uploadRef(id).delete();
@@ -285,8 +339,8 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
   };
   const addWord = async (me, body) => {
     const t = text(body.text, 500);
-    if (typeof body.id !== "string" || !ID.test(body.id) || typeof body.workId !== "string" || !ID.test(body.workId) || !t) stop(400, "word");
-    if (!(await doc(`works/${body.workId}`).get()).exists) stop(404, "none");
+    if (typeof body.id !== "string" || !ID.test(body.id) || typeof body.workId !== "string" || !ID.test(body.workId) || body.workId === LOG_ID || !t) stop(400, "word");
+    if (!(await doc(placeOf(body.workId)).get()).exists) stop(404, "none");
     const ref = doc(`workWords/${body.id}`);
     const old = await ref.get();
     if (old.exists) return mine(me, old.data().by) ? { ok: true } : stop(409, "taken");
@@ -303,6 +357,8 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     const is = (m, name, depth) => method === m && a === name && [b, c, d].filter((x) => x !== undefined).length === depth;
     if (is("GET", "all", 0)) return { json: await all(me) };
     if (is("GET", "photo", 3) && /^\d{1,2}$/.test(c) && (d === "s" || d === "l")) return photo(b, Number(c), d);
+    if (is("GET", "photo", 3) && /^\d{1,2}$/.test(c) && d === "i") return { json: await videoInfo(b, Number(c)) };
+    if (is("GET", "photo", 3) && /^\d{1,2}$/.test(c) && d === "v") return videoPart(b, Number(c), query);
     if (is("POST", "upload", 0)) return { json: await startUpload(me, body) };
     if (is("GET", "upload", 1)) return { json: await uploadState(me, b) };
     if (is("PUT", "upload", 1)) return { json: await putPart(me, b, Number(query && query.at), raw || Buffer.alloc(0)) };

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ApiError, getJson, sendJson } from "./api";
 import { viewOf, type AllData, type FamilyView } from "./data";
 import { getKv, setKv, wipe, type Job } from "./local";
-import { addJobs, dropJob, forgetSent, jobs as readJobs, queueState, runQueue, subscribeQueue, type QueueState } from "./queue";
+import { addJobs, dropJob, forgetSent, jobs as readJobs, queueState, runQueue, sendNow, subscribeQueue, type QueueState } from "./queue";
 
 const FRESH_MS = 2 * 60_000;
 
@@ -24,6 +24,8 @@ export interface FamilyData {
   reload: () => Promise<void>;
   add: (jobs: Job[]) => Promise<void>;
   drop: (id: string) => Promise<void>;
+  /** 動画も、Wi-Fi を待たずに送る */
+  sendAll: () => void;
   /** サーバーに頼んで、読み直す。だめなら false */
   change: (method: "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<boolean>;
 }
@@ -73,8 +75,8 @@ export const useFamilyData = (uid: string): FamilyData => {
     }
   }, [close, showJobs]);
 
-  const push = useCallback((): void => {
-    runQueue(() => void reload()).then(showJobs, (e: unknown) => {
+  const push = useCallback((now?: boolean): void => {
+    (now === true ? sendNow : runQueue)(() => void reload()).then(showJobs, (e: unknown) => {
       if (e instanceof ApiError && e.status === 403) void close();
       else console.error(e);
     });
@@ -103,10 +105,13 @@ export const useFamilyData = (uid: string): FamilyData => {
     };
     document.addEventListener("visibilitychange", back);
     window.addEventListener("online", back);
+    const conn = (navigator as Navigator & { connection?: EventTarget }).connection;
+    conn?.addEventListener?.("change", back);
     return () => {
       alive.current = false;
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("online", back);
+      conn?.removeEventListener?.("change", back);
     };
   }, [uid, reload, push, showJobs]);
 
@@ -133,5 +138,5 @@ export const useFamilyData = (uid: string): FamilyData => {
 
   const view = useMemo(() => (data ? viewOf(data, jobs) : null), [data, jobs]);
   const bad = useMemo(() => jobs.filter((j) => j.bad), [jobs]);
-  return { view, canAdd: data?.canAdd ?? false, notReady: data?.ready === false ? (data.owner ? "owner" : "family") : null, shut, offline, queue, bad, version, reload, add, drop, change };
+  return { view, canAdd: data?.canAdd ?? false, notReady: data?.ready === false ? (data.owner ? "owner" : "family") : null, shut, offline, queue, bad, version, reload, add, drop, sendAll: () => push(true), change };
 };

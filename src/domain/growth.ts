@@ -30,9 +30,16 @@ export interface WorkPhoto {
   ref: string;
   w: number;
   h: number;
-  /** この端末では開けなかった形（HEIC など）。大きい写真はドライブで開く */
+  /** この端末では開けなかった形（HEIC など。大きい写真はドライブで開く）か、動画（video/…。小さいほうは最初の1コマ） */
   type?: string;
+  /** もうドライブにあった動画を、リンクで載せたもの。動画そのものは本人が置いた所のまま（MYME は動かさない・消さない） */
+  linked?: true;
 }
+
+/** 写真と並べて付けた動画か（2026-12-30 本人「動画も載せれるようにしよう！」） */
+export const isMovie = (p: Pick<WorkPhoto, "type"> | undefined): boolean => p?.type?.startsWith("video/") === true;
+/** 動画1本の大きさの限り。ふつうの画質（1080p）で4〜8分くらい（functions/family.js の MAX_VIDEO と同じ） */
+export const MAX_VIDEO = 500 * 1024 * 1024;
 
 /** 作品1点（表と裏・何枚も続く作文は、写真が2枚以上） */
 export interface Work {
@@ -52,6 +59,8 @@ export interface Work {
   /** 入れた人（家族が入れたとき。無ければ本人） */
   by?: string;
   byName?: string;
+  /** 写真の付いた文の記録を、作品と同じ画面で見せる時だけ（logWork）。保存はしない */
+  log?: GrowthLog;
 }
 
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && parseLocalDate(v) !== null;
@@ -59,10 +68,13 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const text = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v : undefined);
 const size = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 1);
 
+/** 写真の並び。読めない1枚だけを外す */
+export const normalizePhotos = (raw: unknown): WorkPhoto[] =>
+  (Array.isArray(raw) ? raw : []).flatMap((p): WorkPhoto[] => (isObj(p) && typeof p.ref === "string" && p.ref ? [{ ref: p.ref, w: size(p.w), h: size(p.h), ...(text(p.type) ? { type: p.type as string } : {}), ...(p.linked === true ? { linked: true as const } : {}) }] : []));
+
 /** 読めない1件だけを外す（id の無いもの）。種類や大きさが読めなくても、写真は出す */
 export const normalizeWork = (raw: unknown): Work | null => {
   if (!isObj(raw) || typeof raw.id !== "string" || !raw.id) return null;
-  const photos = (Array.isArray(raw.photos) ? raw.photos : []).flatMap((p): WorkPhoto[] => (isObj(p) && typeof p.ref === "string" && p.ref ? [{ ref: p.ref, w: size(p.w), h: size(p.h), ...(text(p.type) ? { type: p.type as string } : {}) }] : []));
   const date = isDay(raw.date) ? raw.date : undefined;
   const nendo = typeof raw.nendo === "number" && Number.isInteger(raw.nendo) ? raw.nendo : undefined;
   const note = text(raw.note);
@@ -73,13 +85,28 @@ export const normalizeWork = (raw: unknown): Work | null => {
     childId: typeof raw.childId === "string" ? raw.childId : "",
     ...(date ? { date } : nendo !== undefined ? { nendo } : {}),
     ...kindFields([...(isKind(raw.kind) ? [raw.kind] : []), ...(Array.isArray(raw.kinds) ? raw.kinds.filter(isKind) : [])]),
-    photos,
+    photos: normalizePhotos(raw.photos),
     ...(note ? { note } : {}),
     createdAt: typeof raw.createdAt === "number" && Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
     ...(by ? { by } : {}),
     ...(byName ? { byName } : {}),
   };
 };
+
+/* ------------------------------------------------------------ 写真の付いた文の記録（2026-12-30 本人「ピアノ発表会！＋写真のように」） */
+
+/** 作品と同じ画面で見せる時の id。ひとことの宛て先と、家族用のアプリの写真の番号にも使う（functions/family.js と同じ） */
+export const LOG_ID = "log-";
+export const logWorkId = (id: string): string => `${LOG_ID}${id}`;
+export const photosOf = (g: GrowthLog): WorkPhoto[] => g.photos ?? [];
+/** 1行目が題、続きがくわしく */
+export const logText = (g: GrowthLog): { title: string; more: string } => {
+  const [title, ...rest] = g.content.trim().split("\n");
+  return { title, more: rest.join("\n").trim() };
+};
+/** 写真の付いた記録を、作品と同じ画面（大きく見る・写真のページ）で見せる形に */
+export const logWork = (g: GrowthLog): Work => ({ id: logWorkId(g.id), childId: g.childId, ...(isDay(g.date) ? { date: g.date } : {}), kind: "art", photos: photosOf(g), createdAt: g.createdAt, log: g });
+const withPhotos = (logs: GrowthLog[]): GrowthLog[] => logs.filter((g) => photosOf(g).length > 0);
 
 /* ------------------------------------------------------------ 年度と学年 */
 
@@ -184,9 +211,9 @@ export const buildGrowth = (logs: GrowthLog[], works: Work[], children: Child[],
     .map(([nendo, list]) => ({ nendo, entries: list.sort(compare) }));
 };
 
-/** 写真だけのページ：年度ごとに、タイムラインと同じ順で1点ずつ */
-export const photoGroups = (works: Work[], f: GrowthFilter = NO_FILTER): Array<{ nendo: number | null; works: Work[] }> =>
-  buildGrowth([], works.filter((w) => w.photos.length > 0), [], f).map((g) => ({ nendo: g.nendo, works: g.entries.flatMap((e) => (e.type === "works" ? e.works : [])) }));
+/** 写真だけのページ：年度ごとに、タイムラインと同じ順で1点ずつ。写真の付いた文の記録も入る */
+export const photoGroups = (works: Work[], logs: GrowthLog[], f: GrowthFilter = NO_FILTER): Array<{ nendo: number | null; works: Work[] }> =>
+  buildGrowth([], [...filterWorks(works.filter((w) => w.photos.length > 0), f), ...filterLogs(withPhotos(logs), f).map(logWork)], []).map((g) => ({ nendo: g.nendo, works: g.entries.flatMap((e) => (e.type === "works" ? e.works : [])) }));
 
 /** 記録のある年度（新しい順） */
 export const nendosOf = (logs: GrowthLog[], works: Work[]): number[] =>

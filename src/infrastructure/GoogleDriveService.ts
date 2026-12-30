@@ -570,6 +570,16 @@ export class GoogleDriveService {
     });
   }
 
+  /** ファイル1つだけ、サーバーのアカウントに「読む」を許す・外す（リンクで載せた動画）。ほかの人への共有には触らない */
+  letReadOne(id: string, account: string): Promise<void> {
+    return this.letServer(id, account, "reader");
+  }
+  async stopReadOne(id: string, account: string): Promise<void> {
+    const list = (await this.driveJson<{ permissions?: Array<{ id?: string; emailAddress?: string; role?: string }> }>(`/${encodeURIComponent(id)}/permissions?fields=${encodeURIComponent("permissions(id,emailAddress,role)")}`)).permissions ?? [];
+    const p = list.find((x) => x.emailAddress?.toLowerCase() === account.toLowerCase() && x.role === "reader");
+    if (p?.id) await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(id)}/permissions/${encodeURIComponent(p.id)}`, { method: "DELETE" });
+  }
+
   /** 「MYME 作品」と、その中の「家族から」を用意して、サーバーのアカウントに許す。もうあれば、許してあるかだけ確かめる */
   async familyFolder(known: string | undefined, account: string): Promise<string> {
     const works = await this.getPhotoFolderId("works");
@@ -747,6 +757,74 @@ export class GoogleDriveService {
     const id = ((await res.json()) as { id?: string }).id;
     if (!id) throw new Error("大きいファイルを置けませんでした");
     return id;
+  }
+
+  /**
+   * とても大きいファイル（子どもの成長の動画）を、少しずつ区切って置く。途中で切れても、次は続きから送れる。
+   * saved は前に keep に渡した、続きを送るための印
+   */
+  async uploadInParts(blob: Blob, fileName: string, place: PhotoPlace, saved: string | undefined, keep: (session: string) => Promise<void>): Promise<string> {
+    const PART = 16 * 1024 * 1024;
+    const put = async (url: string, range: string, body?: Blob): Promise<{ id?: string; at?: number }> => {
+      const res = await fetch(url, { method: "PUT", headers: { "Content-Range": range }, ...(body ? { body } : {}) });
+      if (res.status === 308) {
+        const m = /-(\d+)$/.exec(res.headers.get("Range") ?? "");
+        return m ? { at: Number(m[1]) + 1 } : {};
+      }
+      if (!res.ok) throw new Error(`大きいファイルを置けませんでした (${res.status})`);
+      const { id } = (await res.json()) as { id?: string };
+      if (!id) throw new Error("大きいファイルを置けませんでした");
+      return { id };
+    };
+    let url = saved;
+    let at = 0;
+    if (url) {
+      // どこまで届いているか聞く。答えが読めなければ、はじめから
+      const s = await put(url, `bytes */${blob.size}`).catch((e: unknown) => {
+        if (e instanceof TypeError) throw e; // 電波が無い
+        return {} as { id?: string; at?: number };
+      });
+      if (s.id) return s.id;
+      if (s.at === undefined) url = undefined;
+      else at = s.at;
+    }
+    if (!url) {
+      const folderId = await this.getPhotoFolderId(place);
+      const type = blob.type || "video/mp4";
+      const start = await this.authorizedFetch(`${DRIVE_UPLOAD_URL}?uploadType=resumable&fields=id`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(blob.size) },
+        body: JSON.stringify({ name: fileName, mimeType: type, parents: [folderId] }),
+      });
+      url = start.headers.get("Location") ?? undefined;
+      if (!url) throw new Error("大きいファイルを送る準備ができませんでした");
+      await keep(url);
+    }
+    for (;;) {
+      const to = Math.min(blob.size, at + PART);
+      const s = await put(url, `bytes ${at}-${to - 1}/${blob.size}`, blob.slice(at, to));
+      if (s.id) return s.id;
+      at = s.at ?? to; // 届いた所の印を読めない時は、全部届いたとして次へ（ちがっていれば向こうが断る）
+    }
+  }
+
+  /** ドライブの中で写す（日記の動画を、子どもの成長の側へ。スマホには落とさない） */
+  async copyInto(fileId: string, name: string, place: PhotoPlace): Promise<string> {
+    const folderId = await this.getPhotoFolderId(place);
+    const res = await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(fileId)}/copy?fields=id`, { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8" }, body: JSON.stringify({ name, parents: [folderId] }) });
+    const { id } = (await res.json()) as { id?: string };
+    if (!id) throw new Error("ドライブの中で写せませんでした");
+    return id;
+  }
+
+  async sizeAndType(fileId: string): Promise<{ size: number; type: string }> {
+    const m = await this.driveJson<{ size?: string; mimeType?: string }>(`/${encodeURIComponent(fileId)}?fields=size,mimeType`);
+    return { size: Number(m.size ?? 0), type: m.mimeType ?? "" };
+  }
+
+  /** 途中から読むための頼み方（動画の再生。videoStream） */
+  async askRange(fileId: string, from: number, to: number): Promise<{ url: string; headers: Record<string, string> }> {
+    return { url: `${DRIVE_FILES_URL}/${encodeURIComponent(fileId)}?alt=media`, headers: { Authorization: `Bearer ${await this.accessToken(false)}`, Range: `bytes=${from}-${to - 1}` } };
   }
 
   /** 写真を1枚ドライブに置いて、その id を返す */

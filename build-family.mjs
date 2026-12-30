@@ -39,7 +39,7 @@ const OK = [
   /^src\/hooks\/(useBackClose|useSwipeDays|sideScroll)\.ts$/,
   /^src\/index\.css$/,
   /^src\/infrastructure\/firebaseClient\.ts$/,
-  /^src\/utils\/(dateUtils|id|image)\.ts$/,
+  /^src\/utils\/(dateUtils|id|image|videoStream)\.ts$/,
 ];
 const extra = Object.keys(result.metafile.inputs).filter((f) => !OK.some((r) => r.test(f)));
 if (extra.length > 0) throw new Error(`家族用アプリに、入れるはずのないものが混ざっている：\n${extra.join('\n')}`);

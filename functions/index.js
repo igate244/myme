@@ -157,6 +157,13 @@ const drive = {
     const r = await c.request({ url: `${FILES}/${encodeURIComponent(id)}?alt=media`, responseType: "arraybuffer" });
     return Buffer.from(r.data);
   },
+  /** from〜to だけ読む（to は含まない）。動画の途中からの再生に使う */
+  async range(id, from, to) {
+    const c = await auth.getClient();
+    const r = await c.request({ url: `${FILES}/${encodeURIComponent(id)}?alt=media`, headers: { Range: `bytes=${from}-${to - 1}` }, responseType: "arraybuffer" });
+    if (r.status !== 206 && !(r.status === 200 && from === 0)) throw new Error(`動画を読めなかった (${r.status})`);
+    return Buffer.from(r.data).subarray(0, to - from);
+  },
   /** ドライブが作る縮めた絵（長い辺 2400px） */
   async preview(id) {
     const c = await auth.getClient();

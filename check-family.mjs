@@ -29,7 +29,7 @@ const page = await ask(`${HOME}/`);
 check('画面が開く', page.status === 200 && page.body.includes(`<title>${name}</title>`), page.status);
 check('検索に出さない印', /noindex/.test(page.headers.get('x-robots-tag') ?? ''), page.headers.get('x-robots-tag'));
 
-const paths = [['一覧', '/api/all'], ['写真', '/api/photo/x/0/s'], ['無い道', '/api/nothing']];
+const paths = [['一覧', '/api/all'], ['写真', '/api/photo/x/0/s'], ['動画', '/api/photo/log-x/0/v?from=0&to=10'], ['動画の大きさ', '/api/photo/log-x/0/i'], ['無い道', '/api/nothing']];
 const refused = async (who, token, status, code) => {
   for (const base of [HOME, SERVER]) {
     for (const [label, path] of paths) {
@@ -55,7 +55,7 @@ try {
     const token = JSON.parse(r.body).idToken;
     await refused('ログインしたけれど許していない人', token, 403, 'not-invited');
     const docs = 'https://firestore.googleapis.com/v1/projects/myme-c829c/databases/(default)/documents';
-    for (const path of [`users/${OWNER}/works`, `users/${OWNER}/growthLogs`, `users/${OWNER}/settings/growthShare`, 'familyUploads']) {
+    for (const path of [`users/${OWNER}/works`, `users/${OWNER}/growthLogs`, `users/${OWNER}/settings/growthShare`, 'familyUploads', 'familyVideos']) {
       const d = await ask(`${docs}/${path}`, token);
       check(`許していない人が記録を直接読む（${path.split('/').slice(-1)}）`, d.status === 403, d.status);
     }

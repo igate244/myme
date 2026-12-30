@@ -4,14 +4,15 @@
 // 表と裏・何枚も続く作文は「1点にまとめる」。
 // 大きい写真は、縮めたり作り直したりせず、元のファイルのまま使う側に渡す（stage）。何十枚もメモリに抱えないように、選んだその場で1枚ずつ。
 import React, { useEffect, useRef, useState } from "react";
-import { gradeOf, kindFields, kindsLabel, type Work, type WorkKind, type WorkPhoto } from "../../domain/growth";
+import { gradeOf, isMovie, kindFields, kindsLabel, type Work, type WorkKind, type WorkPhoto } from "../../domain/growth";
 import { useBackClose } from "../../hooks/useBackClose";
 import { newId } from "../../utils/id";
 import FullPage from "../FullPage";
 import WorkFields, { type Fields, type When } from "./WorkFields";
 import { Count } from "./GrowthFeed";
 import { childOf, type GrowthChild } from "./growthParts";
-import { readPhoto } from "./readPhoto";
+import PlayMark from "./PlayMark";
+import { TOO_BIG, TooBig, readPhoto } from "./readPhoto";
 import { LINE, LINE_2, SOFT_TEXT, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, errorTextStyle, glass, iconButtonStyle, inputStyle, pickedGold, primaryButtonStyle, secondaryButtonStyle } from "../uiStyles";
 
 interface Item {
@@ -85,6 +86,7 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
     setError(null);
     let bad = 0;
     let full = false;
+    let big = 0;
     let unseen = 0;
     setReading({ done: 0, all: files.length });
     for (const [i, f] of files.entries()) {
@@ -95,14 +97,15 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
           unstage([ref]);
           return;
         }
-        if (type) unseen += 1;
+        if (type && !isMovie({ type })) unseen += 1;
         const url = small && URL.createObjectURL(small);
         if (url) urls.current.push(url);
         setItems((cur) => [...cur, { key: newId(), photos: [{ ref, w, h, ...(type ? { type } : {}), url }], shot, own: {}, note: "" }]);
       } catch (e) {
         console.error(e);
-        if (e instanceof Error && /quota/i.test(`${e.name} ${e.message}`)) full = true;
-        bad += 1;
+        if (e instanceof TooBig) big += 1;
+        else if (e instanceof Error && /quota/i.test(`${e.name} ${e.message}`)) full = true;
+        if (!(e instanceof TooBig)) bad += 1;
       }
       if (!alive.current) return;
       setReading({ done: i + 1, all: files.length });
@@ -110,7 +113,8 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
     setReading(null);
     setUnseen((n) => n + unseen);
     if (full) setError(`スマホの空きが足りなくて、${bad}枚は読めなかった。読めた分を先に入れてね`);
-    else if (bad > 0) setError(`${bad}枚は読めなかった。ほかの写真はそのまま入れられるよ`);
+    else if (big > 0) setError(TOO_BIG);
+    else if (bad > 0) setError(`${bad}枚は読めなかった。ほかはそのまま入れられるよ`);
   };
 
   const fieldsOf = (it: Item): Fields => ({ childId: it.own.childId ?? base.childId, when: it.own.when ?? base.when, kinds: it.own.kinds ?? base.kinds });
@@ -205,13 +209,13 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
           </>
         }
       >
-        <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => { void read(e.target.files); e.target.value = ""; }} />
+        <input ref={file} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { void read(e.target.files); e.target.value = ""; }} />
         {error && <p style={{ ...errorTextStyle, margin: "0 0 10px" }}>{error}</p>}
         {unseen > 0 && <p style={{ margin: "0 2px 10px", fontSize: "0.78rem", lineHeight: 1.6, color: TEXT_MUTED }}>{unseen}枚は、ここでは大きく出せない形（HEIC など）。元の写真はそのままドライブに残って、ドライブで開けるよ</p>}
         {count === 0 ? (
           <div style={{ ...glass, padding: "26px 20px", textAlign: "center" }}>
             <p style={{ margin: "0 0 16px", fontSize: "0.9rem", lineHeight: 1.8, color: TEXT_SUB }}>
-              {reading ? `写真を読んでる ${reading.done}/${reading.all}` : "絵・工作・作文の写真を、何枚でもまとめてえらべるよ"}
+              {reading ? `写真を読んでる ${reading.done}/${reading.all}` : "絵・工作・作文の写真や動画を、何枚でもまとめてえらべるよ"}
             </p>
             {!reading && (
               <button type="button" onClick={() => file.current?.click()} style={{ ...primaryButtonStyle, width: "auto", borderRadius: 999, padding: "11px 26px" }}>
@@ -282,6 +286,7 @@ const WorkAdd: React.FC<Props> = ({ children, childId, autoPick, stage, unstage,
                     ) : (
                       <span style={{ display: "flex", width: "100%", height: "100%", alignItems: "center", justifyContent: "center", background: SURFACE_2, color: TEXT_MUTED, fontSize: "0.76rem" }}>写真</span>
                     )}
+                    {isMovie(it.photos[0]) && <PlayMark />}
                     {on && <span style={{ position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 999, ...pickedGold, fontSize: "0.72rem", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>✓</span>}
                     {text && <span style={{ position: "absolute", left: 5, bottom: 5, maxWidth: "calc(100% - 10px)", fontSize: "0.62rem", color: "#fff", background: "rgba(0,0,0,0.58)", borderRadius: 6, padding: "1px 6px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{text}</span>}
                     {it.photos.length > 1 && <span style={{ position: "absolute", left: 0, top: 0, right: 0, height: 28 }}><span style={{ position: "absolute", left: -1, top: 0, width: 46, height: 28 }}><Count n={it.photos.length} /></span></span>}

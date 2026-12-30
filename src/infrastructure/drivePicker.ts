@@ -38,17 +38,22 @@ interface PickOptions {
   title: string;
   /** ファイル名をしぼって開く */
   query?: string;
+  /** このファイルだけを出して開く */
+  only?: string;
+  /** 小さい絵を並べて出す */
+  grid?: boolean;
   /** いくつも選べるようにする */
   multi?: boolean;
 }
 
 /** ドライブのファイルを選ぶ。やめたら null */
-const pickFiles = async ({ mimeTypes, title, query, multi }: PickOptions): Promise<PickedFile[] | null> => {
+const pickFiles = async ({ mimeTypes, title, query, only, grid, multi }: PickOptions): Promise<PickedFile[] | null> => {
   const token = await driveService.accessToken();
   await loadPicker();
   const g = (window as unknown as { google: { picker: any } }).google.picker;
   return new Promise<PickedFile[] | null>((resolve) => {
-    const view = new g.DocsView(g.ViewId.DOCS).setMimeTypes(mimeTypes).setMode(g.DocsViewMode.LIST);
+    const view = new g.DocsView(g.ViewId.DOCS).setMimeTypes(mimeTypes).setMode(grid ? g.DocsViewMode.GRID : g.DocsViewMode.LIST);
+    if (only) view.setFileIds(only);
     if (query) view.setQuery(query);
     const builder = new g.PickerBuilder()
       .setAppId(APP_ID)
@@ -68,6 +73,10 @@ const pickFiles = async ({ mimeTypes, title, query, multi }: PickOptions): Promi
 /** JSON ファイルを1つ選ぶ。やめたら null。query でファイル名をしぼって開く */
 export const pickDriveFile = async (query: string): Promise<PickedFile | null> =>
   (await pickFiles({ mimeTypes: "application/json,text/plain", title: "取り込むファイルを選ぶ", query }))?.[0] ?? null;
+
+/** 動画を1本選ぶ。id が分かっていれば、その動画だけを出す（リンクを貼った時）。選んだ1本だけ、MYME が読めるようになる */
+export const pickDriveMovie = async (only: string | null): Promise<PickedFile | null> =>
+  (await pickFiles({ mimeTypes: "video/mp4,video/quicktime,video/3gpp,video/x-m4v", title: only ? "この動画を押して「選択」" : "載せる動画を選ぶ", grid: true, ...(only ? { only } : {}) }))?.[0] ?? null;
 
 /** CSV を選ぶ（いくつでも）。アプリによって CSV の種類の名前が違うので、よくあるものを並べる */
 export const pickDriveCsv = (): Promise<PickedFile[] | null> =>

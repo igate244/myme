@@ -67,3 +67,35 @@ export const shotDateOf = (bytes: Uint8Array): string | null => {
     return null; // 途中で切れている・形がちがう
   }
 };
+
+/** 1904-01-01 から 1970-01-01 までの秒（動画の中の時計のはじまり） */
+const MAC_EPOCH = 2_082_844_800;
+/**
+ * 動画（MP4・MOV）を撮った時刻。中の「mvhd」の箱にある。読めなければ null。場所などは読まない。
+ * read(from, to) はファイルの from〜to（全部を読まなくてよいように）
+ */
+export const videoShotAt = async (read: (from: number, to: number) => Promise<Uint8Array>, size: number): Promise<number | null> => {
+  const head = async (at: number): Promise<{ type: string; len: number; head: number } | null> => {
+    const b = await read(at, Math.min(size, at + 16));
+    if (b.length < 8) return null;
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const n = v.getUint32(0);
+    return { type: String.fromCharCode(...b.subarray(4, 8)), len: n === 0 ? size - at : n === 1 && b.length >= 16 ? Number(v.getBigUint64(8)) : n, head: n === 1 ? 16 : 8 };
+  };
+  let at = 0;
+  for (let i = 0; i < 60 && at + 8 <= size; i++) {
+    const h = await head(at);
+    if (!h || h.len < h.head) return null;
+    if (h.type === "moov") {
+      const m = await head(at + h.head); // mvhd は moov の1つ目
+      if (!m || m.type !== "mvhd") return null;
+      const b = await read(at + h.head + m.head, at + h.head + m.head + 12);
+      if (b.length < 12) return null;
+      const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+      const sec = (v.getUint8(0) === 1 ? Number(v.getBigUint64(4)) : v.getUint32(4)) - MAC_EPOCH;
+      return sec > 315_532_800 ? sec * 1000 : null; // 1980年より前は、時計が入っていない
+    }
+    at += h.len;
+  }
+  return null;
+};

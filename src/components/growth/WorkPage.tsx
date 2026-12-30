@@ -1,8 +1,10 @@
 // src/components/growth/WorkPage.tsx — 作品1点を大きく。横に払うと前後の作品、押すと拡大して見られる
 import React, { useState } from "react";
-import { kindsLabel, kindsOf, workNendo, type Work } from "../../domain/growth";
+import { isMovie, kindsLabel, kindsOf, logText, workNendo, type Work } from "../../domain/growth";
 import { useSwipeDays } from "../../hooks/useSwipeDays";
+import { growthTag } from "../kiroku/common";
 import FullPage from "../FullPage";
+import VideoPlayer from "./VideoPlayer";
 import WorkThumb from "./WorkThumb";
 import { ageText, childOf, whenText, type GrowthChild } from "./growthParts";
 import { LINE_2, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, secondaryButtonStyle } from "../uiStyles";
@@ -10,6 +12,8 @@ import { LINE_2, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, secondaryButtonStyl
 type Props = {
   works: Work[];
   id: string;
+  /** 開いた1点の1つ目が動画なら、すぐ再生する（タイムラインで動画を押した時） */
+  play?: boolean;
   children: GrowthChild[];
   onMove: (id: string) => void;
   /** 写真を拡大して見る（何枚目か） */
@@ -24,19 +28,24 @@ type Props = {
   footer?: (w: Work) => React.ReactNode;
 };
 
-const WorkPage: React.FC<Props> = ({ works, id, children, onMove, onZoom, canEdit, onEdit, onClose, extra, footer }) => {
+const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, canEdit, onEdit, onClose, extra, footer }) => {
   const at = Math.max(0, works.findIndex((w) => w.id === id));
   const w = works[at];
   const [shot, setShot] = useState({ id, n: 0 });
+  /** すぐ再生するのは、開いた時の1回だけ */
+  const [first, setFirst] = useState(play ? id : null);
   const n = shot.id === id && w ? Math.min(shot.n, Math.max(0, w.photos.length - 1)) : 0;
   const go = (d: 1 | -1): void => {
     const next = works[at + d];
+    setFirst(null);
     if (next) onMove(next.id);
   };
   const swipe = useSwipeDays(go);
   if (!w) return null;
   const child = childOf(children, w.childId);
   const p = w.photos[n];
+  const words = w.log && logText(w.log);
+  const what = w.log ? w.log.tags.map((t) => growthTag(t).label).join("・") : kindsLabel(kindsOf(w));
   const arrow = (d: 1 | -1, text: string, label: string): React.ReactElement => (
     <button type="button" aria-label={label} disabled={!works[at + d]} onClick={() => go(d)} style={{ background: "none", border: "none", color: TEXT_SUB, fontSize: "1.3rem", lineHeight: 1, padding: "6px 12px", opacity: works[at + d] ? 1 : 0.25 }}>
       {text}
@@ -67,19 +76,26 @@ const WorkPage: React.FC<Props> = ({ works, id, children, onMove, onZoom, canEdi
         </>
       }
     >
-      {p ? (
+      {p && isMovie(p) ? (
+        <div style={{ flex: "1 1 46vh", minHeight: "min(46vh, 420px)", maxHeight: "68vh", height: "46vh" }}>
+          <VideoPlayer key={`${w.id}-${n}`} photo={p.ref} play={first === w.id && n === 0} />
+        </div>
+      ) : p ? (
         <button key={`${w.id}-${n}`} type="button" aria-label="拡大して見る" onClick={() => onZoom(w, n)} style={{ display: "block", width: "100%", flex: "1 1 46vh", minHeight: "min(46vh, 420px)", maxHeight: "68vh", padding: 0, border: "none", background: "transparent" }}>
           <WorkThumb photo={p.ref} fit="contain" style={{ background: "transparent" }} />
         </button>
       ) : (
         <p style={{ flex: "1 1 30vh", display: "flex", alignItems: "center", justifyContent: "center", color: TEXT_MUTED, fontSize: "0.86rem" }}>写真がない</p>
       )}
-      {p?.type && <p style={{ margin: "8px 0 0", textAlign: "center", fontSize: "0.76rem", color: TEXT_MUTED }}>写真を押すと、元の大きさをドライブで開くよ</p>}
+      {p?.type && !isMovie(p) && <p style={{ margin: "8px 0 0", textAlign: "center", fontSize: "0.76rem", color: TEXT_MUTED }}>写真を押すと、元の大きさをドライブで開くよ</p>}
       {w.photos.length > 1 && (
         <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 6, padding: "12px 16px 0" }}>
           {w.photos.map((x, i) => (
-            <button key={x.ref} type="button" aria-label={`${i + 1}枚目`} aria-pressed={i === n} onClick={() => setShot({ id: w.id, n: i })} style={{ width: 52, height: 52, padding: 0, borderRadius: 9, overflow: "hidden", background: "transparent", border: `1.5px solid ${i === n ? "#c4a47b" : LINE_2}`, opacity: i === n ? 1 : 0.65 }}>
-              <WorkThumb photo={x.ref} />
+            <button key={x.ref} type="button" aria-label={`${i + 1}枚目`} aria-pressed={i === n} onClick={() => {
+                setFirst(null);
+                setShot({ id: w.id, n: i });
+              }} style={{ width: 52, height: 52, padding: 0, borderRadius: 9, overflow: "hidden", background: "transparent", border: `1.5px solid ${i === n ? "#c4a47b" : LINE_2}`, opacity: i === n ? 1 : 0.65 }}>
+              <WorkThumb photo={x.ref} movie={isMovie(x)} />
             </button>
           ))}
         </div>
@@ -91,9 +107,11 @@ const WorkPage: React.FC<Props> = ({ works, id, children, onMove, onZoom, canEdi
           <span>{ageText(child, w, workNendo(w))}</span>
         </p>
         <p style={{ margin: "5px 0 0", fontSize: "0.82rem", color: TEXT_MUTED }}>
-          {whenText(child, w)}・{kindsLabel(kindsOf(w))}
+          {[whenText(child, w), what].filter(Boolean).join("・")}
           {w.byName && `・${w.byName}が入れた`}
         </p>
+        {words && <h2 style={{ margin: "16px 0 0", fontSize: "1.2rem", fontWeight: 600, lineHeight: 1.55 }}>{words.title}</h2>}
+        {words?.more && <p style={{ margin: "8px 0 0", fontSize: "0.96rem", lineHeight: 1.8, color: TEXT_SUB, whiteSpace: "pre-wrap" }}>{words.more}</p>}
         {w.note && <p style={{ margin: "14px 0 0", paddingLeft: 13, borderLeft: "2px solid rgba(226,195,155,0.32)", fontSize: "0.98rem", lineHeight: 1.75, whiteSpace: "pre-wrap" }}>{w.note}</p>}
         {extra?.(w)}
       </div>

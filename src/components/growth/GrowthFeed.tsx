@@ -3,7 +3,7 @@
 // 記録1つにつきカード1枚。文のカードは中身の高さだけ（2026-12-29 本人「文字は詰めていい、余白が勿体ない」）。左の線に日付と、その子の色の点。
 import React from "react";
 import type { GrowthLog } from "../../domain/models";
-import { gradeOf, kindsLabel, kindsOf, nendoOf, type GrowthGroup } from "../../domain/growth";
+import { gradeOf, isMovie, kindsLabel, kindsOf, logText, nendoOf, photosOf, type GrowthGroup, type WorkPhoto } from "../../domain/growth";
 import { formatExactAge } from "../../utils/dateUtils";
 import { growthTag } from "../kiroku/common";
 import WorkThumb from "./WorkThumb";
@@ -15,6 +15,9 @@ const HEAD = "2.25rem";
 const BODY = "8.75rem";
 /** 縦長の写真のカード。横幅いっぱいに出して、上のほうを見せる（全部は押すと見える） */
 const TALL = "14rem";
+/** 文に付けた写真。横長が1枚・何枚か */
+const WIDE = "11.5rem";
+const MANY = "10rem";
 /** 日付の幅。文字を大きくしても「11/28」が1行で入る */
 const DATE = "2.9rem";
 
@@ -32,10 +35,29 @@ const Head: React.FC<{ child: GrowthChild; age: string; tags: string; /** 右に
   </span>
 );
 
+/** 文に付けた写真：1枚なら大きく、2枚は横に、3枚からは大きい1枚と小さい2枚 */
+const LogShots: React.FC<{ photos: WorkPhoto[] }> = ({ photos }) => {
+  const tall = photos[0].w / photos[0].h < 1.15;
+  const height = tall && photos.length < 3 ? TALL : photos.length === 1 ? WIDE : MANY;
+  const cell = (i: number, style?: React.CSSProperties): React.ReactElement => (
+    <span key={photos[i].ref} style={{ position: "relative", display: "block", minWidth: 0, minHeight: 0, ...style }}>
+      <WorkThumb photo={photos[i].ref} top={photos[i].w / photos[i].h < 1.15} movie={isMovie(photos[i]) && !(i === 2 && photos.length > 3)} />
+      {i === 2 && photos.length > 3 && more(photos.length - 2, "枚")}
+    </span>
+  );
+  return (
+    <span style={{ display: "grid", gap: 2, height, gridTemplateColumns: photos.length === 1 ? "minmax(0,1fr)" : photos.length === 2 ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1.7fr) minmax(0,1fr)", gridTemplateRows: photos.length > 2 ? "repeat(2, minmax(0,1fr))" : "minmax(0,1fr)" }}>
+      {cell(0, photos.length > 2 ? { gridRow: "span 2" } : undefined)}
+      {photos.length > 1 && cell(1)}
+      {photos.length > 2 && cell(2)}
+    </span>
+  );
+};
+
 /** 文のカード：1行目を大きく、続きは小さく。入りきらない分は押すと全部 */
 const LogBody: React.FC<{ log: GrowthLog }> = ({ log }) => {
-  const [first, ...rest] = log.content.trim().split("\n");
-  const more = rest.join(" ").trim();
+  const { title: first, more: rest } = logText(log);
+  const more = rest.replace(/\n+/g, " ");
   const long = first.length > 34;
   return (
     <span style={{ display: "flex", flexDirection: "column", gap: 3, padding: "0 12px 12px", ...wrap }}>
@@ -45,8 +67,8 @@ const LogBody: React.FC<{ log: GrowthLog }> = ({ log }) => {
   );
 };
 
-const more = (n: number): React.ReactElement => (
-  <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(13,12,11,0.62)", color: TEXT_MAIN, fontSize: "0.84rem", fontWeight: 600 }}>ほか{n}点</span>
+const more = (n: number, unit = "点"): React.ReactElement => (
+  <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(13,12,11,0.62)", color: TEXT_MAIN, fontSize: "0.84rem", fontWeight: 600 }}>ほか{n}{unit}</span>
 );
 
 /** 写真のカード：1点なら大きく、何点かなら大きい1枚と小さい何枚か */
@@ -63,7 +85,7 @@ const WorksBody: React.FC<{ entry: WorksEntry }> = ({ entry }) => {
       <span style={{ display: "flex", gap: 2, position: "relative", height: tall ? TALL : BODY }}>
         {seen.map((x) => (
           <span key={x.ref} style={{ display: "block", flex: 1, minWidth: 0, height: "100%" }}>
-            <WorkThumb photo={x.ref} top={tall} />
+            <WorkThumb photo={x.ref} top={tall} movie={isMovie(x)} />
           </span>
         ))}
         {w.photos.length > seen.length && <Count n={w.photos.length} />}
@@ -77,7 +99,7 @@ const WorksBody: React.FC<{ entry: WorksEntry }> = ({ entry }) => {
   }
   const cell = (i: number, style: React.CSSProperties = {}): React.ReactElement => (
     <span key={shots[i].id} style={{ position: "relative", display: "block", minWidth: 0, minHeight: 0, ...style }}>
-      <WorkThumb photo={shots[i].photos[0].ref} />
+      <WorkThumb photo={shots[i].photos[0].ref} movie={isMovie(shots[i].photos[0])} />
     </span>
   );
   const small = Math.min(shots.length - 1, shots.length === 3 ? 2 : 4);
@@ -92,7 +114,7 @@ const WorksBody: React.FC<{ entry: WorksEntry }> = ({ entry }) => {
         const wide = small === 3 && last ? { gridColumn: "span 2" } : {};
         return (
           <span key={shots[k + 1].id} style={{ position: "relative", display: "block", minWidth: 0, minHeight: 0, ...wide }}>
-            <WorkThumb photo={shots[k + 1].photos[0].ref} />
+            <WorkThumb photo={shots[k + 1].photos[0].ref} movie={isMovie(shots[k + 1].photos[0]) && !(last && hidden > 0)} />
             {last && hidden > 0 && more(hidden + 1)}
           </span>
         );
@@ -157,7 +179,7 @@ const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, on
               : glass;
           return (
             // 遠くの行は描かない（何百件あっても軽いように）
-            <div key={e.key} style={{ position: "relative", display: "grid", gridTemplateColumns: plain ? "minmax(0, 1fr)" : `${DATE} minmax(0, 1fr)`, paddingBottom: plain ? 14 : 12, contentVisibility: "auto", containIntrinsicSize: `auto ${birth ? 56 : e.type === "log" ? 104 : 188}px` }}>
+            <div key={e.key} style={{ position: "relative", display: "grid", gridTemplateColumns: plain ? "minmax(0, 1fr)" : `${DATE} minmax(0, 1fr)`, paddingBottom: plain ? 14 : 12, contentVisibility: "auto", containIntrinsicSize: `auto ${birth ? 56 : e.type === "log" ? (photosOf(e.log).length > 0 ? 270 : 104) : 188}px` }}>
               {!plain && (
                 <>
               <span aria-hidden="true" style={{ position: "absolute", left: `calc(${DATE} - 9px)`, top: i === 0 ? 18 : 0, bottom: i === g.entries.length - 1 ? 12 : 0, width: 1, background: "rgba(226,195,155,0.18)" }} />
@@ -181,6 +203,7 @@ const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, on
                       tags={e.type === "log" ? e.log.tags.map((t) => growthTag(t).label).join("・") : kindsIn(e)}
                     />
                     {e.type === "log" ? <LogBody log={e.log} /> : <WorksBody entry={e} />}
+                    {e.type === "log" && photosOf(e.log).length > 0 && <LogShots photos={photosOf(e.log)} />}
                   </>
                 )}
               </button>

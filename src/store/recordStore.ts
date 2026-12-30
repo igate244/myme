@@ -27,7 +27,7 @@ import type { ReadBook } from "../domain/readingLog";
 import type { SelfAskRecord } from "../domain/selfAsk";
 import { normalizeSelfQA, type SelfQA } from "../domain/selfQA";
 import {
-  normalizeAnnualEvents, normalizeBucketItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeFavoriteItem, normalizeLegacyItem,
+  normalizeAnnualEvents, normalizeBucketItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeFavoriteItem, normalizeGrowthLog, normalizeLegacyItem,
   normalizeLifeLog, normalizeStrategyItem, normalizeTodos, normalizeTruthFields, normalizeUserProfile,
   type AnnualEvent, type BucketItem, type BucketItemInput, type DiaryEntry, type ExportedData, type FamilyMember,
   type FavoriteGenre, type FavoriteInsight, type FavoriteItem, type FavoriteItemInput, type GrowthLog, type LegacyItem,
@@ -151,6 +151,15 @@ export class RecordStore {
   }
   saveGrowthLog(log: GrowthLog): Promise<void> {
     return this.put("growthLogs", log.id, log);
+  }
+  /** 今の中身に対して直す（直している間に写真が上がっても、上がった写真を消さない）。もう無ければ何もしない */
+  editGrowthLog(id: string, fn: (g: GrowthLog) => GrowthLog): Promise<void> {
+    return this.backend.change("growthLogs", id, (d) => {
+      if (!d) return d;
+      const now = normalizeGrowthLog(d);
+      const next = fn(now);
+      return next === now ? d : doc(next);
+    });
   }
   deleteGrowthLog(id: string): Promise<void> {
     return this.remove("growthLogs", id);

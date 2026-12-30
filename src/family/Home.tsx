@@ -1,7 +1,7 @@
 // src/family/Home.tsx — 家族用アプリの本体：タイムラインと写真、しぼる、大きく見る、ひとこと、写真を入れる
 import React, { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { NO_FILTER, buildGrowth, filterLogs, filterWorks, gradeOf, nendosOf, photoGroups, type GrowthFilter, type Work } from "../domain/growth";
+import { NO_FILTER, buildGrowth, filterLogs, filterWorks, gradeOf, isMovie, logWork, nendosOf, photoGroups, photosOf, type GrowthFilter, type Work } from "../domain/growth";
 import type { GrowthLog } from "../domain/models";
 import FullPage from "../components/FullPage";
 import DayWorks from "../components/growth/DayWorks";
@@ -39,6 +39,8 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   const [adding, setAdding] = useState(false);
   const [bundle, setBundle] = useState<string | null>(null);
   const [workId, setWorkId] = useState<string | null>(null);
+  /** タイムラインで動画を押して開いた */
+  const [play, setPlay] = useState(false);
   const [zoom, setZoom] = useState<{ refs: string[]; start: number } | null>(null);
   const [log, setLog] = useState<GrowthLog | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -58,7 +60,9 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   const works = v?.works;
   const logs = v?.logs;
   const children = useMemo(() => v?.children ?? [], [v]);
-  const wall = useMemo(() => photoGroups(works ?? [], filter), [works, filter]);
+  /** 写真の付いた文の記録。写真のページにも出て、作品と同じ画面で大きく見る */
+  const shotLogs = useMemo(() => (logs ?? []).filter((g) => photosOf(g).length > 0), [logs]);
+  const wall = useMemo(() => photoGroups(works ?? [], shotLogs, filter), [works, shotLogs, filter]);
   const groups = useMemo(() => buildGrowth(logs ?? [], works ?? [], children, filter), [logs, works, children, filter]);
   const news = useMemo(() => (v && seen !== null ? newSince(v, seen) : { works: [], logs: [] }), [v, seen]);
   const newGroups = useMemo(
@@ -67,7 +71,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   );
   const entry = useMemo(() => [...newGroups, ...groups].flatMap((g) => g.entries).find((e): e is WorksEntry => e.key === bundle && e.type === "works") ?? null, [newGroups, groups, bundle]);
   const inOrder = useMemo(() => wall.flatMap((g) => g.works), [wall]);
-  const around = workId === null ? [] : inOrder.some((w) => w.id === workId) ? inOrder : (works ?? []).filter((w) => w.id === workId);
+  const around = workId === null ? [] : inOrder.some((w) => w.id === workId) ? inOrder : [...(works ?? []), ...shotLogs.map(logWork)].filter((w) => w.id === workId);
   const edited = (works ?? []).filter((w) => w.id === editing);
 
   const closeNews = (): void => {
@@ -114,7 +118,12 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
     setError(ok ? null : "送れなかった。電波のいい所で、もう一度やってみてね");
     return ok;
   };
-  const openWorks = (e: WorksEntry): void => (e.works.length === 1 ? setWorkId(e.works[0].id) : setBundle(e.key));
+  const openWork = (w: Work): void => {
+    setPlay(isMovie(w.photos[0]));
+    setWorkId(w.id);
+  };
+  const openLog = (g: GrowthLog): void => (photosOf(g).length > 0 ? openWork(logWork(g)) : setLog(g));
+  const openWorks = (e: WorksEntry): void => (e.works.length === 1 ? openWork(e.works[0]) : setBundle(e.key));
 
   return (
     <PhotoSourceContext.Provider value={photos}>
@@ -160,7 +169,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
               </div>
             ) : (
               <>
-                {data.notReady && v.works.length > 0 && (
+                {data.notReady && (v.works.length > 0 || shotLogs.length > 0) && (
                   <p role="status" style={{ ...glass, borderRadius: 16, padding: "13px 16px", margin: "0 0 14px", fontSize: "0.88rem", lineHeight: 1.7 }}>
                     {data.notReady === "owner" ? "写真を出すには、MYME の「子どもの成長」→「共有」で「用意する」を押してね。済んだら、ここに戻ると出るよ" : "写真は、まだ用意しているところ。もう少し待ってね"}
                   </p>
@@ -170,8 +179,8 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
                   {([["line", "タイムライン"], ["photos", "写真"]] as const).map(([id, label]) => (
                     <button key={id} type="button" aria-pressed={mode === id} onClick={() => {
                       setMode(id);
-                      // 写真だけのページに、文の印のしぼりこみは無い
-                      if (id === "photos" && filter.tag && !WORK_TAGS.some((t) => t.id === filter.tag)) setFilter((f) => ({ ...f, tag: null }));
+                      // 写真だけのページに、写真の無い印のしぼりこみは無い
+                      if (id === "photos" && filter.tag && !WORK_TAGS.some((t) => t.id === filter.tag) && !shotLogs.some((g) => (g.tags as string[]).includes(filter.tag as string))) setFilter((f) => ({ ...f, tag: null }));
                     }} style={{ flex: 1, border: "none", borderRadius: 999, minHeight: "2.5rem", fontSize: "0.92rem", fontWeight: 600, ...(mode === id ? soft : { background: "transparent", color: TEXT_MUTED }) }}>
                       {label}
                     </button>
@@ -186,12 +195,12 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
                 {nothing ? (
                   <p style={{ textAlign: "center", color: TEXT_MUTED, padding: "40px 12px", lineHeight: 1.8 }}>{narrowed || filter.child ? "これに合うものは、まだないよ" : "写真は、まだないよ"}</p>
                 ) : mode === "line" ? (
-                  <GrowthFeed plain groups={groups} shown={shown} children={children} today={today} onLog={setLog} onWorks={openWorks} />
+                  <GrowthFeed plain groups={groups} shown={shown} children={children} today={today} onLog={openLog} onWorks={openWorks} />
                 ) : (
                   wall.map((g, i) => (
                     <section key={g.nendo ?? "none"}>
                       <NendoHead nendo={g.nendo} grades={gradesText(shown, g.nendo)} count={`${g.works.length}点`} first={i === 0} />
-                      <PhotoWall works={g.works} children={children} dots={filter.child === null && children.length > 1} onOpen={(w) => setWorkId(w.id)} />
+                      <PhotoWall works={g.works} children={children} dots={filter.child === null && children.length > 1} onOpen={openWork} />
                     </section>
                   ))
                 )}
@@ -202,27 +211,31 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
 
         {v && children.length > 0 && (
           <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 150, display: "flex", justifyContent: "center", padding: "40px 16px calc(18px + env(safe-area-inset-bottom))", background: "linear-gradient(180deg, transparent, rgba(13,12,11,.86) 55%, #0d0c0b)", pointerEvents: "none" }}>
-            <button type="button" onClick={() => setAdding(true)} style={{ ...bigButton, maxWidth: contentMaxWidth, pointerEvents: "auto", boxShadow: "0 8px 20px -6px rgba(0,0,0,.6)" }}>
+            <button type="button" onClick={() => setAdding(true)} style={{ ...bigButton, maxWidth: contentMaxWidth, whiteSpace: "nowrap", fontSize: "min(1.1rem, 5.6vw)", pointerEvents: "auto", boxShadow: "0 8px 20px -6px rgba(0,0,0,.6)" }}>
               <Camera />
-              写真を入れる
+              写真・動画を入れる
             </button>
           </div>
         )}
 
         {fresh && (
           <FullPage label="あたらしく入ったもの" header={<><Close onClick={closeNews} /><h1 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 600 }}>あたらしく入ったもの</h1></>}>
-            <GrowthFeed plain groups={newGroups} shown={children} children={children} today={today} onLog={setLog} onWorks={openWorks} />
+            <GrowthFeed plain groups={newGroups} shown={children} children={children} today={today} onLog={openLog} onWorks={openWorks} />
           </FullPage>
         )}
         {log && <LogPage log={log} child={childOf(children, log.childId)} onClose={() => setLog(null)} />}
-        {entry && <DayWorks entry={entry} children={children} onOpen={(w) => setWorkId(w.id)} onClose={() => setBundle(null)} />}
+        {entry && <DayWorks entry={entry} children={children} onOpen={openWork} onClose={() => setBundle(null)} />}
         {around.length > 0 && workId && v && (
           <WorkPage
             works={around}
             id={workId}
+            play={play}
             children={children}
             onMove={(id) => { setError(null); setWorkId(id); }}
-            onZoom={(w, start) => setZoom({ refs: w.photos.map((p) => p.ref), start })}
+            onZoom={(w, start) => {
+              const shots = w.photos.filter((p) => !isMovie(p));
+              setZoom({ refs: shots.map((p) => p.ref), start: Math.max(0, shots.indexOf(w.photos[start])) });
+            }}
             canEdit={(w) => v.mine.has(w.id)}
             onEdit={(w) => { setError(null); setEditing(w.id); }}
             onClose={() => setWorkId(null)}
@@ -261,11 +274,11 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
                 <span style={small}>{email}</span>
               </span>
             </div>
-            <p style={{ ...small, margin: "0 0 18px" }}>ここに出ているのは、招待された家族だけが見られるよ。入れた写真とひとことは、みんなに見える。</p>
+            <p style={{ ...small, margin: "0 0 18px" }}>ここに出ているのは、招待された家族だけが見られるよ。入れた写真・動画とひとことは、みんなに見える。</p>
             <button
               type="button"
               onClick={() => {
-                if (queue.left > 0 && !window.confirm("まだ送っていない写真があるよ。ログアウトすると消える。それでもする？")) return;
+                if (queue.left > 0 && !window.confirm("まだ送っていない写真や動画があるよ。ログアウトすると消える。それでもする？")) return;
                 void wipe().then(logout);
               }}
               style={{ ...roundButton, width: "100%", minHeight: "3rem", fontSize: "0.95rem" }}
@@ -311,17 +324,22 @@ const ChildRow: React.FC<{ list: GrowthChild[]; value: string | null; today: str
 const Sending: React.FC<{ data: FamilyData }> = ({ data }) => {
   const { queue, bad } = data;
   const line: React.CSSProperties = { ...glass, borderRadius: 16, padding: "11px 16px", margin: "0 0 12px", fontSize: "0.86rem", lineHeight: 1.6, color: TEXT_SUB };
-  const why = { offline: "電波のいい所で、続きから送るよ", full: "写真の置き場所がいっぱい。空いたら送るから、そのままで大丈夫", login: "ログインし直すと、続きから送るよ", error: "うまく送れなかった。少ししたら、また送るよ" };
+  const why = { wifi: "動画は、Wi-Fiにつながった時に送るよ", offline: "電波のいい所で、続きから送るよ", full: "写真の置き場所がいっぱい。空いたら送るから、そのままで大丈夫", login: "ログインし直すと、続きから送るよ", error: "うまく送れなかった。少ししたら、また送るよ" };
   return (
     <>
       {queue.left > 0 && (
         <p role="status" style={line}>
           {queue.why ? `まだ${queue.left}点 送れていない。${why[queue.why]}` : `あと${queue.left}点 送っているよ`}
+          {queue.why === "wifi" && (
+            <button type="button" onClick={data.sendAll} style={{ ...roundButton, display: "block", marginTop: 8 }}>
+              今すぐ送る
+            </button>
+          )}
         </p>
       )}
       {bad.map((j) => (
         <div key={j.id} style={{ ...line, display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ flex: 1 }}>入れられなかった写真が1点あるよ。写真のファイルが、読めない形みたい</span>
+          <span style={{ flex: 1 }}>入れられなかったものが1点あるよ。読めない形か、大きすぎるみたい</span>
           <button type="button" onClick={() => void data.drop(j.id)} style={roundButton}>
             消す
           </button>
@@ -354,7 +372,8 @@ const LogPage: React.FC<{ log: GrowthLog; child: GrowthChild; onClose: () => voi
 
 const FilterSheet: React.FC<{ filter: GrowthFilter; works: Work[]; logs: GrowthLog[]; child: GrowthChild | undefined; photosOnly: boolean; onChange: (f: GrowthFilter) => void; onClose: () => void }> = ({ filter, works, logs, child, photosOnly, onChange, onClose }) => {
   const one = { ...NO_FILTER, child: filter.child };
-  const years = nendosOf(photosOnly ? [] : filterLogs(logs, one), filterWorks(works, one));
+  const seen = photosOnly ? logs.filter((g) => photosOf(g).length > 0) : logs;
+  const years = nendosOf(filterLogs(seen, one), filterWorks(works, one));
   const list = filter.nendo === null || years.includes(filter.nendo) ? years : [...years, filter.nendo].sort((a, b) => b - a);
   const label = (n: number): string => (child && gradeOf(child.birthDate, n)) ?? `${n}年度`;
   const row: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: 9, marginBottom: 20 };
@@ -364,7 +383,7 @@ const FilterSheet: React.FC<{ filter: GrowthFilter; works: Work[]; logs: GrowthL
       <p style={{ ...small, margin: "0 0 8px" }}>見たいもの</p>
       <div style={row}>
         <Pick on={filter.tag === null} onClick={() => onChange({ ...filter, tag: null })}>ぜんぶ</Pick>
-        {[...WORK_TAGS, ...(photosOnly ? [] : LOG_TAGS)].map((t) => (
+        {[...WORK_TAGS, ...LOG_TAGS.filter((t) => !photosOnly || seen.some((g) => (g.tags as string[]).includes(t.id)))].map((t) => (
           <Pick key={t.id} on={filter.tag === t.id} onClick={() => onChange({ ...filter, tag: t.id })}>
             {t.label}
           </Pick>

@@ -8,6 +8,8 @@
 // 既に保存されている古い形式のデータは normalizeXxx() が読み込み時に吸収するので、
 // 過去のデータが消えたり読めなくなったりすることはない。
 
+import { normalizePhotos, type WorkPhoto } from "./growth";
+
 /* ------------------------------------------------------------- 変換ヘルパ */
 
 type Raw = Record<string, unknown>;
@@ -680,6 +682,8 @@ export interface GrowthLog {
   tags: GrowthTag[];
   relatedLifeLogId?: string;
   createdAt: number;
+  /** 付けた写真（作品と同じ形）。無ければ項目ごと無い */
+  photos?: WorkPhoto[];
 }
 
 export type FamilyRole = "child" | "partner" | "other";
@@ -696,6 +700,7 @@ export interface FamilyMember {
 
 export const normalizeGrowthLog = (raw: unknown): GrowthLog => {
   const r = asRaw(raw);
+  const photos = normalizePhotos(r.photos);
   return {
     id: str(r.id) ?? "",
     childId: str(r.childId) ?? "",
@@ -704,6 +709,7 @@ export const normalizeGrowthLog = (raw: unknown): GrowthLog => {
     tags: strArray(r.tags),
     relatedLifeLogId: str(r.relatedLifeLogId),
     createdAt: toEpoch(r.createdAt, 0),
+    ...(photos.length > 0 ? { photos } : {}),
   };
 };
 

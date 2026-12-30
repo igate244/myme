@@ -5,18 +5,31 @@
 import { createContext, useContext } from "react";
 import { gradeOf, workNendo, type Child, type GrowthEntry, type Work } from "../../domain/growth";
 import { formatExactAge } from "../../utils/dateUtils";
+import type { VideoFeed } from "../../utils/videoStream";
 
 export type GrowthChild = Child & { color: string };
+
+/** 動画：端末の中にあれば blob、無ければ少しずつ読む feed */
+export interface VideoSource {
+  blob?: Blob;
+  feed?: VideoFeed;
+  /** この端末で再生できない時に、代わりに開く所（ドライブの画面） */
+  elsewhere?: string | null;
+}
 
 export interface PhotoSource {
   /** 一覧用の小さい写真のアドレス。読めなければ例外 */
   thumb: (ref: string) => Promise<string>;
   /** 大きい写真のアドレス（押したときだけ呼ぶ） */
   full: (ref: string) => Promise<string>;
+  /** 動画の読み方。押した流れの中で呼ぶ */
+  video?: (ref: string) => Promise<VideoSource>;
   /** 増えたら、読めなかった写真をもう一度読む */
   version: number;
   /** 読めなかった時に、写真の場所に出す言葉。無ければ「写真」 */
   why?: (e: unknown) => string;
+  /** もう一度やっても同じか */
+  never?: (e: unknown) => boolean;
 }
 
 const none = (): Promise<string> => Promise.reject(new Error("写真の読み方がありません"));

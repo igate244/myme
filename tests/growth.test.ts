@@ -1,9 +1,10 @@
 // 子どもの成長（文の記録と作品のタイムライン・学年・写真の並べ方）
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NO_FILTER, buildGrowth, filterWorks, gradeChoices, gradeOf, justify, kindFields, kindsLabel, kindsOf, nendoOf, nendosOf, normalizeWork, photoGroups, type Work } from "../src/domain/growth.ts";
+import { NO_FILTER, buildGrowth, filterWorks, gradeChoices, gradeOf, justify, kindFields, kindsLabel, kindsOf, logText, nendoOf, nendosOf, normalizeWork, photoGroups, type Work } from "../src/domain/growth.ts";
+import { driveIdIn, linkProblem, linkedIds } from "../src/components/kiroku/linkedMovies.ts";
 import { exifThumbOf, shotDateOf } from "../src/domain/shotDate.ts";
-import type { GrowthLog, GrowthTag } from "../src/domain/models.ts";
+import { normalizeGrowthLog, type GrowthLog, type GrowthTag } from "../src/domain/models.ts";
 
 const log = (id: string, childId: string, date: string, tags: GrowthTag[] = [], at = 1): GrowthLog => ({ id, childId, date, content: id, tags, createdAt: at });
 const work = (id: string, childId: string, when: string | number, over: Partial<Work> = {}): Work => ({ id, childId, ...(typeof when === "string" ? { date: when } : { nendo: when }), kind: "art", photos: [{ ref: `${id}|${id}s`, w: 4, h: 3 }], createdAt: 1, ...over });
@@ -65,7 +66,7 @@ test("絞りこみ：子ども・種類・印・年度", () => {
 
 test("写真だけのページ：写真のある作品を、年度ごとにタイムラインと同じ順で", () => {
   const works = [work("w1", "b", "2026-11-28"), work("w2", "a", 2026), work("w3", "a", "2025-05-05"), work("w4", "a", "2025-06-06", { photos: [] })];
-  assert.deepEqual(photoGroups(works).map((g) => [g.nendo, g.works.map((w) => w.id)]), [[2026, ["w1", "w2"]], [2025, ["w3"]]]);
+  assert.deepEqual(photoGroups(works, []).map((g) => [g.nendo, g.works.map((w) => w.id)]), [[2026, ["w1", "w2"]], [2025, ["w3"]]]);
 });
 
 test("作品：こわれた所があっても、写真と作品は残す", () => {
@@ -148,4 +149,29 @@ test("種類はいくつでも：絵日記は、絵でも作文でもしぼれ�
   assert.deepEqual([ids("art"), ids("writing"), ids("craft")], [["d"], ["d", "o"], []]);
   assert.equal(kindsLabel(kindsOf(diary)), "絵・作文");
   assert.deepEqual(normalizeWork({ id: "x", kinds: ["なにか", "craft", "craft"] })?.kind, "craft");
+});
+
+test("文の記録の写真：無い記録は前の形のまま。ある記録は写真のページに、作品と同じ並びで出る", () => {
+  const plain = { id: "g1", childId: "b", date: "2026-11-01", content: "あ", tags: ["event"], createdAt: 1 };
+  assert.ok(!("photos" in normalizeGrowthLog(plain)));
+  assert.ok(!("photos" in normalizeGrowthLog({ ...plain, photos: [] })) && !("photos" in normalizeGrowthLog({ ...plain, photos: "x" })));
+  const g = normalizeGrowthLog({ ...plain, id: "g2", content: "ピアノ発表会！\nつづき", photos: [{ ref: "F|S", w: 4, h: 3 }, null, { w: 1 }] });
+  assert.deepEqual(g.photos, [{ ref: "F|S", w: 4, h: 3 }]);
+  assert.deepEqual(logText(g), { title: "ピアノ発表会！", more: "つづき" });
+  const work: Work = { id: "w1", childId: "b", date: "2026-10-01", kind: "art", photos: [{ ref: "a", w: 1, h: 1 }], createdAt: 1 };
+  const ids = (f = NO_FILTER): string[] => photoGroups([work], [normalizeGrowthLog(plain), g], f).flatMap((x) => x.works.map((w) => w.id));
+  assert.deepEqual(ids(), ["log-g2", "w1"]);
+  assert.deepEqual(ids({ ...NO_FILTER, tag: "event" }), ["log-g2"]);
+  assert.deepEqual(ids({ ...NO_FILTER, tag: "art" }), ["w1"]);
+  assert.deepEqual(ids({ ...NO_FILTER, child: "a" }), []);
+});
+
+test("ドライブのリンクから、動画の id だけを取り出す。フォルダ・ほかのサービス・まぎらわしいアドレスは受け取らない", () => {
+  const id = "1AbCdEfGhIjKlMnOpQrStUvWxYz_-12345";
+  for (const u of [`https://drive.google.com/file/d/${id}/view?usp=sharing`, `https://drive.google.com/file/d/${id}/view?usp=drive_link`, `https://drive.google.com/file/u/0/d/${id}/view`, `https://drive.google.com/open?id=${id}`, `https://drive.google.com/uc?export=download&id=${id}`, `発表会の動画 https://drive.google.com/file/d/${id}/view\nみてね`]) assert.equal(driveIdIn(u), id, u);
+  for (const u of ["", "abc", id, `https://drive.google.com/drive/folders/${id}`, "https://photos.app.goo.gl/abcdefghijklmnop", `https://drive.google.com.example.com/file/d/${id}/view`, `https://example.com/?u=https://drive.google.com/file/d/${id}`, "https://drive.google.com/file/d/short/view", `https://drive.google.com/open?id=${id}'x`]) assert.equal(driveIdIn(u), null, u);
+  assert.match(linkProblem("https://photos.app.goo.gl/x"), /フォト/);
+  assert.match(linkProblem(`https://drive.google.com/drive/folders/${id}`), /フォルダ/);
+  const g = normalizeGrowthLog({ id: "g", childId: "b", date: "2026-11-01", content: "あ", tags: [], createdAt: 1, photos: [{ ref: "F|S", w: 4, h: 3, type: "video/mp4", linked: true }, { ref: "pending:x", w: 1, h: 1, type: "video/mp4", linked: true }, { ref: "A|B", w: 4, h: 3, linked: "x" }] });
+  assert.deepEqual(linkedIds(g.photos), ["F"]);
 });

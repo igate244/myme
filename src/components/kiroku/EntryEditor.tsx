@@ -4,6 +4,7 @@
 // 保存先は今までと同じ表（lifeLogs / growthLogs）。
 import React, { useState } from "react";
 import type { GrowthLog, LifeLog } from "../../domain/models";
+import type { WorkPhoto } from "../../domain/growth";
 import type { Person } from "../../domain/timeline";
 import { formatExactAge, getTodayString } from "../../utils/dateUtils";
 import {
@@ -19,6 +20,7 @@ import {
   DANGER_COLOR,
   TEXT_MUTED,
 } from "../uiStyles";
+import LogPhotos from "./LogPhotos";
 import { GROWTH_TAGS, LIFE_TAGS } from "./common";
 
 export type EntryDraft =
@@ -27,7 +29,7 @@ export type EntryDraft =
 
 export type EntrySave =
   | { kind: "life"; id: string | null; date: string; title: string; detail?: string; tags: string[]; people: string[] }
-  | { kind: "growth"; id: string | null; childId: string; date: string; content: string; tags: string[]; createdAt?: number };
+  | { kind: "growth"; id: string | null; childId: string; date: string; content: string; tags: string[]; photos: WorkPhoto[]; createdAt?: number };
 
 type Props = {
   draft: EntryDraft;
@@ -53,6 +55,8 @@ const EntryEditor: React.FC<Props> = ({ draft, people, children, saving, onSave,
   // ほかのタブの「＋」から来たときは、家族を読み終わる前に開く。えらぶまでは、読み終わった時点の1人目にする
   // （前は空のまま残って、「保存」を押しても何も起きないことがあった）
   const [pickedChild, setChildId] = useState<string>(draft.kind === "growth" ? draft.item?.childId ?? draft.childId ?? "" : "");
+  const [photos, setPhotos] = useState<WorkPhoto[]>(draft.kind === "growth" ? draft.item?.photos ?? [] : []);
+  const [busy, setBusy] = useState(false);
   const childId = pickedChild || (children[0]?.id ?? "");
 
   const child = people.find((p) => p.id === childId);
@@ -74,7 +78,7 @@ const EntryEditor: React.FC<Props> = ({ draft, people, children, saving, onSave,
         people: related.length > 0 ? related : ["self"],
       });
     } else {
-      if (!body.trim() || !childId) return;
+      if (!body.trim() || !childId || busy) return;
       onSave({
         kind: "growth",
         id: draft.kind === "growth" ? draft.item?.id ?? null : null,
@@ -82,6 +86,7 @@ const EntryEditor: React.FC<Props> = ({ draft, people, children, saving, onSave,
         date,
         content: body.trim(),
         tags: growthTags,
+        photos,
         createdAt: draft.kind === "growth" ? draft.item?.createdAt : undefined,
       });
     }
@@ -128,13 +133,20 @@ const EntryEditor: React.FC<Props> = ({ draft, people, children, saving, onSave,
           <div>
             <label style={labelStyle}>{kind === "life" ? "くわしく（なくてもいい）" : "あったこと"}</label>
             <textarea
-              style={{ ...textareaStyle, minHeight: kind === "life" ? 80 : 110 }}
+              style={{ ...textareaStyle, minHeight: 80 }}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder={kind === "life" ? "その時どう感じたか、何が変わったか" : "例：初めて自転車に乗れた"}
+              placeholder={kind === "life" ? "その時どう感じたか、何が変わったか" : "例：ピアノ発表会！"}
               required={kind === "growth"}
             />
           </div>
+
+          {kind === "growth" && (
+            <div>
+              <label style={labelStyle}>写真・動画（なくてもいい）</label>
+              <LogPhotos date={date} photos={photos} onChange={setPhotos} onBusy={setBusy} />
+            </div>
+          )}
 
           {kind === "life" && (
             <div>
@@ -165,8 +177,8 @@ const EntryEditor: React.FC<Props> = ({ draft, people, children, saving, onSave,
           </div>
 
           <div style={{ display: "flex", gap: 8 }}>
-            <button type="submit" disabled={saving} style={{ ...primaryButtonStyle, flex: 2 }}>
-              {saving ? "保存中…" : "保存"}
+            <button type="submit" disabled={saving || busy} style={{ ...primaryButtonStyle, flex: 2 }}>
+              {saving ? "保存中…" : busy ? "写真を読んでいる…" : "保存"}
             </button>
             <button type="button" onClick={onClose} style={{ ...secondaryButtonStyle, flex: 1 }}>
               閉じる
@@ -176,7 +188,7 @@ const EntryEditor: React.FC<Props> = ({ draft, people, children, saving, onSave,
             <button
               type="button"
               onClick={() => {
-                if (window.confirm("この記録を消しますか？")) onDelete();
+                if (window.confirm(photos.length > 0 ? "この記録を消しますか？（写真・動画は、ドライブの中には残ります）" : "この記録を消しますか？")) onDelete();
               }}
               style={{ ...secondaryButtonStyle, color: DANGER_COLOR, borderColor: `${DANGER_COLOR}66` }}
             >

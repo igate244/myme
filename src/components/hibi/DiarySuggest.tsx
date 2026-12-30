@@ -5,26 +5,30 @@
 import React, { useMemo, useRef, useState } from "react";
 import { alreadyKept, diaryCandidates, type GrowthCandidate, type TodoCandidate } from "../../domain/aiDiary";
 import { useLifeStore } from "../../domain/LifeStoreContext";
+import type { WorkPhoto } from "../../domain/growth";
 import type { DiaryEntry, GrowthLog, TodoItem } from "../../domain/models";
 import { addDays, dueLabel } from "../../domain/todos";
 import { useBackClose } from "../../hooks/useBackClose";
 import { askGemini } from "../../infrastructure/gemini";
-import { familyMembersQ, growthLogsQ, todosQ } from "../../store/queries";
-import { useLive } from "../../store/useLive";
+import { diaryQ, familyMembersQ, growthLogsQ, todosQ } from "../../store/queries";
+import { useLive, useLiveOr } from "../../store/useLive";
 import { newId } from "../../utils/id";
 import EntryEditor from "../kiroku/EntryEditor";
+import { DiaryPick } from "../kiroku/LogPhotos";
+import { diaryPhotosOf, dropLog, photoProblem, saveLogWithPhotos, stageDiaryPhoto } from "../kiroku/stagedPhotos";
 import { toPeople } from "../kiroku/useFamily";
 import { ACCENT, LINE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, cardLabelStyle, glass, secondaryButtonStyle, soft } from "../uiStyles";
 
 type Todos = { date: string; items: TodoCandidate[] };
 /** logId：もう成長に入れたもの（直す・取り消すのため） */
-type GrowItem = GrowthCandidate & { logId?: string };
+type GrowItem = GrowthCandidate & { logId?: string; /** 残している途中（日記の写真を写している） */ busy?: boolean };
 type Grows = { date: string; entryId: string; items: GrowItem[] };
 
 const TODO_KEY = "myme.todoSuggest";
 const GROW_KEY = "myme.growthSuggest";
 const CLOSED_KEY = "myme.growthSuggestClosed";
 const NO_LOGS: GrowthLog[] = [];
+const NO_ENTRIES: DiaryEntry[] = [];
 
 const read = <T,>(key: string): T | null => {
   try {
@@ -44,7 +48,7 @@ const write = (key: string, v: unknown): void => {
 /** 前に開いたときに入れ終わったものは、もう出さない */
 const readGrows = (): Grows | null => {
   const g = read<Grows>(GROW_KEY);
-  const items = Array.isArray(g?.items) ? g.items.filter((x) => !x.logId) : [];
+  const items = Array.isArray(g?.items) ? g.items.filter((x) => !x.logId).map(({ busy: _b, ...x }) => x) : [];
   return g && items.length > 0 ? { ...g, items } : null;
 };
 
@@ -89,27 +93,46 @@ export const useDiarySuggest = (geminiKey: string, today: string) => {
       window.alert("ToDoに足せなかった。電波のいい所でもう一度やってみて");
     });
   };
-  const mark = (c: GrowItem, logId: string | undefined): void => {
+  const mark = (c: GrowItem, logId: string | undefined, busy?: boolean): void => {
     setGrows((cur) => {
-      const next = cur && { ...cur, items: cur.items.map((x) => (x.childId === c.childId && x.title === c.title ? { ...x, logId } : x)) };
+      const next = cur && { ...cur, items: cur.items.map((x) => (x.childId === c.childId && x.title === c.title ? { ...x, logId, busy } : x)) };
       write(GROW_KEY, next);
       return next;
     });
   };
-  const addGrowth = (c: GrowItem, date: string): void => {
+  /** picked：一緒に残す、その日の日記の写真 */
+  const addGrowth = (c: GrowItem, date: string, picked: string[] = []): void => {
+    if (c.busy) return;
     const id = newId();
-    mark(c, id);
-    store.saveGrowthLog({ id, childId: c.childId, date, content: [c.title, c.detail].filter(Boolean).join("\n"), tags: c.tags, createdAt: Date.now() }).catch((e: unknown) => {
-      console.error(e);
-      mark(c, undefined);
-      window.alert("成長に残せなかった。電波のいい所でもう一度やってみて");
-    });
+    mark(c, picked.length > 0 ? undefined : id, picked.length > 0);
+    void (async () => {
+      const photos: WorkPhoto[] = [];
+      let bad: unknown = null;
+      for (const r of picked) {
+        try {
+          photos.push(await stageDiaryPhoto(store, r, date));
+        } catch (e) {
+          console.warn(e);
+          bad = e;
+        }
+      }
+      try {
+        await saveLogWithPhotos(store, { id, childId: c.childId, date, content: [c.title, c.detail].filter(Boolean).join("\n"), tags: c.tags, photos, createdAt: Date.now() }, true);
+        mark(c, id);
+      } catch (e) {
+        console.error(e);
+        mark(c, undefined);
+        window.alert("成長に残せなかった。電波のいい所でもう一度やってみて");
+        return;
+      }
+      if (bad) window.alert(`文は残したけれど、付けられない写真があったよ。${photoProblem(bad)}\n「直す」から、もう一度付けられるよ`);
+    })();
   };
   const undoGrowth = (c: GrowItem): void => {
     const id = c.logId;
     if (!id) return;
     mark(c, undefined);
-    store.deleteGrowthLog(id).catch((e: unknown) => {
+    dropLog(store, id).catch((e: unknown) => {
       console.error(e);
       mark(c, id);
       window.alert("取り消せなかった。電波のいい所でもう一度やってみて");
@@ -141,6 +164,10 @@ export const DiarySuggest: React.FC<{ suggest: ReturnType<typeof useDiarySuggest
   const logs = useLive(growthLogsQ).data ?? NO_LOGS;
   const people = useMemo(() => toPeople(members ?? []), [members]);
   const [editing, setEditing] = useState<string | null>(null);
+  const entries = useLiveOr(diaryQ, NO_ENTRIES);
+  const shots = useMemo(() => diaryPhotosOf(entries, date), [entries, date]);
+  /** 話ごとの、一緒に残す写真 */
+  const [picked, setPicked] = useState<Record<string, string[]>>({});
   const todos = suggest.todos?.date === date ? suggest.todos.items : [];
   // 出したあとに「年表に残す」などで入れた話も、もう出さない
   const grows = (suggest.grows?.date === date ? suggest.grows.items : []).filter((c) => people.some((p) => p.id === c.childId) && (c.logId ? true : !alreadyKept(c, date, logs)));
@@ -156,8 +183,10 @@ export const DiarySuggest: React.FC<{ suggest: ReturnType<typeof useDiarySuggest
             const kept = logs.find((g) => g.id === c.logId);
             const child = people.find((p) => p.id === (kept?.childId ?? c.childId));
             const [title, ...rest] = (kept?.content ?? [c.title, c.detail].filter(Boolean).join("\n")).split("\n");
+            const key = `${c.childId}-${c.title}`;
+            const mine = picked[key] ?? [];
             return (
-              <div key={`${c.childId}-${c.title}`} style={{ ...row(i === 0), ...(c.logId ? { display: "block" } : null) }}>
+              <div key={key} style={{ ...row(i === 0), ...(c.logId || shots.length > 0 ? { display: "block" } : null) }}>
                 <span style={{ flex: 1, minWidth: 0, fontSize: "0.9rem", lineHeight: 1.5, color: TEXT_MAIN }}>
                   <span style={{ color: child?.color, fontWeight: 600, marginRight: 8 }}>{child?.name}</span>
                   {title}
@@ -171,6 +200,16 @@ export const DiarySuggest: React.FC<{ suggest: ReturnType<typeof useDiarySuggest
                     </button>
                     <button type="button" onClick={() => suggest.undoGrowth(c)} style={link}>
                       取り消す
+                    </button>
+                  </span>
+                ) : shots.length > 0 ? (
+                  <span style={{ display: "flex", alignItems: "flex-end", gap: 12, marginTop: 8 }}>
+                    <span role="group" aria-label="一緒に残す写真" style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginBottom: 6 }}>押した写真も一緒に残す</span>
+                      <DiaryPick photos={shots} size={48} on={(r) => mine.includes(r)} onTap={(r) => setPicked((cur) => ({ ...cur, [key]: mine.includes(r) ? mine.filter((x) => x !== r) : [...mine, r] }))} />
+                    </span>
+                    <button type="button" disabled={c.busy} onClick={() => suggest.addGrowth(c, date, mine)} style={{ ...button, marginBottom: 8 }}>
+                      {c.busy ? "残している…" : "残す"}
                     </button>
                   </span>
                 ) : (
@@ -210,7 +249,7 @@ export const DiarySuggest: React.FC<{ suggest: ReturnType<typeof useDiarySuggest
             saving={false}
             onSave={(v) => {
               if (v.kind !== "growth") return;
-              void store.saveGrowthLog({ ...log, childId: v.childId, date: v.date, content: v.content, tags: v.tags }).then(
+              void saveLogWithPhotos(store, { ...log, childId: v.childId, date: v.date, content: v.content, tags: v.tags, photos: v.photos }, false).then(
                 () => setEditing(null),
                 (e: unknown) => {
                   console.error(e);

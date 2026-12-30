@@ -1,4 +1,5 @@
 // 家族用アプリの入口：許した人だけに、成長のことだけを渡す（functions/family.js）
+import { fakeVideo } from "./fakeVideo.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -70,6 +71,7 @@ const setup = (over: Record<string, Data> = {}) => {
   const drive = {
     size: async (id: string) => files.get(id)?.length ?? -1,
     read: async (id: string) => (calls.push(`read ${id}`), shut ? no() : files.get(id) ?? Promise.reject(new Error("無い"))),
+    range: async (id: string, a: number, z: number) => (calls.push(`range ${id} ${a}-${z}`), shut ? no() : files.has(id) ? files.get(id)!.subarray(a, z) : Promise.reject(new Error("無い"))),
     preview: async () => (calls.push("preview"), shut ? no() : JPEG([seg(0xe1, EXIF)])),
     start: async (id: string, name: string) => (names.set(id, name), `https://session/${id}`),
     state: async (url: string, total: number) => { const n = files.get(url.split("/").pop()!)!.length; return { at: n, done: n === total }; },
@@ -269,4 +271,71 @@ test("用意がまだ・ドライブに断られた時は、そうと分かる�
   assert.deepEqual((await s.call("yuki", "GET", "photo/w1/0/s")).json, { error: "none" });
   s.shut();
   for (const size of ["s", "l"]) assert.deepEqual(await s.call("yuki", "GET", `photo/w1/0/${size}`), { status: 404, json: { error: "closed" } });
+});
+
+test("写真の付いた文の記録：ドライブの id を出さずに渡す。写真とひとことは log- で頼める。家族は log- の作品を作れない", async () => {
+  const s = setup({ [`users/${OWNER}/growthLogs/p1`]: { id: "p1", childId: "b", date: "2026-12-20", content: "ピアノ発表会！", tags: ["event"], photos: [{ ref: "DRIVEfull|DRIVEsmall", w: 4, h: 3 }, { ref: "pending:x", w: 1, h: 1 }], createdAt: 5 } });
+  const all = await s.call("yuki", "GET", "all");
+  const g = all.json.logs.find((x: Data) => x.id === "p1");
+  assert.deepEqual(g.photos, [{ ref: "log-p1/0", w: 4, h: 3 }, { ref: "log-p1/1", w: 1, h: 1, wait: true }]);
+  assert.ok(!JSON.stringify(all.json).includes("DRIVE"));
+  for (const size of ["s", "l"]) {
+    const r = await s.call("yuki", "GET", `photo/log-p1/0/${size}`);
+    assert.equal(r.status, 200);
+    assert.ok(!r.bytes.includes("GPS"));
+  }
+  for (const p of ["photo/log-p1/1/s", "photo/log-none/0/s", "photo/log-/0/s", "photo/p1/0/s", "photo/log-w1/0/s"]) assert.equal((await s.call("yuki", "GET", p)).status, 404, p);
+  assert.equal((await s.call("stranger", "GET", "photo/log-p1/0/s")).status, 403);
+  assert.equal((await s.call("yuki", "POST", "words", { id: "c1", workId: "log-p1", text: "すてき" })).status, 200);
+  assert.equal((await s.call("yuki", "POST", "words", { id: "c2", workId: "log-none", text: "x" })).status, 404);
+  assert.equal((await s.call("yuki", "POST", "words", { id: "c3", workId: "log-", text: "x" })).status, 400);
+  assert.equal((await s.call("yuki", "POST", "works", W("log-p1", []))).json.error, "id");
+  assert.equal((await s.call("yuki", "DELETE", "works/log-p1")).status, 404);
+});
+
+test("動画：場所を外して少しずつ渡す。招待していない人・外せない形・はみ出した頼み方には渡さない", async () => {
+  const { file } = fakeVideo({});
+  const s = setup({ [`users/${OWNER}/growthLogs/m1`]: { id: "m1", childId: "b", date: "2026-12-20", content: "発表会", tags: [], photos: [{ ref: "DRIVEmovie|DRIVEsmall", w: 16, h: 9, type: "video/quicktime", linked: true }, { ref: "DRIVEfull|DRIVEsmall", w: 4, h: 3 }, { ref: "DRIVEodd|DRIVEsmall", w: 16, h: 9, type: "video/mp4" }, { ref: "pending:v", w: 1, h: 1, type: "video/mp4" }] } });
+  s.files.set("DRIVEmovie", file);
+  s.files.set("DRIVEodd", Buffer.from("SECRET-GPS いろいろ".repeat(9)));
+  const all = await s.call("yuki", "GET", "all");
+  assert.deepEqual(all.json.logs.find((x: Data) => x.id === "m1").photos[0], { ref: "log-m1/0", w: 16, h: 9, type: "video/quicktime" });
+  assert.deepEqual((await s.call("yuki", "GET", "photo/log-m1/0/i")).json, { size: file.length });
+  const parts: Buffer[] = [];
+  for (let at = 0; at < file.length; at += 50) {
+    const r = await s.call("yuki", "GET", "photo/log-m1/0/v", undefined, { from: String(at), to: String(Math.min(file.length, at + 50)) });
+    assert.equal(r.status, 200);
+    assert.equal(r.type, "video/mp4");
+    parts.push(r.bytes);
+  }
+  const got = Buffer.concat(parts);
+  assert.equal(got.length, file.length);
+  assert.doesNotMatch(got.toString("latin1"), /SECRET/);
+  assert.match(got.toString("latin1"), /picture-two/);
+  assert.equal((await s.call("yuki", "GET", "photo/log-m1/0/s")).status, 200);
+  assert.ok(!s.calls.includes("read DRIVEmovie"), "動画を写真として全部読んだ");
+  const range = { from: "0", to: "10" };
+  for (const w of [null, "stranger", "old", "unverified", "password"]) for (const x of ["i", "v"]) assert.ok([401, 403].includes((await s.call(w, "GET", `photo/log-m1/0/${x}`, undefined, range)).status), `${w}`);
+  for (const q of [{}, { from: "0" }, { from: "-1", to: "5" }, { from: "5", to: "5" }, { from: "0", to: String(file.length + 1) }, { from: "0.5", to: "9" }, { from: "x", to: "9" }]) assert.equal((await s.call("yuki", "GET", "photo/log-m1/0/v", undefined, q)).status, 400, JSON.stringify(q));
+  for (const p of ["log-m1/1", "log-m1/3", "log-m1/9", "w1/0"]) assert.equal((await s.call("yuki", "GET", `photo/${p}/v`, undefined, range)).status, 404, p);
+  const odd = await s.call("yuki", "GET", "photo/log-m1/2/v", undefined, range);
+  assert.deepEqual([odd.status, odd.json.error], [415, "cannot-clean"]);
+});
+
+test("家族が送る動画：写真のふりをした別のものは断る。大きさの限りは動画だけ大きい", async () => {
+  const s = setup();
+  const { file } = fakeVideo({});
+  const up = await s.call("yuki", "POST", "upload", { size: file.length, type: "video/quicktime", small: false });
+  assert.equal((await s.call("yuki", "PUT", `upload/${up.json.id}`, file, { at: "0" })).json.done, true);
+  const small = await s.send("yuki", JPEG(), true);
+  assert.equal((await s.call("yuki", "POST", "works", W("mv1", [{ full: up.json.id, small, w: 16, h: 9 }]))).status, 200);
+  assert.equal(s.store.get(`users/${OWNER}/works/mv1`)!.photos[0].type, "video/quicktime");
+  assert.ok([...s.names.values()].some((n) => n.endsWith(".mov")));
+  assert.equal((await s.call("yuki", "GET", "photo/mv1/0/i")).json.size, file.length);
+  const MB = 1024 * 1024;
+  assert.equal((await s.call("yuki", "POST", "upload", { size: 501 * MB, type: "video/mp4" })).json.error, "size");
+  assert.equal((await s.call("yuki", "POST", "upload", { size: 61 * MB, type: "image/jpeg" })).json.error, "size");
+  const bad = await s.call("yuki", "POST", "upload", { size: 20, type: "video/mp4", small: false });
+  assert.equal(bad.status, 200);
+  assert.equal((await s.call("yuki", "PUT", `upload/${bad.json.id}`, Buffer.from("<script>aaaaaaaaaaaa"), { at: "0" })).json.error, "not-photo");
 });

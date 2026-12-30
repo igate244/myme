@@ -18,13 +18,25 @@
 
 import { useEffect, useRef } from "react";
 
-type StackEntry = { close: () => void };
+type StackEntry = { close: () => void; /** まだ履歴を積んでいない（前の片付けの「戻る」が終わるのを待っている） */ late?: boolean };
 
 const stack: StackEntry[] = [];
 let listenerAttached = false;
 let ignoreNextPopStateCount = 0;
+/** これからまとめて戻る枚数（dropHistory） */
+let closing = 0;
 /** いま届いている popstate が片付けの「戻る」だったか。App の listener がこのあとに呼ばれても分かるように、同じ流れの間だけ立てておく */
 let consumedProgrammatic = false;
+
+const push = (): void => window.history.pushState({ mymeBack: true }, "");
+/** 片付けの「戻る」が終わったので、待っていた分を積む */
+function pushLate(): void {
+  for (const e of stack) {
+    if (!e.late) continue;
+    e.late = false;
+    push();
+  }
+}
 
 function ensureListener(): void {
   if (listenerAttached) return;
@@ -35,6 +47,7 @@ function ensureListener(): void {
     // 本物の「戻るボタン」ではないので読み飛ばす。
     if (ignoreNextPopStateCount > 0) {
       ignoreNextPopStateCount -= 1;
+      if (ignoreNextPopStateCount === 0) pushLate();
       // App の listener がこちらより後に呼ばれると、数が0に戻っていて本物の戻るに見えてしまい、
       // 下のタブで移った先から元の画面へ引き戻されていた（じぶんの箱を開いたまま別のタブを押すと1回目が効かない：2026-12-20）
       consumedProgrammatic = true;
@@ -57,10 +70,9 @@ export function isProgrammaticBack(): boolean {
 export const isSheetOpen = (): boolean => stack.length > 0;
 
 /** 画面ごと離れるとき：開いているシートや奥の画面の枚数を返して、数えるのをやめる（App がその分もまとめて戻る） */
-export const leaveSheets = (): number => stack.splice(0).length;
+export const leaveSheets = (): number => stack.splice(0).filter((e) => !e.late).length;
 
 /** 同時に閉じた枚数。1枚ずつ history.back() を続けて呼ぶと、まとめて1回しか戻らないことがあるので、一度に戻る */
-let closing = 0;
 function dropHistory(): void {
   closing += 1;
   if (closing > 1) return;
@@ -83,7 +95,10 @@ export function useBackClose(isOpen: boolean, onClose: () => void): void {
 
     const entry: StackEntry = { close: () => onCloseRef.current() };
     stack.push(entry);
-    window.history.pushState({ mymeBack: true }, "");
+    // 片付けの「戻る」は少しあとに効く。その前に積むと、積んだ分まで飛びこえて戻り、次の「戻る」でアプリごと閉じることがあった
+    //（検索から記録を開いた時。2026-12-30）。終わるのを待ってから積む
+    if (ignoreNextPopStateCount > 0 && closing === 0) entry.late = true;
+    else push();
 
     return () => {
       // 戻るボタンで既に消費済み（スタックから抜けている）なら何もしない。
@@ -92,7 +107,7 @@ export function useBackClose(isOpen: boolean, onClose: () => void): void {
 
       // 戻るボタン以外で閉じられた場合: 積んでおいた履歴をこちらで片付ける。
       stack.splice(index, 1);
-      dropHistory();
+      if (!entry.late) dropHistory();
     };
   }, [isOpen]);
 }

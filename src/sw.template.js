@@ -33,6 +33,10 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
+  if (url.origin === location.origin && url.pathname.startsWith('/video-play/')) {
+    e.respondWith(playVideo(req, url.pathname.slice('/video-play/'.length)));
+    return;
+  }
   if (url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/__/')) return; // Firebase の通信などはそのままネットへ
 
   // 画面遷移：ネット優先（新しい版をすぐ反映）。電波が弱くて返事が遅い・つながらないときは、控えで開く
@@ -52,3 +56,69 @@ self.addEventListener('fetch', (e) => {
   // それ以外（ハッシュ付きJS/CSS・アイコン）：キャッシュ優先
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
 });
+
+/* 動画を少しずつ再生する（src/utils/videoStream.ts）。どこから読むかは、そのたびに開いている画面に聞く */
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'video-ready' && e.ports[0]) e.ports[0].postMessage(true);
+});
+
+const askPage = (page, msg) =>
+  new Promise((ok, no) => {
+    const c = new MessageChannel();
+    const timer = setTimeout(() => no(new Error('late')), 20000);
+    c.port1.onmessage = (e) => {
+      clearTimeout(timer);
+      if (e.data) ok(e.data);
+      else no(new Error('unknown'));
+    };
+    page.postMessage(msg, [c.port2]);
+  });
+
+/* 頼まれた所より短く切って返しても、Chrome は続きをまた頼んでくる。ほか（Safari など）は、頼んだ所まで全部続けて来るのを待つことがある */
+const SHORT_OK = /Chrome\//.test(self.navigator.userAgent);
+
+const playVideo = async (req, id) => {
+  const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get('range') || 'bytes=0-');
+  if (!m) return new Response(null, { status: 416 });
+  const from = Number(m[1]);
+  const want = m[2] === '' ? null : Number(m[2]) + 1;
+  try {
+    const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const part = async (at) => {
+      const got = await Promise.any(pages.map((p) => askPage(p, { type: 'video-part', id, from: at, to: want })));
+      if (got.failed) throw new Error('failed');
+      if (!got.url) return got;
+      const res = await fetch(got.url, { headers: got.headers, cache: 'no-store', signal: req.signal });
+      if (!res.ok) throw new Error('failed');
+      return { ...got, body: res.body };
+    };
+    const first = await part(from);
+    if (!first.body) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${first.size}` } });
+    const end = SHORT_OK ? first.to : Math.min(first.size, want === null ? first.size : want);
+    return new Response(end === first.to ? first.body : joined(first, end, part), {
+      status: 206,
+      headers: { 'Content-Type': 'video/mp4', 'Content-Range': `bytes ${from}-${end - 1}/${first.size}`, 'Content-Length': String(end - from), 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' },
+    });
+  } catch {
+    return new Response(null, { status: 502 });
+  }
+};
+
+/* 少しずつ読んだものを、続けて1本に。向こうが受け取った分だけ、次を読む */
+const joined = (first, end, part) => {
+  let now = first;
+  let reader = first.body.getReader();
+  return new ReadableStream({
+    async pull(c) {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (!done) return c.enqueue(value);
+        if (now.to >= end) return c.close();
+        now = await part(now.to);
+        if (!now.body) return c.error(new Error('short'));
+        reader = now.body.getReader();
+      }
+    },
+    cancel: (why) => reader.cancel(why),
+  });
+};

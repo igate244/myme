@@ -1,8 +1,9 @@
-// src/family/queue.ts — 入れた写真を送る列（家族用アプリ）
+// src/family/queue.ts — 入れた写真・動画を送る列（家族用アプリ）
 //
 // 選んだ写真は、まず端末に控える。画面を閉じても、電波が切れても、次に開いた時に続きから送る。
 // 元の写真は縮めずに、少しずつ区切って送る（1回が長いと、弱い電波では終わらない）。
 import { ApiError, getJson, putBytes, sendJson } from "./api";
+import { isMovie } from "../domain/growth";
 import { keepPhoto, localDb, type Job, type JobPhoto } from "./local";
 
 const STEP = 256 * 1024;
@@ -14,7 +15,7 @@ export interface QueueState {
   left: number;
   busy: boolean;
   /** 止まっている理由 */
-  why: "offline" | "full" | "login" | "error" | null;
+  why: "wifi" | "offline" | "full" | "login" | "error" | null;
 }
 
 type Listener = () => void;
@@ -31,6 +32,12 @@ const set = (next: Partial<QueueState>): void => {
 };
 
 export const jobs = (): Promise<Job[]> => localDb.jobs.orderBy("createdAt").toArray();
+/** 携帯の電波か（分からない端末では、そのまま送る） */
+const onMobile = (): boolean => (navigator as Navigator & { connection?: { type?: string } }).connection?.type === "cellular";
+const heavy = (j: Job): boolean => j.photos.some((p) => isMovie(p));
+/** 「今すぐ送る」を押した。この開いている間だけ */
+let hurry = false;
+
 const waiting = async (): Promise<Job[]> => (await jobs()).filter((j) => !j.sent && !j.bad);
 
 export const addJobs = async (list: Job[]): Promise<void> => {
@@ -109,6 +116,12 @@ const sendJob = async (j: Job): Promise<void> => {
 let running: Promise<void> | null = null;
 let again: ReturnType<typeof setTimeout> | undefined;
 
+/** 動画も、Wi-Fi を待たずに送る */
+export const sendNow = (onSent: () => void): Promise<void> => {
+  hurry = true;
+  return runQueue(onSent);
+};
+
 /** 送る。もう送っていれば、それを待つ。onSent は1点送るたび */
 export const runQueue = (onSent: () => void): Promise<void> => {
   running ??= (async () => {
@@ -116,9 +129,10 @@ export const runQueue = (onSent: () => void): Promise<void> => {
     try {
       for (;;) {
         const list = await waiting();
-        set({ left: list.length, busy: list.length > 0, why: null });
-        if (list.length === 0) return;
-        const j = list[0];
+        // 写真を先に。動画は、携帯の電波なら Wi-Fi になるまで待つ
+        const j = list.find((x) => !heavy(x)) ?? (onMobile() && !hurry ? undefined : list[0]);
+        set({ left: list.length, busy: j !== undefined, why: list.length > 0 && !j ? "wifi" : null });
+        if (!j) return;
         try {
           await sendJob(j);
           onSent();

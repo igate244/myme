@@ -34,6 +34,13 @@ const call = async (path: string, init: { method?: string; json?: unknown; body?
   return res;
 };
 
+/** 動画を少しずつ読むための頼み方（読むのは Service Worker。utils/videoStream） */
+export const askFor = async (path: string): Promise<{ url: string; headers: Record<string, string> }> => {
+  const token = await getIdToken().catch(() => null);
+  if (!token) throw new ApiError(navigator.onLine === false ? 0 : 401, "login");
+  return { url: `/api/${path}`, headers: { Authorization: `Bearer ${token}` } };
+};
+
 export const getJson = async <T>(path: string): Promise<T> => (await (await call(path)).json()) as T;
 export const sendJson = async <T = { ok: true }>(method: "POST" | "PUT" | "DELETE", path: string, json: unknown = {}): Promise<T> => (await (await call(path, { method, json })).json()) as T;
 export const getBlob = async (path: string): Promise<Blob> => (await call(path)).blob();
