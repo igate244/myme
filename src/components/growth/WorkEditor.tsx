@@ -1,6 +1,6 @@
 // src/components/growth/WorkEditor.tsx — 入れた作品を直す（家族用のアプリでは1点、MYME では何点かまとめて。MYME の1点は kiroku/RecordPage）。まとめて直すときは、変えた所だけが変わる
 import React, { useState } from "react";
-import { kindFields, kindsOf, type Work } from "../../domain/growth";
+import { kidFields, kidsOf, kindFields, kindsOf, type Work } from "../../domain/growth";
 import WorkFields, { type Fields, type When } from "./WorkFields";
 import type { GrowthChild } from "./growthParts";
 import { DANGER_COLOR, LINE_2, TEXT_MUTED, errorTextStyle, labelStyle, modalContentStyle, modalOverlayStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, textareaStyle } from "../uiStyles";
@@ -10,12 +10,12 @@ const same = <T,>(list: T[]): T | null => (list.every((x) => JSON.stringify(x) =
 
 /** 変えた所を1点に当てる（日付を付けたら年度は消す、その逆も） */
 const applyTo = (w: Work, f: Partial<Fields>, note?: string): Work => {
-  const { date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, marks: _m, ...rest } = w;
+  const { date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, marks: _m, childId: _c, childIds: _cs, ...rest } = w;
   const when = f.when ?? whenOf(w);
   const text = note === undefined ? w.note : note.trim();
   return {
     ...rest,
-    ...(f.childId ? { childId: f.childId } : {}),
+    ...kidFields(f.kids?.length ? f.kids : kidsOf(w)),
     ...kindFields(f.kinds ?? kindsOf(w)),
     ...(when?.mode === "date" ? { date: when.date } : when?.mode === "grade" ? { nendo: when.nendo } : {}),
     ...(text ? { note: text } : {}),
@@ -40,7 +40,9 @@ const WorkEditor: React.FC<Props> = ({ works, children, saving, error, onSave, o
   const one = works.length === 1 ? works[0] : null;
   const [changed, setChanged] = useState<Partial<Fields>>({});
   const [note, setNote] = useState(one?.note ?? "");
-  const now: Fields = { childId: same(works.map((w) => w.childId)), when: same(works.map(whenOf)), kinds: same(works.map(kindsOf)), ...changed };
+  const now: Fields = { kids: same(works.map(kidsOf)), when: same(works.map(whenOf)), kinds: same(works.map(kindsOf)), ...changed };
+  /** 全部外したまま（1人は要る） */
+  const nobody = now.kids?.length === 0;
   return (
     <div style={modalOverlayStyle} onClick={onClose}>
       <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
@@ -54,8 +56,8 @@ const WorkEditor: React.FC<Props> = ({ works, children, saving, error, onSave, o
         )} />
         {error && <p style={errorTextStyle}>{error}</p>}
         <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-          <button type="button" disabled={saving} onClick={() => onSave((w) => applyTo(w, changed, one ? note : undefined))} style={{ ...primaryButtonStyle, flex: 2 }}>
-            {saving ? "保存中…" : "保存"}
+          <button type="button" disabled={saving || nobody} onClick={() => onSave((w) => applyTo(w, changed, one ? note : undefined))} style={{ ...primaryButtonStyle, flex: 2 }}>
+            {saving ? "保存中…" : nobody ? "だれのか選んでね" : "保存"}
           </button>
           <button type="button" onClick={onClose} style={{ ...secondaryButtonStyle, flex: 1 }}>
             閉じる

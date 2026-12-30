@@ -5,7 +5,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { alreadyKept, diaryCandidates, type GrowthCandidate, type TodoCandidate } from "../../domain/aiDiary";
 import { useLifeStore } from "../../domain/LifeStoreContext";
-import type { WorkPhoto } from "../../domain/growth";
+import { kidFields, kidsOf, type WorkPhoto } from "../../domain/growth";
 import type { DiaryEntry, GrowthLog, TodoItem } from "../../domain/models";
 import { addDays, dueLabel } from "../../domain/todos";
 import { useBackClose } from "../../hooks/useBackClose";
@@ -117,7 +117,7 @@ export const useDiarySuggest = (geminiKey: string, today: string) => {
         }
       }
       try {
-        await saveLogWithPhotos(store, { id, childId: c.childId, date, content: [c.title, c.detail].filter(Boolean).join("\n"), tags: c.tags, photos, createdAt: Date.now() }, true);
+        await saveLogWithPhotos(store, { id, ...kidFields(kidsOf(c)), date, content: [c.title, c.detail].filter(Boolean).join("\n"), tags: c.tags, photos, createdAt: Date.now() }, true);
         mark(c, id);
       } catch (e) {
         console.error(e);
@@ -170,7 +170,7 @@ export const DiarySuggest: React.FC<{ suggest: ReturnType<typeof useDiarySuggest
   const [picked, setPicked] = useState<Record<string, string[]>>({});
   const todos = suggest.todos?.date === date ? suggest.todos.items : [];
   // 出したあとに「年表に残す」などで入れた話も、もう出さない
-  const grows = (suggest.grows?.date === date ? suggest.grows.items : []).filter((c) => people.some((p) => p.id === c.childId) && (c.logId ? true : !alreadyKept(c, date, logs)));
+  const grows = (suggest.grows?.date === date ? suggest.grows.items : []).filter((c) => kidsOf(c).every((id) => people.some((p) => p.id === id)) && (c.logId ? true : !alreadyKept(c, date, logs)));
   const log = logs.find((g) => g.id === editing);
   useBackClose(log !== undefined, () => setEditing(null));
   if (todos.length === 0 && grows.length === 0) return null;
@@ -181,14 +181,21 @@ export const DiarySuggest: React.FC<{ suggest: ReturnType<typeof useDiarySuggest
           <Head label="子どもの成長に残す？" onClose={suggest.closeGrowth} />
           {grows.map((c, i) => {
             const kept = logs.find((g) => g.id === c.logId);
-            const child = people.find((p) => p.id === (kept?.childId ?? c.childId));
+            const whose = kidsOf(kept ?? c).flatMap((id) => people.find((p) => p.id === id) ?? []);
             const [title, ...rest] = (kept?.content ?? [c.title, c.detail].filter(Boolean).join("\n")).split("\n");
             const key = `${c.childId}-${c.title}`;
             const mine = picked[key] ?? [];
             return (
               <div key={key} style={{ ...row(i === 0), ...(c.logId || shots.length > 0 ? { display: "block" } : null) }}>
                 <span style={{ flex: 1, minWidth: 0, fontSize: "0.9rem", lineHeight: 1.5, color: TEXT_MAIN }}>
-                  <span style={{ color: child?.color, fontWeight: 600, marginRight: 8 }}>{child?.name}</span>
+                  <span style={{ fontWeight: 600, marginRight: 8 }}>
+                    {whose.map((p, k) => (
+                      <React.Fragment key={p.id}>
+                        {k > 0 && <span style={{ color: TEXT_MUTED }}>・</span>}
+                        <span style={{ color: p.color }}>{p.name}</span>
+                      </React.Fragment>
+                    ))}
+                  </span>
                   {title}
                   {rest.length > 0 && <span style={{ display: "block", fontSize: "0.76rem", color: TEXT_MUTED }}>{rest.join(" ")}</span>}
                 </span>

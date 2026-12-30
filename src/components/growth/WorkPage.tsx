@@ -6,7 +6,8 @@ import FullPage from "../FullPage";
 import DriveMovieView from "./DriveMovieView";
 import VideoPlayer from "./VideoPlayer";
 import WorkThumb from "./WorkThumb";
-import { ageText, childOf, whenText, type GrowthChild } from "./growthParts";
+import { KidLine } from "./Kids";
+import { kidsIn, whenText, type GrowthChild } from "./growthParts";
 import { LINE_2, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, secondaryButtonStyle } from "../uiStyles";
 
 type Props = {
@@ -42,7 +43,7 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, 
   };
   const swipe = useSwipeDays(go);
   if (!w) return null;
-  const child = childOf(children, w.childId);
+  const kids = kidsIn(children, w);
   const p = w.photos[n];
   const words = w.log && logText(w.log);
   const what = kindsLabel(w.log ? w.log.tags : kindsOf(w));
@@ -101,13 +102,9 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, 
         </div>
       )}
       <div style={{ padding: "18px 20px 0", overflowWrap: "anywhere" }}>
-        <p style={{ display: "flex", alignItems: "center", gap: 9, margin: 0, fontSize: "1.04rem" }}>
-          <span style={{ width: 9, height: 9, borderRadius: 999, background: child.color, flexShrink: 0 }} />
-          <span style={{ fontWeight: 600 }}>{child.name}</span>
-          <span>{ageText(child, w, workNendo(w))}</span>
-        </p>
+        <KidLine kids={kids} w={w} nendo={workNendo(w)} style={{ fontSize: "1.04rem" }} />
         <p style={{ margin: "5px 0 0", fontSize: "0.82rem", color: TEXT_MUTED }}>
-          {[whenText(child, w), what].filter(Boolean).join("・")}
+          {[whenText(kids, w), what].filter(Boolean).join("・")}
           {w.byName && `・${w.byName}が入れた`}
         </p>
         {words?.title && <h2 style={{ margin: "16px 0 0", fontSize: "1.2rem", fontWeight: 600, lineHeight: 1.55 }}>{words.title}</h2>}

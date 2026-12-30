@@ -1,8 +1,10 @@
 // src/domain/timeline.ts — ライフログと子どもの記録を1本の年表にする（テスト済みの純粋関数）
+import { kidsOf } from "./growth";
 import type { AnnualEvent, GrowthLog, LifeLog } from "./models";
 
 export type TimelineEntry =
   | { kind: "life"; id: string; date: string; createdAt: number; who: "self"; title: string; body?: string; tags: string[]; item: LifeLog }
+  /** who は1人目。全員は kidsOf(item) */
   | { kind: "growth"; id: string; date: string; createdAt: number; who: string; title: string; body?: string; tags: string[]; item: GrowthLog }
   /** 誕生・毎年の日の始まり（記録ではなく、誕生日などから自動で出すもの） */
   | { kind: "event"; id: string; date: string; createdAt: number; who: string; title: string; body?: string; tags: string[]; people: string[] };
@@ -41,7 +43,7 @@ export const isRelated = (entry: TimelineEntry, personId: string, people: Person
   const name = personId === "self" ? null : people.find((p) => p.id === personId)?.name;
   const mentions = name ? [entry.title, entry.body].some((t) => t?.includes(name)) : false;
   if (entry.kind === "life") return (entry.item.people ?? ["self"]).includes(personId) || mentions;
-  return entry.who === personId || mentions;
+  return kidsOf(entry.item).includes(personId) || mentions;
 };
 
 /** 誕生（生まれた日）と、毎年の日の始まりを年表用に作る */

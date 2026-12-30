@@ -1,6 +1,6 @@
 // src/family/AddPage.tsx — 写真・動画を入れる（家族用アプリ）。聞くことを4つだけにして、大きく
 import React, { useEffect, useRef, useState } from "react";
-import { WORK_KINDS, gradeChoices, isMovie, kindFields, type WorkKind } from "../domain/growth";
+import { WORK_KINDS, gradeChoicesOf, isMovie, kidFields, kindFields, toggleKid, type WorkKind } from "../domain/growth";
 import FullPage from "../components/FullPage";
 import PlayMark from "../components/growth/PlayMark";
 import { TOO_BIG, TooBig, movieType, readPhoto, type ReadPhoto } from "../components/growth/readPhoto";
@@ -29,7 +29,7 @@ type Props = { children: GrowthChild[]; childId: string | null; onSave: (jobs: J
 
 const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
   const [shots, setShots] = useState<Shot[]>([]);
-  const [child, setChild] = useState<string | null>(childId ?? (children.length === 1 ? children[0].id : null));
+  const [kids, setKids] = useState<string[]>(childId ? [childId] : children.length === 1 ? [children[0].id] : []);
   const [nendo, setNendo] = useState<number | "now" | "old">("now");
   const [kinds, setKinds] = useState<WorkKind[]>([]);
   const [one, setOne] = useState(false);
@@ -88,20 +88,19 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
     else if (bad > 0) setError(`${bad}枚は読めなかった。ほかはそのまま入れられるよ`);
   };
 
-  const birth = children.find((c) => c.id === child)?.birthDate;
-  const grades = gradeChoices(birth, getTodayString());
+  const grades = gradeChoicesOf(children.filter((c) => kids.includes(c.id)).map((c) => c.birthDate), getTodayString());
   const pickChild = (id: string): void => {
-    setChild(id);
+    setKids((cur) => toggleKid(cur, id, children.map((c) => c.id)));
     // 学年は子どもでちがうので、えらび直してもらう
     if (typeof nendo === "number") setNendo("old");
   };
   // えらんだら、「えらんでね」は消す
-  useEffect(() => setError(null), [child, nendo, kinds]);
+  useEffect(() => setError(null), [kids, nendo, kinds]);
   const count = one ? Math.min(1, shots.length) : shots.length;
-  const lack = !child ? "だれの作品か、えらんでね" : nendo === "old" ? "いつの作品か、えらんでね" : kinds.length === 0 ? "どんな作品か、えらんでね" : null;
+  const lack = kids.length === 0 ? "だれの作品か、えらんでね" : nendo === "old" ? "いつの作品か、えらんでね" : kinds.length === 0 ? "どんな作品か、えらんでね" : null;
   const save = async (): Promise<void> => {
     if (shots.length === 0 || reading || saving) return;
-    if (lack || !child || nendo === "old") {
+    if (lack || nendo === "old") {
       setError(lack);
       return;
     }
@@ -113,7 +112,7 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
       return {
         id,
         createdAt: now + i,
-        work: { id, childId: child, ...(nendo === "now" ? { date: list[0].shot } : { nendo }), ...kindFields(kinds), ...(count === 1 && note.trim() ? { note: note.trim() } : {}), createdAt: now + i },
+        work: { id, ...kidFields(kids), ...(nendo === "now" ? { date: list[0].shot } : { nendo }), ...kindFields(kinds), ...(count === 1 && note.trim() ? { note: note.trim() } : {}), createdAt: now + i },
         photos: list.map((s) => ({ full: s.file, small: s.small, w: s.w, h: s.h, ...(s.type ? { type: s.type } : {}), ...(s.mute ? { mute: s.mute } : {}) })),
       };
     });
@@ -180,9 +179,9 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
                 <Pick wide on={one} onClick={() => setOne(true)}>1つの作品</Pick>
               </Ask>
             )}
-            <Ask title="だれの作品？">
+            <Ask title="だれの作品？" hint={children.length > 1 ? "いっしょなら、何人でも" : undefined}>
               {children.map((c) => (
-                <Pick key={c.id} wide={children.length <= 4} on={child === c.id} onClick={() => pickChild(c.id)}>
+                <Pick key={c.id} wide={children.length <= 4} on={kids.includes(c.id)} onClick={() => pickChild(c.id)}>
                   {c.name}
                 </Pick>
               ))}

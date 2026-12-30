@@ -389,3 +389,32 @@ test("印：作品の行事などの印と、日付の無い記録の年度も�
   assert.equal((await s.call("midori", "PUT", "works/w2", { ...next, kinds: ["event"] })).status, 200);
   assert.deepEqual([(s.store.get(at) as Data).kind, (s.store.get(at) as Data).marks], ["art", ["event"]]);
 });
+
+test("2人以上の記録：全員を渡し、入れても直しても減らない。子どもの一覧に無い人の印は渡さず、消しもしない", async () => {
+  const s = setup();
+  const at = `users/${OWNER}/works/w2`;
+  const old = s.store.get(at) as Data;
+  const [a, b] = ((await s.call("midori", "GET", "all")).json.children as Data[]).map((c) => c.id as string).sort();
+  s.store.set(`users/${OWNER}/growthLogs/gx`, { id: "gx", childId: a, childIds: [a, b], date: "2026-12-20", content: "発表会", tags: [], createdAt: 1 });
+  s.store.set(at, { ...old, childId: a, childIds: [a, "w", b] }); // w は子どもではない家族
+  const v = (await s.call("midori", "GET", "all")).json as { works: Data[]; logs: Data[] };
+  const seen = v.works.find((x) => x.id === "w2") as Data;
+  assert.deepEqual([seen.childId, seen.childIds], [a, [a, b]]);
+  assert.deepEqual(v.logs.find((g) => g.id === "gx")?.childIds, [a, b]);
+  assert.equal("childIds" in (v.works.find((x) => x.id === "w1") as Data), false);
+  const whose = (): unknown[] => [(s.store.get(at) as Data).childId, (s.store.get(at) as Data).childIds];
+  const next = { nendo: 2024, kinds: ["art"], note: "" };
+  // 1人しか知らない前の画面から直しても、2人目は消えない
+  assert.equal((await s.call("midori", "PUT", "works/w2", { ...next, childId: a })).status, 200);
+  assert.deepEqual(whose(), [a, [a, "w", b]]);
+  // 今の画面：1人外す。一覧に無い人は、見えないまま残る
+  const order = ((await s.call("midori", "GET", "all")).json.children as Data[]).map((c) => c.id);
+  assert.equal((await s.call("midori", "PUT", "works/w2", { ...next, childId: b, childIds: [b] })).status, 200);
+  assert.deepEqual(whose(), [b, [b, "w"]]);
+  s.store.set(at, old);
+  assert.equal((await s.call("midori", "PUT", "works/w2", { ...next, childId: b, childIds: [b, a, a] })).status, 200);
+  assert.deepEqual(whose(), [order[0], order]);
+  assert.equal((await s.call("midori", "PUT", "works/w2", { ...next, childId: a, childIds: [a] })).status, 200);
+  assert.deepEqual(whose(), [a, undefined]);
+  for (const childIds of [[], [a, "w"], [a, "だれ"], [a, { x: 1 }]]) assert.equal((await s.call("midori", "PUT", "works/w2", { ...next, childId: a, childIds })).status, 400, JSON.stringify(childIds));
+});

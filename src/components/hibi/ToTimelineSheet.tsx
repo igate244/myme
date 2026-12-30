@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import { timelineCandidates, type TimelineCandidate } from "../../domain/aiDiary";
+import { kidFields, toggleKid } from "../../domain/growth";
 import type { DiaryEntry } from "../../domain/models";
 import { askGemini } from "../../infrastructure/gemini";
 import { formatExactAge } from "../../utils/dateUtils";
@@ -30,7 +31,8 @@ import {
   TEXT_MUTED, BG_COLOR,
 } from "../uiStyles";
 
-type Item = TimelineCandidate & { key: string; on: boolean };
+/** kids：子どもの成長のとき、だれの（何人でも） */
+type Item = TimelineCandidate & { key: string; on: boolean; kids: string[] };
 
 const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose: () => void }> = ({ entry, geminiKey, onClose }) => {
   const store = useLifeStore();
@@ -50,7 +52,7 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
     setError(null);
     try {
       const list = await timelineCandidates((parts, opts) => askGemini(geminiKey, parts, opts), entry, people, words);
-      const next = list.map((c, i) => ({ ...c, key: `${i}-${c.title}`, on: list.length === 1 }));
+      const next = list.map((c, i) => ({ ...c, kids: c.childId ? [c.childId] : [], key: `${i}-${c.title}`, on: list.length === 1 }));
       setItems(next);
       setPhase("pick");
     } catch (e) {
@@ -72,9 +74,15 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
   const update = (key: string, patch: Partial<Item>): void => setItems((list) => list.map((it) => (it.key === key ? { ...it, ...patch } : it)));
   const toggleIn = (list: string[], id: string): string[] => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const chosen = items.filter((it) => it.on);
+  /** 子どもの成長に変えた時の、はじめの「だれの」：出ている子ども全員。だれも出ていなければ、前と同じに1人目 */
+  const seenIn = (it: Item): string[] => {
+    const seen = children.map((c) => c.id).filter((id) => it.people.includes(id));
+    return seen.length > 0 ? seen : [children[0].id];
+  };
+  const nobody = chosen.some((it) => it.kind === "growth" && it.kids.length === 0);
 
   const save = async (): Promise<void> => {
-    const ready = chosen.filter((it) => it.title.trim() && (it.kind === "life" || it.childId));
+    const ready = chosen.filter((it) => it.title.trim() && (it.kind === "life" || it.kids.length > 0));
     if (ready.length === 0) return;
     setPhase("saving");
     setError(null);
@@ -86,7 +94,7 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
         } else {
           await store.saveGrowthLog({
             id: newId(),
-            childId: it.childId!,
+            ...kidFields(it.kids),
             date: it.date,
             content: [it.title.trim(), it.detail.trim()].filter(Boolean).join("\n"),
             tags: it.tags,
@@ -125,8 +133,8 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
                 <p style={{ margin: "0 0 8px", fontSize: "0.8rem", color: TEXT_SUB }}>残すものを選んでね。次の画面で直せる。</p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   {items.map((it) => {
-                    const who = it.kind === "growth" ? nameOf(it.childId ?? "") : it.people.map(nameOf).filter(Boolean).join("・");
-                    const age = it.kind === "growth" ? formatExactAge(people.find((p) => p.id === it.childId)?.birthDate, it.date) : "";
+                    const who = (it.kind === "growth" ? it.kids : it.people).map(nameOf).filter(Boolean).join("・");
+                    const age = it.kind === "growth" && it.kids.length === 1 ? formatExactAge(people.find((p) => p.id === it.kids[0])?.birthDate, it.date) : "";
                     return (
                       <button
                         key={it.key}
@@ -193,7 +201,7 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
           <>
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               {chosen.map((it, idx) => {
-                const child = people.find((p) => p.id === it.childId);
+                const child = it.kids.length === 1 ? people.find((p) => p.id === it.kids[0]) : undefined;
                 const age = it.kind === "growth" && child ? formatExactAge(child.birthDate, it.date) : "";
                 const tagDefs = it.kind === "growth" ? GROWTH_TAGS : LIFE_TAGS;
                 return (
@@ -206,7 +214,7 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
                       {children.length > 0 && (
                         <button
                           type="button"
-                          onClick={() => update(it.key, { kind: "growth", tags: [], childId: it.childId ?? children.find((c) => it.people.includes(c.id))?.id ?? children[0].id })}
+                          onClick={() => update(it.key, { kind: "growth", tags: [], kids: it.kids.length > 0 ? it.kids : seenIn(it) })}
                           style={{ ...chipStyle(it.kind === "growth"), fontSize: "0.78rem" }}
                         >
                           子どもの成長
@@ -216,7 +224,7 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
                     {it.kind === "growth" && (
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                         {children.map((c) => (
-                          <button key={c.id} type="button" onClick={() => update(it.key, { childId: c.id })} style={chipStyle(it.childId === c.id, c.color)}>
+                          <button key={c.id} type="button" aria-pressed={it.kids.includes(c.id)} onClick={() => update(it.key, { kids: toggleKid(it.kids, c.id, children.map((x) => x.id)) })} style={chipStyle(it.kids.includes(c.id), c.color)}>
                             {c.name}
                           </button>
                         ))}
@@ -275,8 +283,8 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
               })}
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-              <button type="button" disabled={phase === "saving" || chosen.length === 0} onClick={() => void save()} style={{ ...primaryButtonStyle, flex: 2 }}>
-                {phase === "saving" ? "登録中…" : `年表に登録（${chosen.length}件）`}
+              <button type="button" disabled={phase === "saving" || chosen.length === 0 || nobody} onClick={() => void save()} style={{ ...primaryButtonStyle, flex: 2 }}>
+                {phase === "saving" ? "登録中…" : nobody ? "だれのか選ぶと残せるよ" : `年表に登録（${chosen.length}件）`}
               </button>
               <button type="button" onClick={() => setPhase("pick")} style={{ ...secondaryButtonStyle, flex: 1 }}>
                 選び直す

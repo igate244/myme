@@ -8,7 +8,7 @@
 // 既に保存されている古い形式のデータは normalizeXxx() が読み込み時に吸収するので、
 // 過去のデータが消えたり読めなくなったりすることはない。
 
-import { normalizePhotos, type WorkPhoto } from "./growth";
+import { normalizePhotos, readKids, type Whose, type WorkPhoto } from "./growth";
 
 /* ------------------------------------------------------------- 変換ヘルパ */
 
@@ -674,9 +674,8 @@ export const normalizeCounterLog = (raw: unknown): CounterLog | null => {
 export const GROWTH_TAGS = ["daily", "event", "skill", "dialogue", "other"] as const;
 export type GrowthTag = (typeof GROWTH_TAGS)[number] | (string & {});
 
-export interface GrowthLog {
+export interface GrowthLog extends Whose {
   id: string;
-  childId: string;
   date: string;
   content: string;
   tags: GrowthTag[];
@@ -705,7 +704,7 @@ export const normalizeGrowthLog = (raw: unknown): GrowthLog => {
   const photos = normalizePhotos(r.photos);
   return {
     id: str(r.id) ?? "",
-    childId: str(r.childId) ?? "",
+    ...readKids(r),
     date: str(r.date) ?? "",
     content: str(r.content) ?? "",
     tags: strArray(r.tags),

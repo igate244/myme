@@ -3,7 +3,8 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isMovie, justify, type Work } from "../../domain/growth";
 import { Count } from "./GrowthFeed";
 import WorkThumb from "./WorkThumb";
-import { childOf, type GrowthChild } from "./growthParts";
+import { Dots } from "./Kids";
+import { kidsIn, namesOf, type GrowthChild } from "./growthParts";
 
 const GAP = 4;
 
@@ -26,11 +27,11 @@ const PhotoWall: React.FC<{ works: Work[]; children: GrowthChild[]; /** だれ�
         <div key={works[r.tiles[0].index].id} style={{ display: "flex", gap: GAP, height: r.height, contentVisibility: "auto", containIntrinsicSize: `auto ${r.height}px` }}>
           {r.tiles.map((t) => {
             const w = works[t.index];
-            const child = childOf(children, w.childId);
+            const kids = kidsIn(children, w);
             return (
-              <button key={w.id} type="button" aria-label={`${child.name}の${w.log ? "記録" : "作品"}`} onClick={() => onOpen(w)} style={{ position: "relative", flex: "none", width: t.width, height: r.height, padding: 0, border: "none", borderRadius: 8, overflow: "hidden", background: "transparent" }}>
+              <button key={w.id} type="button" aria-label={`${namesOf(kids)}の${w.log ? "記録" : "作品"}`} onClick={() => onOpen(w)} style={{ position: "relative", flex: "none", width: t.width, height: r.height, padding: 0, border: "none", borderRadius: 8, overflow: "hidden", background: "transparent" }}>
                 <WorkThumb photo={w.photos[0].ref} movie={isMovie(w.photos[0])} />
-                {dots && <span style={{ position: "absolute", left: 6, bottom: 6, width: 9, height: 9, borderRadius: 999, background: child.color, boxShadow: "0 0 0 2px rgba(0,0,0,0.45)" }} />}
+                {dots && <Dots kids={kids} ring="rgba(0,0,0,0.45)" style={{ position: "absolute", left: 6, bottom: 6, borderRadius: 999, boxShadow: "0 0 0 2px rgba(0,0,0,0.45)" }} />}
                 {w.photos.length > 1 && <Count n={w.photos.length} />}
               </button>
             );

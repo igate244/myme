@@ -153,3 +153,16 @@ test("もう成長に残した話は、言い回しが少しちがっても出�
   assert.equal(has("k2", "2026-10-01", "補助輪なしで自転車に乗れた"), false);
   assert.equal(has("k2", "こわれた日付", "補助輪なしで自転車に乗れた"), false);
 });
+
+test("2人の話：子どもごとに分けて返ってきても1件に。2人の記録として残してあれば、どちらの子でも、もう出さない", async () => {
+  const day = e("2026-12-20", "花子と太郎が、そろばん大会で二人とも賞をもらった。夜はカレー。");
+  const sent: string[] = [];
+  const g = (childId: string) => ({ childId, title: "そろばん大会で賞をもらった", quote: "花子と太郎が、そろばん大会で二人とも賞をもらった", tags: ["event"] });
+  const ask = async (parts: unknown) => (sent.push(JSON.stringify(parts)), JSON.stringify({ todos: [], growth: [g("k2"), g("k1")] }));
+  const r = await diaryCandidates(ask as never, day, "2026-12-20", [], kids, []);
+  assert.deepEqual(r.growth.map((x) => [x.childId, x.childIds]), [["k1", ["k1", "k2"]]]);
+  const both = { ...kept("k1", "2026-12-20", "そろばん大会で賞をもらった"), childIds: ["k1", "k2"] };
+  assert.equal(alreadyKept({ childId: "k2", title: "そろばん大会で賞をもらった", detail: "" }, "2026-12-20", [both]), true);
+  assert.deepEqual((await diaryCandidates(ask as never, day, "2026-12-20", [], kids, [both])).growth, []);
+  assert.ok(sent[1].includes("花子と太郎：そろばん大会"));
+});

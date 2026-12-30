@@ -3,7 +3,7 @@
 // 選んだ写真は、まず端末に控える。画面を閉じても、電波が切れても、次に開いた時に続きから送る。
 // 元の写真は縮めずに、少しずつ区切って送る（1回が長いと、弱い電波では終わらない）。
 import { ApiError, getJson, putBytes, sendJson } from "./api";
-import { isMovie } from "../domain/growth";
+import { isMovie, kidsOf } from "../domain/growth";
 import { keepPhoto, localDb, type Job, type JobPhoto } from "./local";
 
 const STEP = 256 * 1024;
@@ -107,8 +107,8 @@ const sendJob = async (j: Job): Promise<void> => {
     const small = p.small ? await sendFile(j, p, true) : undefined;
     photos.push({ full: await sendFile(j, p, false), ...(small ? { small } : {}), w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(p.mute ? { mute: true } : {}) });
   }
-  const { childId, date, nendo, kind, kinds, note } = j.work;
-  await sendJson("POST", "works", { id: j.id, childId, ...(date ? { date } : { nendo }), kinds: kinds ?? [kind], ...(note ? { note } : {}), photos });
+  const { date, nendo, kind, kinds, note } = j.work;
+  await sendJson("POST", "works", { id: j.id, childId: j.work.childId, childIds: kidsOf(j.work), ...(date ? { date } : { nendo }), kinds: kinds ?? [kind], ...(note ? { note } : {}), photos });
   await Promise.all(j.photos.map((p, i) => (p.small ? keepPhoto(`${j.id}/${i}`, p.small) : undefined)));
   await localDb.jobs.update(j.id, { sent: true });
 };

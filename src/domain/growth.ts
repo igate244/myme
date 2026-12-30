@@ -3,7 +3,7 @@
 // 家族用のアプリでも同じものを使うので、ここと components/growth には MYME の日記・お金などを持ちこまない。
 //   * 並びは「あった・作った」時期の新しい順（入れた順ではない）。昔の作品をまとめて入れても、最近のことは下に流れない
 //   * 区切りは年度（4/1〜3/31）。日付の分からない作品は、その年度のいちばん下に「年中のころ」として出す
-//   * 同じ子の同じ日の作品は1枚のカードにまとめる
+//   * 同じ子の同じ日の作品は1枚のカードにまとめる（2人以上の作品は、顔ぶれが同じもの同士）
 import type { GrowthLog } from "./models";
 import { parseLocalDate, UNKNOWN_BIRTH_YEAR } from "../utils/dateUtils";
 
@@ -33,6 +33,26 @@ export const kindsOf = (w: Pick<Work, "kind" | "kinds" | "marks">): string[] => 
 export const kindFields = (list: string[]): Pick<Work, "kind" | "kinds" | "marks"> => {
   const kinds = WORK_KINDS.filter((k) => list.includes(k.id)).map((k) => k.id);
   return { kind: kinds[0] ?? "art", ...(kinds.length > 1 ? { kinds } : {}), ...(kinds.length === 0 || list.some((x) => !isKind(x)) ? { marks: inOrder(list) } : {}) };
+};
+
+/** だれの記録か。前からの childId だけの記録も、2人以上の記録も、必ずこれで読む（2026-12-30 本人「誰のが複数選択できなかった」）。
+    childIds の1人目が childId とちがうのは、1人しか知らない前の版で直した記録なので、childId のほうを信じる */
+export const kidsOf = (x: Whose): string[] => (Array.isArray(x.childIds) && x.childIds.length > 1 && x.childIds[0] === x.childId ? x.childIds : [x.childId]);
+/** だれのかを記録に入れる形。1人なら前からの形（childId だけ）のまま。2人以上でも1人目は childId に残す（前の版でも、その子の記録として出る） */
+export const kidFields = (ids: string[]): Whose => {
+  const list = [...new Set(ids.filter(Boolean))];
+  return { childId: list[0] ?? "", ...(list.length > 1 ? { childIds: list } : {}) };
+};
+const kidsIn = (raw: Record<string, unknown>): string[] => {
+  const ids = Array.isArray(raw.childIds) ? raw.childIds.filter((x): x is string => typeof x === "string") : [];
+  return kidsOf({ childId: typeof raw.childId === "string" ? raw.childId : "", childIds: ids });
+};
+/** 読んだ記録の「だれの」（models.ts の normalizeGrowthLog と同じ） */
+export const readKids = (raw: Record<string, unknown>): Whose => kidFields(kidsIn(raw));
+/** 押した子を足す・外す。並びはいつも子どもの一覧の順（一覧にいない子は後ろに残す） */
+export const toggleKid = (ids: string[], id: string, order: string[]): string[] => {
+  const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+  return [...order.filter((x) => next.includes(x)), ...next.filter((x) => !order.includes(x))];
 };
 
 /** 作品として残すか、文の記録として残すか。文があって、絵・工作・作文だけの印ではないものは、文を大きく出す記録に */
@@ -76,10 +96,17 @@ export const driveViewUrl = (id: string): string => `https://drive.google.com/fi
 /** 動画1本の大きさの限り。ふつうの画質（1080p）で4〜8分くらい（functions/family.js の MAX_VIDEO と同じ） */
 export const MAX_VIDEO = 500 * 1024 * 1024;
 
-/** 作品1点（表と裏・何枚も続く作文は、写真が2枚以上） */
-export interface Work {
-  id: string;
+/** だれのか。読むのは kidsOf、入れるのは kidFields だけ */
+export interface Whose {
+  /** 1人目 */
   childId: string;
+  /** 2人以上のときだけ、その全員（1人目は childId と同じ） */
+  childIds?: string[];
+}
+
+/** 作品1点（表と裏・何枚も続く作文は、写真が2枚以上） */
+export interface Work extends Whose {
+  id: string;
   /** 作った日（YYYY-MM-DD）。分からなければ無くて、nendo だけ */
   date?: string;
   /** 日付が分からないときの年度 */
@@ -125,7 +152,7 @@ export const normalizeWork = (raw: unknown): Work | null => {
   const byName = text(raw.byName);
   return {
     id: raw.id,
-    childId: typeof raw.childId === "string" ? raw.childId : "",
+    ...readKids(raw),
     ...(date ? { date } : nendo !== undefined ? { nendo } : {}),
     ...kindFields(marksIn(raw)),
     photos: normalizePhotos(raw.photos),
@@ -148,7 +175,7 @@ export const logText = (g: GrowthLog): { title: string; more: string } => {
   return { title, more: rest.join("\n").trim() };
 };
 /** 写真の付いた記録を、作品と同じ画面（大きく見る・写真のページ）で見せる形に */
-export const logWork = (g: GrowthLog): Work => ({ id: logWorkId(g.id), childId: g.childId, ...(isDay(g.date) ? { date: g.date } : g.nendo !== undefined ? { nendo: g.nendo } : {}), kind: "art", photos: photosOf(g), createdAt: g.createdAt, log: g });
+export const logWork = (g: GrowthLog): Work => ({ id: logWorkId(g.id), ...kidFields(kidsOf(g)), ...(isDay(g.date) ? { date: g.date } : g.nendo !== undefined ? { nendo: g.nendo } : {}), kind: "art", photos: photosOf(g), createdAt: g.createdAt, log: g });
 const withPhotos = (logs: GrowthLog[]): GrowthLog[] => logs.filter((g) => photosOf(g).length > 0);
 
 /* ------------------------------------------------------------ 年度と学年 */
@@ -184,6 +211,13 @@ export const gradeChoices = (birthDate: string | undefined, today: string): Arra
   return out;
 };
 
+/** 何人かの記録で選べる年度（新しい順）。みんなが生まれたあとの年度だけで、学年を並べて「小2・年中」 */
+export const gradeChoicesOf = (births: Array<string | undefined>, today: string): Array<{ nendo: number; label: string }> => {
+  if (births.length < 2) return gradeChoices(births[0], today);
+  const [first, ...rest] = births.map((b) => gradeChoices(b, today));
+  return first.filter((g) => rest.every((l) => l.some((x) => x.nendo === g.nendo))).map(({ nendo }) => ({ nendo, label: [...new Set(births.map((b) => gradeOf(b, nendo)).filter(Boolean))].join("・") || `${nendo}年度` }));
+};
+
 export const workNendo = (w: Work): number | null => nendoOf(w.date) ?? w.nendo ?? null;
 export const logNendo = (g: GrowthLog): number | null => nendoOf(g.date) ?? g.nendo ?? null;
 
@@ -196,9 +230,9 @@ export interface Child {
 }
 
 export type GrowthEntry =
-  | { type: "log"; key: string; childId: string; date: string; at: number; log: GrowthLog }
-  | { type: "works"; key: string; childId: string; date?: string; nendo: number | null; at: number; works: Work[] }
-  | { type: "birth"; key: string; childId: string; date: string; at: number };
+  | { type: "log"; key: string; kids: string[]; date: string; at: number; log: GrowthLog }
+  | { type: "works"; key: string; kids: string[]; date?: string; nendo: number | null; at: number; works: Work[] }
+  | { type: "birth"; key: string; kids: string[]; date: string; at: number };
 
 export interface GrowthGroup {
   /** null は、日付も年度も分からないもの */
@@ -211,10 +245,10 @@ export type GrowthFilter = { child: string | null; tag: string | null; nendo: nu
 export const NO_FILTER: GrowthFilter = { child: null, tag: null, nendo: null };
 
 export const filterWorks = (works: Work[], f: GrowthFilter): Work[] =>
-  works.filter((w) => (f.child === null || w.childId === f.child) && (f.tag === null || kindsOf(w).includes(f.tag)) && (f.nendo === null || workNendo(w) === f.nendo));
+  works.filter((w) => (f.child === null || kidsOf(w).includes(f.child)) && (f.tag === null || kindsOf(w).includes(f.tag)) && (f.nendo === null || workNendo(w) === f.nendo));
 
 export const filterLogs = (logs: GrowthLog[], f: GrowthFilter): GrowthLog[] =>
-  logs.filter((g) => (f.child === null || g.childId === f.child) && (f.tag === null || (g.tags as string[]).includes(f.tag)) && (f.nendo === null || logNendo(g) === f.nendo));
+  logs.filter((g) => (f.child === null || kidsOf(g).includes(f.child)) && (f.tag === null || (g.tags as string[]).includes(f.tag)) && (f.nendo === null || logNendo(g) === f.nendo));
 
 const entryNendo = (e: GrowthEntry): number | null => (e.type === "works" ? e.nendo : e.type === "log" ? logNendo(e.log) : nendoOf(e.date));
 
@@ -222,18 +256,18 @@ const entryNendo = (e: GrowthEntry): number | null => (e.type === "works" ? e.ne
 const compare = (a: GrowthEntry, b: GrowthEntry): number => (b.date ?? "").localeCompare(a.date ?? "") || b.at - a.at || a.key.localeCompare(b.key);
 
 export const buildGrowth = (logs: GrowthLog[], works: Work[], children: Child[], f: GrowthFilter = NO_FILTER): GrowthGroup[] => {
-  const entries: GrowthEntry[] = filterLogs(logs, f).map((log) => ({ type: "log", key: `log-${log.id}`, childId: log.childId, date: log.date, at: log.createdAt, log }));
+  const entries: GrowthEntry[] = filterLogs(logs, f).map((log) => ({ type: "log", key: `log-${log.id}`, kids: kidsOf(log), date: log.date, at: log.createdAt, log }));
 
   const bundles = new Map<string, Work[]>();
   for (const w of filterWorks(works, f)) {
-    const key = `works-${w.childId}-${w.date ?? `n${w.nendo ?? ""}`}`;
+    const key = `works-${[...kidsOf(w)].sort().join("+")}-${w.date ?? `n${w.nendo ?? ""}`}`;
     bundles.set(key, [...(bundles.get(key) ?? []), w]);
   }
   for (const [key, list] of bundles) {
     const first = list[0];
     // まとめて入れたときは選んだ順のまま（入れた時刻は1点ずつ少しずつ後ろになっている）
     const sorted = [...list].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-    entries.push({ type: "works", key, childId: first.childId, ...(first.date ? { date: first.date } : {}), nendo: workNendo(first), at: Math.max(...list.map((w) => w.createdAt)), works: sorted });
+    entries.push({ type: "works", key, kids: kidsOf(first), ...(first.date ? { date: first.date } : {}), nendo: workNendo(first), at: Math.max(...list.map((w) => w.createdAt)), works: sorted });
   }
 
   if (f.tag === null) {
@@ -241,7 +275,7 @@ export const buildGrowth = (logs: GrowthLog[], works: Work[], children: Child[],
       const b = parseLocalDate(c.birthDate);
       if (!b || b.getFullYear() === UNKNOWN_BIRTH_YEAR || (f.child !== null && f.child !== c.id)) continue;
       const date = (c.birthDate as string).slice(0, 10);
-      if (f.nendo === null || nendoOf(date) === f.nendo) entries.push({ type: "birth", key: `birth-${c.id}`, childId: c.id, date, at: 0 });
+      if (f.nendo === null || nendoOf(date) === f.nendo) entries.push({ type: "birth", key: `birth-${c.id}`, kids: [c.id], date, at: 0 });
     }
   }
 

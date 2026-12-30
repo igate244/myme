@@ -3,6 +3,7 @@
 // ホーム画面のアプリは閉じずに何日も裏に残るので、直した版がなかなか出てこなかった。
 // 前に出てくるたびに新しい版を探し、しばらく裏に置いてから戻ったときに、書きかけが無ければ開き直す。
 import { isUploading } from "../components/hibi/uploadQueue";
+import { FRESH_MS, startOver } from "../startAt";
 import { isSheetOpen } from "../hooks/useBackClose";
 
 const AWAY_MS = 5 * 60_000;
@@ -27,6 +28,8 @@ export const watchAppUpdate = (): void => {
           return;
         }
         if (ready && Date.now() - hiddenAt > AWAY_MS && nothingInProgress()) {
+          // 長く離れていたら、新しい版もホームから
+          if (Date.now() - hiddenAt >= FRESH_MS) startOver();
           window.location.reload();
           return;
         }

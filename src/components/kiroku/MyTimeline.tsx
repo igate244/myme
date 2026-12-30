@@ -4,6 +4,7 @@
 // 誕生（誕生日）と毎年の日の始まりは、家族の設定から自動で出す（記録としては保存しない）。子の誕生は両方に出る。
 // データは今までの表のまま（lifeLogs / familyMembers）。
 import React, { useCallback, useMemo, useState } from "react";
+import { kidsOf } from "../../domain/growth";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import type { GrowthLog, LifeLog } from "../../domain/models";
 import { buildTimeline, fixedEvents, groupByYear, type TimelineEntry } from "../../domain/timeline";
@@ -130,7 +131,7 @@ const MyTimeline: React.FC<Props> = ({ family, head, onOpen, onMembers }) => {
                       {entries.map((e) => {
                         const isEvent = e.kind === "event";
                         const color = colorOf(e.who);
-                        const related = e.kind === "life" ? (e.item.people ?? ["self"]) : e.kind === "event" ? e.people : [e.who];
+                        const related = e.kind === "life" ? (e.item.people ?? ["self"]) : e.kind === "event" ? e.people : kidsOf(e.item);
                         const label = related.length > 2 ? "家族" : related.map(nameOf).join("・") || "家族";
                         return (
                           <button

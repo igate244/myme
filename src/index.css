@@ -122,6 +122,14 @@ html.kb-open .hide-on-kb {
 .only-on-kb { display: none; }
 html.kb-open .only-on-kb { display: flex; }
 
+/* ホームのいちばん上の段。せまい・文字が大きい時は「日記」の字を外して、鉛筆だけに（子どもの成長に残すボタンの分） */
+.home-top { container-type: inline-size; }
+.diary-word { width: 4.7rem; }
+@container (max-width: 21.1rem) {
+  .diary-word { width: min(40px, 9.7vw); padding: 0 !important; justify-content: center; }
+  .diary-word .word { display: none; }
+}
+
 /* 子どもの成長に残す画面の、写真の段。キーボードで狭くなったら低くして、文の場所を空ける */
 .record-row { height: 124px; }
 @media (max-height: 520px) { .record-row { height: 74px; } .record-row-note { display: none; } }

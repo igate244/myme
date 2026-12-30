@@ -1,8 +1,9 @@
 // 子どもの成長（文の記録と作品のタイムライン・学年・写真の並べ方）
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NO_FILTER, buildGrowth, filterWorks, gradeChoices, gradeOf, guessMark, isWorkEntry, justify, kindFields, kindsLabel, kindsOf, logText, nendoOf, nendosOf, normalizeWork, opensInDrive, photoGroups, type Work } from "../src/domain/growth.ts";
+import { NO_FILTER, buildGrowth, filterWorks, gradeChoices, gradeChoicesOf, gradeOf, guessMark, isWorkEntry, justify, kidFields, kidsOf, kindFields, kindsLabel, kindsOf, logText, nendoOf, nendosOf, normalizeWork, opensInDrive, photoGroups, toggleKid, type Work } from "../src/domain/growth.ts";
 import { driveIdIn, linkProblem } from "../src/components/kiroku/linkedMovies.ts";
+import { namesOf, whenText, whoText } from "../src/components/growth/growthParts.ts";
 import { exifThumbOf, shotDateOf } from "../src/domain/shotDate.ts";
 import { normalizeGrowthLog, type GrowthLog, type GrowthTag } from "../src/domain/models.ts";
 
@@ -217,4 +218,66 @@ test("日付の分からない文の記録：その年度のいちばん下に�
   assert.deepEqual(nendosOf([g], []), [2025]);
   assert.equal(buildGrowth([g], [], [], { ...NO_FILTER, nendo: 2025 }).length, 1);
   assert.equal(buildGrowth([g], [], [], { ...NO_FILTER, nendo: 2026 }).length, 0);
+});
+
+/* ---------------------------------------------------------------- 2人以上の記録（2026-12-30） */
+
+test("だれの：1人なら前からの形のまま。2人以上でも1人目は childId に残り、読み書きしても変わらない", () => {
+  assert.deepEqual(kidFields(["a"]), { childId: "a" });
+  assert.deepEqual(kidFields(["a", "b", "a", ""]), { childId: "a", childIds: ["a", "b"] });
+  assert.deepEqual(kidFields([]), { childId: "" });
+  assert.deepEqual(kidsOf({ childId: "b" }), ["b"]);
+  // 1人しか知らない前の版で「だれの」を変えた記録：childId のほうを信じる
+  assert.deepEqual(kidsOf({ childId: "c", childIds: ["a", "b"] }), ["c"]);
+  const g = log("g", "a", "2026-11-01");
+  for (const x of [g, { ...g, childIds: ["a", "b"] }]) assert.deepEqual(kidsOf(normalizeGrowthLog(JSON.parse(JSON.stringify(normalizeGrowthLog(x))))), kidsOf(x));
+  assert.equal("childIds" in normalizeGrowthLog(g), false);
+  const w = work("w", "a", 2024, { childIds: ["a", "b"] });
+  assert.deepEqual(normalizeWork(w), w);
+  assert.equal("childIds" in (normalizeWork(work("w", "a", 2024)) as Work), false);
+  for (const bad of [["a"], [], "ab", [1, 2], { a: 1 }, null, ["b", "a"]]) assert.deepEqual(kidsOf(normalizeWork({ ...work("w", "a", 2024), childIds: bad }) as Work), ["a"], JSON.stringify(bad));
+});
+
+test("だれのを押す：足す・外す。並びは一覧の順。一覧にいない子は、押さないかぎり残る", () => {
+  const order = ["a", "b", "c"];
+  assert.deepEqual(toggleKid([], "b", order), ["b"]);
+  assert.deepEqual(toggleKid(["b"], "a", order), ["a", "b"]);
+  assert.deepEqual(toggleKid(["a", "b"], "a", order), ["b"]);
+  assert.deepEqual(toggleKid(["b"], "b", order), []);
+  assert.deepEqual(toggleKid(["zz", "b"], "a", order), ["a", "b", "zz"]);
+});
+
+test("2人の記録：どの子でしぼっても出て、全員では1回だけ。まとめるのは、顔ぶれが同じ日の作品だけ", () => {
+  const logs = [log("L", "a", "2026-11-15")].map((g) => ({ ...g, childIds: ["a", "b"] }));
+  const works = [work("w1", "a", "2026-11-28", { childIds: ["a", "b"] }), work("w2", "b", "2026-11-28", { childIds: ["b", "a"] }), work("w3", "a", "2026-11-28"), work("w4", "a", 2024, { childIds: ["a", "b"] })];
+  const ids = (child: string | null): string[] =>
+    buildGrowth(logs, works, [], { ...NO_FILTER, child }).flatMap((g) => g.entries.map((e) => (e.type === "works" ? e.works.map((w) => w.id).join("+") : e.type === "log" ? e.log.id : "")));
+  assert.deepEqual(ids(null).sort(), ["L", "w1+w2", "w3", "w4"]);
+  assert.deepEqual(ids("a").sort(), ["L", "w1+w2", "w3", "w4"]);
+  assert.deepEqual(ids("b").sort(), ["L", "w1+w2", "w4"]);
+  assert.deepEqual(ids("c"), []);
+  const shot = { ...logs[0], photos: [{ ref: "x", w: 4, h: 3 }] };
+  for (const child of [null, "a", "b"]) assert.equal(photoGroups([], [shot], { ...NO_FILTER, child }).flatMap((g) => g.works).length, 1);
+  assert.deepEqual(kidsOf(photoGroups([], [shot])[0].works[0]), ["a", "b"]);
+});
+
+test("何人かの学年：みんなが生まれたあとの年度だけを、学年を並べて", () => {
+  const both = [kids[0].birthDate, kids[1].birthDate];
+  assert.deepEqual(gradeChoicesOf(both, "2026-12-30").map((g) => g.label), ["小3・年中", "小2・年少", "小1・2歳児", "年長・1歳児", "年中・0歳児", "年少・生まれた年"]);
+  assert.deepEqual(gradeChoicesOf([both[0]], "2026-12-30"), gradeChoices(both[0], "2026-12-30"));
+  assert.equal(gradeChoicesOf([], "2026-12-30")[0].label, "2026年度");
+  assert.equal(gradeChoicesOf([both[0], both[0]], "2026-12-30")[0].label, "小3"); // ふたご
+  assert.equal(gradeChoicesOf([undefined, undefined], "2026-12-30")[0].label, "2026年度");
+});
+
+test("名前と年を1行に：日付があれば年だけ、無ければ学年", () => {
+  const baby = { id: "c", name: "桃", birthDate: "2026-07-20" };
+  assert.equal(whoText([...kids, baby], { date: "2026-12-29" }, 2026), "花子 9歳・太郎 5歳・桃 5ヶ月");
+  assert.equal(whoText(kids, {}, 2025), "花子 小2・太郎 年少のころ");
+  assert.equal(whoText([kids[0], { id: "x", name: "（一覧にない人）" }], {}, 2025), "花子・（一覧にない人） 2025年度のころ");
+  assert.equal(whoText(kids, {}, null), "花子・太郎");
+  assert.equal(namesOf(kids), "花子・太郎");
+  assert.equal(whenText(kids, work("w", "a", "2026-11-28")), "2026年11月28日");
+  assert.equal(whenText(kids, work("w", "a", 2025)), "2025年度・日付は分からない");
+  assert.equal(whenText([kids[1]], work("w", "b", "2026-11-28")), "年中・2026年11月28日");
 });

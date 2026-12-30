@@ -1,7 +1,7 @@
 // src/family/Home.tsx — 家族用アプリの本体：タイムラインと写真、しぼる、大きく見る、ひとこと、写真を入れる
 import React, { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { NO_FILTER, buildGrowth, driveViewUrl, filterLogs, filterWorks, gradeOf, isMovie, kindsOf, logNendo, logWork, nendosOf, photoGroups, photosOf, type GrowthFilter, type Work } from "../domain/growth";
+import { NO_FILTER, buildGrowth, driveViewUrl, filterLogs, filterWorks, gradeOf, isMovie, kidsOf, kindsOf, logNendo, logWork, nendosOf, photoGroups, photosOf, type GrowthFilter, type Work } from "../domain/growth";
 import type { GrowthLog } from "../domain/models";
 import FullPage from "../components/FullPage";
 import DayWorks from "../components/growth/DayWorks";
@@ -10,7 +10,8 @@ import PhotoWall from "../components/growth/PhotoWall";
 import WorkEditor from "../components/growth/WorkEditor";
 import WorkPage from "../components/growth/WorkPage";
 import { NameDot, WordInput, WordList } from "../components/growth/Words";
-import { PhotoSourceContext, ageText, childOf, dayText, type GrowthChild, type WorksEntry } from "../components/growth/growthParts";
+import { KidLine } from "../components/growth/Kids";
+import { PhotoSourceContext, dayText, kidsIn, type GrowthChild, type WorksEntry } from "../components/growth/growthParts";
 import PhotoPager from "../components/hibi/PhotoPager";
 import { ACCENT, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SURFACE_2, contentMaxWidth, fixedHeaderStyle, glass, outerStyle, scrollAreaStyle, sectionTitleStyle, soft } from "../components/uiStyles";
 import { useBackClose } from "../hooks/useBackClose";
@@ -101,7 +102,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   const saveWork = async (change: (w: Work) => Work): Promise<void> => {
     const w = change(edited[0]);
     setSaving(true);
-    const ok = await data.change("PUT", `works/${w.id}`, { childId: w.childId, ...(w.date ? { date: w.date } : { nendo: w.nendo }), kinds: kindsOf(w), note: w.note ?? "" });
+    const ok = await data.change("PUT", `works/${w.id}`, { childId: w.childId, childIds: kidsOf(w), ...(w.date ? { date: w.date } : { nendo: w.nendo }), kinds: kindsOf(w), note: w.note ?? "" });
     setSaving(false);
     setError(ok ? null : "保存できなかった。電波のいい所で、もう一度やってみてね");
     if (ok) setEditing(null);
@@ -229,7 +230,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
             <GrowthFeed plain groups={newGroups} shown={children} children={children} today={today} onLog={openLog} onWorks={openWorks} />
           </FullPage>
         )}
-        {log && <LogPage log={log} child={childOf(children, log.childId)} onClose={() => setLog(null)} />}
+        {log && <LogPage log={log} kids={kidsIn(children, log)} onClose={() => setLog(null)} />}
         {entry && <DayWorks entry={entry} children={children} onOpen={openWork} onClose={() => setBundle(null)} />}
         {around.length > 0 && workId && v && (
           <WorkPage
@@ -356,16 +357,12 @@ const Sending: React.FC<{ data: FamilyData }> = ({ data }) => {
 };
 
 /** 文の記録を、全部読む */
-const LogPage: React.FC<{ log: GrowthLog; child: GrowthChild; onClose: () => void }> = ({ log, child, onClose }) => {
+const LogPage: React.FC<{ log: GrowthLog; kids: GrowthChild[]; onClose: () => void }> = ({ log, kids, onClose }) => {
   const [first, ...rest] = log.content.trim().split("\n");
   return (
     <FullPage label="記録" header={<Close onClick={onClose} />}>
       <div style={{ padding: "8px 4px", overflowWrap: "anywhere" }}>
-        <p style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 9, margin: 0 }}>
-          <span style={{ width: 9, height: 9, borderRadius: 999, background: child.color, flexShrink: 0 }} />
-          <span style={{ fontWeight: 600 }}>{child.name}</span>
-          <span>{ageText(child, log, logNendo(log))}</span>
-        </p>
+        <KidLine kids={kids} w={log} nendo={logNendo(log)} />
         <p style={{ ...small, margin: "4px 0 22px" }}>
           {log.date ? `${log.date.slice(0, 4)}年${dayText(log.date)}` : "日付は分からない"}
         </p>

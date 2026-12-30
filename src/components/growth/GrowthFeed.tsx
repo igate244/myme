@@ -1,11 +1,13 @@
 // src/components/growth/GrowthFeed.tsx — 子どもの成長のタイムライン（2026-12-29 本人「上が最新で、写真と文字が同じレベルで見れるといい」）
 //
 // 記録1つにつきカード1枚。文のカードは中身の高さだけ（2026-12-29 本人「文字は詰めていい、余白が勿体ない」）。左の線に日付と、その子の色の点。
+// 2人以上の記録は、名前と年を1行に並べて（入りきらない分は「…」）、色の点とカードの色も人数分。
 import React from "react";
 import type { GrowthLog } from "../../domain/models";
 import { gradeOf, isMovie, kindsLabel, kindsOf, logNendo, logText, nendoOf, photosOf, type GrowthGroup, type WorkPhoto } from "../../domain/growth";
 import WorkThumb from "./WorkThumb";
-import { ageText, childOf, dayText, type GrowthChild, type WorksEntry } from "./growthParts";
+import { Dots } from "./Kids";
+import { ageText, childOf, dayText, whoText, type GrowthChild, type WorksEntry } from "./growthParts";
 import { LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, glass } from "../uiStyles";
 
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
@@ -21,11 +23,11 @@ const DATE = "2.9rem";
 
 const clampLines = (n: number): React.CSSProperties => ({ display: "-webkit-box", WebkitLineClamp: n, WebkitBoxOrient: "vertical", overflow: "hidden" });
 
-const Head: React.FC<{ child: GrowthChild; age: string; tags: string; /** 右に出す日付（左の線を出さないとき） */ day?: string }> = ({ child, age, tags, day }) => (
+const Head: React.FC<{ kids: GrowthChild[]; /** 1人の時の、くわしい年 */ age: string; /** 何人かの時の、名前と年 */ who: string; tags: string; /** 右に出す日付（左の線を出さないとき） */ day?: string }> = ({ kids, age, who, tags, day }) => (
   <span style={{ display: "flex", alignItems: "center", gap: 7, height: HEAD, padding: "0 12px", minWidth: 0 }}>
-    {day !== undefined && <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: child.color, flexShrink: 0 }} />}
-    <span style={{ fontSize: "0.84rem", fontWeight: 600, color: TEXT_MAIN, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{child.name}</span>
-    <span style={{ fontSize: "0.76rem", color: TEXT_MUTED, whiteSpace: "nowrap", flexShrink: 0 }}>{age}</span>
+    {day !== undefined && <Dots kids={kids} size={8} />}
+    <span style={{ fontSize: "0.84rem", fontWeight: 600, color: TEXT_MAIN, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{kids.length > 1 ? who : kids[0].name}</span>
+    {kids.length === 1 && <span style={{ fontSize: "0.76rem", color: TEXT_MUTED, whiteSpace: "nowrap", flexShrink: 0 }}>{age}</span>}
     {day && <span style={{ marginLeft: "auto", fontSize: "0.78rem", color: TEXT_MUTED, whiteSpace: "nowrap", flexShrink: 0 }}>{day}</span>}
     {tags && day === undefined && (
       <span style={{ marginLeft: "auto", fontSize: "0.66rem", color: TEXT_MUTED, background: "rgba(236,230,218,0.06)", borderRadius: 999, padding: "2px 9px", whiteSpace: "nowrap", flexShrink: 0 }}>{tags}</span>
@@ -148,6 +150,12 @@ export const NendoHead: React.FC<{ nendo: number | null; grades: string; count?:
   </h2>
 );
 
+/** 文のカードの色：左上からその子の色。何人かなら、左から順に */
+const cardColor = (kids: GrowthChild[]): string =>
+  kids.length === 1
+    ? `linear-gradient(168deg, ${kids[0].color}24 0%, rgba(33,30,27,0.80) 46%, rgba(25,23,21,0.86) 100%)`
+    : `linear-gradient(168deg, rgba(33,30,27,0) 0%, rgba(33,30,27,0.80) 46%, rgba(25,23,21,0.86) 100%), linear-gradient(90deg, ${kids.map((c) => `${c.color}24`).join(", ")})`;
+
 type Props = {
   groups: GrowthGroup[];
   /** 出ている子（しぼっているときはその子だけ） */
@@ -168,13 +176,14 @@ const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, on
         {/* いちばん上が今の年度のときは、見出しを出さずにすぐ始める */}
         {!(gi === 0 && g.nendo === nendoOf(today)) && <NendoHead nendo={g.nendo} grades={gradesText(shown, g.nendo)} first={gi === 0} />}
         {g.entries.map((e, i) => {
-          const child = childOf(children, e.childId);
+          const kids = e.kids.map((id) => childOf(children, id));
+          const nendo = e.type === "log" ? logNendo(e.log) : e.type === "works" ? e.nendo : null;
           const label = e.date ? `${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8, 10))}` : "日付\nなし";
           const birth = e.type === "birth";
           const card: React.CSSProperties = birth
             ? { background: "transparent", border: `1px dashed ${LINE_2}` }
             : e.type === "log"
-              ? { ...glass, background: `linear-gradient(168deg, ${child.color}24 0%, rgba(33,30,27,0.80) 46%, rgba(25,23,21,0.86) 100%)` }
+              ? { ...glass, background: cardColor(kids) }
               : glass;
           return (
             // 遠くの行は描かない（何百件あっても軽いように）
@@ -182,7 +191,11 @@ const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, on
               {!plain && (
                 <>
               <span aria-hidden="true" style={{ position: "absolute", left: `calc(${DATE} - 9px)`, top: i === 0 ? 18 : 0, bottom: i === g.entries.length - 1 ? 12 : 0, width: 1, background: "rgba(226,195,155,0.18)" }} />
-              <span aria-hidden="true" style={{ position: "absolute", left: `calc(${DATE} - 12.5px)`, top: 14, width: 8, height: 8, borderRadius: 999, background: child.color, boxShadow: "0 0 0 3px #12100f" }} />
+              <span aria-hidden="true" style={{ position: "absolute", left: `calc(${DATE} - 12.5px)`, top: 14, display: "flex", flexDirection: "column", gap: 3, borderRadius: 999, background: "#12100f", boxShadow: "0 0 0 3px #12100f" }}>
+                {kids.map((c) => (
+                  <span key={c.id} style={{ width: 8, height: 8, borderRadius: 999, background: c.color }} />
+                ))}
+              </span>
               <span style={{ fontSize: "0.68rem", lineHeight: 1.35, color: TEXT_MUTED, textAlign: "right", paddingTop: 11, paddingRight: 19, whiteSpace: "pre" }}>{label}</span>
                 </>
               )}
@@ -192,12 +205,13 @@ const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, on
                 style={{ display: "block", width: "100%", minWidth: 0, padding: 0, textAlign: "left", color: "inherit", overflow: "hidden", ...card, borderRadius: 18 }}
               >
                 {e.type === "birth" ? (
-                  <span style={{ display: "block", padding: "10px 14px", fontSize: "0.9rem", fontWeight: 500, ...wrap }}>{plain && <span style={{ color: TEXT_MUTED, marginRight: 9, fontSize: "0.8rem" }}>{dayText(e.date)}</span>}{child.name} 誕生</span>
+                  <span style={{ display: "block", padding: "10px 14px", fontSize: "0.9rem", fontWeight: 500, ...wrap }}>{plain && <span style={{ color: TEXT_MUTED, marginRight: 9, fontSize: "0.8rem" }}>{dayText(e.date)}</span>}{kids[0].name} 誕生</span>
                 ) : (
                   <>
                     <Head
-                      child={child}
-                      age={ageText(child, e, e.type === "log" ? logNendo(e.log) : e.nendo)}
+                      kids={kids}
+                      age={ageText(kids[0], e, nendo)}
+                      who={whoText(kids, e, nendo)}
                       day={plain ? (e.date ? dayText(e.date) : "") : undefined}
                       tags={e.type === "log" ? kindsLabel(e.log.tags) : kindsIn(e)}
                     />

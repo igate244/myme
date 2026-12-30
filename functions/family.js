@@ -95,10 +95,19 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
   /** 作品か、文の記録か */
   const placeOf = (id) => (id.startsWith(LOG_ID) ? `growthLogs/${id.slice(LOG_ID.length)}` : `works/${id}`);
 
+  /** だれの記録か（src/domain/growth.ts の kidsOf と同じ）。2人以上なら childIds に全員、1人目は childId にも */
+  const kidsOf = (x) => (Array.isArray(x.childIds) && x.childIds.length > 1 && x.childIds[0] === x.childId ? x.childIds : [x.childId]);
+  const kidFields = (ids) => ({ childId: ids[0], ...(ids.length > 1 ? { childIds: ids } : {}) });
+  /** 渡すのは、子どもの一覧に出している子だけ。1人も残らなければ、前と同じに1人目の印だけ（名前は渡らない） */
+  const kidsOut = (known, x) => {
+    const ids = kidsOf(x).filter((id) => known.has(id));
+    return ids.length > 0 ? kidFields(ids) : { childId: x.childId };
+  };
+
   /** 家族に渡す形。知らない項目は渡さない */
-  const workOut = (me, looks, w) => ({
+  const workOut = (me, looks, known, w) => ({
     id: w.id,
-    childId: w.childId,
+    ...kidsOut(known, w),
     ...(w.date ? { date: w.date } : {}),
     ...(w.nendo !== undefined ? { nendo: w.nendo } : {}),
     kind: w.kind,
@@ -128,11 +137,13 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     // 呼び名は、今の一覧のもの（あとで変えたら、前のひとことの名前も変わる）
     const names = new Map(list(me.share.people).map((p) => [p && p.id, p && text(p.name, 20)]));
     const nameOf = (x) => (x.by ? names.get(x.by) || x.byName || "家族" : text(me.share.me, 20) || "家族");
+    const children = childrenOf(members);
+    const known = new Set(children.map((c) => c.id));
     return {
       me: { id: me.id, name: me.name },
-      children: childrenOf(members),
-      logs: logs.map((g) => ({ id: g.id, childId: g.childId, date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0, ...(g.nendo !== undefined ? { nendo: g.nendo } : {}), ...(list(g.photos).length > 0 ? { photos: photosOut(looks, LOG_ID + g.id, g.photos) } : {}) })),
-      works: works.map((w) => workOut(me, looks, w)),
+      children,
+      logs: logs.map((g) => ({ id: g.id, ...kidsOut(known, g), date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0, ...(g.nendo !== undefined ? { nendo: g.nendo } : {}), ...(list(g.photos).length > 0 ? { photos: photosOut(looks, LOG_ID + g.id, g.photos) } : {}) })),
+      works: works.map((w) => workOut(me, looks, known, w)),
       words: words.map((x) => ({ id: x.id, workId: x.workId, name: nameOf(x), text: x.text, createdAt: x.createdAt || 0, ...(mine(me, x.by) ? { mine: true } : {}) })),
       canAdd: slots.docs.length >= 2,
       // 本人が MYME で「用意する」を済ませたか。済むまで、サーバーは写真を読めない
@@ -285,17 +296,27 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
 
   /* ---------------------------------------------- 作品とひとこと */
 
-  /** other：もう付いている、絵・工作・作文でない印。sukulog では選べないので、直しても残す */
-  const fields = async (body, other = null) => {
-    const child = childrenOf(await rows("familyMembers")).find((c) => c.id === body.childId);
-    if (!child) stop(400, "child");
+  /** だれの。知らない人が1人でも混ざっていれば断る。old：直す前の記録。sukulog に出していない子は、外さずに残す */
+  const whose = async (body, old) => {
+    const order = childrenOf(await rows("familyMembers")).map((c) => c.id);
+    const before = old ? kidsOf(old) : [];
+    // 1人しか知らない前の画面から来た時は、1人目が同じなら、だれのは触っていない
+    if (old && !Array.isArray(body.childIds) && body.childId === before.find((id) => order.includes(id))) return kidFields(before);
+    const ids = Array.isArray(body.childIds) ? body.childIds : [body.childId];
+    if (ids.length === 0 || ids.some((id) => !order.includes(id) && !before.includes(id))) stop(400, "child");
+    return kidFields([...order.filter((id) => ids.includes(id)), ...before.filter((id) => !order.includes(id))]);
+  };
+  /** old：直す前の記録。もう付いている、絵・工作・作文でない印は sukulog では選べないので、直しても残す */
+  const fields = async (body, old = null) => {
+    const other = old && Array.isArray(old.marks) ? old.marks.filter((m) => !KINDS.includes(m)) : null;
+    const kids = await whose(body, old);
     const year = new Date(now() + 9 * 3600_000).getUTCFullYear();
     const tomorrow = new Date(now() + 33 * 3600_000).toISOString().slice(0, 10);
     const when = isDay(body.date) && body.date <= tomorrow ? { date: body.date } : Number.isInteger(body.nendo) && body.nendo > 1950 && body.nendo <= year ? { nendo: body.nendo } : stop(400, "when");
     const kinds = KINDS.filter((k) => list(body.kinds).includes(k));
     if (kinds.length === 0 && !other) stop(400, "kind");
     const note = text(body.note, 2000);
-    return { childId: child.id, ...when, kind: kinds[0] || "art", ...(kinds.length > 1 ? { kinds } : {}), ...(other && (other.length > 0 || kinds.length === 0) ? { marks: [...kinds, ...other] } : {}), ...(note ? { note } : {}) };
+    return { ...kids, ...when, kind: kinds[0] || "art", ...(kinds.length > 1 ? { kinds } : {}), ...(other && (other.length > 0 || kinds.length === 0) ? { marks: [...kinds, ...other] } : {}), ...(note ? { note } : {}) };
   };
 
   const addWork = async (me, body) => {
@@ -335,8 +356,9 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     return snap.data();
   };
   const editWork = async (me, id, body) => {
-    const { date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, marks, ...rest } = await own(me, `works/${id}`);
-    await doc(`works/${id}`).set({ ...rest, ...(await fields(body, Array.isArray(marks) ? marks.filter((m) => !KINDS.includes(m)) : null)) });
+    const old = await own(me, `works/${id}`);
+    const { childId: _c, childIds: _cs, date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, marks: _m, ...rest } = old;
+    await doc(`works/${id}`).set({ ...rest, ...(await fields(body, old)) });
     return { ok: true };
   };
   const drop = async (me, path) => {

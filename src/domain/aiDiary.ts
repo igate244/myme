@@ -1,4 +1,5 @@
 // src/domain/aiDiary.ts — 日記と Gemini の受け渡し（2026-12-20）。Gemini を呼ぶ部分は渡された関数に任せる（テストしやすいように）
+import { kidFields, kidsOf, type Whose } from "./growth";
 import type { DiaryEntry, GrowthLog, GrowthTag, TodoItem, TodoRepeat } from "./models";
 
 export type Ask = (
@@ -139,8 +140,7 @@ const TODO_RULES =
   "title は「おむつを買う」のように短く。期限が日記からわかれば due に YYYY-MM-DD、わからなければ null。最大5件。";
 
 /** 日記から「子どもの成長」に残したい話（2026-12-29 本人「日記つけたあとも、成長記録に残すべき事項はおすすめする」） */
-export interface GrowthCandidate {
-  childId: string;
+export interface GrowthCandidate extends Whose {
   title: string;
   detail: string;
   tags: GrowthTag[];
@@ -157,12 +157,13 @@ const flat = (t: string): string => t.replace(/[\s、。，．,.!！?？「」�
 const pairs = (t: string): Set<string> => new Set(Array.from({ length: Math.max(0, t.length - 1) }, (_, i) => t.slice(i, i + 2)));
 
 /** もう成長に残してある話か（同じ子の、近い日の記録とくらべる。言い回しが少しちがっても同じ話とみなす） */
-export const alreadyKept = (c: Pick<GrowthCandidate, "childId" | "title" | "detail">, date: string, logs: Array<Pick<GrowthLog, "childId" | "date" | "content">>): boolean => {
+export const alreadyKept = (c: Pick<GrowthCandidate, "childId" | "childIds" | "title" | "detail">, date: string, logs: Array<Pick<GrowthLog, "childId" | "childIds" | "date" | "content">>): boolean => {
   const day = Date.parse(date);
   const title = flat(c.title);
   const mine = pairs(title);
+  const mineIds = kidsOf(c);
   return logs.some((g) => {
-    if (g.childId !== c.childId || !(Math.abs(Date.parse(g.date) - day) <= 4 * 86_400_000)) return false;
+    if (!kidsOf(g).some((id) => mineIds.includes(id)) || !(Math.abs(Date.parse(g.date) - day) <= 4 * 86_400_000)) return false;
     const text = flat(g.content);
     const head = flat(g.content.split("\n")[0]);
     if (title && (text.includes(title) || (head.length >= 4 && flat(c.title + c.detail).includes(head)))) return true;
@@ -187,7 +188,7 @@ export const diaryCandidates = async (
   if (!entry.text.trim()) return { todos: [], growth: [] };
   const kids = children.length > 0;
   const day = Date.parse(entry.date);
-  const kept = logs.filter((g) => children.some((c) => c.id === g.childId) && Math.abs(Date.parse(g.date) - day) <= 7 * 86_400_000).slice(0, 12);
+  const kept = logs.filter((g) => children.some((c) => kidsOf(g).includes(c.id)) && Math.abs(Date.parse(g.date) - day) <= 7 * 86_400_000).slice(0, 12);
   const res = parse<{ todos?: unknown; growth?: unknown }>(
     await ask(
       [
@@ -195,7 +196,7 @@ export const diaryCandidates = async (
           text:
             `日記の日付：${entry.date}（今日は${today}）\n` +
             (kids ? `子ども（id=名前）：${children.map((c) => `${c.id}=${c.name}`).join("、")}\n` : "") +
-            (kids && kept.length > 0 ? `もう残した記録：\n${kept.map((g) => `・${children.find((c) => c.id === g.childId)?.name}：${g.content.replace(/\s+/g, " ").slice(0, 60)}`).join("\n")}\n` : "") +
+            (kids && kept.length > 0 ? `もう残した記録：\n${kept.map((g) => `・${children.filter((c) => kidsOf(g).includes(c.id)).map((c) => c.name).join("と")}：${g.content.replace(/\s+/g, " ").slice(0, 60)}`).join("\n")}\n` : "") +
             `日記：\n${entry.text}`,
         },
       ],
@@ -234,7 +235,11 @@ export const diaryCandidates = async (
       detail: quote.includes(head) && quote.length - head.length <= 5 ? "" : said.slice(0, 300),
       tags: (Array.isArray(o.tags) ? o.tags : []).filter((x): x is GrowthTag => GROWTH_TAG_IDS.includes(x as GrowthTag)).slice(0, 1),
     };
-    if (!alreadyKept(c, entry.date, logs) && !growth.some((x) => x.childId === c.childId && x.title === c.title)) growth.push(c);
+    if (alreadyKept(c, entry.date, logs)) continue;
+    // 同じ話を子どもごとに分けて出してきたら、1件にまとめて、だれのに並べる
+    const twin = growth.find((x) => x.title === c.title);
+    if (twin) Object.assign(twin, kidFields(children.map((x) => x.id).filter((id) => id === c.childId || kidsOf(twin).includes(id))));
+    else growth.push(c);
   }
   return { todos: todos.slice(0, 5), growth: growth.slice(0, 2) };
 };

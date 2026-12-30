@@ -1,6 +1,6 @@
 // src/components/growth/WorkFields.tsx — 作品の「だれの・いつの・印」を選ぶ段（何点かまとめて直すときと、家族用のアプリで直すとき）
 import React from "react";
-import { WORK_KINDS, gradeChoices, nendoOf } from "../../domain/growth";
+import { WORK_KINDS, gradeChoicesOf, nendoOf, toggleKid } from "../../domain/growth";
 import { getTodayString } from "../../utils/dateUtils";
 import type { GrowthChild } from "./growthParts";
 import { TEXT_MUTED, chipStyle, inputStyle } from "../uiStyles";
@@ -9,7 +9,8 @@ import { TEXT_MUTED, chipStyle, inputStyle } from "../uiStyles";
 export type When = { mode: "shot" } | { mode: "date"; date: string } | { mode: "grade"; nendo: number };
 
 export interface Fields {
-  childId: string | null;
+  /** だれの。何人でも。何点かでちがっていれば null */
+  kids: string[] | null;
   when: When | null;
   /** 印。いくつでも。えらんでいなければ null */
   kinds: string[] | null;
@@ -31,9 +32,10 @@ const Chip: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNo
 
 const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (next: Partial<Fields>) => void; /** 選べる印。無ければ作品の種類だけ */ marks?: Array<{ id: string; label: string }>; /** 「いつの」と印のあいだに置くもの（ひとこと） */ middle?: React.ReactNode }> = ({ value, children, onChange, marks = WORK_KINDS, middle }) => {
   const today = getTodayString();
-  const child = children.find((c) => c.id === value.childId);
+  const birthsOf = (ids: string[]): Array<string | undefined> => children.filter((c) => ids.includes(c.id)).map((c) => c.birthDate);
   const w = value.when;
-  const grades = gradeChoices(child?.birthDate, today);
+  const grades = gradeChoicesOf(birthsOf(value.kids ?? []), today);
+  const now = nendoOf(today) ?? 0;
   /** 最後の1つは外さない */
   const toggle = (k: string): void => {
     const cur = value.kinds ?? [];
@@ -41,17 +43,17 @@ const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (
     if (next.length > 0) onChange({ kinds: next });
   };
   const pickChild = (c: GrowthChild): void => {
+    const kids = toggleKid(value.kids ?? [], c.id, children.map((x) => x.id));
     // 学年で付けているときに、まだ生まれていない年度の子に変えたら、いちばん近い年度に直す
-    const list = gradeChoices(c.birthDate, today);
-    const first = list[list.length - 1].nendo;
-    onChange({ childId: c.id, ...(w?.mode === "grade" && w.nendo < first ? { when: { mode: "grade", nendo: first } as When } : {}) });
+    const first = gradeChoicesOf(birthsOf(kids), today).at(-1)?.nendo ?? nendoOf(today) ?? 0;
+    onChange({ kids, ...(w?.mode === "grade" && w.nendo < first ? { when: { mode: "grade", nendo: first } as When } : {}) });
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
       <Row label="だれの">
         <div style={chips}>
           {children.map((c) => (
-            <Chip key={c.id} on={value.childId === c.id} onClick={() => pickChild(c)}>
+            <Chip key={c.id} on={value.kids?.includes(c.id) ?? false} onClick={() => pickChild(c)}>
               {c.name}
             </Chip>
           ))}
@@ -59,7 +61,7 @@ const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (
       </Row>
       <Row label="いつの">
         <div style={chips}>
-          <Chip on={w?.mode === "grade"} onClick={() => onChange({ when: { mode: "grade", nendo: w?.mode === "date" ? (nendoOf(w.date) ?? grades[0].nendo) : grades[0].nendo } })}>
+          <Chip on={w?.mode === "grade"} onClick={() => onChange({ when: { mode: "grade", nendo: w?.mode === "date" ? (nendoOf(w.date) ?? now) : now } })}>
             学年
           </Chip>
           <Chip on={w?.mode === "date"} onClick={() => w?.mode !== "date" && onChange({ when: { mode: "date", date: today } })}>

@@ -13,7 +13,7 @@ export interface Shot {
   /** 撮った日。ドライブの動画などは分からない */
   shot: string | null;
   /** この1枚だけ変えたもの */
-  own: { childId?: string; when?: When; marks?: string[]; text?: string };
+  own: { kids?: string[]; when?: When; marks?: string[]; text?: string };
   /** 日記のどの写真か */
   from?: string[];
 }
@@ -21,7 +21,8 @@ export interface Shot {
 export interface RecordDraft {
   id: string;
   shots: Shot[];
-  childId: string | null;
+  /** だれの。何人でも。まだなら空 */
+  kids: string[];
   /** えらんでいなければ null（写真を撮った日か、今日） */
   when: When | null;
   /** さわっていなければ null（言葉から推し量る） */
@@ -36,10 +37,22 @@ export interface RecordDraft {
 
 const KEEP = 60 * 24 * 60 * 60_000;
 
+/** v3.22 までの書きかけは、1人だけ（childId）で控えてある */
+const oldKids = (x: { kids?: unknown; childId?: unknown }): string[] | undefined => (Array.isArray(x.kids) ? x.kids.filter((k): k is string => typeof k === "string") : typeof x.childId === "string" && x.childId ? [x.childId] : undefined);
+const upgrade = (d: RecordDraft): RecordDraft => ({
+  ...d,
+  kids: oldKids(d) ?? [],
+  shots: d.shots.map((s) => {
+    const { childId: _c, kids: _k, ...own } = (s.own ?? {}) as Shot["own"] & { childId?: string };
+    const kids = oldKids(s.own ?? {});
+    return { ...s, own: { ...own, ...(kids ? { kids } : {}) } };
+  }),
+});
+
 export const readRecordDraft = (key: string, of?: string): RecordDraft | null => {
   try {
     const d = JSON.parse(localStorage.getItem(RECORD_DRAFT + key) ?? "null") as RecordDraft | null;
-    return d && Array.isArray(d.shots) && typeof d.title === "string" && typeof d.body === "string" && d.of === of && Date.now() - d.at < KEEP ? d : null;
+    return d && Array.isArray(d.shots) && typeof d.title === "string" && typeof d.body === "string" && d.of === of && Date.now() - d.at < KEEP ? upgrade(d) : null;
   } catch {
     return null;
   }

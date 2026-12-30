@@ -5,7 +5,7 @@
 //   日付は写真を撮った日、印は言葉から、先に入れておく。何枚もまとめて入れるときは「1枚ずつ別に残す／1つにまとめる」。
 // 大きい写真は、縮めたり作り直したりせず、選んだその場で1枚ずつ端末に写す（uploadQueue）。途中で閉じても、書きかけ（recordDraft）から続けられる。
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { WORK_KINDS, guessMark, isMovie, isWorkEntry, kindFields, kindsLabel, kindsOf, type Work, type WorkPhoto } from "../../domain/growth";
+import { WORK_KINDS, gradeChoicesOf, guessMark, isMovie, isWorkEntry, kidFields, kidsOf, kindFields, kindsLabel, kindsOf, type Work, type WorkPhoto } from "../../domain/growth";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import type { DiaryEntry, GrowthLog } from "../../domain/models";
 import { useKeyboardViewport } from "../../hooks/useKeyboardViewport";
@@ -19,7 +19,7 @@ import PillSwitch from "../PillSwitch";
 import type { When } from "../growth/WorkFields";
 import WorkThumb from "../growth/WorkThumb";
 import { Count } from "../growth/GrowthFeed";
-import { PhotoSourceContext, childOf, eraText, type GrowthChild } from "../growth/growthParts";
+import { PhotoSourceContext, childOf, namesOf, type GrowthChild } from "../growth/growthParts";
 import DiaryPhoto from "../hibi/DiaryPhoto";
 import { dropIfStaged, stillHere } from "../hibi/uploadQueue";
 import { SOFT_TEXT, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, errorTextStyle, iconButtonStyle, pickedGold, primaryButtonStyle, secondaryButtonStyle, soft } from "../uiStyles";
@@ -59,17 +59,17 @@ const fromRecord = (e: Editing): RecordDraft => {
   return {
     id: r.id,
     shots: photos.map((p, i) => ({ key: `p${i}`, photos: [p], shot: null, own: {} })),
-    childId: r.childId || null,
+    kids: kidsOf(r).filter(Boolean),
     when: r.date ? { mode: "date", date: r.date } : r.nendo !== undefined ? { mode: "grade", nendo: r.nendo } : null,
     marks,
     title: cut < 0 ? text : text.slice(0, cut),
     body: cut < 0 ? "" : text.slice(cut + 1),
     mode: "one",
-    of: JSON.stringify([text, r.childId, r.date, r.nendo, marks, photos.length]),
+    of: JSON.stringify([text, kidsOf(r).length > 1 ? kidsOf(r) : r.childId, r.date, r.nendo, marks, photos.length]),
     at: 0,
   };
 };
-const blank = (childId: string | null): RecordDraft => ({ id: newId(), shots: [], childId, when: null, marks: null, title: "", body: "", mode: null, at: 0 });
+const blank = (kids: string[]): RecordDraft => ({ id: newId(), shots: [], kids, when: null, marks: null, title: "", body: "", mode: null, at: 0 });
 const refsOf = (list: Shot[]): string[] => list.flatMap((s) => s.photos.map((p) => p.ref));
 const same = <T,>(list: T[]): T | null => (list.every((x) => JSON.stringify(x) === JSON.stringify(list[0])) ? (list[0] ?? null) : null);
 /** 書いたものがあるか（だれの・いつだけなら、書きかけにしない） */
@@ -80,7 +80,7 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
   const source = useMymePhotos();
   const box = useKeyboardViewport();
   const entries = useLiveOr(diaryQ, NO_ENTRIES);
-  const [start] = useState(() => (edit ? fromRecord(edit) : blank(childId ?? (children.length === 1 ? children[0].id : null))));
+  const [start] = useState(() => (edit ? fromRecord(edit) : blank(childId ? [childId] : children.length === 1 ? [children[0].id] : [])));
   const draftKey = edit ? start.id : "new";
   const [kept] = useState(() => readRecordDraft(draftKey, start.of));
   const [d, setD] = useState<RecordDraft>(kept ?? start);
@@ -140,9 +140,10 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
   const baseMarks = d.marks ?? (guess ? [guess.id] : []);
   const whenOf = (s: Shot): When => s.own.when ?? baseWhen;
   const marksOf = (s: Shot): string[] => s.own.marks ?? baseMarks;
-  const childFor = (s: Shot): string | null => s.own.childId ?? d.childId;
+  const kidsFor = (s: Shot): string[] => s.own.kids ?? d.kids;
 
-  const shownChild = chosen.length > 0 ? same(chosen.map(childFor)) : d.childId;
+  const shownKids = chosen.length > 0 ? (same(chosen.map(kidsFor)) ?? []) : d.kids;
+  const pickKids = (kids: string[]): void => (chosen.length > 0 ? own({ kids }) : change({ kids }));
   const shownWhen = chosen.length > 0 ? same(chosen.map(whenOf)) : baseWhen;
   const shownMarks = chosen.length > 0 ? (same(chosen.map(marksOf)) ?? []) : baseMarks;
   const own = (next: Shot["own"]): void => setShots((cur) => cur.map((s) => (picked.includes(s.key) ? { ...s, own: { ...s.own, ...next } } : s)));
@@ -254,19 +255,19 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
   };
 
   /* ---------------------------------------------------------- 残す */
-  const noChild = each ? shots.some((s) => !childFor(s)) : !d.childId;
+  const noChild = each ? shots.some((s) => kidsFor(s).length === 0) : d.kids.length === 0;
   const nothing = shots.length === 0 && !baseText;
   const lack = noChild ? "だれのか選ぶと残せるよ" : nothing ? "写真か文を入れると残せるよ" : null;
 
-  const make = (r: { id: string; childId: string; when: When; shot: string | null; marks: string[]; text: string; photos: WorkPhoto[]; createdAt: number }): Made => {
+  const make = (r: { id: string; kids: string[]; when: When; shot: string | null; marks: string[]; text: string; photos: WorkPhoto[]; createdAt: number }): Made => {
     const when = r.when.mode === "grade" ? { nendo: r.when.nendo } : { date: r.when.mode === "date" ? r.when.date : (r.shot ?? today) };
     const asLog = (old?: GrowthLog): GrowthLog => {
-      const { nendo: _n, photos: _p, ...rest } = old ?? ({} as Partial<GrowthLog>);
-      return { ...rest, id: r.id, childId: r.childId, date: "", ...when, content: r.text, tags: r.marks, createdAt: r.createdAt, ...(r.photos.length > 0 ? { photos: r.photos } : {}) };
+      const { nendo: _n, photos: _p, childIds: _c, ...rest } = old ?? ({} as Partial<GrowthLog>);
+      return { ...rest, id: r.id, ...kidFields(r.kids), date: "", ...when, content: r.text, tags: r.marks, createdAt: r.createdAt, ...(r.photos.length > 0 ? { photos: r.photos } : {}) };
     };
     const asWork = (old?: Work): Work => {
-      const { date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, marks: _m, log: _l, ...rest } = old ?? ({} as Partial<Work>);
-      return { ...rest, id: r.id, childId: r.childId, ...when, ...kindFields(r.marks), photos: r.photos, ...(r.text ? { note: r.text } : {}), createdAt: r.createdAt };
+      const { date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, marks: _m, log: _l, childIds: _c, ...rest } = old ?? ({} as Partial<Work>);
+      return { ...rest, id: r.id, ...kidFields(r.kids), ...when, ...kindFields(r.marks), photos: r.photos, ...(r.text ? { note: r.text } : {}), createdAt: r.createdAt };
     };
     // 直すときは、前からの種類のまま（ひとことの宛て先が変わらないように）
     if (edit) return "log" in edit ? { works: [], logs: [asLog(edit.log)] } : { works: [asWork(edit.work)], logs: [] };
@@ -278,8 +279,8 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
     setSaving(true);
     const now = Date.now();
     const list = each
-      ? shots.map((s, i) => make({ id: s.key, childId: childFor(s) as string, when: whenOf(s), shot: s.shot, marks: marksOf(s), text: (s.own.text ?? baseText).trim(), photos: s.photos, createdAt: now + i /* 選んだ順に並ぶように */ }))
-      : [make({ id: d.id, childId: d.childId as string, when: baseWhen, shot: firstShot, marks: baseMarks, text: baseText, photos: shots.flatMap((s) => s.photos), createdAt: edit ? ("log" in edit ? edit.log : edit.work).createdAt : now })];
+      ? shots.map((s, i) => make({ id: s.key, kids: kidsFor(s), when: whenOf(s), shot: s.shot, marks: marksOf(s), text: (s.own.text ?? baseText).trim(), photos: s.photos, createdAt: now + i /* 選んだ順に並ぶように */ }))
+      : [make({ id: d.id, kids: d.kids, when: baseWhen, shot: firstShot, marks: baseMarks, text: baseText, photos: shots.flatMap((s) => s.photos), createdAt: edit ? ("log" in edit ? edit.log : edit.work).createdAt : now })];
     try {
       done.current = true;
       await onSave({ works: list.flatMap((m) => m.works), logs: list.flatMap((m) => m.logs) });
@@ -319,11 +320,11 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
   };
 
   const tag = (s: Shot): string => {
-    const child = childFor(s);
+    const kids = kidsFor(s).map((id) => childOf(children, id));
     const w = whenOf(s);
-    const when = w.mode === "grade" ? eraText(childOf(children, child ?? ""), w.nendo).replace(/のころ$/, "") : (w.mode === "date" ? w.date : (s.shot ?? today)).slice(2).replaceAll("-", "/");
+    const when = w.mode === "grade" ? gradeChoicesOf(kids.map((c) => c.birthDate), today).find((g) => g.nendo === w.nendo)?.label ?? `${w.nendo}年度` : (w.mode === "date" ? w.date : (s.shot ?? today)).slice(2).replaceAll("-", "/");
     // 全部と同じものは出さない。撮った日だけは写真ごとにちがうので、いつも出す
-    return [s.own.childId && childOf(children, s.own.childId).name, (s.own.when || w.mode === "shot") && when, s.own.marks && kindsLabel(s.own.marks)].filter(Boolean).join("・");
+    return [s.own.kids && namesOf(kids), (s.own.when || w.mode === "shot") && when, s.own.marks && kindsLabel(s.own.marks)].filter(Boolean).join("・");
   };
 
   const grid = count > 2;
@@ -402,7 +403,7 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
             <div className="only-on-kb" style={{ alignItems: "center", gap: 8, marginBottom: 10 }}>
               <div style={{ flex: "0 1 auto", minWidth: 0, maxWidth: "100%", overflowX: "auto", scrollbarWidth: "none" }}>
                 <div style={{ width: "max-content" }} onMouseDown={(e) => e.preventDefault() /* 押しても文字盤を閉じない */}>
-                  <Kids value={shownChild} children={children} onPick={(id) => (chosen.length > 0 ? own({ childId: id }) : change({ childId: id }))} />
+                  <Kids value={shownKids} children={children} onChange={pickKids} />
                 </div>
               </div>
               <span style={{ flex: "1 1 0", minWidth: 0, textAlign: "right", fontSize: "0.75rem", color: TEXT_MUTED, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary}</span>
@@ -490,13 +491,13 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
 
         <RecordFields
           children={children}
-          childId={shownChild}
+          kids={shownKids}
           when={shownWhen}
           shot={chosen.length === 1 ? chosen[0].shot : firstShot}
           each={each && chosen.length !== 1}
           marks={shownMarks}
           why={chosen.length === 0 && guess ? (guess.word ? `「${guess.word}」から、${kindsLabel([guess.id])}を付けておいたよ` : `言葉から、${kindsLabel([guess.id])}を付けておいたよ`) : null}
-          onChild={(id) => (chosen.length > 0 ? own({ childId: id }) : change({ childId: id }))}
+          onKids={pickKids}
           onWhen={(when) => (chosen.length > 0 ? own({ when }) : change({ when }))}
           onMarks={(marks) => {
             const list = tidy(marks);

@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { isProgrammaticBack, leaveSheets } from "./hooks/useBackClose";
+import { onLongAway } from "./startAt";
 import { useKeyboardClass } from "./hooks/useKeyboardClass";
 import { LifeStoreProvider, useLifeStore } from "./domain/LifeStoreContext";
 import { appStore } from "./infrastructure/storageMode";
@@ -214,6 +215,15 @@ const AppContent: React.FC = () => {
     setRoute({ view: "home" });
     window.scrollTo(0, 0);
   }, []);
+
+  // 長く離れて戻ってきたら、新しく開いたのと同じにホームから（2026-12-30 本人）
+  useEffect(
+    () =>
+      onLongAway(() => {
+        if (routeRef.current.view !== "home") goHome();
+      }),
+    [goHome],
+  );
 
   /** 下のタブと、ホームの中のページ：ホームから出るときは積む、同じ高さどうしは置きかえる（戻るでホームに戻る） */
   const goNav = useCallback(
