@@ -69,7 +69,8 @@ export const buildDocs = (r: AskRecords, withLetters: boolean): AskDoc[] => {
   for (const q of QUESTIONS) for (const a of pastAnswers(r.qa, q.id)) if (a.text !== r.qa.answers[q.id]?.mine) add("h", "自分の説明書の前の答え", a.date, q.text, `${a.text}${a.ai ? "（AIの下書きのまま）" : ""}`);
   for (const h of r.qa.history ?? []) if (h.reason) add("h", "自分の説明書を見直した理由", h.date, h.reason, h.summary, h.values.length > 0 && `そのときの価値観 ${h.values.join("・")}`);
   for (const b of r.buckets) {
-    add("v", "VISION（やりたいこと）", b.doneDate ?? b.deadline, `${b.title}【${b.status === "done" ? "できた" : b.status === "doing" ? "やっている" : "まだ"}】`, b.detail, b.checklist.length > 0 && `段取り ${b.checklist.map((c) => `${c.isDone ? "✓" : "・"}${c.label}`).join(" ")}`, b.people?.length && `だれと ${names(b.people)}`, b.target && `${nameOf(b.target.person)}が${b.target.age}歳までに`);
+    const done = b.status === "done"; // 達成した日がわからないものに、目標の日を「達成した日」として渡さない
+    add("v", "VISION（やりたいこと）", done ? b.doneDate : b.deadline, `${b.title}【${done ? "できた" : b.status === "doing" ? "やっている" : "まだ"}】`, done && !b.doneDate && "達成した日は分からない", done && b.deadline && `目標 ${b.deadline}`, b.detail, b.checklist.length > 0 && `段取り ${b.checklist.map((c) => `${c.isDone ? "✓" : "・"}${c.label}`).join(" ")}`, b.people?.length && `だれと ${names(b.people)}`, b.target && `${nameOf(b.target.person)}が${b.target.age}歳までに`);
   }
   for (const p of r.people.people) {
     const rel = relationsOf(p.id, r.people).map((x) => `${x.person.name}は${x.label}`);

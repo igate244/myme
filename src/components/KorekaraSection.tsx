@@ -6,7 +6,7 @@
 // データは今までの表（bucketList / legacies）のまま。前の縦1本の並び（12-19版）は keep/before-korekara-jibun ブランチ。
 import React, { useMemo, useState } from "react";
 import { useLifeStore } from "../domain/LifeStoreContext";
-import { bucketDate, bucketEntry, isFutureFor, type FutureEntry } from "../domain/future";
+import { bucketEntry, isFutureFor, newestDone, type FutureEntry } from "../domain/future";
 import { buildLifeline } from "../domain/lifeline";
 import type { BucketItem, BucketItemInput, LegacyItem, LegacyItemInput } from "../domain/models";
 import { monthPlanQ } from "../store/queries";
@@ -23,7 +23,7 @@ import MonthPlanCard from "./korekara/MonthPlanCard";
 import Fab from "./Fab";
 import { targetMonth } from "../domain/monthPlan";
 import { useGeminiKey } from "./ai/useGeminiKey";
-import { BucketEditor, LetterEditor } from "./korekara/FutureEditors";
+import { BucketEditor, DoneDatePicker, LetterEditor, firstDone, pickedDone, type DonePick } from "./korekara/FutureEditors";
 import { useFuture } from "./korekara/useFuture";
 import { useFamily } from "./kiroku/useFamily";
 import {
@@ -34,7 +34,6 @@ import {
   pageTitleStyle,
   modalOverlayStyle,
   modalContentStyle,
-  inputStyle,
   primaryButtonStyle,
   ACCENT,
   LINE_2,
@@ -50,13 +49,13 @@ import {
 const dayDiff = (a: string, b: string): number => Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / 86400000);
 const fmt = (d: string): string => d.replaceAll("-", "/");
 const PlanVsActual: React.FC<{ target?: string; done?: string }> = ({ target, done }) => {
-  if (!target && !done) return null;
+  if (!target && !done) return <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginTop: 2 }}>達成した日はわからない</span>;
   const diff = target && done ? dayDiff(target, done) : null;
   return (
     <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, marginTop: 2 }}>
       {target ? `目標 ${fmt(target)}` : "目標なし"}
       {"　→　"}
-      {done ? `達成 ${fmt(done)}` : "達成日なし"}
+      {done ? `達成 ${fmt(done)}` : "達成した日はわからない"}
       {diff !== null && <span style={{ marginLeft: 6, color: diff <= 0 ? ACCENT : TEXT_SUB }}>{diff === 0 ? "（ぴったり）" : diff < 0 ? `（${-diff}日早く）` : `（${diff}日遅れ）`}</span>}
     </span>
   );
@@ -88,22 +87,13 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
 
   const thisYear = Number(future.today.slice(0, 4));
   // できたやりたいことも年表に残す（✓で薄く）。印を押して「できた」にしても消えないように
-  const doneEntries = useMemo<FutureEntry[]>(
-    () =>
-      future.buckets
-        .filter((b) => b.status === "done")
-        .map((b) => ({ ...bucketEntry(b, family.people), date: bucketDate(b, family.people) ?? b.doneDate })),
-    [future.buckets, family.people],
-  );
+  const doneEntries = useMemo<FutureEntry[]>(() => newestDone(future.buckets).map((b) => bucketEntry(b, family.people)), [future.buckets, family.people]);
   // 年表には日付のある「まだ」のものだけ。できたもの・日付のないもの（いつか）は上の入口2行から開く（2026-12-22 本人の選択）
   // 手紙は「遺す」だけ（VISION の年表には出さない。2026-12-22 本人の指定）
   const forWho = (e: FutureEntry): boolean => e.kind === "bucket" && (who === ALL || isFutureFor(e, who));
   const shown = useMemo(() => future.entries.filter((e) => forWho(e) && !(e.kind === "bucket" && !e.date)), [future.entries, who]); // eslint-disable-line react-hooks/exhaustive-deps
   const somedayList = useMemo(() => future.entries.filter((e) => forWho(e) && e.kind === "bucket" && !e.date), [future.entries, who]); // eslint-disable-line react-hooks/exhaustive-deps
-  const doneList = useMemo(
-    () => doneEntries.filter(forWho).sort((a, b) => ((b.item as BucketItem | undefined)?.doneDate ?? b.date ?? "").localeCompare((a.item as BucketItem | undefined)?.doneDate ?? a.date ?? "")),
-    [doneEntries, who], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  const doneList = useMemo(() => doneEntries.filter(forWho), [doneEntries, who]); // eslint-disable-line react-hooks/exhaustive-deps
   const [listOpen, setListOpen] = useState<"someday" | "done" | null>(null);
   useBackClose(listOpen !== null, () => setListOpen(null));
   const lifePeople = useMemo(() => (who === ALL ? family.people : family.people.filter((p) => p.id === who)), [family.people, who]);
@@ -119,8 +109,8 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
   };
 
   /** やりたいことの状態を ✧まだ → ✦やっている → ✓できた → ✧まだ と切りかえる */
-  // 「できた」にするときは、できた日を聞く（初期値は今日。2026-12-22）
-  const [donePrompt, setDonePrompt] = useState<{ item: BucketItem; date: string } | null>(null);
+  // 「できた」にするときは、できた日を聞く（初期値は今日。2026-12-22。わからなければ日付なしで残す。2026-12-30）
+  const [donePrompt, setDonePrompt] = useState<{ item: BucketItem; pick: DonePick } | null>(null);
   useBackClose(donePrompt !== null, () => setDonePrompt(null));
   const writeStatus = (b: BucketItem, status: BucketItem["status"], doneDate?: string): void => {
     const input: BucketItemInput = {
@@ -129,7 +119,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
       category: b.category,
       deadline: b.deadline,
       detail: b.detail,
-      doneDate: status === "done" ? doneDate ?? future.today : undefined,
+      doneDate: status === "done" ? doneDate : undefined,
       checklist: b.checklist,
       people: b.people,
       target: b.target,
@@ -141,7 +131,7 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
     if (e.kind !== "bucket" || !b) return;
     const status = b.status === "want" ? "doing" : b.status === "doing" ? "done" : "want";
     if (status === "done") {
-      setDonePrompt({ item: b, date: future.today });
+      setDonePrompt({ item: b, pick: firstDone(null, future.today) });
       return;
     }
     writeStatus(b, status);
@@ -324,15 +314,12 @@ const KorekaraSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           <div style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: "0 0 4px", fontSize: "1rem", color: TEXT_MAIN }}>達成！</h3>
             <p style={{ margin: "0 0 10px", fontSize: "0.86rem", color: TEXT_SUB }}>{donePrompt.item.title}</p>
-            <label style={{ display: "block", fontSize: "0.78rem", color: TEXT_MUTED, marginBottom: 4 }}>
-              達成した日{donePrompt.item.deadline ? `（目標 ${fmt(donePrompt.item.deadline)}）` : ""}
-            </label>
-            <input type="date" value={donePrompt.date} onChange={(e) => setDonePrompt({ ...donePrompt, date: e.target.value })} style={{ ...inputStyle, marginBottom: 12 }} />
-            <div style={{ display: "flex", gap: 8 }}>
+            <DoneDatePicker value={donePrompt.pick} onChange={(pick) => setDonePrompt({ ...donePrompt, pick })} target={donePrompt.item.deadline} />
+            <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
               <button
                 type="button"
                 onClick={() => {
-                  writeStatus(donePrompt.item, "done", donePrompt.date || future.today);
+                  writeStatus(donePrompt.item, "done", pickedDone(donePrompt.pick));
                   setDonePrompt(null);
                 }}
                 style={{ ...primaryButtonStyle, flex: 2 }}

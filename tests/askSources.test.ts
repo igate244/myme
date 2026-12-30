@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { ASK_SOURCES } from "../src/domain/askSources.ts";
+import { buildDocs } from "../src/domain/askDocs.ts";
 import { SETTING_SECTIONS } from "../src/domain/backup.ts";
 import { askSelf, openAsk } from "../src/domain/selfAsk.ts";
 import { TABLES } from "../src/store/tables.ts";
@@ -123,4 +124,14 @@ test("手紙は聞かれたときだけ。写真・口座の番号は、いつ�
 test("質問に出てこない人の説明は送らない", async () => {
   assert.doesNotMatch((await send("こんにちは", false)).sent, /出てこない人の印/);
   assert.match((await send("佐藤 次郎ってどんな人？", false)).sent, /出てこない人の印/);
+});
+
+test("達成した日がわからないものは、目標の日を達成した日として渡さない", () => {
+  const r = fullRecords();
+  const base = { ...r.buckets[0], status: "done" as const, deadline: "2020-08-01" };
+  r.buckets = [base, { ...base, id: "v2", doneDate: "2021-01-02" }];
+  const [a, b] = buildDocs(r, false).filter((d) => d.id.startsWith("v"));
+  assert.equal(a.date, "");
+  assert.ok(a.body.includes("達成した日は分からない") && a.body.includes("目標 2020-08-01"));
+  assert.equal(b.date, "2021-01-02");
 });

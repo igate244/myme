@@ -6,6 +6,7 @@ import React, { useMemo, useState } from "react";
 import { ageDate, ageOn } from "../../domain/future";
 import type { BucketItem, BucketItemInput, BucketStatus, LegacyItem, LegacyItemInput } from "../../domain/models";
 import Field from "../Field";
+import PickChip from "../PickChip";
 import type { FamilyPerson } from "../kiroku/useFamily";
 import {
   modalOverlayStyle,
@@ -15,7 +16,6 @@ import {
   textareaStyle,
   primaryButtonStyle,
   secondaryButtonStyle,
-  chipStyle,
   labelStyle,
   TEXT_MUTED,
   DANGER_COLOR,
@@ -32,9 +32,9 @@ const PeoplePicker: React.FC<{ people: FamilyPerson[]; value: string[]; onChange
       {people.map((p) => {
         const on = value.includes(p.id);
         return (
-          <button key={p.id} type="button" onClick={() => onChange(on ? value.filter((x) => x !== p.id) : [...value, p.id])} style={chipStyle(on, p.color)}>
+          <PickChip key={p.id} many on={on} onClick={() => onChange(on ? value.filter((x) => x !== p.id) : [...value, p.id])}>
             {p.name}
-          </button>
+          </PickChip>
         );
       })}
     </div>
@@ -66,17 +66,17 @@ const WhenPicker: React.FC<{
     <div>
       <span style={labelStyle}>{p.label}</span>
       <div style={row}>
-        <button type="button" onClick={() => p.setMode("none")} style={chipStyle(p.mode === "none")}>
+        <PickChip on={p.mode === "none"} onClick={() => p.setMode("none")}>
           {p.noneLabel}
-        </button>
+        </PickChip>
         {withBirth.length > 0 && (
-          <button type="button" onClick={() => p.setMode("age")} style={chipStyle(p.mode === "age")}>
+          <PickChip on={p.mode === "age"} onClick={() => p.setMode("age")}>
             〇〇が〇歳
-          </button>
+          </PickChip>
         )}
-        <button type="button" onClick={() => p.setMode("date")} style={chipStyle(p.mode === "date")}>
+        <PickChip on={p.mode === "date"} onClick={() => p.setMode("date")}>
           日付で決める
-        </button>
+        </PickChip>
       </div>
       {p.mode === "age" && (
         <div style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -100,6 +100,31 @@ const WhenPicker: React.FC<{
     </div>
   );
 };
+
+/** 達成した日の選びかけ。known が false なら「わからない」 */
+export type DonePick = { known: boolean; date: string };
+/** 残す日付。わからない・空のままなら undefined（今日の日付を勝手に入れない） */
+export const pickedDone = (v: DonePick): string | undefined => (v.known && v.date ? v.date : undefined);
+/** はじめの形。達成なのに日付の無い記録は「わからない」から、これから達成にするものは今日から */
+export const firstDone = (item: BucketItem | null, today: string): DonePick =>
+  item?.status === "done" && !item.doneDate ? { known: false, date: "" } : { known: true, date: item?.doneDate ?? today };
+
+/** 「達成した日」：日付を入れる／わからない（2026-12-30 本人「達成した日不明でも達成に登録できるようにしたい」） */
+export const DoneDatePicker: React.FC<{ value: DonePick; onChange: (v: DonePick) => void; target?: string }> = ({ value, onChange, target }) => (
+  <div>
+    <span style={labelStyle}>達成した日{target ? `（目標 ${target.replaceAll("-", "/")}）` : ""}</span>
+    <div style={row}>
+      <PickChip on={value.known} onClick={() => onChange({ ...value, known: true })}>
+        日付を入れる
+      </PickChip>
+      <PickChip on={!value.known} onClick={() => onChange({ ...value, known: false })}>
+        わからない
+      </PickChip>
+    </div>
+    {value.known && <input type="date" aria-label="達成した日" value={value.date} onChange={(e) => onChange({ ...value, date: e.target.value })} style={{ ...inputStyle, marginTop: 10 }} />}
+    {value.known && !value.date && <p style={{ margin: "6px 0 0", fontSize: "0.78rem", color: TEXT_MUTED }}>空のままなら「わからない」で残るよ。</p>}
+  </div>
+);
 
 const Sheet: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({ title, onClose, children }) => (
   <div style={modalOverlayStyle} onClick={onClose}>
@@ -166,14 +191,17 @@ export const BucketEditor: React.FC<{
   const [status, setStatus] = useState<BucketStatus>(item?.status ?? "want");
   const [detail, setDetail] = useState(item?.detail ?? "");
   // できた日（自分で入れ・直せる。2026-12-22）
-  const [doneDate, setDoneDate] = useState(item?.doneDate ?? today);
+  const [done, setDone] = useState<DonePick>(() => firstDone(item, today));
+  const doneDate = pickedDone(done);
+  // 年表は日付の順に並ぶので、達成した日がわからないものは入れない
+  const lineDate = status === "done" ? doneDate : today;
   const [added, setAdded] = useState<"no" | "busy" | "yes" | "error">("no");
 
   const addToTimeline = async (): Promise<void> => {
-    if (!onAddToTimeline || !title.trim()) return;
+    if (!onAddToTimeline || !title.trim() || !lineDate) return;
     setAdded("busy");
     try {
-      await onAddToTimeline({ date: status === "done" ? doneDate || today : today, title: title.trim(), detail: detail.trim() || undefined, people: who.length > 0 ? who : ["self"] });
+      await onAddToTimeline({ date: lineDate, title: title.trim(), detail: detail.trim() || undefined, people: who.length > 0 ? who : ["self"] });
       setAdded("yes");
     } catch (e) {
       console.error(e);
@@ -190,7 +218,7 @@ export const BucketEditor: React.FC<{
       category: item?.category ?? "other",
       deadline,
       detail: detail.trim() || undefined,
-      doneDate: status === "done" ? doneDate || today : item?.doneDate,
+      doneDate: status === "done" ? doneDate : item?.doneDate,
       checklist: item?.checklist ?? [],
       people: who.length > 0 ? who : undefined,
       target,
@@ -223,28 +251,27 @@ export const BucketEditor: React.FC<{
           <span style={labelStyle}>いまの状態</span>
           <div style={row}>
             {STATUS.map((s) => (
-              <button key={s.id} type="button" onClick={() => setStatus(s.id)} style={chipStyle(status === s.id, SECTION_COLORS.bucketList)}>
+              <PickChip key={s.id} on={status === s.id} onClick={() => setStatus(s.id)}>
                 {s.label}
-              </button>
+              </PickChip>
             ))}
           </div>
         </div>
         {status === "done" && (
-          <Field label={mode === "none" ? "達成した日" : `達成した日（目標 ${(mode === "age" ? ageDate(person, age, people) ?? "" : date).replaceAll("-", "/") || "なし"}）`} name="bucket-done">
-            <input id="bucket-done" type="date" value={doneDate} onChange={(e) => setDoneDate(e.target.value)} style={inputStyle} />
-          </Field>
+          <DoneDatePicker value={done} onChange={setDone} target={mode === "none" ? undefined : (mode === "age" ? ageDate(person, age, people) : date) || "なし"} />
         )}
         <Field label="メモ" name="bucket-detail">
           <textarea id="bucket-detail" value={detail} onChange={(e) => setDetail(e.target.value)} rows={3} style={textareaStyle} />
         </Field>
-        {item && onAddToTimeline && (
+        {item && onAddToTimeline && !lineDate && <p style={{ margin: 0, fontSize: "0.78rem", color: TEXT_MUTED }}>年表に追加できるのは、日付を入れた時だけ。</p>}
+        {item && onAddToTimeline && lineDate && (
           <button
             type="button"
             disabled={added === "busy" || added === "yes" || !title.trim()}
             onClick={() => void addToTimeline()}
             style={{ ...secondaryButtonStyle, width: "100%", color: added === "yes" ? TEXT_MUTED : SECTION_COLORS.bucketList }}
           >
-            {added === "busy" ? "年表に入れています…" : added === "yes" ? "年表に入れた ✓" : added === "error" ? "入れられなかった。もう一度" : `年表に追加（${(status === "done" ? doneDate || today : today).replaceAll("-", "/")}の出来事として）`}
+            {added === "busy" ? "年表に入れています…" : added === "yes" ? "年表に入れた ✓" : added === "error" ? "入れられなかった。もう一度" : `年表に追加（${lineDate.replaceAll("-", "/")}の出来事として）`}
           </button>
         )}
         {item && item.checklist.length > 0 && <p style={{ margin: 0, fontSize: "0.78rem", color: TEXT_MUTED }}>チェックリスト（{item.checklist.length}個）はそのまま残るよ。</p>}

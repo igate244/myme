@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ageDate, bucketDate, buildFuture, ageOn, isFutureFor } from "../src/domain/future.ts";
+import { ageDate, bucketDate, buildFuture, ageOn, isFutureFor, newestDone } from "../src/domain/future.ts";
 import { normalizeBucketItem, normalizeLegacyItem } from "../src/domain/models.ts";
 
 const people = [
@@ -50,4 +50,11 @@ test("新しい項目は古いデータに無くても読める・あれば残�
   assert.deepEqual(neu.people, ["self"]);
   assert.deepEqual(neu.target, { person: "c1", age: 10 });
   assert.equal(ageOn("2020-02-29", "2026-12-19"), 6);
+});
+
+test("達成の一覧：日の新しい順、達成した日がわからないものは最後（目標の日では並べない）", () => {
+  const b = (id: string, extra: object) => normalizeBucketItem({ id, title: id, status: "done", checklist: [], ...extra }, "u");
+  const list = [b("unknown-old", { createdAt: 1, deadline: "2030-01-01" }), b("a", { doneDate: "2024-05-01" }), b("todo", { status: "want" }), b("unknown-new", { createdAt: 2 }), b("b", { doneDate: "2026-12-30" })];
+  assert.deepEqual(newestDone(list).map((x) => x.id), ["b", "a", "unknown-new", "unknown-old"]);
+  assert.equal(list[0].doneDate, undefined);
 });

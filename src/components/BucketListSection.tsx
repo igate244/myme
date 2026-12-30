@@ -91,7 +91,7 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
     setCategory(item.category);
     setDetail(item.detail ?? "");
     setStatus(item.status);
-    setDoneDate(item.doneDate ?? getTodayString());
+    setDoneDate(item.doneDate ?? (item.status === "done" ? "" : getTodayString()));
     setDeadline(item.deadline ?? "");
     setChecklist(item.checklist);
     setShowForm(true);
@@ -112,7 +112,7 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
       category,
       detail: detail.trim() || undefined,
       status,
-      doneDate: status === "done" ? doneDate : undefined,
+      doneDate: status === "done" ? doneDate || undefined : undefined,
       deadline: deadline || undefined,
       checklist,
     };
@@ -385,7 +385,7 @@ const BucketListSection: React.FC<Props> = ({ onBack }) => {
               </div>
 
               {status === "done" && (
-                <Field label="達成日" name="doneDate">
+                <Field label="達成日（わからなければ空のまま）" name="doneDate">
                   <input type="date" style={inputStyle} value={doneDate} onChange={(e) => setDoneDate(e.target.value)} />
                 </Field>
               )}

@@ -159,6 +159,7 @@ export interface BucketItem {
   deadline?: string;
   /** 詳細。旧 description は読み込み時にここへ寄せる */
   detail?: string;
+  /** 達成した日。status が done で無ければ「わからない」（2026-12-30。勝手に今日を入れない） */
   doneDate?: string;
   /** サブタスク。旧 checkItems は読み込み時にここへ寄せる */
   checklist: CheckItem[];

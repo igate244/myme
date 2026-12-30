@@ -63,6 +63,10 @@ export const bucketEntry = (b: BucketItem, people: Person[]): FutureEntry => ({
   item: b,
 });
 
+/** 達成したものを、達成した日の新しい順に。日がわからないものは最後に（足した順の新しいものから） */
+export const newestDone = (buckets: BucketItem[]): BucketItem[] =>
+  buckets.filter((b) => b.status === "done").sort((a, b) => (b.doneDate ?? "").localeCompare(a.doneDate ?? "") || b.createdAt - a.createdAt);
+
 /** 未来の年表（まだのやりたいことと、これから開く手紙。日付の近い順、そのあと「いつか」） */
 export const buildFuture = (buckets: BucketItem[], letters: LegacyItem[], people: Person[], today: string): FutureEntry[] => {
   const list = buckets.filter((b) => b.status !== "done").map((b) => bucketEntry(b, people));

@@ -308,3 +308,13 @@ test("作品も、書き出して戻すと同じに戻る（毎朝4時の控え�
   await store.importData(before);
   assert.deepEqual(at("works/w1"), works.w1);
 });
+
+test("達成した日がわからないままでも残り、控えから戻しても今日や目標の日にならない", async () => {
+  const { store, at } = make({ "bucketList/q": { id: "q", userId: "me", title: "旅", status: "done", category: "other", deadline: "2020-08-01", doneDate: "2026-12-30", checklist: [], createdAt: 1 } });
+  const [b] = await store.get(bucketListQ);
+  await store.updateBucketItem("q", { ...b, doneDate: undefined });
+  assert.ok(!("doneDate" in at("bucketList/q")!));
+  await store.importData(JSON.parse(JSON.stringify(await store.exportAllData())));
+  const [again] = await store.get(bucketListQ);
+  assert.deepEqual([again.status, again.doneDate, again.deadline], ["done", undefined, "2020-08-01"]);
+});
