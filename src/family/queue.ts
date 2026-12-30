@@ -102,10 +102,10 @@ const sendFile = async (j: Job, p: JobPhoto, small: boolean): Promise<string> =>
 };
 
 const sendJob = async (j: Job): Promise<void> => {
-  const photos: Array<{ full: string; small?: string; w: number; h: number; type?: string }> = [];
+  const photos: Array<{ full: string; small?: string; w: number; h: number; type?: string; mute?: true }> = [];
   for (const p of j.photos) {
     const small = p.small ? await sendFile(j, p, true) : undefined;
-    photos.push({ full: await sendFile(j, p, false), ...(small ? { small } : {}), w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}) });
+    photos.push({ full: await sendFile(j, p, false), ...(small ? { small } : {}), w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(p.mute ? { mute: true } : {}) });
   }
   const { childId, date, nendo, kind, kinds, note } = j.work;
   await sendJson("POST", "works", { id: j.id, childId, ...(date ? { date } : { nendo }), kinds: kinds ?? [kind], ...(note ? { note } : {}), photos });

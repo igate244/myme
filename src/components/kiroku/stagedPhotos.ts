@@ -9,16 +9,15 @@ import { isVideo, splitPhoto, videoId } from "../../domain/photos";
 import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
 import { plainPoster, smallOf, videoPoster } from "../../utils/image";
 import { openStream } from "../../utils/videoStream";
-import { growthLogsQ, worksQ } from "../../store/queries";
-import { closeToFamily, linkedIds } from "./linkedMovies";
+import { syncLooksLater } from "./driveLooks";
 import { TOO_BIG, TooBig, readPhoto } from "../growth/readPhoto";
 import { thumbUrl } from "../hibi/photoThumbs";
 import { isPending, keepStagedAs, pendingBlob, pendingKind, resolvePhotos, resolveRef, stageWork, uploadNow } from "../hibi/uploadQueue";
 
 /** 選んだファイルを端末に写して、記録に付ける形にする。保存するまでは仮置き。shot は撮った日 */
 export const stageShot = async (file: File): Promise<{ photo: WorkPhoto; shot: string }> => {
-  const { small, w, h, type, shot } = await readPhoto(file);
-  return { photo: { ref: await stageWork(file, small, file.name, isMovie({ type }) ? { kind: "video" } : {}), w, h, ...(type ? { type } : {}) }, shot };
+  const { small, w, h, type, shot, mute } = await readPhoto(file);
+  return { photo: { ref: await stageWork(file, small, file.name, isMovie({ type }) ? { kind: "video" } : {}), w, h, ...(type ? { type } : {}), ...(mute ? { mute } : {}) }, shot };
 };
 const stageFile = async (file: File): Promise<WorkPhoto> => (await stageShot(file)).photo;
 
@@ -70,7 +69,7 @@ export const stageDiaryPhoto = async (store: LifeStore, raw: string, date: strin
 };
 
 export const photoProblem = (e: unknown): string => {
-  if (e instanceof TooBig) return TOO_BIG;
+  if (e instanceof TooBig) return `${TOO_BIG}。長いままなら、先にドライブに入れて「ドライブ」から付けてね`;
   const text = e instanceof Error ? `${e.name} ${e.message}` : String(e);
   if (/この形の動画/.test(text)) return "その形の動画は入れられない（MP4・MOV だけ）";
   if (/quota/i.test(text)) return "スマホの空きが足りなくて、入れられなかった";
@@ -103,16 +102,14 @@ export const addRecords = async (store: LifeStore, { works, logs }: Made): Promi
 export const saveWork = async (store: LifeStore, work: Work): Promise<void> => {
   const photos = resolvePhotos(work.photos);
   const upload = photos.some((p) => isPending(p.ref)) ? uploadNow(store) : null;
-  const before = linkedIds((await store.get(worksQ)).find((w) => w.id === work.id)?.photos);
   await store.editWork(work.id, () => ({ ...work, photos: resolvePhotos(photos) }));
   await keepStagedAs(photos, whenName(work));
   void upload?.();
-  void closeToFamily(store, before.filter((id) => !linkedIds(photos).includes(id))).catch((e: unknown) => console.warn(e));
+  syncLooksLater(store);
 };
 export const dropWork = async (store: LifeStore, id: string): Promise<void> => {
-  const before = linkedIds((await store.get(worksQ)).find((w) => w.id === id)?.photos);
   await store.deleteWork(id);
-  void closeToFamily(store, before).catch((e: unknown) => console.warn(e));
+  syncLooksLater(store);
 };
 
 /** 記録と写真を残す。写真は記録のあと、裏でドライブに上がる。押した流れの中で呼ぶ */
@@ -121,18 +118,16 @@ export const saveLogWithPhotos = async (store: LifeStore, log: GrowthLog, isNew:
   const photos = resolvePhotos(list ?? []);
   const upload = photos.some((p) => isPending(p.ref)) ? uploadNow(store) : null;
   const next: GrowthLog = { ...rest, ...(photos.length > 0 ? { photos } : {}) };
-  const before = linkedIds((await store.get(growthLogsQ)).find((g) => g.id === log.id)?.photos);
   // 直している間に写真が上がっていたら、上がったあとの印で残す
   if (isNew) await store.saveGrowthLog(next);
   else await store.editGrowthLog(log.id, () => ({ ...next, ...(photos.length > 0 ? { photos: resolvePhotos(photos) } : {}) }));
   await keepStagedAs(photos, whenName(log));
   void upload?.();
-  void closeToFamily(store, before.filter((id) => !linkedIds(photos).includes(id))).catch((e: unknown) => console.warn(e));
+  syncLooksLater(store);
 };
 
-/** 記録を消す。写真・動画はドライブに残る。リンクで載せた動画は、サーバーに付けた読む許しだけ外す */
+/** 記録を消す。写真・動画はドライブに残る。ドライブで開く動画は、家族に付けた見る許しだけ外す */
 export const dropLog = async (store: LifeStore, id: string): Promise<void> => {
-  const before = linkedIds((await store.get(growthLogsQ)).find((g) => g.id === id)?.photos);
   await store.deleteGrowthLog(id);
-  void closeToFamily(store, before).catch((e: unknown) => console.warn(e));
+  syncLooksLater(store);
 };

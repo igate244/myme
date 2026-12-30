@@ -62,6 +62,18 @@ export const addPerson = (s: GrowthShare, p: { id: string; name: string; email: 
 };
 export const removePerson = (s: GrowthShare, id: string, now: number): GrowthShare => ({ ...s, people: s.people.map((p) => (p.id === id && !p.removedAt ? { ...p, removedAt: now } : p)) });
 
+/** ドライブで開く動画1本を、だれが見られるようにしてあるか（videoLooks。id はドライブのファイルの id） */
+export interface VideoLook {
+  /** 家族の id → MYME が付けた許しの id。もとから見られた人は "own"（MYME は外さない） */
+  people: Record<string, string>;
+  /** 本人では許しを付けられない（持ち主がほかの人の動画など） */
+  shut?: true;
+}
+export const normalizeVideoLook = (raw: unknown): VideoLook => ({
+  people: isObj(raw) && isObj(raw.people) ? Object.fromEntries(Object.entries(raw.people).filter((x): x is [string, string] => text(x[1]) !== "")) : {},
+  ...(isObj(raw) && raw.shut === true ? { shut: true as const } : {}),
+});
+
 /** 最後に開いた時刻（家族用アプリの入口が書く）。人の id → 時刻 */
 export const normalizeSeen = (raw: unknown): Record<string, number> => (isObj(raw) ? Object.fromEntries(Object.entries(raw).filter((x): x is [string, number] => time(x[1]) > 0)) : {});
 

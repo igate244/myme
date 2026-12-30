@@ -15,6 +15,7 @@
 
 import { GOOGLE_CLIENT_ID } from "../config";
 import { staleBackups } from "../domain/backupRetention";
+import { mailKey } from "../domain/growthShare";
 
 const CLIENT_ID: string | undefined = GOOGLE_CLIENT_ID;
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -570,14 +571,35 @@ export class GoogleDriveService {
     });
   }
 
-  /** ファイル1つだけ、サーバーのアカウントに「読む」を許す・外す（リンクで載せた動画）。ほかの人への共有には触らない */
-  letReadOne(id: string, account: string): Promise<void> {
-    return this.letServer(id, account, "reader");
-  }
+  /** v3.21 までにサーバーのアカウントに付けた「読む」を、ファイル1つだけ外す（リンクで載せた動画）。ほかの人への共有には触らない */
   async stopReadOne(id: string, account: string): Promise<void> {
     const list = (await this.driveJson<{ permissions?: Array<{ id?: string; emailAddress?: string; role?: string }> }>(`/${encodeURIComponent(id)}/permissions?fields=${encodeURIComponent("permissions(id,emailAddress,role)")}`)).permissions ?? [];
     const p = list.find((x) => x.emailAddress?.toLowerCase() === account.toLowerCase() && x.role === "reader");
     if (p?.id) await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(id)}/permissions/${encodeURIComponent(p.id)}`, { method: "DELETE" });
+  }
+
+  /**
+   * ファイル1つだけ、1人に「見る」を許す（お知らせのメールは出さない）。返り値：付けた許しの id。
+   * もとから見られる人なら "own"、本人が共有を変えられない動画（持ち主がほかの人など）なら "shut"
+   */
+  async letLook(id: string, email: string): Promise<string> {
+    const f = await this.driveJson<{ capabilities?: { canShare?: boolean } }>(`/${encodeURIComponent(id)}?fields=${encodeURIComponent("capabilities(canShare)")}`);
+    if (f.capabilities?.canShare !== true) return "shut";
+    const list = (await this.driveJson<{ permissions?: Array<{ emailAddress?: string; type?: string }> }>(`/${encodeURIComponent(id)}/permissions?fields=${encodeURIComponent("permissions(emailAddress,type)")}`)).permissions ?? [];
+    if (list.some((p) => p.type === "user" && mailKey(p.emailAddress ?? "") === mailKey(email))) return "own";
+    const r = await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(id)}/permissions?sendNotificationEmail=false&fields=id`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "reader", type: "user", emailAddress: email }),
+    });
+    const made = ((await r.json()) as { id?: string }).id;
+    if (!made) throw new Error("見る許可を付けられなかった");
+    return made;
+  }
+  /** letLook で付けた許しだけを外す。本人があとで「編集者」などに変えていたら、さわらない */
+  async stopLook(id: string, permission: string): Promise<void> {
+    const list = (await this.driveJson<{ permissions?: Array<{ id?: string; role?: string }> }>(`/${encodeURIComponent(id)}/permissions?fields=${encodeURIComponent("permissions(id,role)")}`)).permissions ?? [];
+    if (list.some((p) => p.id === permission && p.role === "reader")) await this.authorizedFetch(`${DRIVE_FILES_URL}/${encodeURIComponent(id)}/permissions/${encodeURIComponent(permission)}`, { method: "DELETE" });
   }
 
   /** 「MYME 作品」と、その中の「家族から」を用意して、サーバーのアカウントに許す。もうあれば、許してあるかだけ確かめる */

@@ -1,8 +1,8 @@
 // 子どもの成長（文の記録と作品のタイムライン・学年・写真の並べ方）
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NO_FILTER, buildGrowth, filterWorks, gradeChoices, gradeOf, guessMark, isWorkEntry, justify, kindFields, kindsLabel, kindsOf, logText, nendoOf, nendosOf, normalizeWork, photoGroups, type Work } from "../src/domain/growth.ts";
-import { driveIdIn, linkProblem, linkedIds } from "../src/components/kiroku/linkedMovies.ts";
+import { NO_FILTER, buildGrowth, filterWorks, gradeChoices, gradeOf, guessMark, isWorkEntry, justify, kindFields, kindsLabel, kindsOf, logText, nendoOf, nendosOf, normalizeWork, opensInDrive, photoGroups, type Work } from "../src/domain/growth.ts";
+import { driveIdIn, linkProblem } from "../src/components/kiroku/linkedMovies.ts";
 import { exifThumbOf, shotDateOf } from "../src/domain/shotDate.ts";
 import { normalizeGrowthLog, type GrowthLog, type GrowthTag } from "../src/domain/models.ts";
 
@@ -173,7 +173,7 @@ test("ドライブのリンクから、動画の id だけを取り出す。フ�
   assert.match(linkProblem("https://photos.app.goo.gl/x"), /フォト/);
   assert.match(linkProblem(`https://drive.google.com/drive/folders/${id}`), /フォルダ/);
   const g = normalizeGrowthLog({ id: "g", childId: "b", date: "2026-11-01", content: "あ", tags: [], createdAt: 1, photos: [{ ref: "F|S", w: 4, h: 3, type: "video/mp4", linked: true }, { ref: "pending:x", w: 1, h: 1, type: "video/mp4", linked: true }, { ref: "A|B", w: 4, h: 3, linked: "x" }] });
-  assert.deepEqual(linkedIds(g.photos), ["F"]);
+  assert.deepEqual(g.photos?.filter((p) => opensInDrive(p)).map((p) => p.ref.split("|")[0]), ["F", "pending:x"]);
 });
 
 test("印は1つの並び：作品にも行事などを付けられて、どちらの記録もしぼれる。前からの形は変えない", () => {

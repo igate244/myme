@@ -16,7 +16,7 @@ import { joinPhoto, videoRef } from "../../domain/photos";
 import type { Work, WorkPhoto } from "../../domain/growth";
 import { diaryQ, growthLogsQ, worksQ } from "../../store/queries";
 import { DriveAuthError, driveService, type PhotoPlace } from "../../infrastructure/GoogleDriveService";
-import { letFamilySee } from "../kiroku/linkedMovies";
+import { syncLooksLater } from "../kiroku/driveLooks";
 import { saveThumb } from "./photoThumbs";
 
 export const PENDING_PREFIX = "pending:";
@@ -266,7 +266,6 @@ export const processQueue = async (store: LifeStore, opts: { force?: boolean } =
           if (!it.fullId) await qdb.items.update(it.id, { fullId: full });
           const thumb = it.poster ? await driveService.uploadPhoto(it.poster, `${it.name.replace(/\.[^.]+$/, "")}_小.jpg`, "works") : null;
           if (thumb && it.poster) await driveService.keepThumb(thumb, it.poster);
-          if (it.link) await letFamilySee(store, full).catch((e: unknown) => console.warn(e)); // だめでも MYME では見られる
           ref = joinPhoto(full, thumb);
         } else {
           const full = await driveService.uploadPhoto(it.blob, it.name);
@@ -287,6 +286,7 @@ export const processQueue = async (store: LifeStore, opts: { force?: boolean } =
         }
         await qdb.items.delete(it.id);
         emit();
+        if (it.place === "works" && it.kind === "video") syncLooksLater(store); // ドライブで開く動画なら、共有している家族に見る許しを付ける
       } catch (e) {
         console.error(e);
         // 失敗したものは待ちに残して、次の機会にやり直す

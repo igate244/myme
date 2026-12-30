@@ -1,8 +1,9 @@
 // src/components/growth/WorkPage.tsx — 作品1点を大きく。横に払うと前後の作品、押すと拡大して見られる
 import React, { useState } from "react";
-import { isMovie, kindsLabel, kindsOf, logText, workNendo, type Work } from "../../domain/growth";
+import { isMovie, opensInDrive, kindsLabel, kindsOf, logText, workNendo, type Work } from "../../domain/growth";
 import { useSwipeDays } from "../../hooks/useSwipeDays";
 import FullPage from "../FullPage";
+import DriveMovieView from "./DriveMovieView";
 import VideoPlayer from "./VideoPlayer";
 import WorkThumb from "./WorkThumb";
 import { ageText, childOf, whenText, type GrowthChild } from "./growthParts";
@@ -77,7 +78,7 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, 
     >
       {p && isMovie(p) ? (
         <div style={{ flex: "1 1 46vh", minHeight: "min(46vh, 420px)", maxHeight: "68vh", height: "46vh" }}>
-          <VideoPlayer key={`${w.id}-${n}`} photo={p.ref} play={first === w.id && n === 0} />
+          {opensInDrive(p) ? <DriveMovieView key={`${w.id}-${n}`} photo={p} /> : <VideoPlayer key={`${w.id}-${n}`} photo={p.ref} play={first === w.id && n === 0} />}
         </div>
       ) : p ? (
         <button key={`${w.id}-${n}`} type="button" aria-label="拡大して見る" onClick={() => onZoom(w, n)} style={{ display: "block", width: "100%", flex: "1 1 46vh", minHeight: "min(46vh, 420px)", maxHeight: "68vh", padding: 0, border: "none", background: "transparent" }}>

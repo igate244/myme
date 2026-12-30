@@ -6,7 +6,7 @@
 import { normalizeShopMemo, type ShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal, type SleepGoal } from "../domain/sleepScore";
 import { normalizeWork, type Work } from "../domain/growth";
-import { normalizeGrowthShare, type GrowthShare, type WorkWord } from "../domain/growthShare";
+import { normalizeGrowthShare, type GrowthShare, type VideoLook, type WorkWord } from "../domain/growthShare";
 import { normalizePhoneSkip, setKind, type AppKind } from "../domain/appKind";
 import { normalizeDayMarks } from "../domain/dayRating";
 import { normalizeDayGoals, type DayGoals } from "../domain/dayGoals";
@@ -194,6 +194,13 @@ export class RecordStore {
   /** 家族の写真のための空のファイルを1つ、使えるようにする */
   addWorkSlot(fileId: string): Promise<void> {
     return this.put("workSlots", fileId, { at: Date.now() });
+  }
+  /** ドライブで開く動画の、見る許しの控え */
+  saveVideoLook(fileId: string, look: VideoLook): Promise<void> {
+    return this.put("videoLooks", fileId, { id: fileId, ...look });
+  }
+  dropVideoLook(fileId: string): Promise<void> {
+    return this.remove("videoLooks", fileId);
   }
   saveFamilyMember(member: FamilyMember): Promise<void> {
     return this.put("familyMembers", member.id, member);

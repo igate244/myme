@@ -33,6 +33,7 @@ export type MymeDatabase = Dexie & {
   works: Table<Work, string>;
   workWords: Table<WorkWord, string>;
   workSlots: Table<{ id: string }, string>;
+  videoLooks: Table<{ id: string }, string>;
 };
 
 export const db = new Dexie("MymeDatabase") as MymeDatabase;
@@ -171,4 +172,28 @@ db.version(8).stores({
   works: "id, childId",
   workWords: "id, workId",
   workSlots: "id",
+});
+
+// --- v9 の変更点（2026-12-30：ドライブで開く動画） ---
+//  * videoLooks：動画1本ごとの、家族に付けた「見る」許しの控え
+db.version(9).stores({
+  lifeLogs: "id, userId, date",
+  bucketList: "id, userId, status",
+  strategies: "id, userId, category",
+  companions: "id, userId, category",
+  experiments: "id, userId, status",
+  userProfile: "id",
+  legacies: "id, userId, forWho",
+  counterItems: "id, userId, order",
+  counterLogs: "++id, itemId, date, [itemId+date]",
+  growthLogs: "id, childId, date",
+  familyMembers: "id, order",
+  moodLogs: "id, date",
+  appSettings: "id",
+  favorites: "id, userId, genreId",
+  diary: "id, date",
+  works: "id, childId",
+  workWords: "id, workId",
+  workSlots: "id",
+  videoLooks: "id",
 });

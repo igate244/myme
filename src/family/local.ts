@@ -10,6 +10,7 @@ export interface JobPhoto {
   w: number;
   h: number;
   type?: string;
+  mute?: true;
   /** サーバーが受け取っている途中の番号 */
   fullId?: string;
   smallId?: string;

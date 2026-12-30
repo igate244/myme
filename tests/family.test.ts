@@ -295,7 +295,7 @@ test("写真の付いた文の記録：ドライブの id を出さずに渡す�
 
 test("動画：場所を外して少しずつ渡す。招待していない人・外せない形・はみ出した頼み方には渡さない", async () => {
   const { file } = fakeVideo({});
-  const s = setup({ [`users/${OWNER}/growthLogs/m1`]: { id: "m1", childId: "b", date: "2026-12-20", content: "発表会", tags: [], photos: [{ ref: "DRIVEmovie|DRIVEsmall", w: 16, h: 9, type: "video/quicktime", linked: true }, { ref: "DRIVEfull|DRIVEsmall", w: 4, h: 3 }, { ref: "DRIVEodd|DRIVEsmall", w: 16, h: 9, type: "video/mp4" }, { ref: "pending:v", w: 1, h: 1, type: "video/mp4" }] } });
+  const s = setup({ [`users/${OWNER}/growthLogs/m1`]: { id: "m1", childId: "b", date: "2026-12-20", content: "発表会", tags: [], photos: [{ ref: "DRIVEmovie|DRIVEsmall", w: 16, h: 9, type: "video/quicktime" }, { ref: "DRIVEfull|DRIVEsmall", w: 4, h: 3 }, { ref: "DRIVEodd|DRIVEsmall", w: 16, h: 9, type: "video/mp4" }, { ref: "pending:v", w: 1, h: 1, type: "video/mp4" }] } });
   s.files.set("DRIVEmovie", file);
   s.files.set("DRIVEodd", Buffer.from("SECRET-GPS いろいろ".repeat(9)));
   const all = await s.call("yuki", "GET", "all");
@@ -320,6 +320,40 @@ test("動画：場所を外して少しずつ渡す。招待していない人�
   for (const p of ["log-m1/1", "log-m1/3", "log-m1/9", "w1/0"]) assert.equal((await s.call("yuki", "GET", `photo/${p}/v`, undefined, range)).status, 404, p);
   const odd = await s.call("yuki", "GET", "photo/log-m1/2/v", undefined, range);
   assert.deepEqual([odd.status, odd.json.error], [415, "cannot-clean"]);
+});
+
+test("ドライブで開く動画：見る許しの付いた人にだけ id を渡す。サーバーからは中身を渡さない", async () => {
+  const LINKED = { ref: "LINKEDmovie|DRIVEsmall", w: 4, h: 3, type: "video/mp4", linked: true };
+  const MUTE = { ref: "MUTEmovie|DRIVEsmall", w: 4, h: 3, type: "video/mp4", mute: true };
+  const s = setup({
+    [`users/${OWNER}/growthLogs/g2`]: { id: "g2", childId: "a", date: "2026-12-20", content: "発表会", tags: [], createdAt: 5, photos: [LINKED, { ref: "DRIVEfull|DRIVEsmall", w: 4, h: 3 }] },
+    [`users/${OWNER}/works/w9`]: { id: "w9", childId: "a", date: "2026-12-20", kind: "art", photos: [MUTE], createdAt: 5 },
+    [`users/${OWNER}/videoLooks/LINKEDmovie`]: { people: { "p-yuki": "perm1", "p-old": "perm2" } },
+    [`users/${OWNER}/videoLooks/MUTEmovie`]: { people: {}, shut: true },
+  });
+  const seen = async (who: string) => {
+    const r = await s.call(who, "GET", "all");
+    const text = JSON.stringify(r.json);
+    return { log: r.json?.logs?.find((x: Data) => x.id === "g2")?.photos, work: r.json?.works?.find((x: Data) => x.id === "w9")?.photos, text };
+  };
+  const yuki = await seen("yuki");
+  assert.equal(yuki.log[0].drive, "LINKEDmovie");
+  assert.equal(yuki.log[1].drive, undefined);
+  assert.equal(yuki.work[0].drive, "");
+  assert.doesNotMatch(yuki.text, /MUTEmovie|perm1|perm2|DRIVEfull|DRIVEsmall|videoLooks/);
+  const midori = await seen("midori");
+  assert.equal(midori.log[0].drive, "");
+  assert.doesNotMatch(midori.text, /LINKEDmovie|MUTEmovie/);
+  for (const who of ["old", "stranger", "password"]) assert.doesNotMatch((await seen(who)).text, /LINKEDmovie|MUTEmovie/);
+  const owner = await seen("owner");
+  assert.deepEqual([owner.log[0].drive, owner.work[0].drive], ["LINKEDmovie", "MUTEmovie"]);
+  // 絵は出るが、動画の中身はここを通らない
+  assert.equal((await s.call("yuki", "GET", "photo/log-g2/0/s")).status, 200);
+  for (const who of ["yuki", "owner"]) {
+    assert.equal((await s.call(who, "GET", "photo/log-g2/0/i")).status, 404);
+    assert.equal((await s.call(who, "GET", "photo/w9/0/v", undefined, { from: "0", to: "10" })).status, 404);
+  }
+  assert.ok(!s.calls.some((c) => /LINKEDmovie|MUTEmovie/.test(c)), s.calls.join());
 });
 
 test("家族が送る動画：写真のふりをした別のものは断る。大きさの限りは動画だけ大きい", async () => {

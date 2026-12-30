@@ -35,7 +35,7 @@ const OK = [
   /^src\/components\/hibi\/(PhotoPager\.tsx|usePhotoGestures\.ts)$/,
   /^src\/components\/kiroku\/common\.ts$/,
   /^src\/config\.ts$/,
-  /^src\/domain\/(growth|models|shotDate|photoZoom)\.ts$/,
+  /^src\/domain\/(growth|models|shotDate|photoZoom|videoSound)\.ts$/,
   /^src\/hooks\/(useBackClose|useSwipeDays|sideScroll)\.ts$/,
   /^src\/index\.css$/,
   /^src\/infrastructure\/firebaseClient\.ts$/,

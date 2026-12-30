@@ -61,10 +61,18 @@ export interface WorkPhoto {
   type?: string;
   /** もうドライブにあった動画を、リンクで載せたもの。動画そのものは本人が置いた所のまま（MYME は動かさない・消さない） */
   linked?: true;
+  /** 入れた動画の音が、ブラウザでは鳴らない形（ビデオカメラのドルビーなど。domain/videoSound） */
+  mute?: true;
+  /** sukulog だけ：ドライブで開く動画の id。まだ見る許しが無ければ空。MYME の記録には残さない */
+  drive?: string;
 }
 
 /** 写真と並べて付けた動画か（2026-12-30 本人「動画も載せれるようにしよう！」） */
 export const isMovie = (p: Pick<WorkPhoto, "type"> | undefined): boolean => p?.type?.startsWith("video/") === true;
+/** 押したらドライブで開く動画か：ドライブから付けたもの（2026-12-30 本人の選び）と、ブラウザで音の鳴らないもの */
+export const opensInDrive = (p: WorkPhoto | undefined): boolean => p !== undefined && isMovie(p) && (p.linked === true || p.mute === true || p.drive !== undefined);
+/** ドライブの再生画面 */
+export const driveViewUrl = (id: string): string => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 /** 動画1本の大きさの限り。ふつうの画質（1080p）で4〜8分くらい（functions/family.js の MAX_VIDEO と同じ） */
 export const MAX_VIDEO = 500 * 1024 * 1024;
 
@@ -99,7 +107,7 @@ const size = (v: unknown): number => (typeof v === "number" && Number.isFinite(v
 
 /** 写真の並び。読めない1枚だけを外す */
 export const normalizePhotos = (raw: unknown): WorkPhoto[] =>
-  (Array.isArray(raw) ? raw : []).flatMap((p): WorkPhoto[] => (isObj(p) && typeof p.ref === "string" && p.ref ? [{ ref: p.ref, w: size(p.w), h: size(p.h), ...(text(p.type) ? { type: p.type as string } : {}), ...(p.linked === true ? { linked: true as const } : {}) }] : []));
+  (Array.isArray(raw) ? raw : []).flatMap((p): WorkPhoto[] => (isObj(p) && typeof p.ref === "string" && p.ref ? [{ ref: p.ref, w: size(p.w), h: size(p.h), ...(text(p.type) ? { type: p.type as string } : {}), ...(p.linked === true ? { linked: true as const } : {}), ...(p.mute === true ? { mute: true as const } : {}), ...(typeof p.drive === "string" ? { drive: p.drive } : {}) }] : []));
 
 const marksIn = (raw: Record<string, unknown>): string[] => {
   if (Array.isArray(raw.marks)) return raw.marks.filter((x): x is string => typeof x === "string" && x !== "");

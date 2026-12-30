@@ -35,7 +35,7 @@ const DriveMovie: React.FC<{ busy: boolean; onPick: (id: string | null) => void 
         {busy ? "読んでいる…" : link.trim() ? "この動画を選ぶ" : "ドライブの中から選ぶ"}
       </button>
       {error && <p style={{ ...errorTextStyle, margin: "8px 0 0" }}>{error}</p>}
-      <p style={{ margin: "9px 0 0", fontSize: "0.72rem", lineHeight: 1.65, color: TEXT_MUTED }}>選んだその動画だけ、sukulog のサーバーに読む許可を付けるよ。見られるのは共有している人だけ。動画は元の場所のままで、写しも作らない</p>
+      <p style={{ margin: "9px 0 0", fontSize: "0.72rem", lineHeight: 1.65, color: TEXT_MUTED }}>押すとドライブで再生するよ。動画は元の場所のままで、写しも作らない。家族と共有していれば、その人たちにだけ、この動画を見る許可を付ける</p>
     </section>
   );
 };

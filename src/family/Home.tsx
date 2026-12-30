@@ -1,7 +1,7 @@
 // src/family/Home.tsx — 家族用アプリの本体：タイムラインと写真、しぼる、大きく見る、ひとこと、写真を入れる
 import React, { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { NO_FILTER, buildGrowth, filterLogs, filterWorks, gradeOf, isMovie, kindsOf, logNendo, logWork, nendosOf, photoGroups, photosOf, type GrowthFilter, type Work } from "../domain/growth";
+import { NO_FILTER, buildGrowth, driveViewUrl, filterLogs, filterWorks, gradeOf, isMovie, kindsOf, logNendo, logWork, nendosOf, photoGroups, photosOf, type GrowthFilter, type Work } from "../domain/growth";
 import type { GrowthLog } from "../domain/models";
 import FullPage from "../components/FullPage";
 import DayWorks from "../components/growth/DayWorks";
@@ -122,7 +122,10 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
     return ok;
   };
   const openWork = (w: Work): void => {
-    setPlay(isMovie(w.photos[0]));
+    // ドライブで開く動画は、そのままドライブも開く（戻ってくると記録が出ている）
+    const p = w.photos[0];
+    if (p?.drive) window.open(driveViewUrl(p.drive), "_blank", "noopener");
+    setPlay(isMovie(p));
     setWorkId(w.id);
   };
   const openLog = (g: GrowthLog): void => (photosOf(g).length > 0 ? openWork(logWork(g)) : setLog(g));

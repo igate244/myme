@@ -114,7 +114,7 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
         id,
         createdAt: now + i,
         work: { id, childId: child, ...(nendo === "now" ? { date: list[0].shot } : { nendo }), ...kindFields(kinds), ...(count === 1 && note.trim() ? { note: note.trim() } : {}), createdAt: now + i },
-        photos: list.map((s) => ({ full: s.file, small: s.small, w: s.w, h: s.h, ...(s.type ? { type: s.type } : {}) })),
+        photos: list.map((s) => ({ full: s.file, small: s.small, w: s.w, h: s.h, ...(s.type ? { type: s.type } : {}), ...(s.mute ? { mute: s.mute } : {}) })),
       };
     });
     try {

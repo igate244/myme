@@ -21,6 +21,8 @@ export const TABLES = [
   "workWords",
   /** 家族が入れる写真のために、先に作ってある空のファイル（id がドライブのファイルの id。記録ではない） */
   "workSlots",
+  /** ドライブで開く動画の、家族に付けた「見る」許しの控え（id がドライブのファイルの id。記録ではない） */
+  "videoLooks",
   "familyMembers",
   "moodLogs",
   "favorites",

@@ -3,6 +3,7 @@
 // 小さい写真は一度見たら端末に控えるので、次からはドライブにつながっていなくても出る。
 // クラウド（Firestore）には置かない（写真の置き場所はぜんぶドライブに、と本人。2026-12-29）。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { driveViewUrl, type WorkPhoto } from "../../domain/growth";
 import { splitPhoto } from "../../domain/photos";
 import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
 import { smallOf } from "../../utils/image";
@@ -70,7 +71,7 @@ export const useMymePhotos = (): MymePhotos => {
 
   const driveUrl = useCallback((raw: string): string | null => {
     const ref = resolveRef(raw);
-    return isPending(ref) ? null : `https://drive.google.com/file/d/${encodeURIComponent(splitPhoto(ref).full)}/view`;
+    return isPending(ref) ? null : driveViewUrl(splitPhoto(ref).full);
   }, []);
   const video = useCallback(async (raw: string): Promise<VideoSource> => {
     const ref = resolveRef(raw);
@@ -80,9 +81,17 @@ export const useMymePhotos = (): MymePhotos => {
     const id = here?.from ?? splitPhoto(ref).full;
     if (!driveService.isSignedIn) await driveService.signIn();
     const { size } = await driveService.sizeAndType(id);
-    return { feed: { size, part: 8 * 1024 * 1024, ask: (from, to) => driveService.askRange(id, from, to) }, elsewhere: `https://drive.google.com/file/d/${encodeURIComponent(id)}/view` };
+    return { feed: { size, part: 8 * 1024 * 1024, ask: (from, to) => driveService.askRange(id, from, to) }, elsewhere: driveViewUrl(id) };
   }, []);
+  /** 付けたばかりで絵がまだ上がっていなくても、もとからドライブにある動画なら開ける */
+  const outside = useCallback(
+    async (p: WorkPhoto): Promise<string | null> => {
+      const from = p.linked && isPending(resolveRef(p.ref)) ? (await pendingMovie(resolveRef(p.ref)))?.from : undefined;
+      return from ? driveViewUrl(from) : driveUrl(p.ref);
+    },
+    [driveUrl],
+  );
   const why = useCallback((e: unknown): string => (e instanceof DriveAuthError ? "ドライブに\nつなぐと見える" : e instanceof Error && /ほかの端末/.test(e.message) ? "入れた端末で\n上げている途中" : "写真"), []);
   const link = useCallback(() => void driveService.signIn().catch((e: unknown) => console.error(e)), []);
-  return useMemo(() => ({ thumb, full, video, why, version, needsLink, link, driveUrl }), [thumb, full, video, why, version, needsLink, link, driveUrl]);
+  return useMemo(() => ({ thumb, full, video, outside, closed: "ドライブに上げている途中だよ", why, version, needsLink, link, driveUrl }), [thumb, full, video, outside, why, version, needsLink, link, driveUrl]);
 };

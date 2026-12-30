@@ -33,7 +33,7 @@ export interface FamilyView {
 const isMine = (raw: unknown): boolean => typeof raw === "object" && raw !== null && (raw as { mine?: unknown }).mine === true;
 
 /** HEIC なども、サーバーが見られる形に直して渡すので、ふつうの写真と同じに扱う。動画の印だけ残す */
-const plain = (list: WorkPhoto[]): WorkPhoto[] => list.map((p) => ({ ref: p.ref, w: p.w, h: p.h, ...(isMovie(p) ? { type: p.type } : {}) }));
+const plain = (list: WorkPhoto[]): WorkPhoto[] => list.map((p) => ({ ref: p.ref, w: p.w, h: p.h, ...(isMovie(p) ? { type: p.type } : {}), ...(p.drive !== undefined ? { drive: p.drive } : {}) }));
 
 /** 送っている途中の作品も、入れたその場で並べて見せる（写真は端末の中から） */
 export const jobWork = (j: Job): Work => ({ ...j.work, photos: plain(j.photos.map((p, i) => ({ ref: `job:${j.id}/${i}`, w: p.w, h: p.h, type: p.type }))) });

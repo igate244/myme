@@ -83,6 +83,7 @@ export const ASK_SOURCES: AskSource[] = [
   s("photoThumbs", "写真と動画そのもの", "never", "枚数だけ伝える"),
   s("settings/growthShare", "成長を共有している家族の一覧", "never", "メールアドレス"),
   s("settings/growthShareSeen", "家族が最後に開いた時刻", "never", "記録ではない"),
+  s("videoLooks", "動画を見る許しの控え", "never", "記録ではない"),
   s("workSlots", "家族の写真のための空のファイル", "never", "記録ではない"),
   s("settings/widget", "ホーム画面のウィジェット用の写し", "never", "ほかの記録から作ったもの"),
   s("settings/homePhoto", "ホームの写真の位置", "never", "記録ではない"),

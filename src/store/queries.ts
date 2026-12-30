@@ -19,7 +19,7 @@ import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal } from "../domain/sleepScore";
 import { normalizeWork } from "../domain/growth";
-import { normalizeGrowthShare, normalizeSeen, normalizeWorkWord } from "../domain/growthShare";
+import { normalizeGrowthShare, normalizeSeen, normalizeVideoLook, normalizeWorkWord } from "../domain/growthShare";
 import { normalizePhoneSkip } from "../domain/appKind";
 import { normalizeDayGoals } from "../domain/dayGoals";
 import { normalizeSwitches } from "../domain/switches";
@@ -99,6 +99,8 @@ export const workWordsQ = query(["workWords"], (s) => s.all("workWords").map(nor
 export const growthShareQ = query(["settings/growthShare", "settings/growthShareSeen"], (s) => ({ ...normalizeGrowthShare(s.setting("growthShare")), seen: normalizeSeen(s.setting("growthShareSeen")) }));
 /** 家族の写真を入れられる、空のファイルの数 */
 export const workSlotsQ = query(["workSlots"], (s) => s.all("workSlots").length);
+/** ドライブで開く動画の、見る許しの控え（ファイルの id → 控え） */
+export const videoLooksQ = query(["videoLooks"], (s) => new Map(s.all("videoLooks").flatMap((r) => (typeof r.id === "string" && r.id ? [[r.id, normalizeVideoLook(r)] as const] : []))));
 export const familyMembersQ = query(["familyMembers"], (s) =>
   s.all("familyMembers").map((r, i) => normalizeFamilyMember(r, i)).sort((a, b) => a.order - b.order),
 );

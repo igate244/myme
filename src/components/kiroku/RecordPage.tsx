@@ -372,6 +372,7 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
         </span>
       ));
 
+  const mute = shots.flatMap((s) => s.photos).some((p) => p.mute);
   const unseen = shots.flatMap((s) => s.photos).filter((p) => p.type && !isMovie(p)).length;
   const label = edit ? "子どもの記録を直す" : "子どもの成長に残す";
   const summary = [each ? "" : baseWhen.mode === "grade" ? "学年だけ" : dateText(baseWhen.mode === "date" ? baseWhen.date : (firstShot ?? today)).replace(/（.）$/, ""), kindsLabel(shownMarks)].filter(Boolean).join("・");
@@ -428,6 +429,7 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
         </div>
         {diary.length > 0 && count === 0 && <p className="record-row-note" style={hint}>{day === today ? "＋の付いた写真は、今日の日記の写真。押すと付く" : "＋の付いた写真は、その日の日記の写真。押すと付く"}</p>}
         {unseen > 0 && <p style={hint}>{unseen}枚は、ここでは大きく出せない形（HEIC など）。元の写真はそのままドライブに残って、ドライブで開けるよ</p>}
+        {mute && <p style={hint}>音が、スマホのブラウザでは鳴らない形の動画がある（ビデオカメラに多い形）。残したあとは、押すとドライブで開いて、音も出るよ</p>}
         {drive && <DriveMovie busy={reading !== null} onPick={(id) => void fromDrive(id)} />}
         {error && <p role="alert" style={{ ...errorTextStyle, margin: "9px 2px 0" }}>{error}</p>}
 

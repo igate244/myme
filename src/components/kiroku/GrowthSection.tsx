@@ -5,12 +5,13 @@
 import React, { useMemo, useState } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import type { GrowthLog } from "../../domain/models";
-import type { WorkWord } from "../../domain/growthShare";
-import { MARKS, NO_FILTER, WORK_KINDS, buildGrowth, filterLogs, filterWorks, gradeOf, isMovie, kindsOf, logWork, nendosOf, photoGroups, photosOf, type GrowthFilter, type Work } from "../../domain/growth";
+import { sharedWith, type WorkWord } from "../../domain/growthShare";
+import { MARKS, NO_FILTER, WORK_KINDS, buildGrowth, filterLogs, filterWorks, gradeOf, isMovie, kindsOf, logWork, nendosOf, opensInDrive, photoGroups, photosOf, type GrowthFilter, type Work } from "../../domain/growth";
+import { splitPhoto } from "../../domain/photos";
 import { useBackClose } from "../../hooks/useBackClose";
 import { useTarget } from "../../hooks/useTarget";
 import { takeNewIntent } from "../../navigation";
-import { growthLogsQ, growthShareQ, workWordsQ, worksQ } from "../../store/queries";
+import { growthLogsQ, growthShareQ, videoLooksQ, workWordsQ, worksQ } from "../../store/queries";
 import { useLive, useLiveOr } from "../../store/useLive";
 import { useSaving } from "../../store/useSaving";
 import { getTodayString } from "../../utils/dateUtils";
@@ -27,6 +28,7 @@ import WorkPage from "../growth/WorkPage";
 import { WordInput, WordList } from "../growth/Words";
 import { PhotoSourceContext, type WorksEntry } from "../growth/growthParts";
 import PhotoPager from "../hibi/PhotoPager";
+import { isPending } from "../hibi/uploadQueue";
 import { UploadWaiting } from "../hibi/UploadBar";
 import RecordPage, { type Editing } from "./RecordPage";
 import { addRecords, dropLog, dropWork, saveLogWithPhotos, saveWork } from "./stagedPhotos";
@@ -50,6 +52,8 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   const works = made.data ?? NO_WORKS;
   const words = useLiveOr(workWordsQ, NO_WORDS);
   const share = useLive(growthShareQ).data;
+  const sharing = share !== undefined && sharedWith(share).length > 0;
+  const looks = useLive(videoLooksQ).data;
   const photos = useMymePhotos();
   const { saving, error, run } = useSaving();
   const children = useMemo(() => people.filter((p) => p.role === "child"), [people]);
@@ -86,16 +90,19 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
     if (t.type === "work") setWorkId(works.some((w) => w.id === t.id) ? t.id : null);
     else {
       const item = logs.find((g) => g.id === t.id);
-      if (item) openLog(item);
+      if (item) openLog(item, false);
     }
   });
 
-  const openWork = (w: Work): void => {
+  /** tap：指で押した時。ドライブで開く動画は、そのままドライブも開く（戻ってくると記録が出ている） */
+  const openWork = (w: Work, tap = true): void => {
+    const url = tap && opensInDrive(w.photos[0]) ? photos.driveUrl(w.photos[0].ref) : null;
+    if (url) window.open(url, "_blank", "noopener");
     setPlay(isMovie(w.photos[0]));
     setWorkId(w.id);
   };
   /** 写真のある記録は大きく見る画面で、文だけなら直す画面で開く */
-  const openLog = (g: GrowthLog): void => (photosOf(g).length > 0 ? openWork(logWork(g)) : setPage({ edit: { log: g } }));
+  const openLog = (g: GrowthLog, tap = true): void => (photosOf(g).length > 0 ? openWork(logWork(g), tap) : setPage({ edit: { log: g } }));
 
   /** 選べる年度。選んでいる年度は、子を変えて記録が無くなっても残す（外せるように） */
   const nendos = useMemo(() => {
@@ -243,6 +250,9 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
             <>
               {/* 自分の作品と記録なので、家族が書いたひとことも消せる */}
               <WordList words={words.filter((x) => x.workId === w.id).map((x) => ({ id: x.id, name: x.byName, text: x.text, createdAt: x.createdAt, mine: true }))} onDelete={(x) => void run(() => store.deleteWorkWord(x.id), "消せなかった")} />
+              {sharing && w.photos.some((p) => opensInDrive(p) && !isPending(p.ref) && looks?.get(splitPhoto(p.ref).full)?.shut) && (
+                <p style={{ margin: "14px 0 0", fontSize: "0.78rem", lineHeight: 1.7, color: TEXT_MUTED }}>この動画は持ち主がほかの人だから、家族に見る許可を付けられなかった。持ち主に共有してもらうか、スマホに保存してから「写真・動画」で付けてね</p>
+              )}
               {error && <p style={errorTextStyle}>{error}</p>}
             </>
           )}

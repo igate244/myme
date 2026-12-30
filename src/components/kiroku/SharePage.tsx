@@ -8,7 +8,7 @@ import { NO_SHARE, addPerson, mailProblem, removePerson, sharedWith, type ShareP
 import { inviteUrl, FAMILY_APP } from "../../family/config";
 import { useBackClose } from "../../hooks/useBackClose";
 import { driveService } from "../../infrastructure/GoogleDriveService";
-import { growthShareQ, workSlotsQ } from "../../store/queries";
+import { growthShareQ, videoLooksQ, workSlotsQ } from "../../store/queries";
 import { useLive } from "../../store/useLive";
 import { useSaving } from "../../store/useSaving";
 import { getTodayString, toDateString } from "../../utils/dateUtils";
@@ -16,11 +16,12 @@ import { newId } from "../../utils/id";
 import FullPage from "../FullPage";
 import { NameDot } from "../growth/Words";
 import { dayText } from "../growth/growthParts";
+import { syncLooks } from "./driveLooks";
 import { refillSlots, slotProblem } from "./familySlots";
 import { ACCENT, DANGER_COLOR, LINE, OK_COLOR, TEXT_MUTED, TEXT_SUB, backButtonStyle, cardLabelStyle, cardStyle, errorTextStyle, inputStyle, labelStyle, modalContentStyle, modalOverlayStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle } from "../uiStyles";
 
-const CAN = ["子どもの名前と誕生日・記録・作品を見る", "作品の写真を入れる・ひとことを書く", "自分が入れたものを直す・消す"];
-const CANNOT = ["ほかの人が入れたものを直す・消す", "私の年表・日記・資産・からだ・ToDo・手紙など、成長のほかを見る"];
+const CAN = ["子どもの名前と誕生日・記録・作品を見る", "作品の写真を入れる・ひとことを書く", "自分が入れたものを直す・消す", "ドライブから付けた動画を、ドライブで見る（動画の名前と、持ち主の名前・メールアドレスも見える。スマホに保存もできる）"];
+const CANNOT = ["ほかの人が入れたものを直す・消す", "私の年表・日記・資産・からだ・ToDo・手紙など、成長のほかを見る", "ドライブの、その動画のほかのファイルを見る"];
 
 const seenText = (at: number | undefined): string => {
   if (!at) return "まだ開いていない";
@@ -38,11 +39,17 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { user } = useAuth();
   const share = useLive(growthShareQ);
   const slots = useLive(workSlotsQ).data;
+  const looks = useLive(videoLooksQ).data;
   const { saving, error, run } = useSaving();
   const s = share.data ?? { ...NO_SHARE, seen: {} as Record<string, number> };
   const people = sharedWith(s);
   /** 写真の置き場所ができているか。まだ読めていない間は、できていることにして何も出さない */
   const ready = share.loading || slots === undefined || (!!s.folderId && slots >= 2);
+  /** もう共有していない人に、動画を見る許しが残っている本数（外した時に、ドライブにつながっていなかった） */
+  const left = share.loading ? 0 : [...(looks?.values() ?? [])].filter((l) => Object.keys(l.people).some((id) => !people.some((p) => p.id === id))).length;
+  /** 見る許しを付けられなかった動画の数 */
+  const [missed, setMissed] = useState(0);
+  const [closing, setClosing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<SharePerson | null>(null);
   const [me, setMe] = useState<string | null>(null);
@@ -62,6 +69,7 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       await driveService.userAction(async () => {
         if (!driveService.isSignedIn) await driveService.accessToken();
         await refillSlots(store, (done, all) => setStep({ done, all }));
+        setMissed(await syncLooks(store, true));
       });
       setMade(true);
     } catch (e) {
@@ -77,6 +85,22 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     setAdding(false);
     await link;
     await prepare();
+  };
+  /** 共有から外す。ドライブの動画に付けた見る許しも、その場で外す */
+  const remove = async (id: string): Promise<void> => {
+    const link = looks && [...looks.values()].some((l) => l.people[id]) ? linkDrive() : Promise.resolve();
+    if (!(await run(() => store.changeGrowthShare((cur) => removePerson(cur, id, Date.now()))))) return;
+    setRemoving(null);
+    setClosing(true);
+    await link;
+    await syncLooks(store).catch((e: unknown) => console.warn(e));
+    setClosing(false);
+  };
+  const closeLeft = async (): Promise<void> => {
+    setClosing(true);
+    await linkDrive();
+    await syncLooks(store).catch((e: unknown) => console.warn(e));
+    setClosing(false);
   };
   const url = inviteUrl();
   const send = async (): Promise<void> => {
@@ -122,6 +146,16 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           )}
         </section>
       )}
+      {left > 0 && !closing && (
+        <section role="alert" style={cardStyle}>
+          <span style={cardLabelStyle}>動画の許可</span>
+          <p style={note}>外した人が、ドライブの動画をまだ{left}本見られるよ。ドライブにつなぐと外せる。</p>
+          <button type="button" onClick={() => void closeLeft()} style={{ ...primaryButtonStyle, borderRadius: 999 }}>
+            つないで外す
+          </button>
+        </section>
+      )}
+      {missed > 0 && <p role="status" style={{ ...note, margin: "0 4px 12px" }}>ドライブの動画{missed}本は、家族に見る許可を付けられなかった。持ち主がほかの人の動画か、Google のアドレスではない人がいるかもしれない。</p>}
       <section style={cardStyle}>
         <span style={cardLabelStyle}>共有している人</span>
         {share.loading ? (
@@ -198,14 +232,11 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <div style={modalOverlayStyle} onClick={() => setRemoving(null)}>
           <div role="dialog" aria-label={`${removing.name}を外す`} style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
             <h3 style={sectionTitleStyle}>{removing.name}を外す？</h3>
-            <p style={{ margin: "0 0 18px", fontSize: "0.88rem", lineHeight: 1.8, color: TEXT_SUB }}>外したら、もう新しく読めなくなるよ。{removing.name}が入れた作品は、そのまま残る。</p>
+            <p style={{ margin: "0 0 18px", fontSize: "0.88rem", lineHeight: 1.8, color: TEXT_SUB }}>外したら、もう新しく読めなくなるよ。ドライブの動画を見る許可も外す。{removing.name}が入れた作品は、そのまま残る。</p>
             <button
               type="button"
               disabled={saving}
-              onClick={() => {
-                const id = removing.id;
-                void run(() => store.changeGrowthShare((cur) => removePerson(cur, id, Date.now()))).then((ok) => ok && setRemoving(null));
-              }}
+              onClick={() => void remove(removing.id)}
               style={{ ...primaryButtonStyle, background: "rgba(229,120,109,0.16)", color: DANGER_COLOR }}
             >
               {saving ? "外している…" : "外す"}

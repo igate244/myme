@@ -5,7 +5,6 @@ import { SERVER_BACKUP_ACCOUNT } from "../../config";
 import type { LifeStore } from "../../domain/LifeStore";
 import { sharedWith } from "../../domain/growthShare";
 import { DriveAuthError, driveService } from "../../infrastructure/GoogleDriveService";
-import { letFamilySeeAll } from "./linkedMovies";
 import { growthShareQ, workSlotsQ } from "../../store/queries";
 
 export const SLOTS_FULL = 120;
@@ -35,7 +34,6 @@ export const refillSlots = async (store: LifeStore, onStep?: (done: number, all:
     if (!onStep && share.folderId && have >= SLOTS_LOW) return;
     const folderId = await driveService.familyFolder(share.folderId, SERVER_BACKUP_ACCOUNT);
     if (folderId !== share.folderId) await store.changeGrowthShare((s) => ({ ...s, folderId }));
-    if (onStep) await letFamilySeeAll(store).catch((e: unknown) => console.warn(e));
     const want = Math.max(0, SLOTS_FULL - have);
     let started = 0;
     let done = 0;

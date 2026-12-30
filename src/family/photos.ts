@@ -1,5 +1,6 @@
 // src/family/photos.ts — 作品の写真・動画の読み方（家族用アプリ）。サーバーに「どの作品の何枚目か」だけを頼む
 import { useMemo, useRef } from "react";
+import { driveViewUrl } from "../domain/growth";
 import type { PhotoSource, VideoSource } from "../components/growth/growthParts";
 import { ApiError, askFor, getBlob, getJson } from "./api";
 import { keepPhoto, keptPhoto, localDb } from "./local";
@@ -44,6 +45,10 @@ export const useFamilyPhotos = (version: number): PhotoSource => {
       why,
       never: (e) => e instanceof ApiError && e.code === "cannot-clean",
       video,
+      // ドライブで開く動画：見る許しが付いている時だけ、サーバーが id をくれる
+      outside: (p) => (p.drive ? driveViewUrl(p.drive) : null),
+      closed: "この動画は、まだ見られないよ",
+      closedHint: "見る許可が付くと、ここから開ける。sukulogに呼んでくれた人に聞いてみてね",
       thumb: (ref) =>
         once(small.current, ref, async () => {
           if (ref.startsWith("job:")) return jobPhoto(ref, true);

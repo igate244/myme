@@ -53,6 +53,8 @@ const isDay = (v) => {
 };
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const list = (v) => (Array.isArray(v) ? v : []);
+/** 押したらドライブで開く動画（src/domain/growth.ts の opensInDrive と同じ）。サーバーは通さない */
+const inDrive = (p) => isVideo(p.type) && (p.linked === true || p.mute === true) && !String(p.ref).startsWith("pending:");
 const isVideo = (type) => typeof type === "string" && type.startsWith("video/");
 
 const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
@@ -88,13 +90,13 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
       .sort((a, b) => String(a.birthDate || "9999").localeCompare(String(b.birthDate || "9999")) || (a.order || 0) - (b.order || 0))
       .map((m) => ({ id: m.id, name: text(m.name, 40), ...(typeof m.birthDate === "string" ? { birthDate: m.birthDate } : {}) }));
 
-  /** ドライブの id の代わりに「作品の id/何枚目か」 */
-  const photosOut = (id, photos) => list(photos).map((p, i) => ({ ref: `${id}/${i}`, w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(String(p.ref).startsWith("pending:") ? { wait: true } : {}) }));
+  /** ドライブの id の代わりに「作品の id/何枚目か」。ドライブで開く動画だけは、見る許しの付いている人（looks）にだけ id を渡す */
+  const photosOut = (looks, id, photos) => list(photos).map((p, i) => ({ ref: `${id}/${i}`, w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(String(p.ref).startsWith("pending:") ? { wait: true } : {}), ...(inDrive(p) ? { drive: looks(String(p.ref).split("|")[0]) } : {}) }));
   /** 作品か、文の記録か */
   const placeOf = (id) => (id.startsWith(LOG_ID) ? `growthLogs/${id.slice(LOG_ID.length)}` : `works/${id}`);
 
   /** 家族に渡す形。知らない項目は渡さない */
-  const workOut = (me, w) => ({
+  const workOut = (me, looks, w) => ({
     id: w.id,
     childId: w.childId,
     ...(w.date ? { date: w.date } : {}),
@@ -102,7 +104,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     kind: w.kind,
     ...(Array.isArray(w.kinds) ? { kinds: w.kinds } : {}),
     ...(Array.isArray(w.marks) ? { marks: w.marks } : {}),
-    photos: photosOut(w.id, w.photos),
+    photos: photosOut(looks, w.id, w.photos),
     ...(w.note ? { note: w.note } : {}),
     createdAt: w.createdAt || 0,
     ...(w.byName ? { byName: w.byName } : {}),
@@ -110,14 +112,17 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
   });
 
   const all = async (me) => {
-    const [members, logs, works, words, slots, seen] = await Promise.all([
+    const [members, logs, works, words, looked, slots, seen] = await Promise.all([
       rows("familyMembers"),
       rows("growthLogs"),
       rows("works"),
       rows("workWords"),
+      rows("videoLooks"),
       db.collection(`${root}/workSlots`).limit(3).get(),
       doc("settings/growthShareSeen").get(),
     ]);
+    const mayLook = new Map(looked.map((x) => [x.id, x.people || {}]));
+    const looks = (fileId) => (me.owner || (mayLook.get(fileId) || {})[me.id] ? fileId : "");
     const last = (seen.exists && seen.get("value")) || {};
     if (!me.owner && !(now() - (last[me.id] || 0) < 10 * 60_000)) await doc("settings/growthShareSeen").set({ value: { [me.id]: now() } }, { merge: true });
     // 呼び名は、今の一覧のもの（あとで変えたら、前のひとことの名前も変わる）
@@ -126,8 +131,8 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     return {
       me: { id: me.id, name: me.name },
       children: childrenOf(members),
-      logs: logs.map((g) => ({ id: g.id, childId: g.childId, date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0, ...(g.nendo !== undefined ? { nendo: g.nendo } : {}), ...(list(g.photos).length > 0 ? { photos: photosOut(LOG_ID + g.id, g.photos) } : {}) })),
-      works: works.map((w) => workOut(me, w)),
+      logs: logs.map((g) => ({ id: g.id, childId: g.childId, date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0, ...(g.nendo !== undefined ? { nendo: g.nendo } : {}), ...(list(g.photos).length > 0 ? { photos: photosOut(looks, LOG_ID + g.id, g.photos) } : {}) })),
+      works: works.map((w) => workOut(me, looks, w)),
       words: words.map((x) => ({ id: x.id, workId: x.workId, name: nameOf(x), text: x.text, createdAt: x.createdAt || 0, ...(mine(me, x.by) ? { mine: true } : {}) })),
       canAdd: slots.docs.length >= 2,
       // 本人が MYME で「用意する」を済ませたか。済むまで、サーバーは写真を読めない
@@ -146,7 +151,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     const p = snap.exists ? list(snap.data().photos)[n] : null;
     if (!p || typeof p.ref !== "string" || p.ref.startsWith("pending:")) stop(404, "none");
     const [full, small] = p.ref.split("|");
-    return { full, small, type: p.type };
+    return { full, small, type: p.type, away: inDrive(p) };
   };
 
   const photo = async (id, n, size) => {
@@ -190,8 +195,8 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     return plan;
   };
   const video = async (id, n) => {
-    const { full, type } = await shotOf(id, n);
-    if (!isVideo(type)) stop(404, "none");
+    const { full, type, away } = await shotOf(id, n);
+    if (!isVideo(type) || away) stop(404, "none");
     const plan = await planOf(full).catch((e) => (refused(e) ? stop(404, "closed") : Promise.reject(e)));
     if (plan.bad) stop(415, "cannot-clean"); // 撮った場所を外せない形は、渡さない
     return { full, plan };
@@ -315,7 +320,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
       const full = await fileOf(p && p.full);
       const small = p.small ? await fileOf(p.small) : null;
       const side = (v) => (Number.isFinite(v) && v > 0 && v < 100_000 ? Math.round(v) : 1);
-      photos.push({ ref: small ? `${full.fileId}|${small.fileId}` : full.fileId, w: side(p.w), h: side(p.h), ...(isVideo(full.type) || (p.type && full.type !== "image/jpeg") ? { type: full.type } : {}) });
+      photos.push({ ref: small ? `${full.fileId}|${small.fileId}` : full.fileId, w: side(p.w), h: side(p.h), ...(isVideo(full.type) || (p.type && full.type !== "image/jpeg") ? { type: full.type } : {}), ...(isVideo(full.type) && p.mute === true ? { mute: true } : {}) });
     }
     await ref.set({ id: body.id, ...base, photos, createdAt: now(), ...(me.owner ? {} : { by: me.id, byName: me.name }) });
     for (const id of used) await uploadRef(id).delete();

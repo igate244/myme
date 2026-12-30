@@ -1,6 +1,7 @@
 // src/components/growth/readPhoto.ts — 選んだ写真・動画から、一覧用の小さい写真・大きさ・撮った日を読む（元のファイルには触らない）
 import { MAX_VIDEO } from "../../domain/growth";
 import { exifThumbOf, shotDateOf, videoShotAt } from "../../domain/shotDate";
+import { soundPlays } from "../../domain/videoSound";
 import { toDateString } from "../../utils/dateUtils";
 import { plainPoster, smallOf, videoPoster } from "../../utils/image";
 
@@ -21,6 +22,8 @@ export interface ReadPhoto {
   type?: string;
   /** 撮った日 */
   shot: string;
+  /** 動画の音が、ブラウザでは鳴らない形 */
+  mute?: true;
 }
 
 /** 動画が大きすぎる */
@@ -46,7 +49,8 @@ const readMovie = async (file: File, type: string): Promise<ReadPhoto> => {
   // この端末で開けない動画でも、元のファイルは残せる。絵だけ、暗い1枚にしておく
   const poster = await videoPoster(file, SMALL, 0.8).catch((e: unknown) => (console.warn(e), plainPoster()));
   const { w, h } = await smallOf(poster, SMALL);
-  return { small: poster, w, h, type, shot };
+  const mute = !(await soundPlays(read, file.size).catch(() => true));
+  return { small: poster, w, h, type, shot, ...(mute ? { mute } : {}) };
 };
 
 /** HEIC などブラウザで開けない形は、中に入っている小さい絵だけ使う（元のファイルはそのまま残る）。写真ではないもの・こわれたものは例外 */

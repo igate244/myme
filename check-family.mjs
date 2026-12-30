@@ -75,6 +75,10 @@ else {
   const seen = await Promise.all(refs.map(may));
   const ok = seen.filter((x) => x?.capabilities?.canDownload).length;
   check('サーバーが写真を読める', ok === refs.length, `${ok}/${refs.length}`);
+  // ドライブで開く動画（家族への許しの数だけ。名前も id も出さない）
+  const movies = (await Promise.all(['works', 'growthLogs'].map((t) => db.collection(`users/${OWNER}/${t}`).get()))).flatMap((q) => q.docs.flatMap((d) => (d.data().photos ?? []).filter((p) => String(p.type ?? '').startsWith('video/'))));
+  const looks = (await db.collection(`users/${OWNER}/videoLooks`).get()).docs.map((d) => Object.keys(d.data().people ?? {}).length);
+  console.log(`-- 動画 ${movies.length}本、そのうちドライブで開くもの ${movies.filter((p) => p.linked === true || p.mute === true).length}本。家族に付いている見る許し ${looks.reduce((a, b) => a + b, 0)}`);
   const slots = await db.collection(`users/${OWNER}/workSlots`).get();
   const some = await Promise.all(slots.docs.slice(0, 5).map((d) => may(d.id)));
   const free = some.filter((x) => Number(x?.size ?? -1) === 0 && x.capabilities?.canEdit && x.capabilities?.canRename).length;

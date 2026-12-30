@@ -3,7 +3,7 @@
 // components/growth は 家族用のアプリでも同じものを使う。日記・お金・ドライブなど MYME だけのものは、
 // ここから import しない（MYME の側でつなぐのは kiroku/GrowthSection と kiroku/mymePhotos だけ）。
 import { createContext, useContext } from "react";
-import { gradeOf, workNendo, type Child, type GrowthEntry, type Work } from "../../domain/growth";
+import { gradeOf, workNendo, type Child, type GrowthEntry, type Work, type WorkPhoto } from "../../domain/growth";
 import { formatExactAge } from "../../utils/dateUtils";
 import type { VideoFeed } from "../../utils/videoStream";
 
@@ -24,6 +24,11 @@ export interface PhotoSource {
   full: (ref: string) => Promise<string>;
   /** 動画の読み方。押した流れの中で呼ぶ */
   video?: (ref: string) => Promise<VideoSource>;
+  /** ドライブで開く動画の、開くアドレス。開けなければ null */
+  outside?: (p: WorkPhoto) => string | null | Promise<string | null>;
+  /** 開けない時の言葉と、その下の小さい言葉 */
+  closed?: string;
+  closedHint?: string;
   /** 増えたら、読めなかった写真をもう一度読む */
   version: number;
   /** 読めなかった時に、写真の場所に出す言葉。無ければ「写真」 */
