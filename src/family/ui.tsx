@@ -1,19 +1,21 @@
 // src/family/ui.tsx — 家族用アプリの、大きめの部品
 import React from "react";
-import { LINE_2, LIT_TEXT, SURFACE_2, TEXT_MUTED, TEXT_SUB, lit, modalContentStyle, modalOverlayStyle, soft } from "../components/uiStyles";
+import { Check, pickPaint } from "../components/PickChip";
+import { LINE_2, LIT_TEXT, TEXT_MUTED, TEXT_SUB, lit, modalContentStyle, modalOverlayStyle } from "../components/uiStyles";
 
 /** いちばん大事な1つのボタン */
 export const bigButton: React.CSSProperties = { ...lit, color: LIT_TEXT, border: "none", borderRadius: 999, minHeight: "3.2rem", width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "8px 18px", fontSize: "1.05rem", fontWeight: 600 };
 export const quietButton: React.CSSProperties = { width: "100%", background: "none", border: "none", padding: "14px 0 4px", color: TEXT_SUB, fontSize: "0.92rem" };
 
 /** えらぶボタン（大きめ） */
-export const Pick: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNode; wide?: boolean }> = ({ on, onClick, children, wide }) => (
+export const Pick: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNode; wide?: boolean; /** 何個でも選べる所。選んだものに、チェックの印も付く */ many?: boolean }> = ({ on, onClick, children, wide, many }) => (
   <button
     type="button"
     aria-pressed={on}
     onClick={onClick}
-    style={{ flex: wide ? "1 1 0" : "none", minWidth: 0, minHeight: "2.7rem", padding: "6px 16px", borderRadius: wide ? 16 : 999, border: "1px solid transparent", fontSize: "0.95rem", fontWeight: on ? 600 : 400, overflowWrap: "anywhere", ...(on ? soft : { background: SURFACE_2, color: TEXT_SUB }) }}
+    style={{ position: "relative", flex: wide ? "1 1 0" : "none", minWidth: 0, minHeight: "2.7rem", padding: "6px 16px", borderRadius: wide ? 16 : 999, fontSize: "0.95rem", overflowWrap: "anywhere", ...pickPaint(on) }}
   >
+    {many && on && <Check style={{ position: "absolute", top: 5, right: 7 }} />}
     {children}
   </button>
 );

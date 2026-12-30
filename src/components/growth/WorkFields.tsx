@@ -3,7 +3,8 @@ import React from "react";
 import { WORK_KINDS, gradeChoicesOf, nendoOf, toggleKid } from "../../domain/growth";
 import { getTodayString } from "../../utils/dateUtils";
 import type { GrowthChild } from "./growthParts";
-import { TEXT_MUTED, chipStyle, inputStyle } from "../uiStyles";
+import { TEXT_MUTED, inputStyle } from "../uiStyles";
+import Chip from "../PickChip";
 
 /** いつの：撮った日（新しく残すときだけ）・日付・学年だけ */
 export type When = { mode: "shot" } | { mode: "date"; date: string } | { mode: "grade"; nendo: number };
@@ -24,11 +25,6 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
 );
 
 const chips: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: 6 };
-const Chip: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNode }> = ({ on, onClick, children }) => (
-  <button type="button" aria-pressed={on} onClick={onClick} style={{ ...chipStyle(on), padding: "7px 13px", fontSize: "0.82rem", flexShrink: 0 }}>
-    {children}
-  </button>
-);
 
 const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (next: Partial<Fields>) => void; /** 選べる印。無ければ作品の種類だけ */ marks?: Array<{ id: string; label: string }>; /** 「いつの」と印のあいだに置くもの（ひとこと） */ middle?: React.ReactNode }> = ({ value, children, onChange, marks = WORK_KINDS, middle }) => {
   const today = getTodayString();
@@ -53,7 +49,7 @@ const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (
       <Row label="だれの">
         <div style={chips}>
           {children.map((c) => (
-            <Chip key={c.id} on={value.kids?.includes(c.id) ?? false} onClick={() => pickChild(c)}>
+            <Chip key={c.id} many on={value.kids?.includes(c.id) ?? false} onClick={() => pickChild(c)}>
               {c.name}
             </Chip>
           ))}
@@ -92,7 +88,7 @@ const WorkFields: React.FC<{ value: Fields; children: GrowthChild[]; onChange: (
       <Row label={marks === WORK_KINDS ? "種類" : "印"}>
         <div style={chips}>
           {marks.map((k) => (
-            <Chip key={k.id} on={value.kinds?.includes(k.id) ?? false} onClick={() => toggle(k.id)}>
+            <Chip key={k.id} many on={value.kinds?.includes(k.id) ?? false} onClick={() => toggle(k.id)}>
               {k.label}
             </Chip>
           ))}

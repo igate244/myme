@@ -4,17 +4,11 @@ import { MARKS, gradeChoicesOf, markLabel, nendoOf, toggleKid } from "../../doma
 import { getTodayString, parseLocalDate, shiftDays, toDateString } from "../../utils/dateUtils";
 import type { When } from "../growth/WorkFields";
 import { ageText, childOf, dayText, whoText, type GrowthChild } from "../growth/growthParts";
-import { LINE, SURFACE_2, TEXT_MUTED, TEXT_SUB, chipStyle, glass, soft } from "../uiStyles";
+import { LINE, SURFACE_2, TEXT_MUTED, TEXT_SUB, glass, soft } from "../uiStyles";
+import Chip from "../PickChip";
 
-const chip: React.CSSProperties = { padding: "8px 13px", minHeight: 34, fontSize: "0.84rem", flexShrink: 0 };
 const wrap: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: 7, minWidth: 0 };
 const note: React.CSSProperties = { display: "block", margin: "7px 2px 0", fontSize: "0.75rem", lineHeight: 1.5, color: TEXT_MUTED, overflowWrap: "anywhere" };
-
-export const Chip: React.FC<{ on: boolean; color?: string; label?: string; onClick: () => void; children: React.ReactNode }> = ({ on, color, label, onClick, children }) => (
-  <button type="button" aria-pressed={on} aria-label={label} onClick={onClick} style={{ ...chipStyle(on, color), ...chip }}>
-    {children}
-  </button>
-);
 
 /** だれの。印と同じで、何人でも。もう一度押すと外れる。一覧から外した子の記録も、そのまま直せる */
 export const Kids: React.FC<{ value: string[]; children: GrowthChild[]; onChange: (ids: string[]) => void }> = ({ value, children, onChange }) => {
@@ -22,7 +16,7 @@ export const Kids: React.FC<{ value: string[]; children: GrowthChild[]; onChange
   return (
     <div role="group" aria-label="だれの" style={wrap}>
       {list.map((c) => (
-        <Chip key={c.id} on={value.includes(c.id)} color={c.color} onClick={() => onChange(toggleKid(value, c.id, children.map((x) => x.id)))}>
+        <Chip key={c.id} many on={value.includes(c.id)} onClick={() => onChange(toggleKid(value, c.id, children.map((x) => x.id)))}>
           {c.name}
         </Chip>
       ))}
@@ -75,10 +69,10 @@ const WhenRow: React.FC<{ value: When | null; shot: string | null; each: boolean
             きのう
           </Chip>
         )}
-        <button type="button" aria-expanded={open} aria-pressed={value !== null && !plain} onClick={() => setOpen((v) => !v)} style={{ ...chipStyle(value !== null && !plain), ...chip, display: "inline-flex", alignItems: "center", gap: 5 }}>
+        <Chip expanded={open} on={value !== null && !plain} onClick={() => setOpen((v) => !v)}>
           <CalendarIcon />
           ほか
-        </button>
+        </Chip>
       </div>
       <span style={note}>{text}</span>
       {open && (
@@ -159,10 +153,11 @@ const RecordFields: React.FC<Props> = ({ children, kids, when, shot, each, marks
       <Row label="印">
         <div role="group" aria-label="印" style={wrap}>
           {all.map((id) => (
-            <Chip key={id} on={marks.includes(id)} onClick={() => onMarks(marks.includes(id) ? marks.filter((x) => x !== id) : [...marks, id])}>
+            <Chip key={id} many on={marks.includes(id)} onClick={() => onMarks(marks.includes(id) ? marks.filter((x) => x !== id) : [...marks, id])}>
               {markLabel(id)}
             </Chip>
           ))}
+          <span style={{ alignSelf: "center", fontSize: "0.74rem", color: TEXT_MUTED, marginLeft: 2 }}>いくつでも</span>
         </div>
         {why && <span style={note}>{why}</span>}
       </Row>

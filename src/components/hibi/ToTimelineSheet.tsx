@@ -13,6 +13,7 @@ import { useBackClose } from "../../hooks/useBackClose";
 import { useGeminiWords } from "../ai/useGeminiWords";
 import { useFamily } from "../kiroku/useFamily";
 import { GROWTH_TAGS, LIFE_TAGS } from "../kiroku/common";
+import PickChip from "../PickChip";
 import {
   modalOverlayStyle,
   modalContentStyle,
@@ -22,7 +23,6 @@ import {
   textareaStyle,
   primaryButtonStyle,
   secondaryButtonStyle,
-  chipStyle,
   errorTextStyle,
   LINE,
   ACCENT,
@@ -208,26 +208,25 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
                   <div key={it.key} style={{ border: `1px solid ${LINE}`, borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <span style={{ fontSize: "0.75rem", color: TEXT_MUTED, marginRight: "auto" }}>{idx + 1}件目</span>
-                      <button type="button" onClick={() => update(it.key, { kind: "life", tags: [] })} style={{ ...chipStyle(it.kind === "life"), fontSize: "0.78rem" }}>
+                      <PickChip on={it.kind === "life"} onClick={() => it.kind !== "life" && update(it.key, { kind: "life", tags: [] })}>
                         出来事
-                      </button>
+                      </PickChip>
                       {children.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => update(it.key, { kind: "growth", tags: [], kids: it.kids.length > 0 ? it.kids : seenIn(it) })}
-                          style={{ ...chipStyle(it.kind === "growth"), fontSize: "0.78rem" }}
-                        >
+                        <PickChip on={it.kind === "growth"} onClick={() => it.kind !== "growth" && update(it.key, { kind: "growth", tags: [], kids: it.kids.length > 0 ? it.kids : seenIn(it) })}>
                           子どもの成長
-                        </button>
+                        </PickChip>
                       )}
                     </div>
                     {it.kind === "growth" && (
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                        {children.map((c) => (
-                          <button key={c.id} type="button" aria-pressed={it.kids.includes(c.id)} onClick={() => update(it.key, { kids: toggleKid(it.kids, c.id, children.map((x) => x.id)) })} style={chipStyle(it.kids.includes(c.id), c.color)}>
-                            {c.name}
-                          </button>
-                        ))}
+                      <div>
+                        <label style={labelStyle}>だれの（何人でも）</label>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                          {children.map((c) => (
+                            <PickChip key={c.id} many on={it.kids.includes(c.id)} onClick={() => update(it.key, { kids: toggleKid(it.kids, c.id, children.map((x) => x.id)) })}>
+                              {c.name}
+                            </PickChip>
+                          ))}
+                        </div>
                       </div>
                     )}
                     <div>
@@ -254,20 +253,20 @@ const ToTimelineSheet: React.FC<{ entry: DiaryEntry; geminiKey: string; onClose:
                         <label style={labelStyle}>関係する人</label>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                           {people.map((p) => (
-                            <button key={p.id} type="button" onClick={() => update(it.key, { people: toggleIn(it.people, p.id) })} style={chipStyle(it.people.includes(p.id), p.color)}>
+                            <PickChip key={p.id} many on={it.people.includes(p.id)} onClick={() => update(it.key, { people: toggleIn(it.people, p.id) })}>
                               {p.name}
-                            </button>
+                            </PickChip>
                           ))}
                         </div>
                       </div>
                     )}
                     <div>
-                      <label style={labelStyle}>印</label>
+                      <label style={labelStyle}>印（いくつでも）</label>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                         {tagDefs.map((t) => (
-                          <button key={t.id} type="button" onClick={() => update(it.key, { tags: toggleIn(it.tags, t.id) })} style={chipStyle(it.tags.includes(t.id), t.color)}>
+                          <PickChip key={t.id} many on={it.tags.includes(t.id)} onClick={() => update(it.key, { tags: toggleIn(it.tags, t.id) })}>
                             {t.label}
-                          </button>
+                          </PickChip>
                         ))}
                       </div>
                     </div>

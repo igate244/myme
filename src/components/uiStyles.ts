@@ -59,7 +59,7 @@ export const LIT_TEXT = "#1a160f";
 export const soft: CSSProperties = { background: "rgba(228,197,156,0.17)", color: "#f0d5ad" };
 export const SOFT_TEXT = "#f0d5ad";
 /**
- * 体調・一日のつまみと、オンのトグルだけの金。ほかの選んだものは soft のまま。
+ * 体調・一日のつまみ、オンのトグル、記録を書く所のえらぶボタン（PickChip）の金。ほかの選んだもの（しぼりこみなど）は soft のまま。
  * v3.5 までのうすい金（soft）は本人「鈍い」、v3.6 の ACCENT は「もう一段暗めで、暗すぎない感じで」→ そのあいだ（2026-12-27）
  */
 export const pickedGold: CSSProperties = { background: "#c4a47b", color: LIT_TEXT };

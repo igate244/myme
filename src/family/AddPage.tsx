@@ -181,7 +181,7 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
             )}
             <Ask title="だれの作品？" hint={children.length > 1 ? "いっしょなら、何人でも" : undefined}>
               {children.map((c) => (
-                <Pick key={c.id} wide={children.length <= 4} on={kids.includes(c.id)} onClick={() => pickChild(c.id)}>
+                <Pick key={c.id} many wide={children.length <= 4} on={kids.includes(c.id)} onClick={() => pickChild(c.id)}>
                   {c.name}
                 </Pick>
               ))}
@@ -201,7 +201,7 @@ const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
             </Ask>
             <Ask title="どんな作品？" hint="いくつでも">
               {WORK_KINDS.map((k) => (
-                <Pick key={k.id} wide on={kinds.includes(k.id)} onClick={() => setKinds((cur) => (cur.includes(k.id) ? cur.filter((x) => x !== k.id) : [...cur, k.id]))}>
+                <Pick key={k.id} many wide on={kinds.includes(k.id)} onClick={() => setKinds((cur) => (cur.includes(k.id) ? cur.filter((x) => x !== k.id) : [...cur, k.id]))}>
                   {k.label}
                 </Pick>
               ))}

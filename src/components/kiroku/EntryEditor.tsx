@@ -5,7 +5,8 @@ import React, { useState } from "react";
 import type { LifeLog } from "../../domain/models";
 import type { Person } from "../../domain/timeline";
 import { getTodayString } from "../../utils/dateUtils";
-import { DANGER_COLOR, chipStyle, inputStyle, labelStyle, modalContentStyle, modalOverlayStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, textareaStyle } from "../uiStyles";
+import { DANGER_COLOR, inputStyle, labelStyle, modalContentStyle, modalOverlayStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle, textareaStyle } from "../uiStyles";
+import PickChip from "../PickChip";
 import { LIFE_TAGS } from "./common";
 
 export type EntryDraft = { item: LifeLog | null; people?: string[] };
@@ -57,19 +58,19 @@ const EntryEditor: React.FC<Props> = ({ draft, people, saving, onSave, onDelete,
             <label style={labelStyle}>関係する人</label>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {people.map((p) => (
-                <button key={p.id} type="button" onClick={() => toggle(related, setRelated, p.id)} style={chipStyle(related.includes(p.id), p.color)}>
+                <PickChip key={p.id} many on={related.includes(p.id)} onClick={() => toggle(related, setRelated, p.id)}>
                   {p.name}
-                </button>
+                </PickChip>
               ))}
             </div>
           </div>
           <div>
-            <label style={labelStyle}>印</label>
+            <label style={labelStyle}>印（いくつでも）</label>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {LIFE_TAGS.map((t) => (
-                <button key={t.id} type="button" onClick={() => toggle(tags, setTags, t.id)} style={chipStyle(tags.includes(t.id), t.color)}>
+                <PickChip key={t.id} many on={tags.includes(t.id)} onClick={() => toggle(tags, setTags, t.id)}>
                   {t.label}
-                </button>
+                </PickChip>
               ))}
             </div>
           </div>
