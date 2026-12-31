@@ -25,7 +25,8 @@ const roomAverages = (docs: RoomDocs): AskRecords["room"] => {
   return out;
 };
 
-export const loadAskRecords = async (store: Reader, uid: string, today: string): Promise<AskRecords> => {
+/** bodyDays：からだ・スマホ・部屋を何日前まで読むか */
+export const loadAskRecords = async (store: Reader, uid: string, today: string, bodyDays = BODY_DAYS): Promise<AskRecords> => {
   const none = emptyRecords(today);
   const failed: string[] = [];
   const read = async <T>(label: string, p: Promise<T>, fallback: T | (() => T)): Promise<T> => {
@@ -51,9 +52,9 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string):
       q("日記の要約", diaryIndexQ, none.idx),
       q("インプット", dailyInputsQ, none.inputs),
       read("体調", fetchRatings(uid), loadCachedRatings),
-      read("睡眠・歩数", fetchBodyDays(uid, BODY_DAYS), loadCachedBodyDays),
-      read("スマホの使用時間", fetchPhoneDays(uid, BODY_DAYS), loadCachedPhoneDays),
-      read("部屋の温度", fetchRoomDocs(uid, BODY_DAYS), loadCachedRoomDocs),
+      read("睡眠・歩数", fetchBodyDays(uid, bodyDays), loadCachedBodyDays),
+      read("スマホの使用時間", fetchPhoneDays(uid, bodyDays), loadCachedPhoneDays),
+      read("部屋の温度", fetchRoomDocs(uid, bodyDays), loadCachedRoomDocs),
       q("年表", lifeLogsQ, none.lifeLogs),
       q("子どもの記録", growthLogsQ, none.growthLogs),
       q("子どもの作品", worksQ, none.works),

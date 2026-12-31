@@ -19,6 +19,7 @@ import PeopleImportCard from "./people/PeopleImportCard";
 import ServerBackupCard from "./ServerBackupCard";
 import SwitchSettingsCard from "./SwitchSettingsCard";
 import ChangelogPage from "./ChangelogPage";
+import ExportPage from "./export/ExportPage";
 import { CURRENT_VERSION } from "../changelog";
 import {
   outerStyle, scrollAreaStyle, contentMaxWidth, cardStyle,
@@ -35,6 +36,8 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
   const [migrating, setMigrating] = useState(false);
   const [changelog, setChangelog] = useState(false);
   useBackClose(changelog, () => setChangelog(false));
+  const [exporting, setExporting] = useState(false);
+  useBackClose(exporting, () => setExporting(false));
   const [error, setError] = useState<string | null>(null);
   const cloud = getStorageMode() === "cloud";
   const migratedAt = getMigratedAt();
@@ -109,6 +112,18 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
                 </>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setExporting(true)}
+              style={{ ...cardStyle, margin: "16px 0 0", padding: "14px 16px", display: "flex", alignItems: "center", gap: 10, textAlign: "left", color: TEXT_MAIN, cursor: "pointer" }}
+            >
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontWeight: 700, fontSize: "0.95rem" }}>AIに渡すファイルを作る</span>
+                <span style={{ display: "block", marginTop: 3, fontSize: "0.78rem", lineHeight: 1.6, color: TEXT_SUB }}>期間を選んで、記録を文字のファイル1つにする</span>
+              </span>
+              <span style={{ color: TEXT_MUTED }}>›</span>
+            </button>
 
             <SwitchSettingsCard />
             <GeminiSettings />
@@ -206,6 +221,7 @@ const SettingsSection: React.FC<Props> = ({ onBack }) => {
             </button>
             <p style={{ textAlign: "center", fontSize: "0.7rem", color: TEXT_MUTED, marginTop: 20 }}>MYME v{CURRENT_VERSION}・ビルド {__BUILD_TIME__}</p>
             {changelog && <ChangelogPage onClose={() => setChangelog(false)} />}
+            {exporting && <ExportPage onClose={() => setExporting(false)} />}
         </div>
       </div>
       {migrating && <CloudMigration onClose={() => setMigrating(false)} />}

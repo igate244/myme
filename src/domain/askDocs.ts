@@ -25,13 +25,14 @@ const strings = (v: unknown): string[] =>
 /** 手紙は、手紙のことを聞かれたときだけ渡す（2026-12-26 本人に伝えた約束） */
 export const asksLetters = (question: string): boolean => /手紙|遺(す|し|書|言)|残す言葉|メッセージ/.test(question);
 
-export const buildDocs = (r: AskRecords, withLetters: boolean): AskDoc[] => {
+/** titleMax：題名をどこまで入れるか（目次では短く、書き出し（exportText.ts）では全部） */
+export const buildDocs = (r: AskRecords, withLetters: boolean, titleMax = 60): AskDoc[] => {
   const out: AskDoc[] = [];
   const count = new Map<string, number>();
   const add = (mark: string, kind: string, date: string | undefined, title: string, ...body: Array<string | number | false | undefined>): void => {
     const n = (count.get(mark) ?? 0) + 1;
     count.set(mark, n);
-    out.push({ id: `${mark}${n}`, kind, date: date ?? "", title: clip(title, 60), body: body.filter(Boolean).join("／") });
+    out.push({ id: `${mark}${n}`, kind, date: date ?? "", title: clip(title, titleMax), body: body.filter(Boolean).join("／") });
   };
   const nameOf = (id: string): string => (id === "self" ? "自分" : (r.family.find((f) => f.id === id)?.name ?? ""));
   const names = (ids?: string[]): string => (ids ?? []).map(nameOf).filter(Boolean).join("・");

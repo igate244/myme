@@ -103,6 +103,11 @@
   - 手紙を渡して答えたもの（`letters`）は、手紙の話が続いている間だけ渡す。控え（`pastAsks`）に残った手紙の話も `askDocs.ts` で手紙と同じ扱い
   - `gemini.ts` は `store: false` で送る（Google 側に質問と答えの控えを残さない）
   - 戻し先：`keep/before-ask-all`（v2.78）、`keep/before-ask-home`（v2.80、ホームに置く前）
+- **AIに渡すファイル**（v3.28、2027-01-01 本人「2026年のまとめをマイミーアプリの全データから作りたい」「期間を絞って何かしらの出力して、AIに色々質問したい」。`export/ExportPage.tsx`、中身は `domain/exportText.ts`、戻し先 `keep/before-export`＝v3.27）：入口は設定と「AIに聞く」の最初の画面だけ（ホームには置かない）。期間（去年・今年・先月・自分で）と入れる種類を選んで、`MYME_2026年.txt` を保存か共有。AIもサーバーも使わず、端末の中で作る
+  - **記録の種類を足したら `EXPORT_RULES` にも1行**（`tests/exportText.test.ts` が落ちる）。`askSources.ts` で never のもの（日ごとのスイッチなど）は書かない＝入れない
+  - 頭に「読み方・点の意味・記録のある日・入っていないもの」を書く。合計・平均はアプリで計算して入れ、出費と収入は並べるだけ。日付の無いものは「今の状態」「いつかは分からないもの」に分けて、期間のことと混ぜない
+  - 手紙ははじめは外してある（本人が選んだときだけ）。人の説明は、書き出す文に名前が出てくる人だけ。AIの答えは入れない（質問だけ）。最後に `hideSecrets` を通す
+  - .txt なのは、Android の共有が .md を受け取らないことがあるため。大きさは作りものの1年で16〜26万字（300〜550KB）
 - **ドライブの自動つなぎ直し**（2026-12-20、`DriveAutoReconnect.tsx`、App に常駐）：アップ待ちがあって切れていたら、開いた・前に戻った・待ちが増えたときに `trySilent`（prompt none）。切れる5分前にも取り直す。取れなければ次に画面を触ったとき（pointerup）に `signIn`（触った流れでないとポップアップが出せないため。前に戻るごとに1回）。一度つないだ人だけ（`myme.driveLinked`）。トークンは sessionStorage→localStorage に変更（閉じても1時間以内は使える）
 - **設定**（`SettingsSection.tsx`、年表の右上）：記録の保存先、ドライブのバックアップ、ファイル書き出し・読み込み、ログアウト
 - アドレス：ホーム・`#/todo`・`#/hibi`・`#/money`・`#/timeline`・`#/jibun`・`#/jibun/strategy`・`#/korekara`・`#/korekara/legacy`・`#/body`・`#/settings`（`src/views.ts`。前の `#/kiroku`・`#/strategy` なども新しい場所で開く）

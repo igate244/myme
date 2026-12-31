@@ -13,7 +13,8 @@ import { finishedByDate, readingHint } from "./readingLog";
 import { BOXES, COLLECTION_CATS, QUESTIONS, allLiked, likedRows } from "./selfQA";
 import { repeatLabel } from "./todos";
 
-const PROFILE: Array<[keyof UserProfile, string]> = [
+/** 自己分析の項目（書き出し exportText.ts でも使う） */
+export const PROFILE: Array<[keyof UserProfile, string]> = [
   ["fuel", "燃料（喜び）"], ["rules", "矜持（怒り）"], ["envy", "渇望（嫉妬）"], ["surface", "建前"], ["deep", "本音"], ["strengths", "強み"], ["weaknesses", "弱み"],
   ["mindDecision", "判断ロジック"], ["mindLearning", "学習スタイル"], ["socialStyle", "対人・交流"], ["bodyRhythm", "体のリズム"], ["bodyCare", "体の手入れ"],
 ];

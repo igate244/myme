@@ -17,6 +17,7 @@ import { selfAskQ } from "../../store/queries";
 import { useLive } from "../../store/useLive";
 import { getTodayString } from "../../utils/dateUtils";
 import EntryView from "../hibi/EntryView";
+import ExportPage from "../export/ExportPage";
 import { useDiary } from "../hibi/useDiary";
 import { closeSearch } from "../search/openSearch";
 import { ACCENT, BG_COLOR, chipStyle, errorTextStyle, LINE, TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
@@ -75,6 +76,8 @@ const AskRoom: React.FC<{ request: (AskOpen & { n: number }) | null; onClose: ()
   const [q, setQ] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<DiaryEntry | null>(null);
+  /** 記録をファイルにする画面（ほかのAIに渡す） */
+  const [exporting, setExporting] = useState(false);
   const saved = useLive(selfAskQ);
   // 保存できなかった答えは、アプリを閉じるまで見えるように残す
   const [unsaved, setUnsaved] = useState<SelfAskRecord[]>([]);
@@ -88,11 +91,13 @@ const AskRoom: React.FC<{ request: (AskOpen & { n: number }) | null; onClose: ()
   const page: Page = over ?? request?.to ?? "talk";
 
   useBackClose(over !== null, () => setOver(null));
+  useBackClose(exporting, () => setExporting(false));
 
   useEffect(() => {
     if (!request) {
       lastAt.current = Date.now();
       setOver(null);
+      setExporting(false);
       return;
     }
     if (request.words) {
@@ -242,6 +247,18 @@ const AskRoom: React.FC<{ request: (AskOpen & { n: number }) | null; onClose: ()
                     </button>
                   ))
                 )}
+                {!saved.loading && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      (document.activeElement as HTMLElement | null)?.blur(); // キーボードをしまう
+                      setExporting(true);
+                    }}
+                    style={{ ...text, display: "block", marginTop: 18, padding: "0 2px", fontSize: "0.82rem", color: TEXT_SUB }}
+                  >
+                    ファイルにして、ほかのAIに聞く ›
+                  </button>
+                )}
               </>
             )}
             {talk?.turns.map((t, i) => (
@@ -293,6 +310,7 @@ const AskRoom: React.FC<{ request: (AskOpen & { n: number }) | null; onClose: ()
           )}
         </div>
       )}
+      {exporting && <ExportPage onClose={() => setExporting(false)} zIndex={1020} />}
       {viewing && (
         <EntryView
           entry={viewing}

@@ -84,6 +84,8 @@ const DAYS_MAX = 100;
 
 export interface DayPick {
   text: string;
+  /** 上の、平均をくらべた行だけ（書き出し exportText.ts で使う） */
+  compare: string[];
   seen: string;
 }
 
@@ -106,7 +108,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
   for (const d of [...middle, ...Object.keys(r.ratings), ...Object.keys(r.dayRatings), ...body.keys(), ...Object.keys(r.phone), ...Object.keys(r.room), ...spend.keys(), ...Object.keys(read), ...Object.keys(r.inputs)]) if (spans.some((s) => inSpan(d, s))) dates.add(d);
   const all = [...dates].filter(known).sort();
   const name = periods.length ? spans.map(spanText).join("・") : "この1年";
-  if (all.length === 0) return { text: `◆ ${name}の、体調・睡眠・歩数・スマホ・部屋・出費の日ごとの記録は無い`, seen: "" };
+  if (all.length === 0) return { text: `◆ ${name}の、体調・睡眠・歩数・スマホ・部屋・出費の日ごとの記録は無い`, compare: [], seen: "" };
 
   const out: string[] = [];
   const row = (title: string, list: string[]): string => {
@@ -142,6 +144,7 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
   const [off, on] = [all.filter((d) => [0, 6].includes(weekday(d))), all.filter((d) => ![0, 6].includes(weekday(d)))];
   if (off.length && on.length) out.push(row("土日", off), row("平日", on));
 
+  const compare = out.slice(1);
   const shown = all.slice(-DAYS_MAX);
   out.push(`◆ 日ごと${shown.length < all.length ? `（新しいほうの${shown.length}日だけ。上の平均は${all.length}日分）` : ""}。睡眠は起きた日に入る。出費はカードが記録された日で、使った日とずれることがある${shown.some((d) => score[d]?.total != null) ? `。睡眠の点は100点満点（${Object.values(SLEEP_SCORE).map((x) => `${x.label}${x.max}`).join("・")}。寝る時刻は目標${r.sleepGoal.bed}とくらべ、早いぶんには減らない。測れていない項目がある日は、残りの項目の割合）` : ""}${shown.some((d) => r.dayRatings[d]) ? "。「一日」は、その日を本人が1〜4で付けたもの（4が最高、まん中は無い）" : ""}${shown.some((d) => condition[d]?.total != null) ? `。コンディションは100点満点の計算（${Object.values(CONDITION).map((x) => `${x.label}${x.max}`).join("・")}。体調を付けた日だけ。スマホは「むだ」に分けたアプリ（動画・SNS・ブラウザなど）の時間だけを数え、本人が決めた1日の目標（平日${formatMinutes(r.dayGoals.phoneMin)}・土日${formatMinutes(r.dayGoals.phoneOffMin)}）までが満点（睡眠の長さの目標は${formatMinutes(r.dayGoals.sleepMin)}）${r.phoneSkip.apps.length ? `、数えないアプリ：${r.phoneSkip.apps.join("・")}` : ""}${r.phoneSkip.waste.length ? `、むだに分けたアプリ：${r.phoneSkip.waste.join("・")}` : ""}）。一日の良し悪しの点ではない` : ""}`);
   for (const d of shown) {
@@ -173,5 +176,5 @@ export const pickDays = (r: AskRecords, money: MoneyView, periods: Span[]): DayP
       ].filter(Boolean).join("、")}`,
     );
   }
-  return { text: out.join("\n"), seen: `${name}の${all.some((d) => r.dayRatings[d]) ? "今日の一日・" : ""}体調・睡眠・歩数・スマホ・日ごとの出費（${all.length}日分）` };
+  return { text: out.join("\n"), compare, seen: `${name}の${all.some((d) => r.dayRatings[d]) ? "今日の一日・" : ""}体調・睡眠・歩数・スマホ・日ごとの出費（${all.length}日分）` };
 };
