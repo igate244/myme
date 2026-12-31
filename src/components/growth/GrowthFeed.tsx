@@ -4,7 +4,7 @@
 // 2人以上の記録は、名前と年を1行に並べて（入りきらない分は「…」）、色の点とカードの色も人数分。
 import React from "react";
 import type { GrowthLog } from "../../domain/models";
-import { gradeOf, isMovie, kindsLabel, kindsOf, logNendo, logText, nendoOf, photosOf, type GrowthGroup, type WorkPhoto } from "../../domain/growth";
+import { gradeOf, isMovie, kindsLabel, kindsOf, logNendo, logText, nendoOf, photosOf, writtenBy, type GrowthGroup, type WorkPhoto } from "../../domain/growth";
 import WorkThumb from "./WorkThumb";
 import { Dots } from "./Kids";
 import { ageText, childOf, dayText, whoText, type GrowthChild, type WorksEntry } from "./growthParts";
@@ -64,6 +64,7 @@ const LogBody: React.FC<{ log: GrowthLog }> = ({ log }) => {
     <span style={{ display: "flex", flexDirection: "column", gap: 3, padding: "0 12px 12px", ...wrap }}>
       <span style={{ fontSize: long ? "0.92rem" : "1.06rem", fontWeight: 600, color: TEXT_MAIN, lineHeight: 1.5, ...clampLines(more ? 3 : 4) }}>{first}</span>
       {more && <span style={{ fontSize: "0.8rem", color: TEXT_SUB, lineHeight: 1.55, ...clampLines(2) }}>{more}</span>}
+      {log.byName && <span style={{ fontSize: "0.72rem", color: TEXT_MUTED, lineHeight: 1.5 }}>{writtenBy(log)}</span>}
     </span>
   );
 };

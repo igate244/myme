@@ -3,6 +3,7 @@
 // 共有を外された時と、ログアウトした時は、全部消す（wipe）。
 import Dexie, { type Table } from "dexie";
 import type { Work } from "../domain/growth";
+import type { GrowthLog } from "../domain/models";
 
 export interface JobPhoto {
   full: Blob;
@@ -18,9 +19,11 @@ export interface JobPhoto {
   smallDone?: boolean;
 }
 export interface Job {
-  /** 作品の id。同じ id で送り直しても、2つにはならない */
+  /** 記録の id。同じ id で送り直しても、2つにはならない */
   id: string;
   work: Omit<Work, "photos">;
+  /** 文のある記録（v3.27〜）。写真は無いこともある。前の版に戻しても開けるように、work にも同じ中身を入れておく */
+  log?: Omit<GrowthLog, "photos">;
   photos: JobPhoto[];
   createdAt: number;
   /** もう送り終わった（一覧に出てくるまで控えておく） */
@@ -47,6 +50,10 @@ export const keptPhoto = async (ref: string): Promise<Blob | null> => {
 };
 
 export const getKv = async <T>(id: string): Promise<T | null> => ((await db.kv.get(id).catch(() => undefined))?.value as T | undefined) ?? null;
+export const kvIds = async (head: string): Promise<string[]> => (await db.kv.where("id").startsWith(head).primaryKeys().catch((): string[] => []));
+export const dropKv = async (ids: string[]): Promise<void> => {
+  await db.kv.bulkDelete(ids).catch((e: unknown) => console.error(e));
+};
 export const setKv = async (id: string, value: unknown): Promise<void> => {
   await db.kv.put({ id, value }).catch((e: unknown) => console.error(e));
 };

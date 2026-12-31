@@ -1,225 +1,123 @@
-// src/family/AddPage.tsx — 写真・動画を入れる（家族用アプリ）。聞くことを4つだけにして、大きく
-import React, { useEffect, useRef, useState } from "react";
-import { WORK_KINDS, gradeChoicesOf, isMovie, kidFields, kindFields, toggleKid, type WorkKind } from "../domain/growth";
-import FullPage from "../components/FullPage";
-import PlayMark from "../components/growth/PlayMark";
-import { TOO_BIG, TooBig, movieType, readPhoto, type ReadPhoto } from "../components/growth/readPhoto";
-import type { GrowthChild } from "../components/growth/growthParts";
-import { LINE_2, SURFACE_2, TEXT_MUTED, errorTextStyle, inputStyle } from "../components/uiStyles";
+// src/family/AddPage.tsx — sukulog の、記録を残す・直す画面。画面そのものは growth/RecordForm（MYME と同じもの）
+//
+// 2026-12-31 本人「書くから、メッセージと写真は同じところから入れれたほうが良いよ。MYMEみたいに書くじゃなくて＋とかでもいいし！」
+// 残したものは、文だけでも写真つきでも、いったん端末に控えて（queue.ts）裏で送る。電波が無くても残せる。
+// 残すのは一覧にいる人ならだれでも。直す・消すは、家族は自分の分だけ、本人は全部（決めているのは functions/family.js の mayEdit）。
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import RecordForm, { fromRecord, type Editing, type Made, type RecordDraft, type RecordTools } from "../components/growth/RecordForm";
+import { usePhotoSource, type GrowthChild } from "../components/growth/growthParts";
+import { kidsOf, kindsOf, kindFields, type Work } from "../domain/growth";
+import type { GrowthLog } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
-import { getTodayString } from "../utils/dateUtils";
-import { newId } from "../utils/id";
-import type { Job } from "./local";
-import { Pick, bigButton, small } from "./ui";
+import { jobLog, jobWork } from "./data";
+import { getKv, setKv, type Job } from "./local";
+import { stage, stageProblem, stillStaged, sweepStage, takeStaged, unstage } from "./stage";
 
-const MAX_BYTES = 60 * 1024 * 1024;
-type Shot = ReadPhoto & { key: string; file: File; url: string | null };
+/** 書きかけ。閉じても、次に ＋ を押すと続きから（ログアウトで消える） */
+const DRAFT = "textDraft";
+/** v3.26 の「書く」の書きかけ（文だけ）も、続きから書ける */
+export const readDraft = async (): Promise<RecordDraft | null> => {
+  const d = await getKv<Partial<RecordDraft>>(DRAFT);
+  if (!d || typeof d.id !== "string") return null;
+  return { id: d.id, shots: d.shots ?? [], kids: d.kids ?? [], when: d.when ?? null, marks: d.marks ?? null, title: d.title ?? "", body: d.body ?? "", mode: d.mode ?? null, at: d.at ?? 0 };
+};
 
-const Ask: React.FC<{ title: string; hint?: string; children: React.ReactNode }> = ({ title, hint, children }) => (
-  <section style={{ marginTop: 24 }}>
-    <h2 style={{ margin: "0 0 10px", fontSize: "1rem", fontWeight: 600 }}>
-      {title}
-      {hint && <span style={{ marginLeft: 10, fontSize: "0.8rem", fontWeight: 400, color: TEXT_MUTED }}>{hint}</span>}
-    </h2>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{children}</div>
-  </section>
-);
+/** 送れなかったものを、もう一度入れる画面に */
+export const againOf = (j: Job): RecordDraft => {
+  const log = jobLog(j);
+  return { ...fromRecord(log ? { log } : { work: jobWork(j) }), of: undefined, at: 0 };
+};
 
-type Props = { children: GrowthChild[]; childId: string | null; onSave: (jobs: Job[]) => Promise<void>; onClose: () => void };
+/** 残すものを、送る列の形に */
+export const jobsOf = async ({ works, logs }: Made): Promise<Job[]> =>
+  Promise.all([
+    ...works.map(async ({ photos, ...work }): Promise<Job> => ({ id: work.id, createdAt: work.createdAt, work, photos: await takeStaged(photos) })),
+    ...logs.map(async ({ photos = [], ...log }): Promise<Job> => ({
+      id: log.id,
+      createdAt: log.createdAt,
+      work: { id: log.id, childId: log.childId, ...(log.childIds ? { childIds: log.childIds } : {}), ...(log.date ? { date: log.date } : { nendo: log.nendo }), ...kindFields(log.tags as string[]), note: log.content, createdAt: log.createdAt },
+      log,
+      photos: await takeStaged(photos),
+    })),
+  ]);
 
-const AddPage: React.FC<Props> = ({ children, childId, onSave, onClose }) => {
-  const [shots, setShots] = useState<Shot[]>([]);
-  const [kids, setKids] = useState<string[]>(childId ? [childId] : children.length === 1 ? [children[0].id] : []);
-  const [nendo, setNendo] = useState<number | "now" | "old">("now");
-  const [kinds, setKinds] = useState<WorkKind[]>([]);
-  const [one, setOne] = useState(false);
-  const [note, setNote] = useState("");
-  const [reading, setReading] = useState<{ done: number; all: number } | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const file = useRef<HTMLInputElement>(null);
-  const urls = useRef<string[]>([]);
-  const alive = useRef(true);
+/** 直したものを、サーバーに頼む形に */
+export const editOf = ({ works, logs }: Made): { path: string; body: unknown } => {
+  const r: Work | GrowthLog = works[0] ?? logs[0];
+  const same = { childId: r.childId, childIds: kidsOf(r), ...(r.date ? { date: r.date } : { nendo: r.nendo }) };
+  return works[0] ? { path: `works/${r.id}`, body: { ...same, marks: kindsOf(works[0]), note: works[0].note ?? "" } } : { path: `logs/${r.id}`, body: { ...same, tags: logs[0].tags, content: logs[0].content } };
+};
+
+export type Adding = { draft: RecordDraft | null } | { again: Job } | { edit: Editing };
+
+type Props = {
+  children: GrowthChild[];
+  childId: string | null;
+  now: Adding;
+  /** 送る列に入れる */
+  onAdd: (jobs: Job[]) => Promise<void>;
+  /** 直したものをサーバーに残す。だめなら例外 */
+  onEdit: (path: string, body: unknown) => Promise<void>;
+  onDelete?: () => Promise<void>;
+  /** 消す前に聞く時の、ひとこと */
+  deleteNote: string;
+  onClose: () => void;
+};
+
+const AddPage: React.FC<Props> = ({ children, childId, now, onAdd, onEdit, onDelete, deleteNote, onClose }) => {
+  const source = usePhotoSource();
+  const draft = "draft" in now ? now.draft : null;
+  const fresh = "draft" in now;
+  const edit = "edit" in now ? now.edit : undefined;
+  const [first] = useState(() => ("again" in now ? againOf(now.again) : undefined));
+  /** 書きかけを控えない時（直している時）に、触ったか */
+  const touched = useRef(false);
   useEffect(() => {
-    alive.current = true;
-    if (navigator.userActivation?.isActive !== false) file.current?.click();
-    return () => {
-      alive.current = false;
-      urls.current.forEach((u) => URL.revokeObjectURL(u));
-    };
+    if (fresh) void sweepStage((draft?.shots ?? []).flatMap((s) => s.photos.map((p) => p.ref)));
+    // 開いたときの1回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const tools = useMemo(
+    (): RecordTools => ({
+      source,
+      stage,
+      unstage,
+      stillHere: stillStaged,
+      readDraft: () => draft,
+      writeDraft: (_key, d) => {
+        touched.current = d !== null;
+        if (fresh) void setKv(DRAFT, d);
+      },
+      problem: stageProblem,
+      failed: edit ? "残せなかった。書いたものはこのままだから、電波のいい所でもう一度押してみてね" : "スマホの空きが足りないかも。写真や動画を減らして、もう一度やってみてね",
+      sure: () => `この記録を消す？${deleteNote}`,
+      muteNote: "音が、スマホのブラウザでは鳴らない形の動画がある（ビデオカメラに多い形）。残したあとは、押すとドライブで開くよ",
+      maxText: 20_000,
+    }),
+    [source, draft, fresh, edit, deleteNote],
+  );
+
   const close = (): boolean => {
-    if (saving || (shots.length > 0 && !window.confirm("まだ入れていない写真があるよ。やめる？"))) return false;
+    if (!fresh && touched.current && !window.confirm("直した所は、まだ残していないよ。やめる？")) return false;
     onClose();
     return true;
   };
   const [guard, setGuard] = useState(0);
 
-  const read = async (list: FileList | null): Promise<void> => {
-    const files = Array.from(list ?? []);
-    if (files.length === 0) return;
-    setError(null);
-    let bad = 0;
-    let big = 0;
-    let long = 0;
-    setReading({ done: 0, all: files.length });
-    for (const [i, f] of files.entries()) {
-      if (f.size > MAX_BYTES && movieType(f) === null) big += 1;
-      else {
-        try {
-          const p = await readPhoto(f);
-          if (!alive.current) return;
-          const url = p.small && URL.createObjectURL(p.small);
-          if (url) urls.current.push(url);
-          setShots((cur) => [...cur, { ...p, key: newId(), file: f, url }]);
-        } catch (e) {
-          console.error(e);
-          if (e instanceof TooBig) long += 1;
-          else bad += 1;
-        }
-      }
-      if (!alive.current) return;
-      setReading({ done: i + 1, all: files.length });
+  const save = async (made: Made): Promise<void> => {
+    if (edit) {
+      const { path, body } = editOf(made);
+      return onEdit(path, body);
     }
-    setReading(null);
-    if (long > 0) setError(TOO_BIG);
-    else if (big > 0) setError(`${big}枚は大きすぎて入れられない（60MBまで）`);
-    else if (bad > 0) setError(`${bad}枚は読めなかった。ほかはそのまま入れられるよ`);
-  };
-
-  const grades = gradeChoicesOf(children.filter((c) => kids.includes(c.id)).map((c) => c.birthDate), getTodayString());
-  const pickChild = (id: string): void => {
-    setKids((cur) => toggleKid(cur, id, children.map((c) => c.id)));
-    // 学年は子どもでちがうので、えらび直してもらう
-    if (typeof nendo === "number") setNendo("old");
-  };
-  // えらんだら、「えらんでね」は消す
-  useEffect(() => setError(null), [kids, nendo, kinds]);
-  const count = one ? Math.min(1, shots.length) : shots.length;
-  const lack = kids.length === 0 ? "だれの作品か、えらんでね" : nendo === "old" ? "いつの作品か、えらんでね" : kinds.length === 0 ? "どんな作品か、えらんでね" : null;
-  const save = async (): Promise<void> => {
-    if (shots.length === 0 || reading || saving) return;
-    if (lack || nendo === "old") {
-      setError(lack);
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    const now = Date.now();
-    const jobs = (one || shots.length === 1 ? [shots] : shots.map((s) => [s])).map((list, i): Job => {
-      const id = newId();
-      return {
-        id,
-        createdAt: now + i,
-        work: { id, ...kidFields(kids), ...(nendo === "now" ? { date: list[0].shot } : { nendo }), ...kindFields(kinds), ...(count === 1 && note.trim() ? { note: note.trim() } : {}), createdAt: now + i },
-        photos: list.map((s) => ({ full: s.file, small: s.small, w: s.w, h: s.h, ...(s.type ? { type: s.type } : {}), ...(s.mute ? { mute: s.mute } : {}) })),
-      };
-    });
-    try {
-      await onSave(jobs);
-    } catch (e) {
-      console.error(e);
-      if (!alive.current) return;
-      setSaving(false);
-      setError("スマホの空きが足りないかも。写真や動画を減らして、もう一度やってみてね");
-    }
+    await onAdd(await jobsOf(made));
+    await unstage([...made.works, ...made.logs].flatMap((r) => (r.photos ?? []).map((p) => p.ref)));
   };
 
   return (
     <>
       <BackGuard key={guard} onBack={() => { if (!close()) setGuard((n) => n + 1); }} />
-      <FullPage
-        label="作品を入れる"
-        fill
-        header={
-          <>
-            <button type="button" aria-label="やめる" onClick={() => void close()} style={{ background: SURFACE_2, border: "none", color: "inherit", width: 44, height: 44, borderRadius: 999, flexShrink: 0 }}>
-              ✕
-            </button>
-            <h1 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 600 }}>作品を入れる</h1>
-          </>
-        }
-      >
-        <input ref={file} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { void read(e.target.files); e.target.value = ""; }} />
-        {shots.length === 0 ? (
-          <div style={{ padding: "48px 0 0", textAlign: "center" }}>
-            <p style={{ ...small, margin: "0 0 20px" }}>{reading ? `写真を読んでいる ${reading.done}/${reading.all}` : "絵・工作・作文の写真や動画を、何枚でもえらべるよ"}</p>
-            {!reading && (
-              <button type="button" onClick={() => file.current?.click()} style={bigButton}>
-                写真をえらぶ
-              </button>
-            )}
-            {error && <p style={errorTextStyle}>{error}</p>}
-          </div>
-        ) : (
-          <>
-            <div style={{ display: "flex", gap: 8, overflowX: "auto", margin: "0 -16px", padding: "0 16px 4px", scrollbarWidth: "none", flexShrink: 0 }}>
-              {shots.map((s, i) => (
-                <span key={s.key} style={{ position: "relative", flex: "none", width: "8.2rem", height: "6.4rem", borderRadius: 14, overflow: "hidden", background: SURFACE_2 }}>
-                  {s.url ? <img src={s.url} alt={`写真${i + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <span style={{ display: "flex", height: "100%", alignItems: "center", justifyContent: "center", ...small }}>写真</span>}
-                  {isMovie(s) && <PlayMark />}
-                  <button type="button" aria-label={`写真${i + 1}を外す`} onClick={() => setShots((cur) => cur.filter((x) => x.key !== s.key))} style={{ position: "absolute", top: 0, right: 0, width: 40, height: 40, padding: 0, background: "none", border: "none" }}>
-                    <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, margin: "4px 4px 0 auto", borderRadius: 999, background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: "0.72rem" }}>✕</span>
-                  </button>
-                </span>
-              ))}
-            </div>
-            <p style={{ ...small, margin: "8px 0 0" }}>
-              {reading ? `写真を読んでいる ${reading.done}/${reading.all}` : `${shots.length}枚えらんだ`}
-              {!reading && (
-                <button type="button" onClick={() => file.current?.click()} style={{ background: "none", border: "none", color: "#e4c59c", padding: "8px 10px", fontSize: "0.84rem" }}>
-                  写真を足す
-                </button>
-              )}
-            </p>
-            {shots.length > 1 && (
-              <Ask title="どう入れる？">
-                <Pick wide on={!one} onClick={() => setOne(false)}>べつべつの作品</Pick>
-                <Pick wide on={one} onClick={() => setOne(true)}>1つの作品</Pick>
-              </Ask>
-            )}
-            <Ask title="だれの作品？" hint={children.length > 1 ? "いっしょなら、何人でも" : undefined}>
-              {children.map((c) => (
-                <Pick key={c.id} many wide={children.length <= 4} on={kids.includes(c.id)} onClick={() => pickChild(c.id)}>
-                  {c.name}
-                </Pick>
-              ))}
-            </Ask>
-            <Ask title="いつの作品？">
-              <Pick wide on={nendo === "now"} onClick={() => setNendo("now")}>さいきん</Pick>
-              <Pick wide on={nendo !== "now"} onClick={() => setNendo("old")}>まえの学年</Pick>
-              {nendo !== "now" && (
-                <span style={{ display: "flex", flexWrap: "wrap", gap: 8, flexBasis: "100%", marginTop: 4 }}>
-                  {grades.map((g) => (
-                    <Pick key={g.nendo} on={nendo === g.nendo} onClick={() => setNendo(g.nendo)}>
-                      {g.label}
-                    </Pick>
-                  ))}
-                </span>
-              )}
-            </Ask>
-            <Ask title="どんな作品？" hint="いくつでも">
-              {WORK_KINDS.map((k) => (
-                <Pick key={k.id} many wide on={kinds.includes(k.id)} onClick={() => setKinds((cur) => (cur.includes(k.id) ? cur.filter((x) => x !== k.id) : [...cur, k.id]))}>
-                  {k.label}
-                </Pick>
-              ))}
-            </Ask>
-            {count === 1 && (
-              <Ask title="ひとこと" hint="書かなくてもいいよ">
-                <textarea aria-label="ひとこと" value={note} rows={2} maxLength={2000} placeholder="子どもが言ったことばなど" onChange={(e) => setNote(e.target.value)} style={{ ...inputStyle, borderRadius: 14, lineHeight: 1.6, resize: "vertical" }} />
-              </Ask>
-            )}
-            <div style={{ position: "sticky", bottom: 0, margin: "auto -16px calc(-20px - env(safe-area-inset-bottom))", padding: "28px 16px calc(16px + env(safe-area-inset-bottom))", background: `linear-gradient(180deg, rgba(13,12,11,0), rgba(13,12,11,0.94) 26px)` }}>
-              {error && <p role="alert" style={{ ...errorTextStyle, margin: "0 0 10px", textAlign: "center" }}>{error}</p>}
-              <button type="button" onClick={() => void save()} disabled={reading !== null || saving} style={{ ...bigButton, ...(lack || reading ? { background: "#24211d", color: TEXT_MUTED, border: `1px solid ${LINE_2}` } : {}) }}>
-                {saving ? "入れている…" : `${count}点を入れる`}
-              </button>
-            </div>
-          </>
-        )}
-      </FullPage>
+      <RecordForm tools={tools} label={edit ? "記録を直す" : "成長に残す"} children={children} childId={childId} edit={edit} first={first} fixedPhotos onSave={save} onDelete={onDelete} onClose={() => void close()} />
     </>
   );
 };

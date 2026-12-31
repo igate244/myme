@@ -1,5 +1,9 @@
 // 家族用アプリの入口：許した人だけに、成長のことだけを渡す（functions/family.js）
 import { fakeVideo } from "./fakeVideo.ts";
+import { logWork, writtenBy } from "../src/domain/growth.ts";
+import { normalizeGrowthLog } from "../src/domain/models.ts";
+import { mayEdit, viewOf, type AllData } from "../src/family/data.ts";
+import type { Job } from "../src/family/local.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -419,37 +423,169 @@ test("2人以上の記録：全員を渡し、入れても直しても減らな�
   for (const childIds of [[], [a, "w"], [a, "だれ"], [a, { x: 1 }]]) assert.equal((await s.call("midori", "PUT", "works/w2", { ...next, childId: a, childIds })).status, 400, JSON.stringify(childIds));
 });
 
-test("文だけの記録：本人だけが書ける・直せる・消せる。家族・許していない人は何も変えられない", async () => {
-  const s = setup({ [`users/${OWNER}/growthLogs/g2`]: { id: "g2", childId: "b", date: "2026-12-01", content: "写真つき", tags: ["event"], photos: [{ ref: "DRIVEfull", w: 4, h: 3 }], createdAt: 5 } });
+test("文だけの記録：一覧にいる人が書ける。直す・消すは、家族は自分の分だけ、本人は全部", async () => {
+  const s = setup({
+    [`users/${OWNER}/growthLogs/g2`]: { id: "g2", childId: "b", date: "2026-12-01", content: "写真つき", tags: ["event"], photos: [{ ref: "DRIVEfull", w: 4, h: 3 }], createdAt: 5 },
+    [`users/${OWNER}/growthLogs/g3`]: { id: "g3", childId: "b", date: "2026-12-02", content: "あとから写真が付いた", tags: [], photos: [{ ref: "DRIVEfull", w: 4, h: 3 }], createdAt: 6, by: "p-yuki", byName: "ゆき" },
+  });
   const at = (id: string): Data => s.store.get(`users/${OWNER}/growthLogs/${id}`)!;
-  const body = { id: "t1", childIds: ["b", "a"], childId: "b", date: "2026-12-29", tags: ["event", "daily", "知らない"], content: " けんか\n仲直りした ", by: "だれか", photos: [{ ref: "DRIVEfull" }] };
-  const before = JSON.stringify([...s.store]);
-  for (const [who, code] of [["yuki", 403], ["midori", 403], ["old", 403], ["stranger", 403], ["unverified", 403], [null, 401]] as const) {
-    for (const [m, path] of [["POST", "logs"], ["PUT", "logs/g1"], ["DELETE", "logs/g1"], ["PUT", "logs/none"]] as const) assert.equal((await s.call(who, m, path, { ...body, id: "g1" })).status, code, `${who} ${m} ${path}`);
+  const logs = (): string => JSON.stringify([...s.store].filter(([k]) => k.includes("/growthLogs/")));
+  const body = { id: "t1", childIds: ["b", "a"], childId: "b", date: "2026-12-29", tags: ["event", "daily", "知らない"], content: " けんか\n仲直りした ", by: "p-midori", byName: "うそ", createdAt: 9 };
+  // 共有していない人・外した人・確認できない人は、何もできない
+  let before = logs();
+  for (const [who, code] of [["old", 403], ["stranger", 403], ["unverified", 403], ["password", 403], [null, 401]] as const) {
+    for (const [m, path] of [["POST", "logs"], ["PUT", "logs/g1"], ["DELETE", "logs/g1"], ["PUT", "logs/none"]] as const) assert.equal((await s.call(who, m, path, body)).status, code, `${who} ${m} ${path}`);
   }
-  assert.equal(JSON.stringify([...s.store].filter(([k]) => !k.includes("growthShareSeen"))), before);
-  const fam = (await s.call("yuki", "GET", "all")).json;
-  assert.ok(!("canWrite" in fam) && fam.logs.every((g: Data) => !g.mine));
-  // 本人。知らない項目・印は入れず、子どもは一覧の順に
-  assert.equal((await s.call("owner", "POST", "logs", body)).status, 200);
-  assert.deepEqual({ ...at("t1"), createdAt: 0 }, { id: "t1", childId: "a", childIds: ["a", "b"], date: "2026-12-29", content: "けんか\n仲直りした", tags: ["event", "daily"], createdAt: 0 });
+  assert.equal(logs(), before);
+
+  // 家族が書く。名前はサーバーが付けて、送ってきた名前・時刻・知らない印は入れない
+  assert.equal((await s.call("yuki", "POST", "logs", body)).status, 200);
+  assert.deepEqual({ ...at("t1"), createdAt: 0 }, { id: "t1", childId: "a", childIds: ["a", "b"], date: "2026-12-29", content: "けんか\n仲直りした", tags: ["event", "daily"], createdAt: 0, by: "p-yuki", byName: "ゆき" });
   const made = at("t1").createdAt;
-  // 返事が届かず、書き足してもう一度：2つにならず、新しい文になる
-  assert.equal((await s.call("owner", "POST", "logs", { ...body, content: "書き足した" })).status, 200);
-  assert.deepEqual([at("t1").content, at("t1").createdAt, [...s.store.keys()].filter((k) => k.includes("/growthLogs/")).length], ["書き足した", made, 3]);
-  const all = (await s.call("owner", "GET", "all")).json;
-  assert.equal(all.canWrite, true);
-  assert.equal(all.logs.find((g: Data) => g.id === "t1").mine, true);
-  assert.equal((await s.call("yuki", "GET", "all")).json.logs.find((g: Data) => g.id === "t1").content, "書き足した");
+  assert.notEqual(made, 9);
+  // v3.26 の画面（photos を送ってこない）：返事が届かず、書き足してもう一度。2つにならず、新しい文になる
+  assert.equal((await s.call("yuki", "POST", "logs", { ...body, content: "書き足した" })).status, 200);
+  assert.deepEqual([at("t1").content, at("t1").createdAt, at("t1").by, [...s.store.keys()].filter((k) => k.includes("/growthLogs/")).length], ["書き足した", made, "p-yuki", 4]);
+  // 本人が書いたものには、名前を付けない
+  assert.equal((await s.call("owner", "POST", "logs", { ...body, id: "t2", content: "本人の" })).status, 200);
+  assert.ok(!("by" in at("t2")) && !("byName" in at("t2")));
+
+  // みんなに名前つきで見える。中の id・メールは出さない
+  const seen = async (who: string, id: string): Promise<Data> => (await s.call(who, "GET", "all")).json.logs.find((g: Data) => g.id === id);
+  for (const who of ["owner", "yuki", "midori"]) {
+    const g = await seen(who, "t1");
+    assert.deepEqual([g.byName, g.by, g.mine], ["ゆき", "family", who === "yuki" ? true : undefined], who);
+    assert.deepEqual([(await seen(who, "t2")).byName, (await seen(who, "t2")).mine], [undefined, who === "owner" ? true : undefined], who);
+  }
+
+  // 家族は、本人の記録も、ほかの家族の記録も動かせない（同じ id で書き直すのも断る）
+  before = logs();
+  for (const [who, id] of [["yuki", "g1"], ["yuki", "t2"], ["midori", "t1"], ["midori", "g1"]] as const) {
+    assert.equal((await s.call(who, "PUT", `logs/${id}`, body)).status, 403, `${who} ${id}`);
+    assert.equal((await s.call(who, "DELETE", `logs/${id}`)).status, 403, `${who} ${id}`);
+    assert.equal((await s.call(who, "POST", "logs", { ...body, id })).status, 409, `${who} ${id}`);
+  }
+  assert.equal((await s.call("yuki", "PUT", "logs/none", body)).status, 404);
+  // 写真の付いた記録も同じ
+  for (const [who, id] of [["yuki", "g2"], ["midori", "g2"], ["midori", "g3"]] as const) for (const m of ["PUT", "DELETE"]) assert.equal((await s.call(who, m, `logs/${id}`, body)).status, 403);
+  assert.equal(logs(), before);
+
+  // 自分の分は直せる。本人は全部直せて、だれが書いたかは残る
+  assert.equal((await s.call("yuki", "PUT", "logs/t1", { ...body, content: "自分で直した", byName: "うそ" })).status, 200);
+  assert.deepEqual([at("t1").content, at("t1").byName], ["自分で直した", "ゆき"]);
+  assert.equal((await s.call("owner", "PUT", "logs/t1", { ...body, content: "本人が直した" })).status, 200);
+  assert.deepEqual([at("t1").content, at("t1").by, at("t1").byName, at("t1").createdAt], ["本人が直した", "p-yuki", "ゆき", made]);
   // 直す：前からの、ここで知らない項目は残す。日付なし（学年だけ）にもできる
   assert.equal((await s.call("owner", "PUT", "logs/g1", { childId: "b", childIds: ["b"], nendo: 2025, tags: [], content: "直した" })).status, 200);
   assert.deepEqual(at("g1"), { id: "g1", childId: "b", date: "", nendo: 2025, content: "直した", tags: [], createdAt: 1, hidden: "SECRET-FIELD" });
-  for (const bad of [{ content: " " }, { content: "あ".repeat(20_001) }, { content: 1 }, { childIds: [] }, { childIds: ["w"] }, { date: "2099-01-01" }, { date: "" }, { id: "a/b" }, { id: undefined }]) assert.equal((await s.call("owner", "POST", "logs", { ...body, id: "t9", ...bad })).status, 400, JSON.stringify(bad).slice(0, 40));
+  for (const bad of [{ content: " " }, { content: "あ".repeat(20_001) }, { content: 1 }, { childIds: [] }, { childIds: ["w"] }, { date: "2099-01-01" }, { date: "" }, { id: "a/b" }, { id: undefined }]) for (const who of ["owner", "yuki"]) assert.equal((await s.call(who, "POST", "logs", { ...body, id: "t9", ...bad })).status, 400, JSON.stringify(bad).slice(0, 40));
   assert.equal(at("t9"), undefined);
-  // 写真の付いた記録は、ここからは動かせない
-  for (const m of ["PUT", "DELETE"]) assert.equal((await s.call("owner", m, "logs/g2", body)).status, 403);
-  assert.equal(at("g2").content, "写真つき");
+
+  // 呼び名を変えたら、前の記録の名前も変わる。外したら、その時から読めも書けもしない。書いた記録は名前つきで残る
+  const share = s.store.get(`users/${OWNER}/settings/growthShare`)!;
+  share.value.people[0].name = "ゆきちゃん";
+  assert.equal((await seen("owner", "t1")).byName, "ゆきちゃん");
+  share.value.people[0].removedAt = 1;
+  before = logs();
+  for (const [m, path] of [["GET", "all"], ["POST", "logs"], ["PUT", "logs/t1"], ["DELETE", "logs/t1"]] as const) assert.equal((await s.call("yuki", m, path, { ...body, id: "t5" })).status, 403, `${m} ${path}`);
+  assert.equal(logs(), before);
+  assert.deepEqual([(await seen("owner", "t1")).content, (await seen("midori", "t1")).byName], ["本人が直した", "ゆきちゃん"]);
+  // 本人は、家族の記録も消せる
   assert.equal((await s.call("owner", "DELETE", "logs/t1")).status, 200);
-  assert.equal(at("t1"), undefined);
   assert.equal((await s.call("owner", "DELETE", "logs/t1")).status, 404);
+  assert.equal(at("t1"), undefined);
+});
+
+test("＋から残す：写真だけ・文だけ・両方。だれが残したかが付いて、動かせるのは自分の分だけ（本人は全部）", async () => {
+  const free = Object.fromEntries(["s4", "s5", "s6", "s7", "s8"].map((x) => [`users/${OWNER}/workSlots/${x}`, { at: 1 }]));
+  const s = setup(free);
+  for (const x of ["s4", "s5", "s6", "s7", "s8"]) s.files.set(x, Buffer.alloc(0));
+  const at = (path: string): Data => s.store.get(`users/${OWNER}/${path}`)!;
+  const kept = (): string => JSON.stringify([...s.store].filter(([k]) => /\/(growthLogs|works)\//.test(k)));
+  const base = { childId: "b", childIds: ["b", "a"], date: "2026-12-30" };
+  for (const [who, by] of [["owner", {}], ["yuki", { by: "p-yuki", byName: "ゆき" }]] as const) {
+    const other = who === "owner" ? "yuki" : "midori";
+    // 写真だけ：印は無くてもいいし、絵・工作・作文でなくてもいい
+    const pic = [{ full: await s.send(who, JPEG()), small: await s.send(who, JPEG(), true), w: 4, h: 3 }];
+    const photo = { id: `${who}-p`, ...base, marks: ["知らない"], note: "", photos: pic };
+    // 文だけ
+    const text = { id: `${who}-t`, ...base, tags: ["daily"], content: "けんかした", photos: [] };
+    // 両方
+    const both = { id: `${who}-b`, ...base, tags: ["event"], content: "発表会\n上手だった", photos: [{ full: await s.send(who, JPEG()), w: 8, h: 6 }] };
+    // ほかの人が送った写真は、自分の記録に付けられない
+    assert.equal((await s.call(other, "POST", "logs", { ...both, id: "steal" })).status, 404);
+    for (const [path, body] of [["works", photo], ["logs", text], ["logs", both]] as const) {
+      assert.equal((await s.call(who, "POST", path, { ...body, by: "p-midori", byName: "うそ" })).status, 200, `${who} ${body.id}`);
+      assert.equal((await s.call(who, "POST", path, body)).status, 200); // 返事が届かず、もう一度
+      assert.equal((await s.call(other, "POST", path, body)).status, 409);
+    }
+    const { photos: p1, createdAt: c1, ...w } = at(`works/${who}-p`);
+    assert.deepEqual([w, p1.length, typeof c1], [{ id: `${who}-p`, childId: "a", childIds: ["a", "b"], date: "2026-12-30", kind: "art", marks: [], ...by }, 1, "number"]);
+    const { photos: p2, createdAt: _2, ...b } = at(`growthLogs/${who}-b`);
+    assert.deepEqual([b, p2.length, p2[0].w], [{ id: `${who}-b`, childId: "a", childIds: ["a", "b"], date: "2026-12-30", content: "発表会\n上手だった", tags: ["event"], ...by }, 1, 8]);
+    assert.ok(!("photos" in at(`growthLogs/${who}-t`)));
+    assert.equal([...s.store.keys()].filter((k) => k.startsWith("familyUploads/")).length, 0);
+
+    // みんなに見えて、写真も読める。直せる印は、入れた本人にだけ
+    for (const eye of ["owner", "yuki", "midori"]) {
+      const v = (await s.call(eye, "GET", "all")).json;
+      const [vp, vt, vb] = [v.works.find((x: Data) => x.id === `${who}-p`), v.logs.find((x: Data) => x.id === `${who}-t`), v.logs.find((x: Data) => x.id === `${who}-b`)];
+      for (const x of [vp, vt, vb]) assert.deepEqual([x.byName, x.mine], [who === "owner" ? undefined : "ゆき", eye === who ? true : undefined], `${eye} ${x.id}`);
+      assert.deepEqual(vb.photos, [{ ref: `log-${who}-b/0`, w: 8, h: 6 }]);
+      assert.equal((await s.call(eye, "GET", `photo/log-${who}-b/0/l`)).status, 200);
+    }
+
+    // 送り直しが遅れて届いても、そのあとで直した文は戻らない
+    assert.equal((await s.call(who, "PUT", `logs/${who}-b`, { ...base, tags: ["event"], content: "直した", photos: [], by: "うそ" })).status, 200);
+    assert.equal((await s.call(who, "POST", "logs", both)).status, 200);
+    assert.deepEqual([at(`growthLogs/${who}-b`).content, at(`growthLogs/${who}-b`).photos, at(`growthLogs/${who}-b`).by], ["直した", p2, "by" in by ? by.by : undefined]);
+    // 写真があれば、文は空にできる。写真が無ければ、できない
+    assert.equal((await s.call(who, "PUT", `logs/${who}-b`, { ...base, tags: [], content: "" })).status, 200);
+    assert.equal((await s.call(who, "PUT", `logs/${who}-t`, { ...base, tags: [], content: "" })).status, 400);
+    assert.equal((await s.call(who, "PUT", `works/${who}-p`, { ...base, marks: ["event", "art"], note: "あ".repeat(3000) })).status, 200);
+    assert.deepEqual([at(`works/${who}-p`).marks, at(`works/${who}-p`).note.length, at(`works/${who}-p`).photos], [["art", "event"], 3000, p1]);
+    assert.equal((await s.call(who, "PUT", `works/${who}-p`, { ...base, marks: [], note: "あ".repeat(20_001) })).status, 400);
+
+    // ほかの家族・共有していない人・外した人は、どれも動かせない
+    const before = kept();
+    for (const no of [other, "midori", "stranger", "old", null]) for (const path of [`works/${who}-p`, `logs/${who}-t`, `logs/${who}-b`]) for (const m of ["PUT", "DELETE"]) assert.ok([401, 403].includes((await s.call(no, m, path, { ...base, marks: [], tags: [], content: "x", note: "x" })).status), `${no} ${m} ${path}`);
+    for (const no of ["stranger", "old", null]) assert.ok([401, 403].includes((await s.call(no, "POST", "logs", { ...text, id: "zz" })).status));
+    assert.equal(kept(), before);
+  }
+  // 本人は、家族が入れた写真だけの作品も直せて、だれが入れたかは残る。消せる
+  assert.equal((await s.call("owner", "PUT", "works/yuki-p", { ...base, marks: ["craft"], note: "本人が直した" })).status, 200);
+  assert.deepEqual([at("works/yuki-p").note, at("works/yuki-p").kind, at("works/yuki-p").by, at("works/yuki-p").byName], ["本人が直した", "craft", "p-yuki", "ゆき"]);
+  // 外した人は、その時から残せない。前に残したものは、名前つきで残る
+  s.store.get(`users/${OWNER}/settings/growthShare`)!.value.people[0].removedAt = 1;
+  const before = kept();
+  for (const [m, path] of [["POST", "logs"], ["POST", "works"], ["POST", "upload"], ["PUT", "works/yuki-p"], ["DELETE", "logs/yuki-b"]] as const) assert.equal((await s.call("yuki", m, path, { ...base, id: "late", tags: [], content: "x", photos: [], size: 5 })).status, 403);
+  assert.equal(kept(), before);
+  assert.equal((await s.call("owner", "GET", "all")).json.logs.find((x: Data) => x.id === "yuki-b").byName, "ゆき");
+  for (const path of ["works/yuki-p", "logs/yuki-t", "logs/yuki-b"]) assert.equal((await s.call("owner", "DELETE", path)).status, 200);
+});
+
+test("送る列：前の版で控えた写真も、文だけ・写真つきの記録も、同じ姿で並ぶ", () => {
+  const blob = {} as Blob;
+  const photos = [{ full: blob, small: null, w: 4, h: 3 }];
+  const work = { id: "j1", childId: "b", date: "2026-12-30", kind: "art" as const, createdAt: 5 };
+  const log = { id: "j2", childId: "b", date: "2026-12-30", content: "発表会", tags: [], createdAt: 6 };
+  const data = { me: { id: "p", name: "ゆき" }, children: [{ id: "b", name: "太郎" }], logs: [{ id: "old", childId: "b", date: "2026-12-01", content: "前から", tags: [], createdAt: 1 }], works: [], words: [], canAdd: true } as AllData;
+  const jobs = [{ id: "j1", work, photos, createdAt: 5 }, { id: "j2", work: { ...work, id: "j2" }, log, photos, createdAt: 6 }, { id: "j3", work: { ...work, id: "j3" }, log: { ...log, id: "j3" }, photos: [], createdAt: 7 }, { id: "j4", work: { ...work, id: "j4" }, log: { ...log, id: "j4" }, photos: [], createdAt: 8, bad: "child" }] as unknown as Job[];
+  const v = viewOf(data, jobs);
+  assert.deepEqual([v.works.map((w) => w.id), v.logs.map((g) => g.id), [...v.sending]], [["j1"], ["old", "j2", "j3"], ["j1", "j2", "j3"]]);
+  assert.deepEqual([v.logs[1].photos?.[0].ref, v.logs[2].photos], ["job:j2/0", undefined]);
+  // サーバーに着いたら、控えの分は出さない（文の記録も）
+  assert.deepEqual(viewOf({ ...data, logs: [...data.logs, log] }, jobs).logs.map((g) => g.id), ["old", "j2", "j3"]);
+  // 送っている途中のものは、まだ直せない。本人は、家族の分も直せる
+  const edit = (d: Partial<AllData>, id: string): boolean => { const x = viewOf({ ...data, logs: [{ ...log, id: "m", mine: true }, { ...log, id: "n", by: "family", byName: "みどり" }], ...d }, jobs); return mayEdit(x, logWork(x.logs.find((g) => g.id === id)!)); };
+  assert.deepEqual([edit({}, "m"), edit({}, "n"), edit({}, "j2"), edit({ owner: true }, "n"), edit({ owner: true }, "j2")], [true, false, false, true, false]);
+});
+
+test("家族が書いた記録：MYME で読んで直しても、だれが書いたかは消えない", () => {
+  const raw = { id: "t1", childId: "a", date: "2026-12-29", content: "けんか", tags: [], createdAt: 1, by: "p-yuki", byName: "ゆき" };
+  const g = normalizeGrowthLog(raw);
+  assert.deepEqual([g.by, g.byName], ["p-yuki", "ゆき"]);
+  assert.deepEqual([normalizeGrowthLog(JSON.parse(JSON.stringify({ ...g, content: "直した" }))).byName, writtenBy(g), logWork(g).byName], ["ゆき", "ゆきが書いた", "ゆき"]);
+  const own = normalizeGrowthLog({ ...raw, by: undefined, byName: "ゆき" });
+  assert.ok(!("by" in own) && !("byName" in own) && writtenBy(own) === "");
 });

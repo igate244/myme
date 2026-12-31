@@ -2,7 +2,7 @@
 //
 // 目次に出すのは番号・種類・日付・題名だけ。中身は、軽いモデルが選んだものと、言葉の検索で当たったものだけを渡す。
 import { clip, flat, inSpan, type AskRecords, type Span } from "./askRecords";
-import { kidsOf, kindsLabel, kindsOf } from "./growth";
+import { kidsOf, kindsLabel, kindsOf, writtenBy } from "./growth";
 import type { StrategyItem } from "./models";
 import { monthLabel } from "./monthPlan";
 import { personLine, relationsOf } from "./people";
@@ -46,7 +46,7 @@ export const buildDocs = (r: AskRecords, withLetters: boolean): AskDoc[] => {
     );
   }
   for (const l of r.lifeLogs) add("l", "年表", l.date, l.title, l.detail, l.people?.length && `関係する人 ${names(l.people)}`, l.tags.length > 0 && `タグ ${l.tags.join("・")}`);
-  for (const g of r.growthLogs) add("g", "子どもの記録", g.date, `${names(kidsOf(g)) || "子ども"}：${clip(g.content, 40)}`, !g.date && g.nendo !== undefined && `${g.nendo}年度（日付は分からない）`, g.content);
+  for (const g of r.growthLogs) add("g", "子どもの記録", g.date, `${names(kidsOf(g)) || "子ども"}：${clip(g.content, 40)}`, !g.date && g.nendo !== undefined && `${g.nendo}年度（日付は分からない）`, g.content, writtenBy(g));
   // 作品は何千点にもなるので、ひとことのあるものだけ目次に出す（数は要約で渡す）
   const words = new Map<string, string[]>();
   for (const x of r.workWords) words.set(x.workId, [...(words.get(x.workId) ?? []), `${x.byName}「${x.text}」`]);

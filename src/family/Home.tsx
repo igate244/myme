@@ -1,29 +1,28 @@
-// src/family/Home.tsx — 家族用アプリの本体：タイムラインと写真、しぼる、大きく見る、ひとこと、写真を入れる
+// src/family/Home.tsx — 家族用アプリの本体：タイムラインと写真、しぼる、大きく見る、ひとこと、＋で残す
 import React, { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
-import { NO_FILTER, buildGrowth, driveViewUrl, filterLogs, filterWorks, gradeOf, isMovie, kidsOf, kindsOf, logNendo, logWork, nendosOf, photoGroups, photosOf, type GrowthFilter, type Work } from "../domain/growth";
+import { NO_FILTER, buildGrowth, driveViewUrl, filterLogs, filterWorks, gradeOf, isMovie, kidsOf, kindsOf, logNendo, logWork, nendosOf, photoGroups, photosOf, writtenBy, type GrowthFilter, type Work } from "../domain/growth";
 import type { GrowthLog } from "../domain/models";
 import FullPage from "../components/FullPage";
 import DayWorks from "../components/growth/DayWorks";
 import GrowthFeed, { NendoHead, gradesText } from "../components/growth/GrowthFeed";
 import PhotoWall from "../components/growth/PhotoWall";
-import WorkEditor from "../components/growth/WorkEditor";
 import WorkPage from "../components/growth/WorkPage";
 import { NameDot, WordInput, WordList } from "../components/growth/Words";
 import { KidLine } from "../components/growth/Kids";
 import { PhotoSourceContext, dayText, kidsIn, type GrowthChild, type WorksEntry } from "../components/growth/growthParts";
 import PhotoPager from "../components/hibi/PhotoPager";
-import { ACCENT, LINE_2, SOFT_TEXT, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SURFACE_2, contentMaxWidth, fixedHeaderStyle, glass, outerStyle, scrollAreaStyle, sectionTitleStyle, soft } from "../components/uiStyles";
+import { ACCENT, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SURFACE_2, contentMaxWidth, fixedHeaderStyle, glass, outerStyle, scrollAreaStyle, sectionTitleStyle, soft } from "../components/uiStyles";
 import { useBackClose } from "../hooks/useBackClose";
+import { useKeyboardClass } from "../hooks/useKeyboardClass";
 import { formatExactAge, getTodayString } from "../utils/dateUtils";
 import { newId } from "../utils/id";
-import AddPage from "./AddPage";
+import AddPage, { readDraft, type Adding } from "./AddPage";
 import { FAMILY_APP } from "./config";
-import { newSince } from "./data";
-import { getKv, setKv, wipe } from "./local";
+import { mayEdit, newSince } from "./data";
+import { getKv, setKv, wipe, type Job } from "./local";
 import { useFamilyPhotos } from "./photos";
-import WritePage, { TEXT_DRAFT, blankText, textOf, type TextDraft } from "./WritePage";
-import { Camera, Mark, Pencil, Pick, Sheet, bigButton, quietButton, roundButton, small } from "./ui";
+import { AddButton, Mark, Pick, Sheet, bigButton, quietButton, roundButton, small } from "./ui";
 import type { FamilyData } from "./useFamilyData";
 
 /** しぼる時の言葉。作品の種類と、文の記録の印 */
@@ -36,22 +35,20 @@ const hasTag = (id: string, works: Work[], logs: GrowthLog[]): boolean => works.
 const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, email }) => {
   const { view: v, queue } = data;
   const { logout } = useAuth();
+  useKeyboardClass();
   const photos = useFamilyPhotos(data.version);
   const today = getTodayString();
   const [mode, setMode] = useState<"line" | "photos">("line");
   const [filter, setFilter] = useState<GrowthFilter>(NO_FILTER);
   const [sheet, setSheet] = useState<"filter" | "me" | null>(null);
-  const [adding, setAdding] = useState(false);
-  /** 文だけの記録を書いている・直している */
-  const [writing, setWriting] = useState<{ start: TextDraft; edit: boolean } | null>(null);
+  /** 残す・直す画面を開いている */
+  const [adding, setAdding] = useState<Adding | null>(null);
   const [bundle, setBundle] = useState<string | null>(null);
   const [workId, setWorkId] = useState<string | null>(null);
   /** タイムラインで動画を押して開いた */
   const [play, setPlay] = useState(false);
   const [zoom, setZoom] = useState<{ refs: string[]; start: number } | null>(null);
   const [log, setLog] = useState<GrowthLog | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** 前に「あたらしく入った」を見た時刻。はじめて開いた時は、今から */
   const [seen, setSeen] = useState<number | null>(null);
@@ -79,7 +76,6 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   const entry = useMemo(() => [...newGroups, ...groups].flatMap((g) => g.entries).find((e): e is WorksEntry => e.key === bundle && e.type === "works") ?? null, [newGroups, groups, bundle]);
   const inOrder = useMemo(() => wall.flatMap((g) => g.works), [wall]);
   const around = workId === null ? [] : inOrder.some((w) => w.id === workId) ? inOrder : [...(works ?? []), ...shotLogs.map(logWork)].filter((w) => w.id === workId);
-  const edited = (works ?? []).filter((w) => w.id === editing);
 
   const closeNews = (): void => {
     setFresh(null);
@@ -93,7 +89,6 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   useBackClose(entry !== null, () => setBundle(null));
   useBackClose(around.length > 0, () => setWorkId(null));
   useBackClose(zoom !== null, () => setZoom(null));
-  useBackClose(edited.length > 0, () => setEditing(null));
 
   const child = children.find((c) => c.id === filter.child);
   const shown = child ? [child] : children;
@@ -102,23 +97,26 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   const nothing = mode === "photos" ? wall.length === 0 : groups.length === 0;
   const empty = v !== null && v.works.length === 0 && v.logs.length === 0;
 
-  const saveWork = async (change: (w: Work) => Work): Promise<void> => {
-    const w = change(edited[0]);
-    setSaving(true);
-    const ok = await data.change("PUT", `works/${w.id}`, { childId: w.childId, childIds: kidsOf(w), ...(w.date ? { date: w.date } : { nendo: w.nendo }), kinds: kindsOf(w), note: w.note ?? "" });
-    setSaving(false);
-    setError(ok ? null : "保存できなかった。電波のいい所で、もう一度やってみてね");
-    if (ok) setEditing(null);
+  /** 残した・直した・消したら、開いている大きい画面は閉じてよいものだけ閉じる */
+  const save = async (path: string, body: unknown): Promise<void> => {
+    if (!(await data.change("PUT", path, body))) throw new Error("残せなかった");
+    setAdding(null);
+    setLog(null);
   };
-  const dropWork = async (id: string): Promise<void> => {
-    setSaving(true);
-    const ok = await data.change("DELETE", `works/${id}`);
-    setSaving(false);
-    setError(ok ? null : "消せなかった。電波のいい所で、もう一度やってみてね");
-    if (ok) {
-      setEditing(null);
-      setWorkId(null);
-    }
+  const remove = async (path: string): Promise<void> => {
+    if (!(await data.change("DELETE", path))) throw new Error("消せなかった");
+    setAdding(null);
+    setLog(null);
+    setWorkId(null);
+  };
+  const add = async (jobs: Job[]): Promise<void> => {
+    await data.add(jobs);
+    // 送り直しで分けた時は、前の控えを残さない
+    if (adding && "again" in adding && !jobs.some((j) => j.id === adding.again.id)) await data.drop(adding.again.id);
+    setAdding(null);
+    setMode("line");
+    setFilter((f) => ({ ...NO_FILTER, child: jobs.some((j) => kidsOf(j.work).includes(f.child ?? "")) ? f.child : null }));
+    window.scrollTo(0, 0);
   };
   const addWord = async (w: Work, text: string): Promise<boolean> => {
     const ok = await data.change("POST", "words", { id: newId(), workId: w.id, text });
@@ -131,23 +129,6 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
     if (p?.drive) window.open(driveViewUrl(p.drive), "_blank", "noopener");
     setPlay(isMovie(p));
     setWorkId(w.id);
-  };
-  const write = async (): Promise<void> => setWriting({ start: (await getKv<TextDraft>(TEXT_DRAFT)) ?? blankText(filter.child, children), edit: false });
-  const saveText = async (id: string, body: unknown): Promise<boolean> => {
-    const edit = writing?.edit === true;
-    if (!(await data.change(edit ? "PUT" : "POST", edit ? `logs/${id}` : "logs", body))) return false;
-    setLog(null);
-    if (!edit) {
-      setMode("line");
-      setFilter((f) => ({ ...NO_FILTER, child: f.child && (body as { childIds: string[] }).childIds.includes(f.child) ? f.child : null }));
-      window.scrollTo(0, 0);
-    }
-    return true;
-  };
-  const dropText = async (id: string): Promise<boolean> => {
-    if (!(await data.change("DELETE", `logs/${id}`))) return false;
-    setLog(null);
-    return true;
   };
   const openLog = (g: GrowthLog): void => (photosOf(g).length > 0 ? openWork(logWork(g)) : setLog(g));
   const openWorks = (e: WorksEntry): void => (e.works.length === 1 ? openWork(e.works[0]) : setBundle(e.key));
@@ -176,7 +157,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
 
         <main style={scrollAreaStyle}>
           <div style={{ width: "100%", maxWidth: contentMaxWidth, paddingBottom: "calc(6rem + env(safe-area-inset-bottom))", minWidth: 0 }}>
-            <Sending data={data} />
+            <Sending data={data} onFix={(again) => setAdding({ again })} />
             {!v ? (
               <div style={{ textAlign: "center", marginTop: 72 }}>
                 <p style={small}>{data.offline ? "読み込めなかった。電波のいい所で、もう一度ためしてね" : "読み込み中…"}</p>
@@ -191,8 +172,8 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
                 <span style={{ display: "inline-block", opacity: 0.85 }}>
                   <Mark size={84} />
                 </span>
-                <p style={{ fontSize: "1.14rem", fontWeight: 600, margin: "20px 0 6px" }}>まだ 作品が ないよ</p>
-                <p style={{ margin: 0, color: TEXT_SUB, lineHeight: 1.8 }}>{children.length > 0 ? "絵や工作の写真を\nここに ためていこう" : "子どもの名前が まだ入っていないよ"}</p>
+                <p style={{ fontSize: "1.14rem", fontWeight: 600, margin: "20px 0 6px" }}>まだ 記録が ないよ</p>
+                <p style={{ margin: 0, color: TEXT_SUB, lineHeight: 1.8 }}>{children.length > 0 ? "右下の ＋ から、写真も できごとも\nここに ためていこう" : "子どもの名前が まだ入っていないよ"}</p>
               </div>
             ) : (
               <>
@@ -236,29 +217,14 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
           </div>
         </main>
 
-        {v && children.length > 0 && (
-          <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 150, display: "flex", justifyContent: "center", padding: "40px 16px calc(18px + env(safe-area-inset-bottom))", background: "linear-gradient(180deg, transparent, rgba(13,12,11,.86) 55%, #0d0c0b)", pointerEvents: "none" }}>
-            <div style={{ display: "flex", gap: 10, width: "100%", maxWidth: contentMaxWidth }}>
-              <button type="button" onClick={() => setAdding(true)} style={{ ...bigButton, flex: "1 1 0", width: "auto", minWidth: 0, whiteSpace: "nowrap", fontSize: v.canWrite ? "min(1.05rem, 4.5vw)" : "min(1.1rem, 5.6vw)", ...(v.canWrite ? { gap: 8, padding: "8px 10px" } : {}), pointerEvents: "auto", boxShadow: "0 8px 20px -6px rgba(0,0,0,.6)" }}>
-                <Camera />
-                写真・動画を入れる
-              </button>
-              {v.canWrite && (
-                <button type="button" onClick={() => void write()} style={{ ...bigButton, flex: "none", width: "auto", gap: 6, padding: "8px 16px", whiteSpace: "nowrap", fontSize: "min(1.05rem, 4.5vw)", background: "#2b2620", color: SOFT_TEXT, border: `1px solid ${LINE_2}`, pointerEvents: "auto", boxShadow: "0 8px 20px -6px rgba(0,0,0,.6)" }}>
-                  <Pencil />
-                  書く
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+        {v && children.length > 0 && <AddButton label="成長に残す" onClick={() => void readDraft().then((draft) => setAdding({ draft }))} />}
 
         {fresh && (
           <FullPage label="あたらしく入ったもの" header={<><Close onClick={closeNews} /><h1 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 600 }}>あたらしく入ったもの</h1></>}>
             <GrowthFeed plain groups={newGroups} shown={children} children={children} today={today} onLog={openLog} onWorks={openWorks} />
           </FullPage>
         )}
-        {log && <LogPage log={log} kids={kidsIn(children, log)} onEdit={v?.canWrite && v.mineLogs.has(log.id) ? () => setWriting({ start: textOf(log), edit: true }) : undefined} onClose={() => setLog(null)} />}
+        {log && <LogPage log={log} kids={kidsIn(children, log)} onEdit={v && !v.sending.has(log.id) && (v.owner || v.mineLogs.has(log.id)) ? () => setAdding({ edit: { log } }) : undefined} onClose={() => setLog(null)} />}
         {entry && <DayWorks entry={entry} children={children} onOpen={openWork} onClose={() => setBundle(null)} />}
         {around.length > 0 && workId && v && (
           <WorkPage
@@ -271,13 +237,13 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
               const shots = w.photos.filter((p) => !isMovie(p));
               setZoom({ refs: shots.map((p) => p.ref), start: Math.max(0, shots.indexOf(w.photos[start])) });
             }}
-            canEdit={(w) => v.mine.has(w.id)}
-            onEdit={(w) => { setError(null); setEditing(w.id); }}
+            canEdit={(w) => mayEdit(v, w)}
+            onEdit={(w) => { setError(null); setAdding({ edit: w.log ? { log: w.log } : { work: w } }); }}
             onClose={() => setWorkId(null)}
             extra={(w) => (
               <>
                 <WordList words={v.words.get(w.id) ?? []} onDelete={(x) => void data.change("DELETE", `words/${x.id}`).then((ok) => setError(ok ? null : "消せなかった。もう一度やってみてね"))} />
-                {error && !editing && <p role="alert" style={{ color: "#e5786d", fontSize: "0.86rem" }}>{error}</p>}
+                {error && <p role="alert" style={{ color: "#e5786d", fontSize: "0.86rem" }}>{error}</p>}
               </>
             )}
             // 送っている途中の作品には、まだ書けない
@@ -285,21 +251,18 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
           />
         )}
         {zoom && <PhotoPager refs={zoom.refs} start={zoom.start} thumb={photos.thumb} full={photos.full} onClose={() => setZoom(null)} />}
-        {edited.length > 0 && <WorkEditor key={edited[0].id} works={edited} children={children} saving={saving} error={error} onSave={(change) => void saveWork(change)} onDelete={() => void dropWork(edited[0].id)} deleteNote="ほかのみんなの画面からも消えるよ" onClose={() => setEditing(null)} />}
-        {adding && (
+        {adding && v && (
           <AddPage
             children={children}
             childId={filter.child}
-            onClose={() => setAdding(false)}
-            onSave={async (jobs) => {
-              await data.add(jobs);
-              setAdding(false);
-              setFilter((f) => ({ ...NO_FILTER, child: f.child }));
-              window.scrollTo(0, 0);
-            }}
+            now={adding}
+            onAdd={add}
+            onEdit={save}
+            onDelete={"edit" in adding ? () => remove("log" in adding.edit ? `logs/${adding.edit.log.id}` : `works/${adding.edit.work.id}`) : undefined}
+            deleteNote={v.owner ? "ほかのみんなの画面と、MYME からも消えるよ" : "ほかのみんなの画面からも消えるよ"}
+            onClose={() => setAdding(null)}
           />
         )}
-        {writing && <WritePage key={writing.start.id} children={children} start={writing.start} edit={writing.edit} onSave={saveText} onDelete={writing.edit ? () => dropText(writing.start.id) : undefined} onClose={() => setWriting(null)} />}
         {sheet === "filter" && v && <FilterSheet filter={filter} works={v.works} logs={v.logs} child={child} photosOnly={mode === "photos"} onChange={setFilter} onClose={() => setSheet(null)} />}
         {sheet === "me" && v && (
           <Sheet label="私のこと" onClose={() => setSheet(null)}>
@@ -310,11 +273,11 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
                 <span style={small}>{email}</span>
               </span>
             </div>
-            <p style={{ ...small, margin: "0 0 18px" }}>ここに出ているのは、招待された家族だけが見られるよ。{v.canWrite ? "書いた記録と、" : ""}入れた写真・動画とひとことは、みんなに見える。</p>
+            <p style={{ ...small, margin: "0 0 18px" }}>ここに出ているのは、招待された家族だけが見られるよ。残した記録とひとことは、みんなに見える。</p>
             <button
               type="button"
               onClick={() => {
-                if (queue.left > 0 && !window.confirm("まだ送っていない写真や動画があるよ。ログアウトすると消える。それでもする？")) return;
+                if (queue.left > 0 && !window.confirm("まだ送っていない記録があるよ。ログアウトすると消える。それでもする？")) return;
                 void wipe().then(logout);
               }}
               style={{ ...roundButton, width: "100%", minHeight: "3rem", fontSize: "0.95rem" }}
@@ -357,7 +320,7 @@ const ChildRow: React.FC<{ list: GrowthChild[]; value: string | null; today: str
 };
 
 /** 送っている途中・止まっている・入れられなかった、の1行 */
-const Sending: React.FC<{ data: FamilyData }> = ({ data }) => {
+const Sending: React.FC<{ data: FamilyData; /** 送れなかったものを、入れる画面で直す */ onFix: (j: Job) => void }> = ({ data, onFix }) => {
   const { queue, bad } = data;
   const line: React.CSSProperties = { ...glass, borderRadius: 16, padding: "11px 16px", margin: "0 0 12px", fontSize: "0.86rem", lineHeight: 1.6, color: TEXT_SUB };
   const why = { wifi: "動画は、Wi-Fiにつながった時に送るよ", offline: "電波のいい所で、続きから送るよ", full: "写真の置き場所がいっぱい。空いたら送るから、そのままで大丈夫", login: "ログインし直すと、続きから送るよ", error: "うまく送れなかった。少ししたら、また送るよ" };
@@ -374,9 +337,12 @@ const Sending: React.FC<{ data: FamilyData }> = ({ data }) => {
         </p>
       )}
       {bad.map((j) => (
-        <div key={j.id} style={{ ...line, display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ flex: 1 }}>入れられなかったものが1点あるよ。読めない形か、大きすぎるみたい</span>
-          <button type="button" onClick={() => void data.drop(j.id)} style={roundButton}>
+        <div key={j.id} style={{ ...line, display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{j.log?.content ? `「${j.log.content.split("\n")[0].slice(0, 30)}」は残せなかった。直して、もう一度残してね` : "入れられなかったものが1点あるよ。読めない形か、大きすぎるみたい"}</span>
+          <button type="button" onClick={() => onFix(j)} style={roundButton}>
+            直す
+          </button>
+          <button type="button" onClick={() => { if (window.confirm("これを消す？")) void data.drop(j.id); }} style={roundButton}>
             消す
           </button>
         </div>
@@ -393,7 +359,7 @@ const LogPage: React.FC<{ log: GrowthLog; kids: GrowthChild[]; /** 自分が書�
       <div style={{ padding: "8px 4px", overflowWrap: "anywhere" }}>
         <KidLine kids={kids} w={log} nendo={logNendo(log)} />
         <p style={{ ...small, margin: "4px 0 22px" }}>
-          {log.date ? `${log.date.slice(0, 4)}年${dayText(log.date)}` : "日付は分からない"}
+          {[log.date ? `${log.date.slice(0, 4)}年${dayText(log.date)}` : "日付は分からない", writtenBy(log)].filter(Boolean).join("・")}
         </p>
         <h2 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 600, lineHeight: 1.6 }}>{first}</h2>
         {rest.length > 0 && <p style={{ margin: "12px 0 0", lineHeight: 1.9, color: TEXT_SUB, whiteSpace: "pre-wrap" }}>{rest.join("\n").trim()}</p>}

@@ -7,6 +7,15 @@ import { LINE_2, LIT_TEXT, TEXT_MUTED, TEXT_SUB, lit, modalContentStyle, modalOv
 export const bigButton: React.CSSProperties = { ...lit, color: LIT_TEXT, border: "none", borderRadius: 999, minHeight: "3.2rem", width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "8px 18px", fontSize: "1.05rem", fontWeight: 600 };
 export const quietButton: React.CSSProperties = { width: "100%", background: "none", border: "none", padding: "14px 0 4px", color: TEXT_SUB, fontSize: "0.92rem" };
 
+/** 右下の丸い「＋」。MYME と同じ形（2026-12-31 本人「MYMEみたいに書くじゃなくて＋とかでもいいし！」） */
+export const AddButton: React.FC<{ label: string; onClick: () => void }> = ({ label, onClick }) => (
+  <button type="button" aria-label={label} className="hide-on-kb" onClick={onClick} style={{ ...lit, position: "fixed", right: "max(18px, calc(50vw - 290px))", bottom: "calc(24px + env(safe-area-inset-bottom))", width: 58, height: 58, padding: 0, border: "none", borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 8px 20px -6px rgba(0,0,0,0.6)", zIndex: 150 }}>
+    <svg width="23" height="23" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M10 3v14M3 10h14" stroke={LIT_TEXT} strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  </button>
+);
+
 /** えらぶボタン（大きめ） */
 export const Pick: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNode; wide?: boolean; /** 何個でも選べる所。選んだものに、チェックの印も付く */ many?: boolean }> = ({ on, onClick, children, wide, many }) => (
   <button
@@ -52,19 +61,5 @@ export const Mark: React.FC<{ size: number }> = ({ size }) => (
       <path d="M48 50 C48 40 40 35 31.5 35.5 C32 45 39 50.5 48 50 Z" fill="#e4c59c" fillOpacity=".22" />
       <path d="M48 45 C48 36 55 30.5 64 31 C64 40 57.5 45.5 48 45 Z" fill="#e4c59c" fillOpacity=".22" />
     </g>
-  </svg>
-);
-
-export const Pencil: React.FC = () => (
-  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
-    <path d="M4 20l1-4.2L16.3 4.5a1.8 1.8 0 0 1 2.6 0l.6.6a1.8 1.8 0 0 1 0 2.6L8.2 19z" />
-    <path d="M14.5 6.4l3.1 3.1" />
-  </svg>
-);
-
-export const Camera: React.FC = () => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4 8.5h3.2L9 6h6l1.8 2.5H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z" />
-    <circle cx="12" cy="13.3" r="3.4" />
   </svg>
 );

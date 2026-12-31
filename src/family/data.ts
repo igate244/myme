@@ -18,8 +18,6 @@ export interface AllData {
   /** 写真を見せる用意が済んでいる（本人が MYME の「共有」で押す）。前の控えには無い */
   ready?: boolean;
   owner?: boolean;
-  /** 文だけの記録を書ける（サーバーが決める） */
-  canWrite?: boolean;
 }
 
 export interface FamilyView {
@@ -31,7 +29,10 @@ export interface FamilyView {
   mine: Set<string>;
   /** 自分が書いた文の記録 */
   mineLogs: Set<string>;
-  canWrite: boolean;
+  /** まだ送っている途中の記録（作品も文も） */
+  sending: Set<string>;
+  /** 本人（家族が残したものも直せる） */
+  owner: boolean;
   words: Map<string, Word[]>;
 }
 
@@ -43,31 +44,44 @@ const plain = (list: WorkPhoto[]): WorkPhoto[] => list.map((p) => ({ ref: p.ref,
 /** 送っている途中の作品も、入れたその場で並べて見せる（写真は端末の中から） */
 export const jobWork = (j: Job): Work => ({ ...j.work, photos: plain(j.photos.map((p, i) => ({ ref: `job:${j.id}/${i}`, w: p.w, h: p.h, type: p.type }))) });
 
+export const jobLog = (j: Job): GrowthLog | null => (j.log ? { ...j.log, ...(j.photos.length > 0 ? { photos: jobWork(j).photos } : {}) } : null);
+
 export const viewOf = (d: AllData, jobs: Job[]): FamilyView => {
   const works = d.works.flatMap((raw): Work[] => {
     const w = normalizeWork(raw);
     return w ? [{ ...w, photos: plain(w.photos) }] : [];
   });
-  const have = new Set(works.map((w) => w.id));
+  const have = new Set([...d.works, ...d.logs].map((x) => String((x as { id?: unknown }).id)));
+  const ahead = jobs.filter((j) => !have.has(j.id) && !j.bad);
   const words = new Map<string, Word[]>();
   for (const x of [...d.words].sort((a, b) => a.createdAt - b.createdAt)) words.set(x.workId, [...(words.get(x.workId) ?? []), { id: x.id, name: x.name, text: x.text, createdAt: x.createdAt, mine: x.mine === true }]);
   return {
     me: d.me,
     children: d.children.map((c, i) => ({ ...c, color: CHILD_COLORS[i % CHILD_COLORS.length] })),
-    logs: d.logs.map((raw) => {
-      const g = normalizeGrowthLog(raw);
-      return g.photos ? { ...g, photos: plain(g.photos) } : g;
-    }),
-    works: [...works, ...jobs.filter((j) => !have.has(j.id) && !j.bad).map(jobWork)],
+    logs: [
+      ...d.logs.map((raw) => {
+        const g = normalizeGrowthLog(raw);
+        return g.photos ? { ...g, photos: plain(g.photos) } : g;
+      }),
+      ...ahead.flatMap((j) => jobLog(j) ?? []),
+    ],
+    works: [...works, ...ahead.filter((j) => !j.log).map(jobWork)],
+    sending: new Set(ahead.map((j) => j.id)),
     mine: new Set(d.works.filter(isMine).map((w) => String((w as { id: unknown }).id))),
     mineLogs: new Set(d.logs.filter(isMine).map((g) => String((g as { id: unknown }).id))),
-    canWrite: d.canWrite === true,
+    owner: d.owner === true,
     words,
   };
 };
 
 /** 前に見てから新しく入ったもの（自分が入れたものは数えない） */
 export const newSince = (v: FamilyView, since: number): { works: Work[]; logs: GrowthLog[] } => ({
-  works: v.works.filter((w) => w.createdAt > since && !v.mine.has(w.id) && !w.photos.some((p) => p.ref.startsWith("job:"))),
-  logs: v.logs.filter((g) => g.createdAt > since && !v.mineLogs.has(g.id)),
+  works: v.works.filter((w) => w.createdAt > since && !v.mine.has(w.id) && !v.sending.has(w.id)),
+  logs: v.logs.filter((g) => g.createdAt > since && !v.mineLogs.has(g.id) && !v.sending.has(g.id)),
 });
+
+/** 直せる・消せるか（決めているのはサーバー。ここは、押せないものを出さないため）。文の記録の写真のページは「log-…」で来る */
+export const mayEdit = (v: FamilyView, w: Work): boolean => {
+  const id = w.log?.id ?? w.id;
+  return !v.sending.has(id) && (v.owner || (w.log ? v.mineLogs : v.mine).has(id));
+};

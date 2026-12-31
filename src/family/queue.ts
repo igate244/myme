@@ -3,7 +3,7 @@
 // 選んだ写真は、まず端末に控える。画面を閉じても、電波が切れても、次に開いた時に続きから送る。
 // 元の写真は縮めずに、少しずつ区切って送る（1回が長いと、弱い電波では終わらない）。
 import { ApiError, getJson, putBytes, sendJson } from "./api";
-import { isMovie, kidsOf } from "../domain/growth";
+import { isMovie, kidsOf, kindsOf, logWorkId } from "../domain/growth";
 import { keepPhoto, localDb, type Job, type JobPhoto } from "./local";
 
 const STEP = 256 * 1024;
@@ -11,7 +11,7 @@ const BIG = 16 * STEP; // 4MB
 const SMALLEST = 2 * STEP;
 
 export interface QueueState {
-  /** これから送る（送っている）作品の数 */
+  /** これから送る（送っている）記録の数 */
   left: number;
   busy: boolean;
   /** 止まっている理由 */
@@ -107,9 +107,11 @@ const sendJob = async (j: Job): Promise<void> => {
     const small = p.small ? await sendFile(j, p, true) : undefined;
     photos.push({ full: await sendFile(j, p, false), ...(small ? { small } : {}), w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(p.mute ? { mute: true } : {}) });
   }
-  const { date, nendo, kind, kinds, note } = j.work;
-  await sendJson("POST", "works", { id: j.id, childId: j.work.childId, childIds: kidsOf(j.work), ...(date ? { date } : { nendo }), kinds: kinds ?? [kind], ...(note ? { note } : {}), photos });
-  await Promise.all(j.photos.map((p, i) => (p.small ? keepPhoto(`${j.id}/${i}`, p.small) : undefined)));
+  const r = j.log ?? j.work;
+  const same = { id: j.id, childId: r.childId, childIds: kidsOf(r), ...(r.date ? { date: r.date } : { nendo: r.nendo }), photos };
+  if (j.log) await sendJson("POST", "logs", { ...same, tags: j.log.tags, content: j.log.content });
+  else await sendJson("POST", "works", { ...same, marks: kindsOf(j.work), note: j.work.note ?? "" });
+  await Promise.all(j.photos.map((p, i) => (p.small ? keepPhoto(`${j.log ? logWorkId(j.id) : j.id}/${i}`, p.small) : undefined)));
   await localDb.jobs.update(j.id, { sent: true });
 };
 
@@ -129,7 +131,7 @@ export const runQueue = (onSent: () => void): Promise<void> => {
     try {
       for (;;) {
         const list = await waiting();
-        // 写真を先に。動画は、携帯の電波なら Wi-Fi になるまで待つ
+        // 文と写真を先に。動画は、携帯の電波なら Wi-Fi になるまで待つ
         const j = list.find((x) => !heavy(x)) ?? (onMobile() && !hurry ? undefined : list[0]);
         set({ left: list.length, busy: j !== undefined, why: list.length > 0 && !j ? "wifi" : null });
         if (!j) return;

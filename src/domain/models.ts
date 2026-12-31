@@ -686,6 +686,9 @@ export interface GrowthLog extends Whose {
   photos?: WorkPhoto[];
   /** 日付が分からない（date が空の）ときの年度 */
   nendo?: number;
+  /** 書いた人（家族が sukulog で書いたとき。無ければ本人） */
+  by?: string;
+  byName?: string;
 }
 
 export type FamilyRole = "child" | "partner" | "other";
@@ -713,6 +716,7 @@ export const normalizeGrowthLog = (raw: unknown): GrowthLog => {
     createdAt: toEpoch(r.createdAt, 0),
     ...(photos.length > 0 ? { photos } : {}),
     ...(typeof r.nendo === "number" && Number.isInteger(r.nendo) ? { nendo: r.nendo } : {}),
+    ...(str(r.by) ? { by: str(r.by), byName: str(r.byName) ?? "家族" } : {}),
   };
 };
 

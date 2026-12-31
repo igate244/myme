@@ -20,8 +20,8 @@ import { syncLooks } from "./driveLooks";
 import { refillSlots, slotProblem } from "./familySlots";
 import { ACCENT, DANGER_COLOR, LINE, OK_COLOR, TEXT_MUTED, TEXT_SUB, backButtonStyle, cardLabelStyle, cardStyle, errorTextStyle, inputStyle, labelStyle, modalContentStyle, modalOverlayStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle } from "../uiStyles";
 
-const CAN = ["子どもの名前と誕生日・記録・作品を見る", "作品の写真を入れる・ひとことを書く", "自分が入れたものを直す・消す", "ドライブから付けた動画を、ドライブで見る（動画の名前と、持ち主の名前・メールアドレスも見える。スマホに保存もできる）"];
-const CANNOT = ["ほかの人が入れたものを直す・消す", "私の年表・日記・資産・からだ・ToDo・手紙など、成長のほかを見る", "ドライブの、その動画のほかのファイルを見る"];
+const CAN = ["子どもの名前と誕生日・記録・作品を見る", "写真・動画と文で記録を残す（残した人の名前が付く）・ひとことを書く", "自分が残した記録を直す・消す", "ドライブから付けた動画を、ドライブで見る（動画の名前と、持ち主の名前・メールアドレスも見える。スマホに保存もできる）"];
+const CANNOT = ["ほかの人が残した記録を直す・消す", "私の年表・日記・資産・からだ・ToDo・手紙など、成長のほかを見る", "ドライブの、その動画のほかのファイルを見る"];
 
 const seenText = (at: number | undefined): string => {
   if (!at) return "まだ開いていない";
@@ -232,7 +232,7 @@ const SharePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <div style={modalOverlayStyle} onClick={() => setRemoving(null)}>
           <div role="dialog" aria-label={`${removing.name}を外す`} style={modalContentStyle} onClick={(e) => e.stopPropagation()}>
             <h3 style={sectionTitleStyle}>{removing.name}を外す？</h3>
-            <p style={{ margin: "0 0 18px", fontSize: "0.88rem", lineHeight: 1.8, color: TEXT_SUB }}>外したら、もう新しく読めなくなるよ。ドライブの動画を見る許可も外す。{removing.name}が入れた作品は、そのまま残る。</p>
+            <p style={{ margin: "0 0 18px", fontSize: "0.88rem", lineHeight: 1.8, color: TEXT_SUB }}>外したら、もう新しく読めなくなって、書けなくもなるよ。ドライブの動画を見る許可も外す。{removing.name}が入れた作品と、書いた記録は、そのまま残る。</p>
             <button
               type="button"
               disabled={saving}

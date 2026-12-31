@@ -1,4 +1,4 @@
-// src/components/growth/TitleBody.tsx — 枠の無い文の欄。1行目が題、改行すると「くわしく」へ（MYME の残す画面と、sukulog の書く画面で同じ）
+// src/components/growth/TitleBody.tsx — 枠の無い文の欄。1行目が題、改行すると「くわしく」へ（growth/RecordForm の中）
 import React, { useLayoutEffect, useRef } from "react";
 import { TEXT_MAIN, TEXT_MUTED, TEXT_SUB } from "../uiStyles";
 

@@ -175,7 +175,9 @@ export const logText = (g: GrowthLog): { title: string; more: string } => {
   return { title, more: rest.join("\n").trim() };
 };
 /** 写真の付いた記録を、作品と同じ画面（大きく見る・写真のページ）で見せる形に */
-export const logWork = (g: GrowthLog): Work => ({ id: logWorkId(g.id), ...kidFields(kidsOf(g)), ...(isDay(g.date) ? { date: g.date } : g.nendo !== undefined ? { nendo: g.nendo } : {}), kind: "art", photos: photosOf(g), createdAt: g.createdAt, log: g });
+export const logWork = (g: GrowthLog): Work => ({ id: logWorkId(g.id), ...kidFields(kidsOf(g)), ...(isDay(g.date) ? { date: g.date } : g.nendo !== undefined ? { nendo: g.nendo } : {}), kind: "art", photos: photosOf(g), createdAt: g.createdAt, ...(g.byName ? { byName: g.byName } : {}), log: g });
+/** 「ゆきが書いた」。本人の記録なら空 */
+export const writtenBy = (g: Pick<GrowthLog, "byName">): string => (g.byName ? `${g.byName}が書いた` : "");
 const withPhotos = (logs: GrowthLog[]): GrowthLog[] => logs.filter((g) => photosOf(g).length > 0);
 
 /* ------------------------------------------------------------ 年度と学年 */

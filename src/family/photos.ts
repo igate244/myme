@@ -3,24 +3,19 @@ import { useMemo, useRef } from "react";
 import { driveViewUrl } from "../domain/growth";
 import type { PhotoSource, VideoSource } from "../components/growth/growthParts";
 import { ApiError, askFor, getBlob, getJson } from "./api";
-import { keepPhoto, keptPhoto, localDb } from "./local";
-
-const jobPhoto = async (ref: string, small: boolean): Promise<Blob> => {
-  const [id, n] = ref.slice("job:".length).split("/");
-  const p = (await localDb.jobs.get(id))?.photos[Number(n)];
-  if (!p) throw new Error("写真が見つかりません");
-  return (small && p.small) || p.full;
-};
+import { keepPhoto, keptPhoto } from "./local";
+import { NotYet, atHand, blobOf } from "./stage";
 
 /** 動画。サーバーが、撮った場所などを外しながら少しずつ渡す */
 const video = async (ref: string): Promise<VideoSource> => {
-  if (ref.startsWith("job:")) return { blob: await jobPhoto(ref, false) };
+  if (atHand(ref)) return { blob: await blobOf(ref, false) };
   const { size } = await getJson<{ size: number }>(`photo/${ref}/i`);
   return { feed: { size, part: 4 * 1024 * 1024, ask: (from, to) => askFor(`photo/${ref}/v?from=${from}&to=${to}`) } };
 };
 
 /** 空の枠のままにしないで、なぜ出ないかを出す */
 const why = (e: unknown): string => {
+  if (e instanceof NotYet) return "届いたら\n見られるよ";
   if (e instanceof ApiError && e.status === 0) return "電波が無くて\n読めない";
   if (e instanceof ApiError && e.code === "closed") return "写真の用意が\nまだ";
   if (e instanceof ApiError && e.code === "cannot-clean") return "撮った場所の情報を外せない形の動画だから、ここでは出せないよ";
@@ -51,14 +46,14 @@ export const useFamilyPhotos = (version: number): PhotoSource => {
       closedHint: "見る許可が付くと、ここから開ける。sukulogに呼んでくれた人に聞いてみてね",
       thumb: (ref) =>
         once(small.current, ref, async () => {
-          if (ref.startsWith("job:")) return jobPhoto(ref, true);
+          if (atHand(ref)) return blobOf(ref, true);
           const kept = await keptPhoto(ref);
           if (kept) return kept;
           const blob = await getBlob(`photo/${ref}/s`);
           void keepPhoto(ref, blob);
           return blob;
         }),
-      full: (ref) => once(big.current, ref, () => (ref.startsWith("job:") ? jobPhoto(ref, false) : getBlob(`photo/${ref}/l`))),
+      full: (ref) => once(big.current, ref, () => (atHand(ref) ? blobOf(ref, false) : getBlob(`photo/${ref}/l`))),
     };
   }, [version]);
 };

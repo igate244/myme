@@ -11,6 +11,7 @@ import { plainPoster, smallOf, videoPoster } from "../../utils/image";
 import { openStream } from "../../utils/videoStream";
 import { syncLooksLater } from "./driveLooks";
 import { TOO_BIG, TooBig, readPhoto } from "../growth/readPhoto";
+import type { Made } from "../growth/RecordForm";
 import { thumbUrl } from "../hibi/photoThumbs";
 import { isPending, keepStagedAs, pendingBlob, pendingKind, resolvePhotos, resolveRef, stageWork, uploadNow } from "../hibi/uploadQueue";
 
@@ -79,14 +80,10 @@ export const photoProblem = (e: unknown): string => {
   return "読めない写真か動画があった。ほかはそのまま入れられるよ";
 };
 
+export type { Made };
+
 /** ドライブに置く名前の、時期の所 */
 const whenName = (r: { date?: string; nendo?: number }): string => r.date || (r.nendo === undefined ? "子どもの成長" : `${r.nendo}年度`);
-
-/** 入れる画面から残すもの。写真だけ・作品は works、文のある記録は logs */
-export interface Made {
-  works: Work[];
-  logs: GrowthLog[];
-}
 
 /** 新しく残す。押した流れの中で呼ぶ（1時間たつとドライブとの連携が切れているので、ここでつなぎ直す） */
 export const addRecords = async (store: LifeStore, { works, logs }: Made): Promise<void> => {

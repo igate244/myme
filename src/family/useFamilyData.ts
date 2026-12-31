@@ -64,7 +64,7 @@ export const useFamilyData = (uid: string): FamilyData => {
       waiting.current = next.ready === false;
       setVersion((v) => v + 1);
       await setKv("all", next);
-      await forgetSent(new Set(next.works.map((w) => String((w as { id?: unknown }).id))));
+      await forgetSent(new Set([...next.works, ...next.logs].map((w) => String((w as { id?: unknown }).id))));
       await showJobs();
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) await close();

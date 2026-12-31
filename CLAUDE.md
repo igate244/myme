@@ -243,7 +243,7 @@ npm run dev   # http://localhost:5173/?demo
 ## 年表の詰め（v2.44）
 - KirokuSection の年表カードは小さめ（日付・だれ・印を1行目、タイトル0.86rem、くわしくは1行）。
 - 「何を残す？」（WriteButton）は v3.14 から「出来事」（life）・「子どもの記録」（growth）・「子どもの作品」（work）に分けた。「子どもの記録」と「子どもの作品」は、どちらも同じ `RecordPage` が開く（作品は、開いてすぐ写真えらび）。`EntryEditor` は出来事だけ。
-- 子どもの成長に残す画面は1枚（`kiroku/RecordPage.tsx`、v3.21、2026-12-30 本人「この選択肢不要になったじゃん」→ 絵で「この形で公開して」）：＋で選ばせずにすぐ開く。上に写真・動画と文、下に だれの・いつ・印（`RecordFields.tsx`）、「残す」はいつも下（文字を打っている間は「だれの」もその上に出る。`FullPage` の footer と `.only-on-kb`）。必ず選ぶのは「だれの」と、写真か文のどちらか。黙って1人目の子にしない。日付は写真を撮った日、印は `guessMark`（端末の中の言葉合わせだけ。AI に送らない）。直す画面も同じ。
+- 子どもの成長に残す画面は1枚（画面は `growth/RecordForm.tsx`、MYME の分は `kiroku/RecordPage.tsx`。v3.21、2026-12-30 本人「この選択肢不要になったじゃん」→ 絵で「この形で公開して」）：＋で選ばせずにすぐ開く。上に写真・動画と文、下に だれの・いつ・印（`RecordFields.tsx`）、「残す」はいつも下（文字を打っている間は「だれの」もその上に出る。`FullPage` の footer と `.only-on-kb`）。必ず選ぶのは「だれの」と、写真か文のどちらか。黙って1人目の子にしない。日付は写真を撮った日、印は `guessMark`（端末の中の言葉合わせだけ。AI に送らない）。直す画面も同じ。
   - 残し方：`isWorkEntry` で決める。文があって、絵・工作・作文だけの印でなければ `growthLogs`（文を大きく出す）、それ以外の写真は `works`。直すときは種類を変えない（ひとことの宛て先の id が変わるため）
   - 印は1つの並び（`MARKS`）。文の記録の `tags` に絵・工作・作文も入る。作品には、作品の種類でない印があるか1つも無いときだけ `marks`（全部の印）を足し、`kind`/`kinds` も前の形で残す。読むときは必ず `kindsOf(w)`。「その他」は、付いている記録でだけ出す
   - 日付の分からない文の記録は `date: ""` と `nendo`。年度は `logNendo(g)`、年齢は `ageText`（`formatExactAge` に空の日付を渡すと、今の年齢になる）
@@ -263,8 +263,12 @@ npm run dev   # http://localhost:5173/?demo
 - 文のカードは中身の高さだけ、縦長の写真はカードの横幅いっぱいで高さ 14rem まで、上を見せる（v3.15、本人「文字は詰めていい、余白が勿体ない」）
 - 日記からの候補（v3.17、本人「日記つけたあとも、成長記録に残すべき事項はおすすめする機能」→「この形で足す」）：保存のあと `diaryCandidates` が ToDo と成長の話を1回で聞く（呼ぶ回数は増やさない）。画面は `hibi/DiarySuggest.tsx` の1枠。成長は1〜2件、もとの文（quote）が日記に無いものは捨てる、`alreadyKept` で近い日の同じ話は出さない、閉じた日記は端末の `myme.growthSuggestClosed` に控える。戻し先 `keep/before-diary-grow`（v3.16）
 - 家族用アプリ sukulog と「共有」（v3.18、本人「ここだけ特定の人（家族）と共有」「こっちが決めた人しか入れないように」）：画面は `src/family`、公開は手動の `family.yml`（2つ目のサイト。名前とアドレスは `src/family/app.json` の1か所。名前はどこでも小文字で書く＝本人「sukulogは小文字だよ」）。家族は Firestore にもドライブにも直接さわれず、全部 `functions/family.js` を通る（毎回 `settings/growthShare` の一覧を見る。`firestore.rules` は持ち主だけのまま変えない）。家族の写真は、MYME が先に作った空のファイル（`workSlots`、「MYME 作品」の中の「家族から」）にサーバーが書く。サーバーに許すのは「家族から」の書き込みと「MYME 作品」を読むことだけ。子どもの声・写真の補正・ハートは本人が「全部なくていい」。家族のアドレスはリポジトリに書かない。`functions/family.js` を変えたら `family.yml` を動かすこと。戻し先 `keep/before-family`（v3.17）
-- sukulog の文だけの記録（v3.26、2026-12-31 本人「写真とかはあるけど、普通の記録を残せない！」）：`family/WritePage.tsx`。欄は MYME の残す画面と同じ部品（`growth/TitleBody`・`kiroku/RecordFields`）。`growthLogs` に MYME と同じ形で入る
-  - 書けるのは本人だけ。決めているのは `functions/family.js` の `mayWrite`（1か所）で、画面の `canWrite` はその写し。家族に広げる時は、本人に確かめてから。だれが書いたか（by・byName）も残すこと（MYME の `normalizeGrowthLog` は今これを落とす）
+- sukulog の入口は右下の＋ひとつ（v3.27、2026-12-31 本人「メッセージと写真は同じところから入れれたほうが良いよ。MYMEみたいに書くじゃなくて＋とかでもいいし！」）：開くのは MYME の残す画面と同じ `growth/RecordForm.tsx`。アプリごとにちがう所（写真の仮置き・書きかけ・言葉）だけを `RecordTools` で渡す。MYME は `kiroku/RecordPage.tsx`（日記の写真・ドライブの動画はここで足す）、sukulog は `family/AddPage.tsx`。画面を直す時は、両方で確かめる
+  - 残したものは、文だけでも写真つきでも `family/queue.ts` の列に控えて、裏で送る（電波が無くても残せる）。文のある記録は `Job.log`。`Job.work` にも同じ中身を入れておく（前の版に戻しても開けるように）。送れない形だったものは「直す」で画面に戻す。文を捨てない
+  - 書きかけは kv の `textDraft`（v3.26 の文だけの形も読む）、写真の仮置きは kv の `stage:…`（`family/stage.ts`）。サーバーに残したあとは消す
+  - 残すのは一覧にいる人ならだれでも（v3.26 は本人だけ → v3.27、本人「家族も書けるようにする」）。直す・消すは、家族は自分の分だけ、本人は全部（`functions/family.js` の `mayEdit`。作品も文の記録も同じ）。だれが残したかは `by`・`byName` で、サーバーが付ける。送ってきた名前は見ない。本人の記録には付けない。出す言葉は `writtenBy`
+  - sukulog から直す時、写真の足し引きはできない（文・だれの・いつ・印だけ）
+  - `normalizeGrowthLog` は `by`・`byName` を落とさないこと（v3.26 までの MYME は落とすので、戻した版で直すと名前が消える）。戻し先 `keep/before-family-write`（v3.26）
   - 直せる・消せるのは写真の付いていない記録だけ。同じ id をもう一度送ると、2つ作らずに新しい文にする。長すぎる文は切らずに断る
   - 書きかけは端末の `kv` の `textDraft`（ログアウトで消える）
   - 戻し先 `keep/before-family-text`（v3.25）

@@ -1,6 +1,6 @@
 // src/components/growth/WorkPage.tsx — 作品1点を大きく。横に払うと前後の作品、押すと拡大して見られる
 import React, { useState } from "react";
-import { isMovie, opensInDrive, kindsLabel, kindsOf, logText, workNendo, type Work } from "../../domain/growth";
+import { isMovie, opensInDrive, kindsLabel, kindsOf, logText, workNendo, writtenBy, type Work } from "../../domain/growth";
 import { useSwipeDays } from "../../hooks/useSwipeDays";
 import FullPage from "../FullPage";
 import DriveMovieView from "./DriveMovieView";
@@ -105,7 +105,7 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, 
         <KidLine kids={kids} w={w} nendo={workNendo(w)} style={{ fontSize: "1.04rem" }} />
         <p style={{ margin: "5px 0 0", fontSize: "0.82rem", color: TEXT_MUTED }}>
           {[whenText(kids, w), what].filter(Boolean).join("・")}
-          {w.byName && `・${w.byName}が入れた`}
+          {w.byName && `・${w.log ? writtenBy(w.log) : `${w.byName}が入れた`}`}
         </p>
         {words?.title && <h2 style={{ margin: "16px 0 0", fontSize: "1.2rem", fontWeight: 600, lineHeight: 1.55 }}>{words.title}</h2>}
         {words?.more && <p style={{ margin: "8px 0 0", fontSize: "0.96rem", lineHeight: 1.8, color: TEXT_SUB, whiteSpace: "pre-wrap" }}>{words.more}</p>}
