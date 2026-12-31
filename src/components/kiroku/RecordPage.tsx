@@ -4,7 +4,7 @@
 //   上に写真・動画と文、下に だれの・いつ・印、いちばん下に「残す」。必ず選ぶのは「だれの」だけで、あとは写真か文のどちらか。
 //   日付は写真を撮った日、印は言葉から、先に入れておく。何枚もまとめて入れるときは「1枚ずつ別に残す／1つにまとめる」。
 // 大きい写真は、縮めたり作り直したりせず、選んだその場で1枚ずつ端末に写す（uploadQueue）。途中で閉じても、書きかけ（recordDraft）から続けられる。
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { WORK_KINDS, gradeChoicesOf, guessMark, isMovie, isWorkEntry, kidFields, kidsOf, kindFields, kindsLabel, kindsOf, type Work, type WorkPhoto } from "../../domain/growth";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import type { DiaryEntry, GrowthLog } from "../../domain/models";
@@ -17,12 +17,13 @@ import { newId } from "../../utils/id";
 import FullPage from "../FullPage";
 import PillSwitch from "../PillSwitch";
 import type { When } from "../growth/WorkFields";
+import TitleBody, { Grow, bodyText } from "../growth/TitleBody";
 import WorkThumb from "../growth/WorkThumb";
 import { Count } from "../growth/GrowthFeed";
 import { PhotoSourceContext, childOf, namesOf, type GrowthChild } from "../growth/growthParts";
 import DiaryPhoto from "../hibi/DiaryPhoto";
 import { dropIfStaged, stillHere } from "../hibi/uploadQueue";
-import { SOFT_TEXT, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, errorTextStyle, iconButtonStyle, pickedGold, primaryButtonStyle, secondaryButtonStyle, soft } from "../uiStyles";
+import { SOFT_TEXT, SURFACE_2, TEXT_MUTED, TEXT_SUB, errorTextStyle, iconButtonStyle, pickedGold, primaryButtonStyle, secondaryButtonStyle, soft } from "../uiStyles";
 import DriveMovie from "./DriveMovie";
 import RecordFields, { Kids, dateText } from "./RecordFields";
 import { readRecordDraft, writeRecordDraft, type RecordDraft, type Shot } from "./recordDraft";
@@ -92,8 +93,6 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const titleRef = useRef<HTMLTextAreaElement>(null);
   const alive = useRef(true);
   /** 残した・消したあとは、書きかけを置かない */
   const done = useRef(false);
@@ -230,29 +229,6 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
     const taken = new Set(shots.flatMap((s) => s.from ?? []));
     return day ? diaryPhotosOf(entries, day).filter((r) => !taken.has(r)) : [];
   }, [entries, day, shots]);
-
-  /* ---------------------------------------------------------- 文 */
-  /** 1行目で改行したら、続きへ */
-  const setTitle = (v: string): void => {
-    const cut = v.indexOf("\n");
-    if (cut < 0) return change({ title: v });
-    change({ title: v.slice(0, cut), body: [v.slice(cut + 1), d.body].filter(Boolean).join("\n") });
-    requestAnimationFrame(() => {
-      bodyRef.current?.focus();
-      bodyRef.current?.setSelectionRange(0, 0);
-    });
-  };
-  const backToTitle = (e: React.KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (e.key !== "Backspace" || e.nativeEvent.isComposing || e.currentTarget.selectionStart !== 0 || e.currentTarget.selectionEnd !== 0) return;
-    e.preventDefault();
-    const cut = d.body.indexOf("\n");
-    const at = d.title.length;
-    change({ title: d.title + (cut < 0 ? d.body : d.body.slice(0, cut)), body: cut < 0 ? "" : d.body.slice(cut + 1) });
-    requestAnimationFrame(() => {
-      titleRef.current?.focus();
-      titleRef.current?.setSelectionRange(at, at);
-    });
-  };
 
   /* ---------------------------------------------------------- 残す */
   const noChild = each ? shots.some((s) => kidsFor(s).length === 0) : d.kids.length === 0;
@@ -479,14 +455,7 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
             <Grow label="えらんだ写真のひと言" value={same(chosen.map((s) => s.own.text ?? baseText)) ?? ""} placeholder="ひと言（なくてもいい）" onChange={(v) => own({ text: v })} style={bodyText} />
           </div>
         ) : (
-          <div style={{ flex: "1 0 auto", padding: "16px 2px 14px", minHeight: each ? 0 : "6.5rem" }} onClick={(e) => e.target === e.currentTarget && (d.body ? bodyRef : titleRef).current?.focus()}>
-            <Grow at={titleRef} label={each ? "全部に付くひと言" : "何があった？"} value={d.title} placeholder={each ? "全部に付くひと言（なくてもいい）" : "何があった？"} onChange={setTitle} style={each && !d.title ? { ...titleText, fontSize: "1rem", fontWeight: 500 } : titleText} />
-            {d.title || d.body ? (
-              <Grow at={bodyRef} label="つづき" value={d.body} placeholder="くわしく（なくてもいい）" onChange={(v) => change({ body: v })} onKeyDown={backToTitle} style={bodyText} />
-            ) : (
-              !each && <p style={{ ...hint, margin: "2px 0 0", pointerEvents: "none" }}>1行目が題になるよ。写真だけでもいい</p>
-            )}
-          </div>
+          <TitleBody title={d.title} body={d.body} forAll={each} hint={each ? undefined : "1行目が題になるよ。写真だけでもいい"} onChange={change} />
         )}
 
         <RecordFields
@@ -510,32 +479,6 @@ const RecordPage: React.FC<Props> = ({ children, childId = null, edit, autoPick,
   );
 };
 
-/** 中身に合わせて高くなる、枠の無い文の欄 */
-const Grow: React.FC<{ at?: React.RefObject<HTMLTextAreaElement | null>; label: string; value: string; placeholder: string; onChange: (v: string) => void; onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void; style: React.CSSProperties }> = ({ at, label, value, placeholder, onChange, onKeyDown, style }) => {
-  const own = useRef<HTMLTextAreaElement>(null);
-  const inner = at ?? own;
-  useLayoutEffect(() => {
-    const el = inner.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value, style.fontSize, inner]);
-  return (
-    <textarea
-      ref={inner}
-      aria-label={label}
-      rows={1}
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      onKeyDown={onKeyDown}
-      style={{ display: "block", width: "100%", padding: 0, border: "none", outline: "none", background: "transparent", resize: "none", overflow: "hidden", boxSizing: "border-box", fontFamily: "inherit", ...style }}
-    />
-  );
-};
-
-const titleText: React.CSSProperties = { fontSize: "1.24rem", fontWeight: 600, lineHeight: 1.5, color: TEXT_MAIN };
-const bodyText: React.CSSProperties = { fontSize: "1rem", lineHeight: 1.75, color: TEXT_SUB, minHeight: "1.75em" };
 const tile: React.CSSProperties = { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, padding: 2, borderRadius: 14, border: "none", background: SURFACE_2, color: TEXT_SUB, fontSize: "min(0.78rem, 14px)", whiteSpace: "nowrap", overflow: "hidden" };
 const badge: React.CSSProperties = { position: "absolute", width: 22, height: 22, borderRadius: 999, background: "rgba(0,0,0,0.62)", color: "#fff", fontSize: "0.72rem", display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" };
 const hint: React.CSSProperties = { margin: "8px 2px 0", fontSize: "0.77rem", lineHeight: 1.6, color: TEXT_MUTED };

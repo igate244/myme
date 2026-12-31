@@ -15,6 +15,10 @@ const ID = /^[\w-]{1,128}$/;
 const LOG_ID = "log-";
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS = ["art", "craft", "writing"];
+/** 文の記録に付けられる印（src/domain/growth.ts の MARKS と同じ） */
+const MARKS = [...KINDS, "dialogue", "skill", "event", "daily"];
+/** 文の記録1件の長さ。はみ出した分を黙って切らずに、断る */
+const MAX_TEXT = 20_000;
 const MB = 1024 * 1024;
 const PART = 8 * MB;
 const STEP = 256 * 1024;
@@ -83,6 +87,11 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
 
   /** 本人が入れたもの（by なし）と、家族が入れたものを見分ける */
   const mine = (me, by) => (me.owner ? !by : by === me.id);
+  /**
+   * 文だけの記録（growthLogs）を書ける・直せる・消せる人。今は本人だけ（2026-12-31 本人「普通の記録を残せない！」）。
+   * 家族にはこの道を開けていない。広げる時は、本人に確かめてから（だれが書いたかの印も要る）
+   */
+  const mayWrite = (me) => me.owner === true;
 
   const childrenOf = (members) =>
     members
@@ -142,13 +151,14 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     return {
       me: { id: me.id, name: me.name },
       children,
-      logs: logs.map((g) => ({ id: g.id, ...kidsOut(known, g), date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0, ...(g.nendo !== undefined ? { nendo: g.nendo } : {}), ...(list(g.photos).length > 0 ? { photos: photosOut(looks, LOG_ID + g.id, g.photos) } : {}) })),
+      logs: logs.map((g) => ({ id: g.id, ...kidsOut(known, g), date: g.date, content: g.content, tags: list(g.tags), createdAt: g.createdAt || 0, ...(g.nendo !== undefined ? { nendo: g.nendo } : {}), ...(list(g.photos).length > 0 ? { photos: photosOut(looks, LOG_ID + g.id, g.photos) } : {}), ...(mayWrite(me) ? { mine: true } : {}) })),
       works: works.map((w) => workOut(me, looks, known, w)),
       words: words.map((x) => ({ id: x.id, workId: x.workId, name: nameOf(x), text: x.text, createdAt: x.createdAt || 0, ...(mine(me, x.by) ? { mine: true } : {}) })),
       canAdd: slots.docs.length >= 2,
       // 本人が MYME で「用意する」を済ませたか。済むまで、サーバーは写真を読めない
       ready: Boolean(me.share.folderId),
       ...(me.owner ? { owner: true } : {}),
+      ...(mayWrite(me) ? { canWrite: true } : {}),
     };
   };
 
@@ -306,13 +316,17 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     if (ids.length === 0 || ids.some((id) => !order.includes(id) && !before.includes(id))) stop(400, "child");
     return kidFields([...order.filter((id) => ids.includes(id)), ...before.filter((id) => !order.includes(id))]);
   };
+  /** いつの。先の日付や、ありえない年度は断る */
+  const whenOf = (body) => {
+    const year = new Date(now() + 9 * 3600_000).getUTCFullYear();
+    const tomorrow = new Date(now() + 33 * 3600_000).toISOString().slice(0, 10);
+    return isDay(body.date) && body.date <= tomorrow ? { date: body.date } : Number.isInteger(body.nendo) && body.nendo > 1950 && body.nendo <= year ? { nendo: body.nendo } : stop(400, "when");
+  };
   /** old：直す前の記録。もう付いている、絵・工作・作文でない印は sukulog では選べないので、直しても残す */
   const fields = async (body, old = null) => {
     const other = old && Array.isArray(old.marks) ? old.marks.filter((m) => !KINDS.includes(m)) : null;
     const kids = await whose(body, old);
-    const year = new Date(now() + 9 * 3600_000).getUTCFullYear();
-    const tomorrow = new Date(now() + 33 * 3600_000).toISOString().slice(0, 10);
-    const when = isDay(body.date) && body.date <= tomorrow ? { date: body.date } : Number.isInteger(body.nendo) && body.nendo > 1950 && body.nendo <= year ? { nendo: body.nendo } : stop(400, "when");
+    const when = whenOf(body);
     const kinds = KINDS.filter((k) => list(body.kinds).includes(k));
     if (kinds.length === 0 && !other) stop(400, "kind");
     const note = text(body.note, 2000);
@@ -361,6 +375,45 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     await doc(`works/${id}`).set({ ...rest, ...(await fields(body, old)) });
     return { ok: true };
   };
+
+  /* ---------------------------------------------- 文だけの記録（書けるのは mayWrite の人だけ） */
+
+  const logFields = async (body, old = null) => {
+    const kids = await whose(body, old);
+    const content = typeof body.content === "string" ? body.content.trim() : "";
+    if (!content || content.length > MAX_TEXT) stop(400, "text");
+    // 前から付いている、ここに無い印（その他など）は、送ってきた時だけ残す
+    const known = [...MARKS, ...list(old && old.tags).filter((t) => !MARKS.includes(t))];
+    return { ...kids, date: "", ...whenOf(body), content, tags: known.filter((t) => list(body.tags).includes(t)) };
+  };
+  /** 直せるのは、写真の付いていない記録だけ。写真の付いたものは MYME で */
+  const ownLog = async (me, id) => {
+    if (!mayWrite(me)) stop(403, "not-yours");
+    const old = await own(me, `growthLogs/${id}`);
+    if (list(old.photos).length > 0) stop(403, "has-photos");
+    return old;
+  };
+  const editLog = async (me, id, body) => {
+    const old = await ownLog(me, id);
+    const { childId: _c, childIds: _cs, nendo: _n, ...rest } = old;
+    await doc(`growthLogs/${id}`).set({ ...rest, ...(await logFields(body, old)) });
+    return { ok: true };
+  };
+  const addLog = async (me, body) => {
+    if (!mayWrite(me)) stop(403, "not-yours");
+    if (typeof body.id !== "string" || !ID.test(body.id)) stop(400, "id");
+    const ref = doc(`growthLogs/${body.id}`);
+    // 返事が届かなくて、書き足してからもう一度送ってきた時は、2つ作らずに新しいほうの文にする
+    if ((await ref.get()).exists) return editLog(me, body.id, body);
+    await ref.set({ id: body.id, ...(await logFields(body)), createdAt: now() });
+    return { ok: true };
+  };
+  const dropLog = async (me, id) => {
+    await ownLog(me, id);
+    await doc(`growthLogs/${id}`).delete();
+    return { ok: true };
+  };
+
   const drop = async (me, path) => {
     await own(me, path);
     await doc(path).delete(); // ドライブの写真は残る
@@ -394,6 +447,9 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     if (is("POST", "works", 0)) return { json: await addWork(me, body) };
     if (is("PUT", "works", 1)) return { json: await editWork(me, b, body) };
     if (is("DELETE", "works", 1)) return { json: await drop(me, `works/${b}`) };
+    if (is("POST", "logs", 0)) return { json: await addLog(me, body) };
+    if (is("PUT", "logs", 1)) return { json: await editLog(me, b, body) };
+    if (is("DELETE", "logs", 1)) return { json: await dropLog(me, b) };
     if (is("POST", "words", 0)) return { json: await addWord(me, body) };
     if (is("DELETE", "words", 1)) return { json: await drop(me, `workWords/${b}`) };
     return stop(404, "none");

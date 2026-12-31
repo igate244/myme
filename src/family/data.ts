@@ -18,6 +18,8 @@ export interface AllData {
   /** 写真を見せる用意が済んでいる（本人が MYME の「共有」で押す）。前の控えには無い */
   ready?: boolean;
   owner?: boolean;
+  /** 文だけの記録を書ける（サーバーが決める） */
+  canWrite?: boolean;
 }
 
 export interface FamilyView {
@@ -27,6 +29,9 @@ export interface FamilyView {
   works: Work[];
   /** 自分が入れた作品 */
   mine: Set<string>;
+  /** 自分が書いた文の記録 */
+  mineLogs: Set<string>;
+  canWrite: boolean;
   words: Map<string, Word[]>;
 }
 
@@ -55,6 +60,8 @@ export const viewOf = (d: AllData, jobs: Job[]): FamilyView => {
     }),
     works: [...works, ...jobs.filter((j) => !have.has(j.id) && !j.bad).map(jobWork)],
     mine: new Set(d.works.filter(isMine).map((w) => String((w as { id: unknown }).id))),
+    mineLogs: new Set(d.logs.filter(isMine).map((g) => String((g as { id: unknown }).id))),
+    canWrite: d.canWrite === true,
     words,
   };
 };
@@ -62,5 +69,5 @@ export const viewOf = (d: AllData, jobs: Job[]): FamilyView => {
 /** 前に見てから新しく入ったもの（自分が入れたものは数えない） */
 export const newSince = (v: FamilyView, since: number): { works: Work[]; logs: GrowthLog[] } => ({
   works: v.works.filter((w) => w.createdAt > since && !v.mine.has(w.id) && !w.photos.some((p) => p.ref.startsWith("job:"))),
-  logs: v.logs.filter((g) => g.createdAt > since),
+  logs: v.logs.filter((g) => g.createdAt > since && !v.mineLogs.has(g.id)),
 });

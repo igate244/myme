@@ -39,6 +39,10 @@ const refused = async (who, token, status, code) => {
   }
   const w = await ask(`${HOME}/api/words`, token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'x', workId: 'x', text: 'x' }) });
   check(`${who}・書き込み`, w.status === status, w.status);
+  for (const [method, path] of [['POST', 'logs'], ['PUT', 'logs/x'], ['DELETE', 'logs/x']]) {
+    const g = await ask(`${HOME}/api/${path}`, token, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'x', childId: 'x', date: '2026-01-01', content: 'x' }) });
+    check(`${who}・文の記録 ${method}`, g.status === status, g.status);
+  }
 };
 await refused('ログインしていない人', null, 401, 'login');
 await refused('でたらめな印', 'aaa.bbb.ccc', 401, 'login');

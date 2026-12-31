@@ -418,3 +418,38 @@ test("2人以上の記録：全員を渡し、入れても直しても減らな�
   assert.deepEqual(whose(), [a, undefined]);
   for (const childIds of [[], [a, "w"], [a, "だれ"], [a, { x: 1 }]]) assert.equal((await s.call("midori", "PUT", "works/w2", { ...next, childId: a, childIds })).status, 400, JSON.stringify(childIds));
 });
+
+test("文だけの記録：本人だけが書ける・直せる・消せる。家族・許していない人は何も変えられない", async () => {
+  const s = setup({ [`users/${OWNER}/growthLogs/g2`]: { id: "g2", childId: "b", date: "2026-12-01", content: "写真つき", tags: ["event"], photos: [{ ref: "DRIVEfull", w: 4, h: 3 }], createdAt: 5 } });
+  const at = (id: string): Data => s.store.get(`users/${OWNER}/growthLogs/${id}`)!;
+  const body = { id: "t1", childIds: ["b", "a"], childId: "b", date: "2026-12-29", tags: ["event", "daily", "知らない"], content: " けんか\n仲直りした ", by: "だれか", photos: [{ ref: "DRIVEfull" }] };
+  const before = JSON.stringify([...s.store]);
+  for (const [who, code] of [["yuki", 403], ["midori", 403], ["old", 403], ["stranger", 403], ["unverified", 403], [null, 401]] as const) {
+    for (const [m, path] of [["POST", "logs"], ["PUT", "logs/g1"], ["DELETE", "logs/g1"], ["PUT", "logs/none"]] as const) assert.equal((await s.call(who, m, path, { ...body, id: "g1" })).status, code, `${who} ${m} ${path}`);
+  }
+  assert.equal(JSON.stringify([...s.store].filter(([k]) => !k.includes("growthShareSeen"))), before);
+  const fam = (await s.call("yuki", "GET", "all")).json;
+  assert.ok(!("canWrite" in fam) && fam.logs.every((g: Data) => !g.mine));
+  // 本人。知らない項目・印は入れず、子どもは一覧の順に
+  assert.equal((await s.call("owner", "POST", "logs", body)).status, 200);
+  assert.deepEqual({ ...at("t1"), createdAt: 0 }, { id: "t1", childId: "a", childIds: ["a", "b"], date: "2026-12-29", content: "けんか\n仲直りした", tags: ["event", "daily"], createdAt: 0 });
+  const made = at("t1").createdAt;
+  // 返事が届かず、書き足してもう一度：2つにならず、新しい文になる
+  assert.equal((await s.call("owner", "POST", "logs", { ...body, content: "書き足した" })).status, 200);
+  assert.deepEqual([at("t1").content, at("t1").createdAt, [...s.store.keys()].filter((k) => k.includes("/growthLogs/")).length], ["書き足した", made, 3]);
+  const all = (await s.call("owner", "GET", "all")).json;
+  assert.equal(all.canWrite, true);
+  assert.equal(all.logs.find((g: Data) => g.id === "t1").mine, true);
+  assert.equal((await s.call("yuki", "GET", "all")).json.logs.find((g: Data) => g.id === "t1").content, "書き足した");
+  // 直す：前からの、ここで知らない項目は残す。日付なし（学年だけ）にもできる
+  assert.equal((await s.call("owner", "PUT", "logs/g1", { childId: "b", childIds: ["b"], nendo: 2025, tags: [], content: "直した" })).status, 200);
+  assert.deepEqual(at("g1"), { id: "g1", childId: "b", date: "", nendo: 2025, content: "直した", tags: [], createdAt: 1, hidden: "SECRET-FIELD" });
+  for (const bad of [{ content: " " }, { content: "あ".repeat(20_001) }, { content: 1 }, { childIds: [] }, { childIds: ["w"] }, { date: "2099-01-01" }, { date: "" }, { id: "a/b" }, { id: undefined }]) assert.equal((await s.call("owner", "POST", "logs", { ...body, id: "t9", ...bad })).status, 400, JSON.stringify(bad).slice(0, 40));
+  assert.equal(at("t9"), undefined);
+  // 写真の付いた記録は、ここからは動かせない
+  for (const m of ["PUT", "DELETE"]) assert.equal((await s.call("owner", m, "logs/g2", body)).status, 403);
+  assert.equal(at("g2").content, "写真つき");
+  assert.equal((await s.call("owner", "DELETE", "logs/t1")).status, 200);
+  assert.equal(at("t1"), undefined);
+  assert.equal((await s.call("owner", "DELETE", "logs/t1")).status, 404);
+});

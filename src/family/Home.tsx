@@ -13,7 +13,7 @@ import { NameDot, WordInput, WordList } from "../components/growth/Words";
 import { KidLine } from "../components/growth/Kids";
 import { PhotoSourceContext, dayText, kidsIn, type GrowthChild, type WorksEntry } from "../components/growth/growthParts";
 import PhotoPager from "../components/hibi/PhotoPager";
-import { ACCENT, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SURFACE_2, contentMaxWidth, fixedHeaderStyle, glass, outerStyle, scrollAreaStyle, sectionTitleStyle, soft } from "../components/uiStyles";
+import { ACCENT, LINE_2, SOFT_TEXT, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SURFACE_2, contentMaxWidth, fixedHeaderStyle, glass, outerStyle, scrollAreaStyle, sectionTitleStyle, soft } from "../components/uiStyles";
 import { useBackClose } from "../hooks/useBackClose";
 import { formatExactAge, getTodayString } from "../utils/dateUtils";
 import { newId } from "../utils/id";
@@ -22,7 +22,8 @@ import { FAMILY_APP } from "./config";
 import { newSince } from "./data";
 import { getKv, setKv, wipe } from "./local";
 import { useFamilyPhotos } from "./photos";
-import { Camera, Mark, Pick, Sheet, bigButton, quietButton, roundButton, small } from "./ui";
+import WritePage, { TEXT_DRAFT, blankText, textOf, type TextDraft } from "./WritePage";
+import { Camera, Mark, Pencil, Pick, Sheet, bigButton, quietButton, roundButton, small } from "./ui";
 import type { FamilyData } from "./useFamilyData";
 
 /** しぼる時の言葉。作品の種類と、文の記録の印 */
@@ -41,6 +42,8 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   const [filter, setFilter] = useState<GrowthFilter>(NO_FILTER);
   const [sheet, setSheet] = useState<"filter" | "me" | null>(null);
   const [adding, setAdding] = useState(false);
+  /** 文だけの記録を書いている・直している */
+  const [writing, setWriting] = useState<{ start: TextDraft; edit: boolean } | null>(null);
   const [bundle, setBundle] = useState<string | null>(null);
   const [workId, setWorkId] = useState<string | null>(null);
   /** タイムラインで動画を押して開いた */
@@ -128,6 +131,23 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
     if (p?.drive) window.open(driveViewUrl(p.drive), "_blank", "noopener");
     setPlay(isMovie(p));
     setWorkId(w.id);
+  };
+  const write = async (): Promise<void> => setWriting({ start: (await getKv<TextDraft>(TEXT_DRAFT)) ?? blankText(filter.child, children), edit: false });
+  const saveText = async (id: string, body: unknown): Promise<boolean> => {
+    const edit = writing?.edit === true;
+    if (!(await data.change(edit ? "PUT" : "POST", edit ? `logs/${id}` : "logs", body))) return false;
+    setLog(null);
+    if (!edit) {
+      setMode("line");
+      setFilter((f) => ({ ...NO_FILTER, child: f.child && (body as { childIds: string[] }).childIds.includes(f.child) ? f.child : null }));
+      window.scrollTo(0, 0);
+    }
+    return true;
+  };
+  const dropText = async (id: string): Promise<boolean> => {
+    if (!(await data.change("DELETE", `logs/${id}`))) return false;
+    setLog(null);
+    return true;
   };
   const openLog = (g: GrowthLog): void => (photosOf(g).length > 0 ? openWork(logWork(g)) : setLog(g));
   const openWorks = (e: WorksEntry): void => (e.works.length === 1 ? openWork(e.works[0]) : setBundle(e.key));
@@ -218,10 +238,18 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
 
         {v && children.length > 0 && (
           <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 150, display: "flex", justifyContent: "center", padding: "40px 16px calc(18px + env(safe-area-inset-bottom))", background: "linear-gradient(180deg, transparent, rgba(13,12,11,.86) 55%, #0d0c0b)", pointerEvents: "none" }}>
-            <button type="button" onClick={() => setAdding(true)} style={{ ...bigButton, maxWidth: contentMaxWidth, whiteSpace: "nowrap", fontSize: "min(1.1rem, 5.6vw)", pointerEvents: "auto", boxShadow: "0 8px 20px -6px rgba(0,0,0,.6)" }}>
-              <Camera />
-              写真・動画を入れる
-            </button>
+            <div style={{ display: "flex", gap: 10, width: "100%", maxWidth: contentMaxWidth }}>
+              <button type="button" onClick={() => setAdding(true)} style={{ ...bigButton, flex: "1 1 0", width: "auto", minWidth: 0, whiteSpace: "nowrap", fontSize: v.canWrite ? "min(1.05rem, 4.5vw)" : "min(1.1rem, 5.6vw)", ...(v.canWrite ? { gap: 8, padding: "8px 10px" } : {}), pointerEvents: "auto", boxShadow: "0 8px 20px -6px rgba(0,0,0,.6)" }}>
+                <Camera />
+                写真・動画を入れる
+              </button>
+              {v.canWrite && (
+                <button type="button" onClick={() => void write()} style={{ ...bigButton, flex: "none", width: "auto", gap: 6, padding: "8px 16px", whiteSpace: "nowrap", fontSize: "min(1.05rem, 4.5vw)", background: "#2b2620", color: SOFT_TEXT, border: `1px solid ${LINE_2}`, pointerEvents: "auto", boxShadow: "0 8px 20px -6px rgba(0,0,0,.6)" }}>
+                  <Pencil />
+                  書く
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -230,7 +258,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
             <GrowthFeed plain groups={newGroups} shown={children} children={children} today={today} onLog={openLog} onWorks={openWorks} />
           </FullPage>
         )}
-        {log && <LogPage log={log} kids={kidsIn(children, log)} onClose={() => setLog(null)} />}
+        {log && <LogPage log={log} kids={kidsIn(children, log)} onEdit={v?.canWrite && v.mineLogs.has(log.id) ? () => setWriting({ start: textOf(log), edit: true }) : undefined} onClose={() => setLog(null)} />}
         {entry && <DayWorks entry={entry} children={children} onOpen={openWork} onClose={() => setBundle(null)} />}
         {around.length > 0 && workId && v && (
           <WorkPage
@@ -271,6 +299,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
             }}
           />
         )}
+        {writing && <WritePage key={writing.start.id} children={children} start={writing.start} edit={writing.edit} onSave={saveText} onDelete={writing.edit ? () => dropText(writing.start.id) : undefined} onClose={() => setWriting(null)} />}
         {sheet === "filter" && v && <FilterSheet filter={filter} works={v.works} logs={v.logs} child={child} photosOnly={mode === "photos"} onChange={setFilter} onClose={() => setSheet(null)} />}
         {sheet === "me" && v && (
           <Sheet label="私のこと" onClose={() => setSheet(null)}>
@@ -281,7 +310,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
                 <span style={small}>{email}</span>
               </span>
             </div>
-            <p style={{ ...small, margin: "0 0 18px" }}>ここに出ているのは、招待された家族だけが見られるよ。入れた写真・動画とひとことは、みんなに見える。</p>
+            <p style={{ ...small, margin: "0 0 18px" }}>ここに出ているのは、招待された家族だけが見られるよ。{v.canWrite ? "書いた記録と、" : ""}入れた写真・動画とひとことは、みんなに見える。</p>
             <button
               type="button"
               onClick={() => {
@@ -357,10 +386,10 @@ const Sending: React.FC<{ data: FamilyData }> = ({ data }) => {
 };
 
 /** 文の記録を、全部読む */
-const LogPage: React.FC<{ log: GrowthLog; kids: GrowthChild[]; onClose: () => void }> = ({ log, kids, onClose }) => {
+const LogPage: React.FC<{ log: GrowthLog; kids: GrowthChild[]; /** 自分が書いたものだけ */ onEdit?: () => void; onClose: () => void }> = ({ log, kids, onEdit, onClose }) => {
   const [first, ...rest] = log.content.trim().split("\n");
   return (
-    <FullPage label="記録" header={<Close onClick={onClose} />}>
+    <FullPage label="記録" header={<><Close onClick={onClose} /><span style={{ flex: 1 }} />{onEdit && <button type="button" onClick={onEdit} style={roundButton}>直す</button>}</>}>
       <div style={{ padding: "8px 4px", overflowWrap: "anywhere" }}>
         <KidLine kids={kids} w={log} nendo={logNendo(log)} />
         <p style={{ ...small, margin: "4px 0 22px" }}>
