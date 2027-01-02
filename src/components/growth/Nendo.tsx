@@ -58,6 +58,8 @@ const stuckStyle = (on: boolean, top: number): React.CSSProperties => ({
   zIndex: 50,
   ...(on ? { background: fixedHeaderStyle.background, backdropFilter: fixedHeaderStyle.backdropFilter, WebkitBackdropFilter: fixedHeaderStyle.WebkitBackdropFilter, boxShadow: "-16px 0 0 rgba(13,12,11,0.84), 16px 0 0 rgba(13,12,11,0.84)" } : {}),
 });
+/** 止まる見出しは、いつも1行（右の文字が変わっても、高さが変わらないように） */
+const oneLine: React.CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
 
 /** 上に止まっている見出しの、今の様子。top：上の段の高さ、when：いま上に見えている行の「2026年10月」 */
@@ -116,7 +118,7 @@ const NendoSection: React.FC<{ nendo: Year; grades: string; /** 「12点」 */ c
   const head = (
     <>
       <span style={{ whiteSpace: "nowrap" }}>{nendo === null ? "時期が分からない" : `${nendo}年度`}</span>
-      <span style={{ fontSize: "0.75rem", fontWeight: 400, color: TEXT_MUTED, minWidth: 0, ...wrap }}>{grades}</span>
+      <span style={{ fontSize: "0.75rem", fontWeight: 400, color: TEXT_MUTED, minWidth: 0, ...(stick ? oneLine : wrap) }}>{grades}</span>
       {(counted || shut || (stuck && now.when)) && <span style={{ marginLeft: "auto", fontSize: "0.75rem", fontWeight: 400, color: TEXT_MUTED, whiteSpace: "nowrap" }}>{(stuck && now.when) || count}</span>}
     </>
   );
