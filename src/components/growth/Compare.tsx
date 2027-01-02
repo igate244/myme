@@ -72,7 +72,7 @@ const Compare: React.FC<{ rows: GradeRow[]; value: string | null; children: Grow
           </button>
         ))}
       </div>
-      <div data-side-scroll style={{ display: "grid", gridTemplateColumns: `repeat(${row.columns.length}, minmax(6.1rem, 1fr))`, gap: row.columns.length > 2 ? 8 : 10, alignItems: "start", overflowX: "auto", scrollbarWidth: "none" }}>
+      <div data-side-scroll style={{ display: "grid", gridTemplateColumns: `repeat(${row.columns.length}, minmax(5.6rem, 1fr))`, gap: row.columns.length > 2 ? 8 : 10, alignItems: "start", overflowX: "auto", scrollbarWidth: "none" }}>
         {row.columns.map((c) => (
           <Column key={`${row.label}-${c.child}`} works={c.works} child={childOf(children, c.child)} nendo={c.nendo} onOpen={onOpen} />
         ))}
