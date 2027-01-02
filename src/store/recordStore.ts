@@ -9,6 +9,7 @@ import { normalizeWork, type Work } from "../domain/growth";
 import { normalizeGrowthShare, type GrowthShare, type VideoLook, type WorkWord } from "../domain/growthShare";
 import { normalizePhoneSkip, setKind, type AppKind } from "../domain/appKind";
 import { normalizeDayMarks } from "../domain/dayRating";
+import { normalizePastState } from "../domain/pastGrowth";
 import { normalizeDayGoals, type DayGoals } from "../domain/dayGoals";
 import { normalizeSwitches, packSwitches, type DaySwitches } from "../domain/switches";
 import { backupOps, exportFrom, parseBackup, type ParsedBackup } from "../domain/backup";
@@ -164,6 +165,33 @@ export class RecordStore {
   }
   deleteGrowthLog(id: string): Promise<void> {
     return this.remove("growthLogs", id);
+  }
+
+  /** 昔の日記から選んだ分を、成長にまとめて入れる。もうあるもの・前に入れたものは書かない（二重にも、直した文の上書きにもならない）。入れた件数を返す */
+  async addPastGrowth(logs: GrowthLog[]): Promise<number> {
+    const [old, settings] = await Promise.all([this.backend.fetchAll("growthLogs"), this.backend.fetchAll("settings")]);
+    const state = normalizePastState(settings.get("pastGrowth")?.value);
+    const fresh = logs.filter((g) => !old.has(g.id) && !state.put.includes(g.id));
+    if (fresh.length === 0) return 0;
+    // 控えを先に書く（途中で切れても、入った分はまとめて取り消せる）
+    await this.backend.writeAll([
+      { table: "settings", id: "pastGrowth", value: { value: { ...state, put: [...state.put, ...fresh.map((g) => g.id)] } } },
+      ...fresh.map((g): BatchOp => ({ table: "growthLogs", id: g.id, value: doc(g) })),
+    ]);
+    return fresh.length;
+  }
+  /** まとめて入れた分だけを消して、入れる前に戻す */
+  async undoPastGrowth(): Promise<void> {
+    const [old, settings] = await Promise.all([this.backend.fetchAll("growthLogs"), this.backend.fetchAll("settings")]);
+    const state = normalizePastState(settings.get("pastGrowth")?.value);
+    await this.backend.writeAll([
+      ...state.put.filter((id) => old.has(id)).map((id): BatchOp => ({ table: "growthLogs", id, value: null })),
+      { table: "settings", id: "pastGrowth", value: { value: { put: [], done: false } } },
+    ]);
+  }
+  /** この一覧を終わりにする（もう出ない。入れた記録はそのまま） */
+  closePastGrowth(): Promise<void> {
+    return this.setting("pastGrowth", normalizePastState, (now) => ({ ...now, done: true }));
   }
 
   /** 子どもの作品を足す（何点でも。1点ずつの文書なので、途中で切れても入った分は残る） */

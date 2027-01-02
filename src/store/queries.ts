@@ -20,6 +20,7 @@ import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal } from "../domain/sleepScore";
 import { normalizeWork } from "../domain/growth";
+import { normalizePastState } from "../domain/pastGrowth";
 import { normalizeGrowthShare, normalizeSeen, normalizeVideoLook, normalizeWorkWord } from "../domain/growthShare";
 import { normalizePhoneSkip } from "../domain/appKind";
 import { normalizeDayGoals } from "../domain/dayGoals";
@@ -96,6 +97,8 @@ export const growthLogsQ = query(["growthLogs"], (s) => s.all("growthLogs").map(
 export const worksQ = query(["works"], (s) => s.all("works").map(normalizeWork).filter(notNull));
 /** 作品へのひとこと（古い順） */
 export const workWordsQ = query(["workWords"], (s) => s.all("workWords").map(normalizeWorkWord).filter(notNull).sort((a, b) => a.createdAt - b.createdAt));
+/** 昔の日記から成長に入れた分の控え（1回きり） */
+export const pastGrowthQ = query(["settings/pastGrowth"], (s) => normalizePastState(s.setting("pastGrowth")));
 /** 成長を共有している家族 */
 export const growthShareQ = query(["settings/growthShare", "settings/growthShareSeen"], (s) => ({ ...normalizeGrowthShare(s.setting("growthShare")), seen: normalizeSeen(s.setting("growthShareSeen")) }));
 /** 家族の写真を入れられる、空のファイルの数 */

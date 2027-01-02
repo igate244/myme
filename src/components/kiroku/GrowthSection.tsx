@@ -35,6 +35,7 @@ import PhotoPager from "../hibi/PhotoPager";
 import type { Handoff } from "../hibi/photoHandoff";
 import { isPending } from "../hibi/uploadQueue";
 import { UploadWaiting } from "../hibi/UploadBar";
+import PastGrowthPage, { PastGrowthDoor } from "./PastGrowthPage";
 import RecordPage, { type Editing } from "./RecordPage";
 import { addRecords, dropLog, dropWork, saveLogWithPhotos, saveWork } from "./stagedPhotos";
 import { useMymePhotos } from "./mymePhotos";
@@ -79,6 +80,8 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   const [play, setPlay] = useState(false);
   const [zoom, setZoom] = useState<{ refs: string[]; start: number; from?: Handoff } | null>(null);
   const [editing, setEditing] = useState<string[] | null>(null);
+  /** 昔の日記から拾ったものを見る画面（1回きり。終わりにしたら入口も出ない） */
+  const [past, setPast] = useState(false);
 
   /** 写真の付いた文の記録。写真のページにも出て、作品と同じ画面で大きく見る */
   const shotLogs = useMemo(() => logs.filter((g) => photosOf(g).length > 0), [logs]);
@@ -208,6 +211,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
                 </div>
               )}
               {(works.length > 0 || logs.length > 0) && <ViewSwitch value={view} compare={grades.length > 0} onChange={switchView} />}
+              {view === "line" && children.length > 0 && <PastGrowthDoor onOpen={() => setPast(true)} />}
               {view === "line" && filter.tag === null && filter.nendo === null && back.length > 0 && <LookBackCard item={back[0]} children={children} onOpen={() => openWork(back[0].work, true, back.map((b) => b.work))} />}
               {view === "compare" ? (
                 <Compare rows={tagGrades(grades, filter.tag)} value={atGrade} children={children} onChange={setGrade} onOpen={(w, list) => openWork(w, true, list)} />
@@ -269,6 +273,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
           onClose={() => setEditing(null)}
         />
       )}
+      {past && <PastGrowthPage children={children} logs={logs} sharing={sharing} onClose={() => setPast(false)} />}
       {page && (page.edit || children.length > 0) && (
         <RecordPage
           key={page.edit ? ("log" in page.edit ? page.edit.log.id : page.edit.work.id) : "new"}

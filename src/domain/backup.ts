@@ -14,6 +14,7 @@ import { normalizeShopMemo } from "./shopMemo";
 import { normalizeSleepGoal } from "./sleepScore";
 import { normalizeWork } from "./growth";
 import { normalizeWorkWord } from "./growthShare";
+import { normalizePastState } from "./pastGrowth";
 import { normalizePhoneSkip } from "./appKind";
 import { normalizeDayMarks, normalizeDayRatings } from "./dayRating";
 import { normalizeDayGoals } from "./dayGoals";
@@ -144,6 +145,7 @@ export const SETTING_SECTIONS: Array<{ key: string; setting: string; read: (raw:
   { key: "selfQA", setting: "selfQA", read: rec(normalizeSelfQA) },
   { key: "likes", setting: "likes", read: rec(normalizeLikes) },
   { key: "selfBook", setting: "selfBook", read: rec((v) => v) },
+  { key: "pastGrowth", setting: "pastGrowth", read: rec(normalizePastState) },
   { key: "monthPlan", setting: "monthPlan", read: rec(normalizeMonthPlan) },
   { key: "readingLogMeta", setting: "readingLogMeta", read: rec((r) => r) },
   { key: "geminiWords", setting: "geminiWords", read: arr((r) => rawArray(r).filter((x) => typeof x === "string")) },

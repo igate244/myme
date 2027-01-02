@@ -42,6 +42,7 @@ export const ASK_SOURCES: AskSource[] = [
   s("lifeLogs", "年表", "always"),
   s("growthLogs", "子どもの記録", "always"),
   s("works", "子どもの作品（だれの・いつ・種類・ひとこと）", "always", "写真そのものは渡さない。毎回渡すのは年度ごとの数だけ。選んで渡すのは、ひとことのある作品"),
+  s("settings/pastGrowth", "昔の日記から成長に入れた分の控え", "never", "入れた記録の id だけ。中身は子どもの記録として渡る"),
   s("workWords", "作品へのひとこと（本人と家族）", "chosen", "その作品と一緒に渡す"),
   s("familyMembers", "家族", "always"),
   s("settings/annualEvents", "毎年の日（記念日）", "always"),
