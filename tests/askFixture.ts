@@ -41,7 +41,8 @@ export const fullRecords = (): AskRecords => {
   r.profile = { id: "u", name: "", birthDate: "1990-01-01", strengths: "強みの印", bodyRhythm: "体のリズムの印" };
   r.qa.answers = { l1: { mine: "釣りの印" }, l2: { ai: "下書きの印" } };
   r.qa.values = ["家族の印"];
-  r.qa.collection = [{ id: "c", cat: "books", title: "好きなものの印", createdAt: 0 }];
+  r.qa.collection = [{ id: "c", cat: "books", title: "好きなものの印", createdAt: 0 }, { id: "c2", cat: "k1", title: "いちばんの印", createdAt: 0 }, { id: "c3", cat: "time", title: "離れた好きの印", createdAt: 0 }];
+  r.likes = { kinds: [{ id: "k1", label: "種類の印", own: true }], marks: { c2: { since: "2026-12-24", points: ["どこが好きの印"] }, c3: { until: "2026-12-25" } }, tops: { k1: [{ key: "c2", from: "2026-12-24" }] } };
   r.qa.history = [{ date: "2026-01-01", answers: { l1: { text: "前の答えの印" } }, values: [], reason: "見直した理由の印" }];
   r.strategies = [{ id: "s", userId: "u", category: "theory", kind: "lesson", title: "真理の印", detail: "真理のくわしい印", emotions: [], pinned: true, notes: [{ id: "n", date: "2026-02-02", text: "実感の印" }], fields: ["work"], foundDate: "2026-01-01", verdict: "none", strength: 2, createdAt: "" } as unknown as AskRecords["strategies"][number]];
   r.truthFields = [{ id: "work", label: "分野の印", color: "" }];

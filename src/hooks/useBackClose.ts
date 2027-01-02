@@ -18,7 +18,7 @@
 
 import { useEffect, useRef } from "react";
 
-type StackEntry = { close: () => void; /** まだ履歴を積んでいない（前の片付けの「戻る」が終わるのを待っている） */ late?: boolean };
+type StackEntry = { close: () => void; /** 開いた時刻（event.timeStamp と同じ時計） */ at: number; /** まだ履歴を積んでいない（前の片付けの「戻る」が終わるのを待っている） */ late?: boolean };
 
 const stack: StackEntry[] = [];
 let listenerAttached = false;
@@ -42,7 +42,7 @@ function ensureListener(): void {
   if (listenerAttached) return;
   listenerAttached = true;
 
-  window.addEventListener("popstate", () => {
+  window.addEventListener("popstate", (e) => {
     // history.back() をこちら側（プログラムによる close）から呼んだ分は、
     // 本物の「戻るボタン」ではないので読み飛ばす。
     if (ignoreNextPopStateCount > 0) {
@@ -56,6 +56,8 @@ function ensureListener(): void {
       }, 0);
       return;
     }
+    // この「戻る」で出てきた画面が、見ていた所を開き直した分は閉じない（App が先に画面を替えると、もう積まれている。2027-01-03）
+    if (stack.length > 0 && stack[stack.length - 1].at > e.timeStamp) return;
     const top = stack.pop();
     top?.close();
   });
@@ -93,7 +95,7 @@ export function useBackClose(isOpen: boolean, onClose: () => void): void {
 
     ensureListener();
 
-    const entry: StackEntry = { close: () => onCloseRef.current() };
+    const entry: StackEntry = { close: () => onCloseRef.current(), at: performance.now() };
     stack.push(entry);
     // 片付けの「戻る」は少しあとに効く。その前に積むと、積んだ分まで飛びこえて戻り、次の「戻る」でアプリごと閉じることがあった
     //（検索から記録を開いた時。2026-12-30）。終わるのを待ってから積む

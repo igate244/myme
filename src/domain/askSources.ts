@@ -49,6 +49,7 @@ export const ASK_SOURCES: AskSource[] = [
   /* 自分 */
   s("settings/profile", "プロフィール・自己分析", "always"),
   s("settings/selfQA", "自分の説明書・価値観・好きなものの一覧", "always"),
+  s("settings/likes", "好きの種類・いつから・どこが好き・いちばんの移り変わり", "always"),
   s("strategies", "真理図鑑・名言", "always"),
   s("settings/truthFields", "真理図鑑の分野の名前", "chosen"),
   s("favorites", "好きなもの・苦手なもの（理由つき）", "always"),

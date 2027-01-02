@@ -51,6 +51,7 @@ const MARKS: Record<string, { always?: string[]; chosen?: string[] }> = {
   "settings/people": { chosen: ["会社の印", "人のメモの印"] },
   "settings/profile": { always: ["1990-01-01", "強みの印", "体のリズムの印"] },
   "settings/selfQA": { always: ["釣りの印", "下書きの印（AIが日記から推測した下書き", "家族の印", "好きなものの印"], chosen: ["前の答えの印", "見直した理由の印"] },
+  "settings/likes": { always: ["好きな種類の印：今のいちばん＝いちばんの印", "前に好きだった（今は離れている）：離れた好きの印"], chosen: ["どこが好きの印", "好きになった時期 2026-12-24", "2026-12-25まで好きだった"] },
   strategies: { always: ["真理の印"], chosen: ["真理のくわしい印", "実感の印"] },
   "settings/truthFields": { chosen: ["分野の印"] },
   favorites: { always: ["理由つきの好きの印", "苦手の印"], chosen: ["好きな理由の印", "ポイントの印"] },

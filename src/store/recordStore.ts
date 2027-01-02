@@ -25,6 +25,7 @@ import type { MonthPlan } from "../domain/monthPlan";
 import { normalizePeopleBook, type PeopleBook } from "../domain/people";
 import type { ReadBook } from "../domain/readingLog";
 import type { SelfAskRecord } from "../domain/selfAsk";
+import { normalizeLikes, type LikesBook } from "../domain/likes";
 import { normalizeSelfQA, type SelfQA } from "../domain/selfQA";
 import {
   normalizeAnnualEvents, normalizeBucketItem, normalizeFavoriteGenres, normalizeFavoriteInsights, normalizeFavoriteItem, normalizeGrowthLog, normalizeLegacyItem,
@@ -277,6 +278,10 @@ export class RecordStore {
   }
   changeSelfQA(fn: (qa: SelfQA) => SelfQA): Promise<void> {
     return this.setting("selfQA", normalizeSelfQA, fn);
+  }
+  /** 好きの種類・時期・いちばん（名前そのものは selfQA の collection） */
+  changeLikes(fn: (book: LikesBook) => LikesBook): Promise<void> {
+    return this.setting("likes", normalizeLikes, fn);
   }
   async saveSelfAskRecord(r: SelfAskRecord): Promise<void> {
     await this.put("selfAsk", r.id, r);

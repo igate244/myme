@@ -10,7 +10,8 @@ import { moneyOverview, type MoneyView } from "./moneyAsk";
 import { monthLabel } from "./monthPlan";
 import { namesOf, peopleContext } from "./people";
 import { finishedByDate, readingHint } from "./readingLog";
-import { BOXES, COLLECTION_CATS, QUESTIONS, allLiked, likedRows } from "./selfQA";
+import { likeLines, likeRows } from "./likes";
+import { BOXES, QUESTIONS } from "./selfQA";
 import { repeatLabel } from "./todos";
 
 /** 自己分析の項目（書き出し exportText.ts でも使う） */
@@ -72,14 +73,7 @@ export const buildSelfContext = (r: AskRecords, money: MoneyView, opts: { deep?:
     );
   }
   if (r.qa.values.length) sec("大事にしている価値観（大事な順）", [r.qa.values.map((v, i) => `${i + 1}.${v}`).join(" ")]);
-  const liked = allLiked(likedRows(r.qa.collection, r.favorites));
-  sec(
-    "好きなものの一覧",
-    COLLECTION_CATS.map((c) => {
-      const items = liked.filter((x) => x.cat === c.id).map((x) => x.title);
-      return items.length ? `- ${c.label}：${items.join("、")}` : "";
-    }),
-  );
+  sec("好きなものの一覧", likeLines(likeRows(r.qa.collection, r.favorites, r.likes, r.strategies), r.likes));
   const dislikes = r.favorites.filter((f) => f.feeling === "dislike").map((f) => f.title);
   if (dislikes.length) sec("苦手なもの", [`- ${dislikes.join("、")}`]);
   if (r.qa.prescription) sec("調子が落ちたときに効きそうなもの（前にAIが出したもの）", [r.qa.prescription]);
