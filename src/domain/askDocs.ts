@@ -6,7 +6,8 @@ import { kidsOf, kindsLabel, kindsOf, writtenBy } from "./growth";
 import type { StrategyItem } from "./models";
 import { monthLabel } from "./monthPlan";
 import { personLine, relationsOf } from "./people";
-import { COLLECTION_CATS, QUESTIONS, likedRows, pastAnswers } from "./selfQA";
+import { allKinds, likeDetail, likeRows } from "./likes";
+import { QUESTIONS, pastAnswers } from "./selfQA";
 import { repeatLabel } from "./todos";
 
 export interface AskDoc {
@@ -56,11 +57,11 @@ export const buildDocs = (r: AskRecords, withLetters: boolean, titleMax = 60): A
     const kind = s.kind === "quote" ? "名言" : s.kind === "definition" ? "言葉の定義" : "真理図鑑";
     add("s", kind, s.foundDate, s.title, s.detail, s.source && `出どころ ${s.source}`, field(s) && `分野 ${field(s)}`, ...s.notes.map((n) => `${n.date}に実感：${n.text}`));
   }
-  const liked = new Set<string>();
-  for (const x of likedRows(r.qa.collection, r.favorites)) {
-    if (x.fav) liked.add(x.fav.id);
-    const cat = COLLECTION_CATS.find((c) => c.id === x.cat)?.label ?? "そのほか";
-    if (x.item?.note || x.fav?.reason || x.fav?.memo || x.fav?.points.length) add("f", "好きなもの", "", x.title, cat, x.item?.note, x.fav?.reason, x.fav?.points.length && `惹かれる所 ${x.fav.points.join("・")}`, x.fav?.since && `いつから ${x.fav.since}`, x.fav?.memo);
+  // 刺さった言葉は上で渡しているので、印（いちばん・時期・どこが好き）を付けたものだけ
+  for (const x of likeRows(r.qa.collection, r.favorites, r.likes, r.strategies)) {
+    if (x.quote && !x.points.length && !x.spans.length && !x.until) continue;
+    const detail = likeDetail(x);
+    if (detail.length) add("f", "好きなもの", x.since?.length === 10 ? x.since : "", x.title, `好きな${allKinds(r.likes).find((k) => k.id === x.kind)?.label ?? "もの"}`, ...detail);
   }
   for (const f of r.favorites) {
     if (f.feeling !== "dislike") continue;

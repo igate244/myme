@@ -17,7 +17,7 @@ export const WRITE_CHOICES: WriteChoice[] = [
   { intent: "work", label: "子どもの作品", desc: "絵・工作・作文の写真", view: "timeline" },
   { intent: "bucket", label: "やりたいこと", desc: "VISION", view: "korekara" },
   { intent: "letter", label: "未来への手紙", desc: "遺す", view: "jibun", tab: "legacy" },
-  { intent: "favorite", label: "好き・苦手", desc: "知る", view: "jibun" },
+  { intent: "favorite", label: "好きな〇〇", desc: "知る", view: "jibun" },
   { intent: "truth", label: "見つけた真理", desc: "知る", view: "jibun" },
   { intent: "quote", label: "刺さった言葉", desc: "知る", view: "jibun" },
 ];

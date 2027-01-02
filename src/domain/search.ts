@@ -6,7 +6,8 @@ import type { BucketItem, FavoriteItem, GrowthLog, LegacyItem, LifeLog, Strategy
 import type { DailyInputs } from "./dailyInput";
 import type { ReadBook } from "./readingLog";
 import { kidsOf, kindsLabel, kindsOf, nendoOf, type Work } from "./growth";
-import { COLLECTION_CATS, QUESTIONS, likedRows, type SelfQA } from "./selfQA";
+import { NO_LIKES, allKinds, likeRows, type LikesBook } from "./likes";
+import { QUESTIONS, type SelfQA } from "./selfQA";
 
 export type SearchKind = "diary" | "timeline" | "vision" | "core" | "letter" | "todo";
 export const SEARCH_KINDS: Array<{ id: SearchKind; label: string }> = [
@@ -98,6 +99,8 @@ export interface SearchSource {
   buckets: BucketItem[];
   letters: LegacyItem[];
   qa: SelfQA;
+  /** 好きの種類と時期（無ければ、最初からある種類だけ） */
+  likes?: LikesBook;
   favorites: FavoriteItem[];
   strategies: StrategyItem[];
   profile: UserProfile | null;
@@ -168,14 +171,18 @@ export const buildDocs = (s: SearchSource): SearchDoc[] => {
     const text = a?.mine || a?.ai;
     if (text) docs.push({ key: `q-${q.id}`, kind: "core", label: a?.mine ? "質問の答え" : "AIの下書き", title: q.text, body: text, target: { type: "question", id: q.id } });
   }
-  for (const r of likedRows(s.qa.collection, s.favorites)) {
+  const likes = s.likes ?? NO_LIKES;
+  for (const r of likeRows(s.qa.collection, s.favorites, likes)) {
+    const kind = allKinds(likes).find((k) => k.id === r.kind)?.label ?? "もの";
     docs.push({
       key: `liked-${r.key}`,
       kind: "core",
-      label: "好きなもの",
+      label: `${r.until ? "前に" : ""}好き${r.until ? "だった" : "な"}${kind}`,
+      date: r.since?.length === 10 ? r.since : undefined,
       title: r.title,
-      body: join(r.item?.note, r.fav?.reason, r.fav?.points.join("・"), r.fav?.since, r.fav?.memo),
-      extra: COLLECTION_CATS.find((c) => c.id === r.cat)?.label,
+      body: join(r.note, r.fav?.reason, r.points.join("・"), r.fav?.since, r.fav?.memo),
+      extra: `好きなもの 好きな${kind}`,
+      done: Boolean(r.until),
       target: { type: "liked", id: r.key },
     });
   }

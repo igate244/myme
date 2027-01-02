@@ -55,7 +55,7 @@ const HomeSection: React.FC<{ onOpen: OpenFn }> = ({ onOpen }) => {
           <BirthdayCard today={today} onOpen={onOpen} onPrepare={(title, due) => setPrepare({ title, due })} />
           <BalanceCard onOpen={onOpen} />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <Tile title="知る" sub="自分の説明書" onClick={() => onOpen("jibun")}>
+            <Tile title="知る" sub="好きな〇〇" onClick={() => onOpen("jibun")}>
               <circle cx="12" cy="8" r="4" />
               <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
             </Tile>

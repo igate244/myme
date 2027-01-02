@@ -15,6 +15,7 @@ import { normalizeMonthPlan } from "../domain/monthPlan";
 import { normalizePeopleBook } from "../domain/people";
 import { normalizeReadBook, type ReadBook } from "../domain/readingLog";
 import { normalizeSelfAskRecord, sortSelfAsk, type SelfAskRecord } from "../domain/selfAsk";
+import { normalizeLikes } from "../domain/likes";
 import { normalizeSelfQA } from "../domain/selfQA";
 import { normalizeShopMemo } from "../domain/shopMemo";
 import { normalizeSleepGoal } from "../domain/sleepScore";
@@ -134,6 +135,7 @@ export const profileQ = query(["settings/profile"], (s): UserProfile | null => {
   return v ? normalizeUserProfile(v, s.uid) : null;
 });
 export const selfQAQ = query(["settings/selfQA"], (s) => normalizeSelfQA(s.setting("selfQA")));
+export const likesQ = query(["settings/likes"], (s) => normalizeLikes(s.setting("likes")));
 export const selfAskQ = query(["selfAsk"], (s): SelfAskRecord[] => sortSelfAsk(s.all("selfAsk").map(normalizeSelfAskRecord).filter(notNull)));
 export const strategiesQ = query(["strategies"], (s) => s.all("strategies").map((r) => normalizeStrategyItem(r, s.uid)));
 export const truthFieldsQ = query(["settings/truthFields"], (s) => normalizeTruthFields(s.setting("truthFields")));

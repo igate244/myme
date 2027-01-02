@@ -23,6 +23,7 @@ import type { MonthPlan } from "./monthPlan";
 import type { PeopleBook } from "./people";
 import type { PhoneMap } from "./phone";
 import type { ReadBook } from "./readingLog";
+import { NO_LIKES, type LikesBook } from "./likes";
 import { emptySelfQA, type SelfQA } from "./selfQA";
 
 /** 過去に聞いたこと（selfAsk.ts の SelfAskRecord のうち使う所） */
@@ -72,6 +73,8 @@ export interface AskRecords {
   /* 自分 */
   profile: UserProfile | null;
   qa: SelfQA;
+  /** 好きの種類・時期・いちばん */
+  likes: LikesBook;
   strategies: StrategyItem[];
   truthFields: TruthField[];
   favorites: FavoriteItem[];
@@ -105,7 +108,7 @@ export interface AskRecords {
 
 export const emptyRecords = (today: string): AskRecords => ({
   today, entries: [], idx: {}, inputs: {}, ratings: {}, dayRatings: {}, dayMiddle: [], phoneSkip: NO_SKIP, body: [], phone: {}, room: {}, moodLogs: [], emotions: [], lifeLogs: [], growthLogs: [], works: [], workWords: [], family: [], annualEvents: [],
-  people: { people: [], relations: [] }, companions: [], profile: null, qa: emptySelfQA(), strategies: [], truthFields: [], favorites: [], favoriteGenres: [], favoriteInsights: [],
+  people: { people: [], relations: [] }, companions: [], profile: null, qa: emptySelfQA(), likes: NO_LIKES, strategies: [], truthFields: [], favorites: [], favoriteGenres: [], favoriteInsights: [],
   selfBook: undefined, pastAsks: [], books: [], todos: [], shopMemo: "", sleepGoal: DEFAULT_SLEEP_GOAL, dayGoals: DEFAULT_GOALS, buckets: [], letters: [], monthPlan: null, money: [], moneyStart: DEFAULT_START_YEAR, moneyMarks: NO_MARKS,
   moneyEvents: [], balance: NO_BALANCE, banks: NO_ANCHORS, counterItems: [], counterLogs: [], experiments: [], failed: [],
 });

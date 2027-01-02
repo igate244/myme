@@ -1,9 +1,9 @@
-// src/components/jibun/Boxes.tsx — 「知る」の箱の中に出すもの（質問カード・好きなものの一覧・インプット・読書記録・価値観）
+// src/components/jibun/Boxes.tsx — 「知る」の奥の「前からの記録」で開くもの（質問カード・苦手なもの・真理・インプット・読書記録・価値観）
 import React from "react";
 import type { ReadBook } from "../../domain/readingLog";
 import { topRated } from "../../domain/readingLog";
 import { matchCollection, type InputCount, type InputStats } from "../../domain/dailyInput";
-import { COLLECTION_CATS, QUESTIONS, VALUE_MAX, VALUE_WORDS, addValue, lowerValue, raiseValue, type BoxId, type CollectionItem, type LikedRow, type SelfQA } from "../../domain/selfQA";
+import { QUESTIONS, VALUE_MAX, VALUE_WORDS, addValue, lowerValue, raiseValue, type BoxId, type CollectionItem, type SelfQA } from "../../domain/selfQA";
 import type { FavoriteItem, StrategyItem, TruthField } from "../../domain/models";
 import { FEELING_COLOR } from "../favorites/common";
 import { certainty, isTruth, isUnfound, truthLead, truthText } from "../strategy/common";
@@ -54,40 +54,6 @@ export const QuestionCards: React.FC<{ qa: SelfQA; box: BoxId; first?: string; o
 };
 
 const chip: React.CSSProperties = { fontSize: "0.82rem", color: TEXT_MAIN, background: "transparent", border: `1px solid ${LINE_2}`, borderRadius: 999, padding: "3px 10px", ...wrap };
-
-/** 好きなものの一覧（種類ごと）。名前だけのものと、理由や度合いまで書いたものを一緒に。♥は「大好き」 */
-export const CollectionView: React.FC<{ rows: LikedRow[]; onAdd: (cat: string) => void; onOpen: (row: LikedRow) => void }> = ({ rows, onAdd, onOpen }) => (
-  <section style={{ marginBottom: 18 }}>
-    <span style={cardLabelStyle}>好きなものの一覧</span>
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      {COLLECTION_CATS.map((c) => {
-        const items = rows.filter((x) => x.cat === c.id);
-        return (
-          <div key={c.id} style={{ ...glass, borderRadius: 16, padding: "9px 12px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: "1rem" }}>{c.icon}</span>
-              <span style={{ fontSize: "0.88rem", color: TEXT_MAIN, fontWeight: 700 }}>{c.label}</span>
-              <span style={{ fontSize: "0.74rem", color: TEXT_MUTED }}>{items.length || ""}</span>
-              <button type="button" onClick={() => onAdd(c.id)} style={{ ...linkBtn, marginLeft: "auto", fontSize: "0.85rem", padding: "2px 4px" }}>
-                ＋ 足す
-              </button>
-            </div>
-            {items.length > 0 && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-                {items.map((r) => (
-                  <button key={r.key} type="button" onClick={() => onOpen(r)} style={chip}>
-                    {r.fav?.level === 3 && <span style={{ color: FEELING_COLOR.like, marginRight: 4, fontSize: "0.72rem" }}>♥</span>}
-                    {r.title}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  </section>
-);
 
 /** 苦手なもの */
 export const DislikesView: React.FC<{ list: FavoriteItem[]; onOpen: (item: FavoriteItem) => void; onAdd: () => void; onAll: () => void }> = ({ list, onOpen, onAdd, onAll }) => (
@@ -149,32 +115,6 @@ export const TruthsView: React.FC<{ items: StrategyItem[]; fieldsOf: (item: Stra
       {items.some(isTruth) && (
         <button type="button" onClick={onAll} style={{ ...linkBtn, marginTop: 8 }}>
           真理図鑑を全部見る ›
-        </button>
-      )}
-    </section>
-  );
-};
-
-/** 刺さった言葉（★が先、新しい順） */
-export const QuotesView: React.FC<{ items: StrategyItem[]; onOpen: (item: StrategyItem) => void; onAdd: () => void; onAll: () => void }> = ({ items, onOpen, onAdd, onAll }) => {
-  const quotes = items.filter((i) => i.kind === "quote").sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt));
-  return (
-    <section style={{ marginBottom: 18 }}>
-      <Head label="刺さった言葉" count={quotes.length} onAdd={onAdd} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        {quotes.slice(0, SHOW).map((q) => (
-          <button key={q.id} type="button" onClick={() => onOpen(q)} style={lineCard}>
-            <span style={{ display: "block", fontSize: "0.92rem", lineHeight: 1.6, ...wrap }}>
-              {q.pinned && <span style={{ color: ACCENT, marginRight: 4, fontSize: "0.8rem" }}>★</span>}「{q.title}」
-            </span>
-            {(q.source || q.detail) && <span style={{ display: "block", fontSize: "0.72rem", color: TEXT_MUTED, textAlign: "right", ...wrap }}>{[q.source, q.detail].filter(Boolean).join("　")}</span>}
-          </button>
-        ))}
-        {quotes.length === 0 && <span style={{ fontSize: "0.8rem", color: TEXT_MUTED }}>心に残った名言・歌詞・セリフを。</span>}
-      </div>
-      {quotes.length > SHOW && (
-        <button type="button" onClick={onAll} style={{ ...linkBtn, marginTop: 8 }}>
-          名言を全部見る ›
         </button>
       )}
     </section>

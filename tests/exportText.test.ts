@@ -23,6 +23,7 @@ const MARKS: Partial<Record<string, string[]>> = {
   "settings/dayGoals": ["平日2:15・土日4:45", "目標は7:15"], "settings/sleepGoal": ["目標23:45"], room: ["18.2|51"],
   growthLogs: ["2026-06-01 花子：子どもの記録の印。逆上がりができた"], works: ["2026-10-30 花子の工作：作品のひとことの印"], workWords: ["家族の名前の印「家族のひとことの印」"], familyMembers: ["花子（子ども、2018-05-10生まれ、2026-12-26の時点で8歳）"], "settings/annualEvents": ["記念日の印"], "settings/people": ["会社の印", "人のメモの印"],
   "settings/profile": ["1990-01-01", "強みの印"], "settings/selfQA": ["釣りの印", "下書きの印（AIが日記から推測した下書き", "1.家族の印", "好きなものの印", "前の答えの印", "見直した理由の印"], strategies: ["真理のくわしい印", "実感の印"], "settings/truthFields": ["分野の印"],
+  "settings/likes": ["種類の印", "どこが好きの印", "いちばんの印", "2026-12-25まで好きだった"],
   favorites: ["好きな理由の印", "ポイントの印", "[苦手] 苦手の印"], "settings/favoriteGenres": ["ジャンルの印"], "settings/favoriteInsights": ["2026-03-01 気づきの印"], selfAsk: ["2026-12-21 前の質問の印"], "settings/selfBook": ["昔の説明書の印"],
   readingLog: ["2026-03-01読了 本の印", "90点", "感想の印", "引用の印"], "settings/todos": ["ToDoの印", "2026-12-20 済んだToDoの印"], "settings/shopMemo": ["買い物メモの印"], bucketList: ["VISIONのくわしい印", "段取りの印"], "settings/monthPlan": ["作戦会議の印"], legacies: ["手紙の題名の印", "手紙の中身の印"],
   moneyMonths: ["2026-08-14|お金の明細の印|62000|趣味・娯楽/旅行|特別"], "settings/moneyMarks": [], "settings/moneyStartYear": [], "settings/moneyEvents": ["できごとの合計の印"], "settings/moneyBalance": ["3,111,222円", "株の印 2円"], "settings/moneyBanks": ["1,234,321円"],

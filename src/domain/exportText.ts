@@ -22,7 +22,8 @@ import { monthEnds } from "./moneyBalance";
 import { byShop, findYearly, itemOf, outOf, partsOf, PART_LABEL } from "./moneyInsight";
 import { namesOf } from "./people";
 import { phoneBeforeBed, phoneUntil } from "./phone";
-import { BOXES, COLLECTION_CATS, QUESTIONS, likedRows } from "./selfQA";
+import { likeDetail, likeLines, likeRows } from "./likes";
+import { BOXES, QUESTIONS } from "./selfQA";
 import { SLEEP_SCORE, sleepScores } from "./sleepScore";
 
 /* ------------------------------------------------------------ 何を入れるか */
@@ -47,7 +48,7 @@ export const EXPORT_RULES: Record<string, PartId | "out"> = {
   diaryMonths: "diary", diaryIndex: "out", "settings/dailyInputs": "read",
   "settings/dayMarks": "body", "settings/dayRatings": "body", bodyRatings: "body", "settings/phoneSkip": "body", health: "body", phone: "body", "settings/dayGoals": "body", "settings/sleepGoal": "body", room: "body",
   lifeLogs: "life", growthLogs: "kids", works: "kids", workWords: "kids", familyMembers: "kids", "settings/annualEvents": "kids", "settings/people": "kids",
-  "settings/profile": "self", "settings/selfQA": "self", strategies: "self", "settings/truthFields": "self", favorites: "self", "settings/favoriteGenres": "self", "settings/favoriteInsights": "self", selfAsk: "self", "settings/selfBook": "self",
+  "settings/profile": "self", "settings/selfQA": "self", "settings/likes": "self", strategies: "self", "settings/truthFields": "self", favorites: "self", "settings/favoriteGenres": "self", "settings/favoriteInsights": "self", selfAsk: "self", "settings/selfBook": "self",
   readingLog: "read", "settings/todos": "life", "settings/shopMemo": "life", bucketList: "life", "settings/monthPlan": "life", legacies: "letters",
   moneyMonths: "money", "settings/moneyStartYear": "money", "settings/moneyMarks": "money", "settings/moneyEvents": "money", "settings/moneyBalance": "money", "settings/moneyBanks": "money",
   moodLogs: "self", "settings/customEmotions": "self", companions: "kids", experiments: "self", counterItems: "self", counterLogs: "self",
@@ -359,7 +360,7 @@ const selfPart = ({ records: r }: ExportBook, s: Span, letters: boolean): Sectio
   const dated = (kind: RegExp): string[] => docs.filter((d) => kind.test(d.kind) && inSpan(d.date, s)).sort(byDate).map(docLine);
   const now = (kind: RegExp): string[] => docs.filter((d) => kind.test(d.kind) && !d.date).map(docLine);
   const rest = r.strategies.filter((x) => !touched(x) && x.title.trim());
-  const liked = likedRows(r.qa.collection, r.favorites);
+  const liked = likeRows(r.qa.collection, r.favorites, r.likes).filter((x) => likeDetail(x).length === 0);
   const asks = r.pastAsks.filter((a) => inSpan(a.at, s) && (letters || !(a.letters || asksLetters(`${a.q}\n${a.answer}`)))).sort((a, b) => a.at.localeCompare(b.at));
   const at = `今の状態（${r.today}）`;
   return [
@@ -375,10 +376,7 @@ const selfPart = ({ records: r }: ExportBook, s: Span, letters: boolean): Sectio
         return a?.mine ? `- ${q.text} → ${prose(a.mine)}` : a?.ai ? `- ${q.text} → ${prose(a.ai)}（AIが日記から推測した下書き。本人は未確認）` : "";
       }))),
     sec(`${at}：自己分析（前に書いたもの）`, PROFILE.map(([k, label]) => typeof p?.[k] === "string" && String(p[k]).trim() !== "" && `- ${label}：${prose(String(p[k]))}`)),
-    sec(`${at}：好きなもの`, COLLECTION_CATS.map((c) => {
-      const items = liked.filter((x) => x.cat === c.id && !x.item?.note && !x.fav?.reason && !x.fav?.memo && !x.fav?.points.length).map((x) => x.title);
-      return items.length > 0 && `- ${c.label}：${items.join("、")}`;
-    })),
+    sec(`${at}：好きなもの`, likeLines(liked, r.likes)),
     sec(`${at}：好きなもの・苦手なもの（理由つき）`, docs.filter((d) => d.kind === "好きなもの" || d.kind === "苦手なもの").map((d) => docLine(d).replace(/^- /, `- [${d.kind === "好きなもの" ? "好き" : "苦手"}] `))),
     sec(`${at}：前からある真理と名言（題だけ）`, rest.length ? [`- ${rest.map((x) => `${x.kind === "quote" ? `「${x.title}」` : x.title}${x.pinned ? "（大事）" : ""}`).join("／")}`] : []),
     sec("前の形の自分の説明書", now(/^前の形の自分の説明書/)),

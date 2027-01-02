@@ -63,7 +63,7 @@ export const VALUE_WORDS = [
 ];
 export const VALUE_MAX = 10; // 本人「10個くらい選びたい、重要順」（12-20 夜。最初は5）
 
-/** コレクションの種類。id は保存に入るので変えないこと */
+/** コレクションの種類（前の画面の名前）。id は保存に入るので変えないこと。今の画面・検索・AIに出す種類は domain/likes.ts（自分で作った種類も入る） */
 export const COLLECTION_CATS: Array<{ id: string; label: string; icon: string; placeholder: string }> = [
   { id: "music", label: "音楽・アーティスト", icon: "🎵", placeholder: "例：好きなバンド・歌手・曲" },
   { id: "books", label: "本・漫画", icon: "📚", placeholder: "例：何度も読む本・漫画" },
@@ -255,7 +255,7 @@ export const likedRows = (collection: CollectionItem[], favs: FavoriteItem[]): L
 };
 
 /** 読むだけ用：一覧に出ているもの全部を、名前の一覧として（AIに渡す・★をつける。保存はしない） */
-export const allLiked = (rows: LikedRow[]): CollectionItem[] =>
+export const allLiked = (rows: Array<Pick<LikedRow, "key" | "title" | "item" | "fav"> & { cat: string; createdAt: number }>): CollectionItem[] =>
   rows.map((r) => r.item ?? { id: r.key, cat: r.cat, title: r.title, note: r.fav?.reason, createdAt: r.createdAt });
 
 const CARE =
@@ -271,7 +271,7 @@ const parse = <T>(text: string): T | null => {
 };
 
 /** 答え・価値観・コレクションから「ひと言でいうと」をまとめる（日記は送らない。1円未満） */
-export const summarize = async (ask: Ask, qa: SelfQA, today: string, extra = ""): Promise<Pick<SelfQA, "summary" | "summaryMine" | "summaryDate">> => {
+export const summarize = async (ask: Ask, qa: SelfQA, today: string, extra = "", kinds: Array<{ id: string; label: string }> = COLLECTION_CATS): Promise<Pick<SelfQA, "summary" | "summaryMine" | "summaryDate">> => {
   const lines: string[] = [];
   for (const q of QUESTIONS) {
     const a = qa.answers[q.id];
@@ -279,7 +279,7 @@ export const summarize = async (ask: Ask, qa: SelfQA, today: string, extra = "")
     if (text) lines.push(`- ${q.text} → ${text}${a?.mine ? "" : "（AIの推測）"}`);
   }
   if (qa.values.length) lines.push(`- 大事にしている価値観（大事な順）：${qa.values.join("・")}`);
-  for (const c of COLLECTION_CATS) {
+  for (const c of kinds) {
     const items = qa.collection.filter((x) => x.cat === c.id).map((x) => x.title);
     if (items.length) lines.push(`- 好きな${c.label}：${items.slice(0, 10).join("、")}`);
   }
@@ -300,9 +300,9 @@ export const summarize = async (ask: Ask, qa: SelfQA, today: string, extra = "")
  * 調子が落ちたときの自分専用の処方箋（インプットの記録・好きなもの一覧・価値観から。日記は送らない。1円未満）
  * 本人のアイデア：「疲れているときに無意識に手に取る作品」「価値観が動いたきっかけ」から、今の自分に効くものを出す
  */
-export const prescribe = async (ask: Ask, qa: SelfQA, stats: string, today: string): Promise<Pick<SelfQA, "prescription" | "prescriptionDate">> => {
+export const prescribe = async (ask: Ask, qa: SelfQA, stats: string, today: string, kinds: Array<{ id: string; label: string }> = COLLECTION_CATS): Promise<Pick<SelfQA, "prescription" | "prescriptionDate">> => {
   if (!stats) throw new Error("読み終えた本の記録がもう少したまったら出せる");
-  const likes = COLLECTION_CATS.map((c) => {
+  const likes = kinds.map((c) => {
     const items = qa.collection.filter((x) => x.cat === c.id).map((x) => x.title);
     return items.length ? `- 好きな${c.label}：${items.slice(0, 15).join("、")}` : "";
   }).filter(Boolean);

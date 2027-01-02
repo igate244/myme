@@ -5,7 +5,7 @@ import { emptyRecords, type AskRecords } from "../domain/askRecords";
 import { fetchBodyDays, fetchPhoneDays, fetchRatings, fetchRoomDocs, loadCachedBodyDays, loadCachedPhoneDays, loadCachedRatings, loadCachedRoomDocs, type RoomDocs } from "../infrastructure/bodyRemote";
 import type { Query } from "./queries";
 import {
-  annualEventsQ, bucketListQ, companionsQ, dailyInputsQ, dayGoalsQ, dayMiddleQ, dayRatingsQ, diaryIndexQ, diaryQ, familyMembersQ, favoriteGenresQ, favoriteInsightsQ, favoritesQ, growthLogsQ, legaciesQ, lifeLogsQ,
+  annualEventsQ, bucketListQ, companionsQ, dailyInputsQ, dayGoalsQ, dayMiddleQ, dayRatingsQ, diaryIndexQ, diaryQ, familyMembersQ, favoriteGenresQ, favoriteInsightsQ, favoritesQ, growthLogsQ, legaciesQ, lifeLogsQ, likesQ,
   moneyBalanceQ, moneyBanksQ, moneyEventsQ, moneyMarksQ, moneyQ, moneyStartYearQ, monthPlanQ, oldRecordsQ, peopleQ, phoneSkipQ, profileQ, readingLogQ, selfAskQ, selfQAQ, shopMemoQ, sleepGoalQ, strategiesQ, todosQ, truthFieldsQ, worksQ, workWordsQ,
 } from "./queries";
 
@@ -46,7 +46,7 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string, 
     ),
     { money: none.money, moneyStart: none.moneyStart, moneyMarks: none.moneyMarks, moneyEvents: none.moneyEvents, balance: none.balance, banks: none.banks },
   );
-  const [entries, idx, inputs, ratings, body, phone, room, lifeLogs, growthLogs, works, workWords, family, annualEvents, people, companions, profile, qa, strategies, truthFields, favorites, favoriteGenres, favoriteInsights, pastAsks, reading, todos, shop, buckets, letters, monthPlan, sleepGoal, dayGoals, dayRatings, dayMiddle, phoneSkip, old, bought] =
+  const [entries, idx, inputs, ratings, body, phone, room, lifeLogs, growthLogs, works, workWords, family, annualEvents, people, companions, profile, qa, likes, strategies, truthFields, favorites, favoriteGenres, favoriteInsights, pastAsks, reading, todos, shop, buckets, letters, monthPlan, sleepGoal, dayGoals, dayRatings, dayMiddle, phoneSkip, old, bought] =
     await Promise.all([
       q("日記", diaryQ, none.entries),
       q("日記の要約", diaryIndexQ, none.idx),
@@ -65,6 +65,7 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string, 
       q("前の人物名鑑", companionsQ, none.companions),
       q("プロフィール", profileQ, none.profile),
       q("自分の説明書", selfQAQ, none.qa),
+      q("好きの種類と時期", likesQ, none.likes),
       q("真理図鑑・名言", strategiesQ, none.strategies),
       q("真理図鑑の分野", truthFieldsQ, none.truthFields),
       q("好きなもの", favoritesQ, none.favorites),
@@ -86,7 +87,7 @@ export const loadAskRecords = async (store: Reader, uid: string, today: string, 
       money,
     ]);
   return {
-    today, entries, idx, inputs, ratings, body, phone, room: roomAverages(room), lifeLogs, growthLogs, works, workWords, family, annualEvents, people, companions, profile, qa, strategies, truthFields,
+    today, entries, idx, inputs, ratings, body, phone, room: roomAverages(room), lifeLogs, growthLogs, works, workWords, family, annualEvents, people, companions, profile, qa, likes, strategies, truthFields,
     favorites, favoriteGenres, favoriteInsights, pastAsks, books: reading.books, todos, shopMemo: shop.text, buckets, letters, monthPlan, sleepGoal, dayGoals, dayRatings, dayMiddle, phoneSkip, ...old, ...bought, failed,
   };
 };
