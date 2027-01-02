@@ -118,9 +118,11 @@ export const FilterRow: React.FC<FilterProps> = ({ filter, works, logs, child, p
     return g ? `${g}（${n}年度）` : `${n}年度`;
   };
   const on = filter.nendo !== null;
+  /** 1年度ぶんしか無い子を選んでも、ほかの子にあれば出しておく（段の形が変わらないように） */
+  const pick = useMemo(() => nendosOf(logs, works).length > 1, [logs, works]);
   return (
     <div data-side-scroll style={{ display: "flex", gap: 6, alignItems: "center", overflowX: "auto", margin: "-2px -16px 0", padding: "0 16px 2px", scrollbarWidth: "none" }}>
-      {(years.length > 1 || on) && (
+      {((pick && years.length > 0) || on) && (
         <span style={{ position: "relative", flexShrink: 0, display: "inline-flex" }}>
           <select aria-label="いつの" value={filter.nendo ?? ""} onChange={(e) => onChange({ ...filter, nendo: e.target.value === "" ? null : Number(e.target.value) })} style={{ ...chipStyle(on), appearance: "none", fontFamily: "inherit", paddingRight: 27, outlineOffset: 1 }}>
             <option value="">全部の年度</option>

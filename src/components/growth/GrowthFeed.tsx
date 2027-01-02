@@ -165,7 +165,11 @@ type Props = {
   fold?: Fold;
 };
 
-const countOf = (g: GrowthGroup): string => `${g.entries.reduce((n, e) => n + (e.type === "works" ? e.works.length : e.type === "log" ? 1 : 0), 0)}件`;
+/** 誕生日だけの年度は、数を出さない（「0件」は寂しい） */
+const countOf = (g: GrowthGroup): string => {
+  const n = g.entries.reduce((sum, e) => sum + (e.type === "works" ? e.works.length : e.type === "log" ? 1 : 0), 0);
+  return n ? `${n}件` : "";
+};
 
 const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, onWorks, onBirth, plain, fold }) => (
   <>

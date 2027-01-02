@@ -12,7 +12,7 @@ import type { GrowthLog } from "../domain/models";
 import { useBackClose } from "../hooks/useBackClose";
 import { newId } from "../utils/id";
 import { jobLog, jobWork } from "./data";
-import { getKv, kvIds, setKv, type Job } from "./local";
+import { dropKv, getKv, kvIds, setKv, type Job } from "./local";
 import { atHand, stage, stageProblem, stillStaged, sweepStage, takeStaged, unstage } from "./stage";
 
 /** 書きかけ。閉じても、次に ＋ を押すと続きから（ログアウトで消える） */
@@ -117,7 +117,7 @@ const AddPage: React.FC<Props> = ({ children, childId, now, onAdd, onEdit, onFix
       readDraft: (_key, of) => (draft && (!edit || draft.of === of) ? draft : null),
       writeDraft: (_key, d) => {
         touched.current = d !== null;
-        if (draftId) void setKv(draftId, d);
+        if (draftId) void (d ? setKv(draftId, d) : dropKv([draftId]));
       },
       problem: stageProblem,
       failed: edit ? "残せなかった。書いたものはこのままだから、電波のいい所でもう一度押してみてね" : "スマホの空きが足りないかも。写真や動画を減らして、もう一度やってみてね",
