@@ -1,0 +1,94 @@
+# 確かめ用（この枝だけ。公開はしない）
+name: growth-check
+on:
+  push:
+    branches: [claude/growth-check]
+permissions:
+  contents: read
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund > /dev/null
+      - run: npm run typecheck
+      - run: npm test 2>&1 | tail -40
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 動かす
+        run: |
+          (timeout 60 sudo apt-get install -y -q fonts-noto-cjk > /dev/null) &
+          npm install --no-audit --no-fund > /dev/null && npm install --no-save --no-audit --no-fund playwright-core > /dev/null
+          python3 -m pip install -q --break-system-packages pillow; python3 check/big.py
+          wait
+          git fetch -q --depth 1 origin keep/before-growth && git worktree add -q old FETCH_HEAD && cp check/fb.ts old/src/infrastructure/firebaseClient.ts && ln -s ../node_modules old/node_modules && (cd old && npm run build > /dev/null)
+          git fetch -q --depth 1 origin 5993dcae879a0a8724aeb51f065daa125a8cbf53 && git worktree add -q old22 FETCH_HEAD && cp check/fb.ts old22/src/infrastructure/firebaseClient.ts && ln -s ../node_modules old22/node_modules && (cd old22 && npm run build > /dev/null)
+          cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/growth.mjs growth.mjs
+          TZ=Asia/Tokyo timeout 400 node growth.mjs
+      - if: always()
+        run: python3 check/dump.py '/tmp/line/*.png'
+  family:
+    runs-on: ubuntu-latest
+    timeout-minutes: 11
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 動かす
+        run: |
+          (timeout 60 sudo apt-get install -y -q fonts-noto-cjk > /dev/null) &
+          npm install --no-audit --no-fund > /dev/null && npm install --no-save --no-audit --no-fund playwright-core > /dev/null
+          python3 -m pip install -q --break-system-packages pillow
+          wait
+          npm run build:family && cp check/family.mjs family.mjs
+          TZ=Asia/Tokyo timeout 480 node family.mjs
+      - if: always()
+        run: python3 check/dump.py '/tmp/fam/*.png'
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 動かす
+        env: { PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS: "1", TZ: Asia/Tokyo }
+        run: |
+          (timeout 90 sudo apt-get install -y -q fonts-noto-cjk > /dev/null) &
+          npm install --no-audit --no-fund > /dev/null && npm install --no-save --no-audit --no-fund playwright-core > /dev/null
+          python3 -m pip install -q --break-system-packages pillow imageio-ffmpeg
+          sudo ln -sf "$(python3 -c 'import imageio_ffmpeg as f;print(f.get_ffmpeg_exe())')" /usr/local/bin/ffmpeg
+          wait || true
+          bash check/vid.sh
+          head -c 200000 check/vid/keys.mp4 > check/vid/odd.mp4; mv check/vid/hevc.mov check/vid/hevc.mp4; cp check/vid/hevc.mp4 check/vid/hevc.mov
+          npm run build:family && cp check/fb.ts src/infrastructure/firebaseClient.ts && npm run build && cp check/video-m.mjs check/video-f.mjs .
+          echo 1 > /tmp/fc; (timeout 230 node video-f.mjs > /tmp/f.txt 2>&1 && echo 0 > /tmp/fc) & M=0; timeout 280 node video-m.mjs || M=1; wait || true; cat /tmp/f.txt; [ $M = 0 ] && [ $(cat /tmp/fc) = 0 ]
+      - if: always()
+        run: python3 check/dump.py '/tmp/line/*.png'; python3 check/dump.py '/tmp/fam/*.png'
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 動かす
+        env: { TZ: Asia/Tokyo }
+        run: |
+          npm install --no-audit --no-fund > /dev/null && npm install --no-save --no-audit --no-fund playwright-core > /dev/null
+          (sudo apt-get update -q > /dev/null; sudo apt-get install -y -q ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-good gstreamer1.0-plugins-bad > /dev/null; npx playwright-core install --with-deps webkit > /dev/null)
+          bash check/vid.sh; cp check/vid/keys.mp4 check/vid/odd.mp4
+          npm run build:family
+          sed -e 's/import { chromium }/import { webkit as chromium }/' -e 's/launch({channel:"chrome"})/launch()/' -e 's/p.on("pageerror"/p.on("console",m=>\/error|warn\/.test(m.type())\&\&console.log("画面:",m.text().slice(0,300)));p.on("pageerror"/' check/video-f.mjs > w.mjs
+          timeout 200 node w.mjs
+      - if: always()
+        run: python3 -m pip install -q --break-system-packages pillow; python3 check/dump.py '/tmp/fam/*.png' | sed 's/^SHOT:/SHOT:wk-/'
