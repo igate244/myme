@@ -7,6 +7,7 @@ import type { GrowthLog } from "../../domain/models";
 import { gradeOf, isMovie, kindsLabel, kindsOf, logNendo, logText, nendoOf, photosOf, writtenBy, type GrowthGroup, type WorkPhoto } from "../../domain/growth";
 import WorkThumb from "./WorkThumb";
 import { Dots } from "./Kids";
+import NendoSection, { type Fold } from "./Nendo";
 import { ageText, childOf, dayText, whoText, type GrowthChild, type WorksEntry } from "./growthParts";
 import { LINE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, glass } from "../uiStyles";
 
@@ -143,14 +144,6 @@ export const gradesText = (children: GrowthChild[], nendo: number | null): strin
         })
         .join("・");
 
-export const NendoHead: React.FC<{ nendo: number | null; grades: string; count?: string; first?: boolean }> = ({ nendo, grades, count, first }) => (
-  <h2 style={{ display: "flex", alignItems: "baseline", gap: 9, margin: first ? "0 2px 9px" : "20px 2px 9px", fontSize: "1rem", fontWeight: 600, color: TEXT_MAIN, minWidth: 0 }}>
-    <span style={{ whiteSpace: "nowrap" }}>{nendo === null ? "時期が分からない" : `${nendo}年度`}</span>
-    <span style={{ fontSize: "0.75rem", fontWeight: 400, color: TEXT_MUTED, minWidth: 0, ...wrap }}>{grades}</span>
-    {count && <span style={{ marginLeft: "auto", fontSize: "0.75rem", fontWeight: 400, color: TEXT_MUTED, whiteSpace: "nowrap" }}>{count}</span>}
-  </h2>
-);
-
 /** 文のカードの色：左上からその子の色。何人かなら、左から順に */
 const cardColor = (kids: GrowthChild[]): string =>
   kids.length === 1
@@ -168,15 +161,16 @@ type Props = {
   onBirth?: () => void;
   /** 左の線を出さず、日付をカードの中に入れる（家族用のアプリ。文字が大きくても、せまくならない） */
   plain?: boolean;
+  /** 年度ごとにたためるようにする */
+  fold?: Fold;
 };
 
-const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, onWorks, onBirth, plain }) => (
+const countOf = (g: GrowthGroup): string => `${g.entries.reduce((n, e) => n + (e.type === "works" ? e.works.length : e.type === "log" ? 1 : 0), 0)}件`;
+
+const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, onWorks, onBirth, plain, fold }) => (
   <>
-    {groups.map((g, gi) => (
-      <section key={g.nendo ?? "none"}>
-        {/* いちばん上が今の年度のときは、見出しを出さずにすぐ始める */}
-        {!(gi === 0 && g.nendo === nendoOf(today)) && <NendoHead nendo={g.nendo} grades={gradesText(shown, g.nendo)} first={gi === 0} />}
-        {g.entries.map((e, i) => {
+    {groups.map((g, gi) => {
+      const list = g.entries.map((e, i) => {
           const kids = e.kids.map((id) => childOf(children, id));
           const nendo = e.type === "log" ? logNendo(e.log) : e.type === "works" ? e.nendo : null;
           const label = e.date ? `${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8, 10))}` : "日付\nなし";
@@ -223,9 +217,15 @@ const GrowthFeed: React.FC<Props> = ({ groups, shown, children, today, onLog, on
               </button>
             </div>
           );
-        })}
-      </section>
-    ))}
+        });
+      // 今の年度だけのときは、見出しを出さずにすぐ始める
+      if (gi === 0 && g.nendo === nendoOf(today) && (!fold || groups.length === 1)) return <section key="now">{list}</section>;
+      return (
+        <NendoSection key={g.nendo ?? "none"} nendo={g.nendo} grades={gradesText(shown, g.nendo)} count={countOf(g)} first={gi === 0} years={groups.map((x) => x.nendo)} fold={groups.length > 1 ? fold : undefined}>
+          {list}
+        </NendoSection>
+      );
+    })}
   </>
 );
 

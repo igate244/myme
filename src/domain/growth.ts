@@ -220,7 +220,7 @@ export const gradeChoicesOf = (births: Array<string | undefined>, today: string)
   return first.filter((g) => rest.every((l) => l.some((x) => x.nendo === g.nendo))).map(({ nendo }) => ({ nendo, label: [...new Set(births.map((b) => gradeOf(b, nendo)).filter(Boolean))].join("・") || `${nendo}年度` }));
 };
 
-export const workNendo = (w: Work): number | null => nendoOf(w.date) ?? w.nendo ?? null;
+export const workNendo = (w: Pick<Work, "date" | "nendo">): number | null => nendoOf(w.date) ?? w.nendo ?? null;
 export const logNendo = (g: GrowthLog): number | null => nendoOf(g.date) ?? g.nendo ?? null;
 
 /* ------------------------------------------------------------ タイムライン */

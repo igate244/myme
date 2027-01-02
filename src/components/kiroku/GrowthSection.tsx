@@ -6,7 +6,7 @@ import React, { useMemo, useState } from "react";
 import { useLifeStore } from "../../domain/LifeStoreContext";
 import type { GrowthLog } from "../../domain/models";
 import { sharedWith, type WorkWord } from "../../domain/growthShare";
-import { MARKS, NO_FILTER, WORK_KINDS, buildGrowth, filterLogs, filterWorks, gradeOf, isMovie, kindsOf, logWork, nendosOf, opensInDrive, photoGroups, photosOf, type GrowthFilter, type Work } from "../../domain/growth";
+import { MARKS, NO_FILTER, buildGrowth, isMovie, kindsOf, logNendo, logWork, opensInDrive, photoGroups, photosOf, workNendo, type GrowthFilter, type Work } from "../../domain/growth";
 import { splitPhoto } from "../../domain/photos";
 import { useBackClose } from "../../hooks/useBackClose";
 import { useTarget } from "../../hooks/useTarget";
@@ -21,7 +21,8 @@ import PersonRow, { ALL } from "../PersonRow";
 import PillSwitch from "../PillSwitch";
 import Fab from "../Fab";
 import DayWorks from "../growth/DayWorks";
-import GrowthFeed, { NendoHead, gradesText } from "../growth/GrowthFeed";
+import GrowthFeed, { gradesText } from "../growth/GrowthFeed";
+import NendoSection, { FilterRow, onPhotos, useFold } from "../growth/Nendo";
 import PhotoWall from "../growth/PhotoWall";
 import WorkEditor from "../growth/WorkEditor";
 import WorkPage from "../growth/WorkPage";
@@ -34,12 +35,12 @@ import RecordPage, { type Editing } from "./RecordPage";
 import { addRecords, dropLog, dropWork, saveLogWithPhotos, saveWork } from "./stagedPhotos";
 import { useMymePhotos } from "./mymePhotos";
 import type { FamilyPerson } from "./useFamily";
-import { LINE_2, TEXT_MUTED, TEXT_SUB, chipStyle, contentMaxWidth, emptyStateStyle, errorTextStyle, fixedHeaderStyle, glass, scrollAreaStyle, secondaryButtonStyle, soft } from "../uiStyles";
+import { TEXT_MUTED, TEXT_SUB, contentMaxWidth, emptyStateStyle, errorTextStyle, fixedHeaderStyle, glass, scrollAreaStyle, secondaryButtonStyle, soft } from "../uiStyles";
 
 const NO_LOGS: GrowthLog[] = [];
 const NO_WORKS: Work[] = [];
 const NO_WORDS: WorkWord[] = [];
-/** しぼりこみの並び（絵で決めた順）。その他は、付いた記録があるときだけ */
+/** 印の並び（絵で決めた順）。その他は、付いた記録があるときだけ */
 const TAGS = [...MARKS, { id: "other", label: "その他" }];
 
 type Props = { people: FamilyPerson[]; head: React.ReactNode; onMembers: () => void };
@@ -61,6 +62,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   const [view, setView] = useState<"line" | "photos">("line");
   const [filter, setFilter] = useState<GrowthFilter>(NO_FILTER);
   /** 残す画面。edit があれば、その記録を直す */
+  const fold = useFold();
   const [page, setPage] = useState<{ pick?: boolean; edit?: Editing } | null>(() => (takeNewIntent("work") ? { pick: true } : takeNewIntent("growth") ? {} : null));
   /** まとまり（同じ日）を開いているとき、その印。中身はいつも今の記録から出す */
   const [bundle, setBundle] = useState<string | null>(null);
@@ -104,24 +106,11 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   /** 写真のある記録は大きく見る画面で、文だけなら直す画面で開く */
   const openLog = (g: GrowthLog, tap = true): void => (photosOf(g).length > 0 ? openWork(logWork(g), tap) : setPage({ edit: { log: g } }));
 
-  /** 選べる年度。選んでいる年度は、子を変えて記録が無くなっても残す（外せるように） */
-  const nendos = useMemo(() => {
-    const one = { ...NO_FILTER, child: filter.child };
-    const list = nendosOf(filterLogs(view === "photos" ? shotLogs : logs, one), filterWorks(works, one));
-    return filter.nendo === null || list.includes(filter.nendo) ? list : [...list, filter.nendo].sort((a, b) => b - a);
-  }, [logs, shotLogs, works, view, filter.child, filter.nendo]);
   const child = children.find((c) => c.id === filter.child);
-  const hasTag = (id: string, list: GrowthLog[]): boolean => list.some((g) => (g.tags as string[]).includes(id)) || works.some((w) => kindsOf(w).includes(id));
-  /** 写真のページで使えるしぼりこみ：作品の種類と、写真のある記録に付いた印 */
-  const onPhotos = (id: string): boolean => WORK_KINDS.some((k) => k.id === id) || hasTag(id, shotLogs);
   const shownChildren = child ? [child] : children;
-  const tags = TAGS.filter((t) => (view === "photos" ? onPhotos(t.id) : t.id !== "other" || hasTag("other", logs)));
-  // 選んだものは先頭に（横に送らなくても、何でしぼっているか見える）
-  const chips = [...tags.filter((t) => t.id === filter.tag), ...tags.filter((t) => t.id !== filter.tag)];
-
   const switchView = (v: "line" | "photos"): void => {
     setView(v);
-    if (v === "photos" && filter.tag && !onPhotos(filter.tag)) setFilter((f) => ({ ...f, tag: null }));
+    if (v === "photos" && filter.tag && !onPhotos(filter.tag, works, logs)) setFilter((f) => ({ ...f, tag: null }));
     window.scrollTo(0, 0);
   };
 
@@ -165,20 +154,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
               <PillSwitch label="見せ方" items={[{ id: "line", label: "タイムライン" }, { id: "photos", label: "写真" }]} value={view} onChange={switchView} />
             </div>
           </div>
-          <div style={{ display: "flex", gap: 6, alignItems: "center", overflowX: "auto", margin: "-2px -16px 0", padding: "0 16px 2px", scrollbarWidth: "none" }}>
-            {chips.map((t) => (
-              <button key={t.id} type="button" aria-pressed={filter.tag === t.id} onClick={() => setFilter((f) => ({ ...f, tag: f.tag === t.id ? null : t.id }))} style={{ ...chipStyle(filter.tag === t.id), flexShrink: 0 }}>
-                {t.label}
-              </button>
-            ))}
-            {(nendos.length > 1 || filter.nendo !== null) && <span aria-hidden="true" style={{ width: 1, height: 16, background: LINE_2, flexShrink: 0, margin: "0 3px" }} />}
-            {(nendos.length > 1 || filter.nendo !== null) &&
-              nendos.map((n) => (
-                <button key={n} type="button" aria-pressed={filter.nendo === n} onClick={() => setFilter((f) => ({ ...f, nendo: f.nendo === n ? null : n }))} style={{ ...chipStyle(filter.nendo === n), flexShrink: 0 }}>
-                  {(child && gradeOf(child.birthDate, n)) ?? `${n}年度`}
-                </button>
-              ))}
-          </div>
+          <FilterRow filter={filter} works={works} logs={logs} child={child} photosOnly={view === "photos"} onChange={setFilter} />
         </div>
       </div>
 
@@ -226,13 +202,13 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
                   onLog={openLog}
                   onWorks={(e) => (e.works.length === 1 ? openWork(e.works[0]) : setBundle(e.key))}
                   onBirth={onMembers}
+                  fold={fold}
                 />
               ) : (
                 wall.map((g, i) => (
-                  <section key={g.nendo ?? "none"}>
-                    <NendoHead nendo={g.nendo} grades={gradesText(shownChildren, g.nendo)} count={`${g.works.length}点`} first={i === 0} />
+                  <NendoSection key={g.nendo ?? "none"} nendo={g.nendo} grades={gradesText(shownChildren, g.nendo)} count={`${g.works.length}点`} counted first={i === 0} years={wall.map((x) => x.nendo)} fold={wall.length > 1 ? fold : undefined}>
                     <PhotoWall works={g.works} children={children} dots={filter.child === null && children.length > 1} onOpen={openWork} />
-                  </section>
+                  </NendoSection>
                 ))
               )}
             </>
@@ -283,6 +259,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
             if (!page.edit) await addRecords(store, made);
             else if ("log" in page.edit) await saveLogWithPhotos(store, made.logs[0], false);
             else await saveWork(store, made.works[0]);
+            fold.show([...made.logs.map(logNendo), ...made.works.map(workNendo)]);
             setPage(null);
           }}
           onDelete={

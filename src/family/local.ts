@@ -2,7 +2,7 @@
 //
 // 共有を外された時と、ログアウトした時は、全部消す（wipe）。
 import Dexie, { type Table } from "dexie";
-import type { Work } from "../domain/growth";
+import type { Work, WorkPhoto } from "../domain/growth";
 import type { GrowthLog } from "../domain/models";
 
 export interface JobPhoto {
@@ -25,9 +25,12 @@ export interface Job {
   /** 文のある記録（v3.27〜）。写真は無いこともある。前の版に戻しても開けるように、work にも同じ中身を入れておく */
   log?: Omit<GrowthLog, "photos">;
   photos: JobPhoto[];
+  /** 残した記録を直して、写真を足す時だけ（v3.29〜）。id は直す記録、drop は外す写真の印、kept は残っている写真（送っている間に見せる分） */
+  edit?: { id: string; drop: string[]; kept: WorkPhoto[] };
   createdAt: number;
   /** もう送り終わった（一覧に出てくるまで控えておく） */
   sent?: boolean;
+  sentAt?: number;
   /** 送り直してもだめな理由 */
   bad?: string;
 }
@@ -37,7 +40,9 @@ db.version(1).stores({ kv: "id", jobs: "id, createdAt" });
 export const localDb = db;
 
 const PHOTOS = "family-photos";
-const keyOf = (ref: string): string => `/photo-cache/${ref}`;
+/** 「記録/何枚目~印」は、何枚目かを見ない（足し引きで変わる） */
+export const photoKey = (ref: string): string => ref.replace(/\/\d+~/, "~");
+const keyOf = (ref: string): string => `/photo-cache/${photoKey(ref)}`;
 /** 控えられない端末（容量・プライベートモード）でも、出すことはできる */
 const photos = async (): Promise<Cache | null> => (typeof caches === "undefined" ? null : caches.open(PHOTOS).catch(() => null));
 export const keepPhoto = async (ref: string, blob: Blob): Promise<void> => {

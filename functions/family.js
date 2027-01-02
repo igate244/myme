@@ -7,6 +7,7 @@
 //   4. 写真・動画は「どの作品の何枚目か」でだけ頼める。中の撮った場所などは外してから渡す（cleanPhoto.js・cleanVideo.js）
 //   5. 家族の写真は、MYME が先に作っておいた空のファイル（workSlots）に書く（サーバーは自分ではドライブに新しいファイルを作れない）
 // ここは firebase の部品を直接呼ばない（tests/family.test.ts で、にせの部品を渡して確かめる）。
+const { createHash } = require("node:crypto");
 const { cleanPhoto, kindOf } = require("./cleanPhoto");
 const { planVideo, cleanPart, isVideoHead } = require("./cleanVideo");
 
@@ -19,6 +20,8 @@ const KINDS = ["art", "craft", "writing"];
 const MARKS = [...KINDS, "dialogue", "skill", "event", "daily"];
 /** 文の記録1件の長さ。はみ出した分を黙って切らずに、断る */
 const MAX_TEXT = 20_000;
+/** 1つの記録に付けられる写真・動画 */
+const MAX_PHOTOS = 30;
 const MB = 1024 * 1024;
 const PART = 8 * MB;
 const STEP = 256 * 1024;
@@ -57,6 +60,8 @@ const isDay = (v) => {
 };
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const list = (v) => (Array.isArray(v) ? v : []);
+/** 写真1枚の印。何枚目かは、足したり外したりで変わるので、どの写真かはこれで言う（ドライブの id は分からない） */
+const keyOf = (p) => createHash("sha256").update(String(p && p.ref)).digest("base64url").slice(0, 12);
 /** 押したらドライブで開く動画（src/domain/growth.ts の opensInDrive と同じ）。サーバーは通さない */
 const inDrive = (p) => isVideo(p.type) && (p.linked === true || p.mute === true) && !String(p.ref).startsWith("pending:");
 const isVideo = (type) => typeof type === "string" && type.startsWith("video/");
@@ -100,7 +105,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
       .map((m) => ({ id: m.id, name: text(m.name, 40), ...(typeof m.birthDate === "string" ? { birthDate: m.birthDate } : {}) }));
 
   /** ドライブの id の代わりに「作品の id/何枚目か」。ドライブで開く動画だけは、見る許しの付いている人（looks）にだけ id を渡す */
-  const photosOut = (looks, id, photos) => list(photos).map((p, i) => ({ ref: `${id}/${i}`, w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(String(p.ref).startsWith("pending:") ? { wait: true } : {}), ...(inDrive(p) ? { drive: looks(String(p.ref).split("|")[0]) } : {}) }));
+  const photosOut = (looks, id, photos) => list(photos).map((p, i) => ({ ref: `${id}/${i}`, k: keyOf(p), w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(String(p.ref).startsWith("pending:") ? { wait: true } : {}), ...(inDrive(p) ? { drive: looks(String(p.ref).split("|")[0]) } : {}) }));
   /** 作品か、文の記録か */
   const placeOf = (id) => (id.startsWith(LOG_ID) ? `growthLogs/${id.slice(LOG_ID.length)}` : `works/${id}`);
 
@@ -165,17 +170,19 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
   const refused = (e) => [403, 404].includes(Number((e && e.response && e.response.status) || (e && e.status) || (e && e.code)));
 
   /** 頼まれた1枚（1本）。まだドライブに上がっていないものは無いのと同じ */
-  const shotOf = async (id, n) => {
+  const shotOf = async (id, n, k) => {
     if (id === LOG_ID) stop(404, "none");
     const snap = await doc(placeOf(id)).get();
-    const p = snap.exists ? list(snap.data().photos)[n] : null;
+    const photos = snap.exists ? list(snap.data().photos) : [];
+    // 印が付いていれば、その写真だけ（足し引きで順番が変わっていても、ほかの写真を渡さない）
+    const p = typeof k === "string" && k ? photos.find((x) => keyOf(x) === k) : photos[n];
     if (!p || typeof p.ref !== "string" || p.ref.startsWith("pending:")) stop(404, "none");
     const [full, small] = p.ref.split("|");
     return { full, small, type: p.type, away: inDrive(p) };
   };
 
-  const photo = async (id, n, size) => {
-    const { full, small, type } = await shotOf(id, n);
+  const photo = async (id, n, size, k) => {
+    const { full, small, type } = await shotOf(id, n, k);
     let closed = false;
     const miss = (e) => {
       if (refused(e)) closed = true;
@@ -214,18 +221,18 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     if (plans.size > 20) plans.delete(plans.keys().next().value);
     return plan;
   };
-  const video = async (id, n) => {
-    const { full, type, away } = await shotOf(id, n);
+  const video = async (id, n, k) => {
+    const { full, type, away } = await shotOf(id, n, k);
     if (!isVideo(type) || away) stop(404, "none");
     const plan = await planOf(full).catch((e) => (refused(e) ? stop(404, "closed") : Promise.reject(e)));
     if (plan.bad) stop(415, "cannot-clean"); // 撮った場所を外せない形は、渡さない
     return { full, plan };
   };
-  const videoInfo = async (id, n) => ({ size: (await video(id, n)).plan.size });
+  const videoInfo = async (id, n, k) => ({ size: (await video(id, n, k)).plan.size });
   const videoPart = async (id, n, query) => {
     const from = Number(query && query.from);
     const to = Number(query && query.to);
-    const { full, plan } = await video(id, n);
+    const { full, plan } = await video(id, n, query.k);
     if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from || to > plan.size || to - from > PART) stop(400, "range");
     const got = await drive.range(full, from, to).catch((e) => (refused(e) ? stop(404, "closed") : Promise.reject(e)));
     if (got.length !== to - from) stop(502, "short");
@@ -350,16 +357,23 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     return { ...kids, ...when, kind: kinds[0] || "art", ...(kinds.length > 1 ? { kinds } : {}), ...(other && (other.length > 0 || kinds.length === 0) ? { marks: [...kinds, ...other] } : {}), ...(note ? { note } : {}) };
   };
 
-  /** 送り終わった写真・動画を、記録に付ける形に。自分が送ったものだけ。同じものは2回使えない */
-  const takePhotos = async (me, list_, min) => {
+  /**
+   * 送り終わった写真・動画を、記録に付ける形に。自分が送ったものだけ。同じものは2回使えない。
+   * path：直して足す時の、その記録。again は、もう足し終わっていた（返事が届かなくて、もう一度送ってきた）
+   */
+  const takePhotos = async (me, list_, min, path) => {
     const sent = list(list_);
-    if (sent.length < min || sent.length > 30) stop(400, "photos");
+    if (sent.length < min || sent.length > MAX_PHOTOS) stop(400, "photos");
     const used = [];
+    const docs = new Map();
+    let again = false;
     const fileOf = async (id) => {
       if (typeof id !== "string" || !ID.test(id)) stop(400, "photos");
       const u = await upload(me, id);
-      if (!u.done || used.includes(id)) stop(400, "photos");
+      if (!u.done || used.includes(id) || (u.used && u.used !== path)) stop(400, "photos");
+      if (u.used) again = true;
       used.push(id);
+      docs.set(id, u);
       return u;
     };
     const photos = [];
@@ -369,7 +383,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
       const side = (v) => (Number.isFinite(v) && v > 0 && v < 100_000 ? Math.round(v) : 1);
       photos.push({ ref: small ? `${full.fileId}|${small.fileId}` : full.fileId, w: side(p.w), h: side(p.h), ...(isVideo(full.type) || (p.type && full.type !== "image/jpeg") ? { type: full.type } : {}), ...(isVideo(full.type) && p.mute === true ? { mute: true } : {}) });
     }
-    return { photos, used };
+    return { photos, used, docs, again };
   };
   const addWork = async (me, body) => {
     if (typeof body.id !== "string" || !ID.test(body.id) || body.id.startsWith(LOG_ID)) stop(400, "id");
@@ -381,21 +395,43 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     const { photos, used } = await takePhotos(me, body.photos, 1);
     await ref.set({ id: body.id, ...base, photos, createdAt: now(), ...(me.owner ? {} : { by: me.id, byName: me.name }) });
     for (const id of used) await uploadRef(id).delete();
-    return { ok: true };
+    return { ok: true, keys: photos.map(keyOf) };
   };
-  /** 自分が入れたものだけ */
-  const own = async (me, path) => {
-    const snap = await doc(path).get();
-    if (!snap.exists) stop(404, "none");
-    if (!(path.startsWith("workWords/") ? mine(me, snap.data().by) : mayEdit(me, snap.data()))) stop(403, "not-yours");
+  /** 直せる・消せるものだけ。ひとことも同じ（家族は自分の分、本人は全部。MYME と同じ） */
+  const ownOf = (me, snap) => {
+    if (!snap.exists) stop(404, "gone");
+    if (!mayEdit(me, snap.data())) stop(403, "not-yours");
     return snap.data();
   };
-  const editWork = async (me, id, body) => {
-    const old = await own(me, `works/${id}`);
-    const { childId: _c, childIds: _cs, date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, marks: _m, ...rest } = old;
-    await doc(`works/${id}`).set({ ...rest, ...(await fields(body, old)) });
-    return { ok: true };
+  /**
+   * 直す。写真は、外すもの（drop：印）と足すもの（add：送り終わった番号）だけを受け取る。
+   * 言われなかった写真はいつも残す（前の画面から直しても、MYME で足したばかりでも、消えない）。
+   * next(old, 写真の数)：直したあとの、写真のほかの項目
+   */
+  const change = async (me, path, body, next) => {
+    ownOf(me, await doc(path).get());
+    const { photos: added, docs, again } = await takePhotos(me, body.add, 0, path);
+    // もう足し終わっていた。そのあとで直していたら、直したほうのまま
+    if (again) return { ok: true, keys: added.map(keyOf) };
+    const drop = list(body.drop);
+    await db.runTransaction(async (t) => {
+      const old = ownOf(me, await t.get(doc(path)));
+      const before = list(old.photos);
+      const photos = [...before.filter((p) => !drop.includes(keyOf(p))), ...added];
+      if (photos.length > Math.max(MAX_PHOTOS, before.length)) stop(400, "photos");
+      // 作品は、写真が1枚も無いと一覧で見られなくなる
+      if (photos.length === 0 && before.length > 0 && path.startsWith("works/")) stop(400, "photos");
+      const { photos: _p, ...rest } = await next(old, photos.length);
+      t.set(doc(path), { ...rest, ...(photos.length > 0 || path.startsWith("works/") ? { photos } : {}) });
+      for (const [id, u] of docs) t.set(uploadRef(id), { ...u, used: path });
+    });
+    return { ok: true, keys: added.map(keyOf) };
   };
+  const editWork = (me, id, body) =>
+    change(me, `works/${id}`, body, async (old) => {
+      const { childId: _c, childIds: _cs, date: _d, nendo: _n, note: _t, kind: _k, kinds: _ks, marks: _m, ...rest } = old;
+      return { ...rest, ...(await fields(body, old)) };
+    });
 
   /* ---------------------------------------------- 文の記録（写真が付いていることもある） */
 
@@ -405,13 +441,11 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     if ((!content && photos === 0) || content.length > MAX_TEXT) stop(400, "text");
     return { ...kids, date: "", ...whenOf(body), content, tags: marksOf(body.tags, old && old.tags) };
   };
-  /** 直すのは、文・だれの・いつ・印だけ。付いている写真はそのまま */
-  const editLog = async (me, id, body) => {
-    const old = await own(me, `growthLogs/${id}`);
-    const { childId: _c, childIds: _cs, nendo: _n, ...rest } = old;
-    await doc(`growthLogs/${id}`).set({ ...rest, ...(await logFields(body, old, list(old.photos).length)) });
-    return { ok: true };
-  };
+  const editLog = (me, id, body) =>
+    change(me, `growthLogs/${id}`, body, async (old, photos) => {
+      const { childId: _c, childIds: _cs, nendo: _n, ...rest } = old;
+      return { ...rest, ...(await logFields(body, old, photos)) };
+    });
   const addLog = async (me, body) => {
     if (typeof body.id !== "string" || !ID.test(body.id)) stop(400, "id");
     const ref = doc(`growthLogs/${body.id}`);
@@ -428,11 +462,11 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     const { photos, used } = await takePhotos(me, body.photos, 0);
     await ref.set({ id: body.id, ...base, ...(photos.length > 0 ? { photos } : {}), createdAt: now(), ...(me.owner ? {} : { by: me.id, byName: me.name }) });
     for (const id of used) await uploadRef(id).delete();
-    return { ok: true };
+    return { ok: true, keys: photos.map(keyOf) };
   };
 
   const drop = async (me, path) => {
-    await own(me, path);
+    ownOf(me, await doc(path).get());
     await doc(path).delete(); // ドライブの写真は残る
     return { ok: true };
   };
@@ -455,8 +489,8 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     const body = json && typeof json === "object" ? json : {};
     const is = (m, name, depth) => method === m && a === name && [b, c, d].filter((x) => x !== undefined).length === depth;
     if (is("GET", "all", 0)) return { json: await all(me) };
-    if (is("GET", "photo", 3) && /^\d{1,2}$/.test(c) && (d === "s" || d === "l")) return photo(b, Number(c), d);
-    if (is("GET", "photo", 3) && /^\d{1,2}$/.test(c) && d === "i") return { json: await videoInfo(b, Number(c)) };
+    if (is("GET", "photo", 3) && /^\d{1,2}$/.test(c) && (d === "s" || d === "l")) return photo(b, Number(c), d, query && query.k);
+    if (is("GET", "photo", 3) && /^\d{1,2}$/.test(c) && d === "i") return { json: await videoInfo(b, Number(c), query && query.k) };
     if (is("GET", "photo", 3) && /^\d{1,2}$/.test(c) && d === "v") return videoPart(b, Number(c), query);
     if (is("POST", "upload", 0)) return { json: await startUpload(me, body) };
     if (is("GET", "upload", 1)) return { json: await uploadState(me, b) };

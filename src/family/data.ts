@@ -36,23 +36,30 @@ export interface FamilyView {
   words: Map<string, Word[]>;
 }
 
+/** 写真に、どの写真かの印を付ける（順番が変わっても、取りちがえない） */
+const marked = (raw: unknown): unknown => {
+  const photos = (raw as { photos?: unknown }).photos;
+  return Array.isArray(photos) ? { ...(raw as object), photos: photos.map((p: { ref?: string; k?: string }) => (p?.k ? { ...p, ref: `${p.ref}~${p.k}` } : p)) } : raw;
+};
 const isMine = (raw: unknown): boolean => typeof raw === "object" && raw !== null && (raw as { mine?: unknown }).mine === true;
 
 /** HEIC なども、サーバーが見られる形に直して渡すので、ふつうの写真と同じに扱う。動画の印だけ残す */
 const plain = (list: WorkPhoto[]): WorkPhoto[] => list.map((p) => ({ ref: p.ref, w: p.w, h: p.h, ...(isMovie(p) ? { type: p.type } : {}), ...(p.drive !== undefined ? { drive: p.drive } : {}) }));
 
 /** 送っている途中の作品も、入れたその場で並べて見せる（写真は端末の中から） */
-export const jobWork = (j: Job): Work => ({ ...j.work, photos: plain(j.photos.map((p, i) => ({ ref: `job:${j.id}/${i}`, w: p.w, h: p.h, type: p.type }))) });
+export const jobWork = (j: Job): Work => ({ ...j.work, photos: [...(j.edit?.kept ?? []), ...plain(j.photos.map((p, i) => ({ ref: `job:${j.id}/${i}`, w: p.w, h: p.h, type: p.type })))] });
 
 export const jobLog = (j: Job): GrowthLog | null => (j.log ? { ...j.log, ...(j.photos.length > 0 ? { photos: jobWork(j).photos } : {}) } : null);
 
 export const viewOf = (d: AllData, jobs: Job[]): FamilyView => {
   const works = d.works.flatMap((raw): Work[] => {
-    const w = normalizeWork(raw);
+    const w = normalizeWork(marked(raw));
     return w ? [{ ...w, photos: plain(w.photos) }] : [];
   });
   const have = new Set([...d.works, ...d.logs].map((x) => String((x as { id?: unknown }).id)));
-  const ahead = jobs.filter((j) => !have.has(j.id) && !j.bad);
+  const ahead = jobs.filter((j) => !j.edit && !have.has(j.id) && !j.bad);
+  /** 直して、写真を送っている途中の記録。送り終わるまで、直したあとの姿で見せる */
+  const fixed = new Map(jobs.flatMap((j): Array<[string, Job]> => (j.edit && !j.bad && have.has(j.edit.id) ? [[j.edit.id, j]] : [])));
   const words = new Map<string, Word[]>();
   for (const x of [...d.words].sort((a, b) => a.createdAt - b.createdAt)) words.set(x.workId, [...(words.get(x.workId) ?? []), { id: x.id, name: x.name, text: x.text, createdAt: x.createdAt, mine: x.mine === true }]);
   return {
@@ -60,13 +67,15 @@ export const viewOf = (d: AllData, jobs: Job[]): FamilyView => {
     children: d.children.map((c, i) => ({ ...c, color: CHILD_COLORS[i % CHILD_COLORS.length] })),
     logs: [
       ...d.logs.map((raw) => {
-        const g = normalizeGrowthLog(raw);
+        const g = normalizeGrowthLog(marked(raw));
+        const now = fixed.get(g.id);
+        if (now) return jobLog(now) ?? g;
         return g.photos ? { ...g, photos: plain(g.photos) } : g;
       }),
       ...ahead.flatMap((j) => jobLog(j) ?? []),
     ],
-    works: [...works, ...ahead.filter((j) => !j.log).map(jobWork)],
-    sending: new Set(ahead.map((j) => j.id)),
+    works: [...works.map((w) => (fixed.has(w.id) ? jobWork(fixed.get(w.id) as Job) : w)), ...ahead.filter((j) => !j.log).map(jobWork)],
+    sending: new Set([...ahead.map((j) => j.id), ...fixed.keys()]),
     mine: new Set(d.works.filter(isMine).map((w) => String((w as { id: unknown }).id))),
     mineLogs: new Set(d.logs.filter(isMine).map((g) => String((g as { id: unknown }).id))),
     owner: d.owner === true,

@@ -3,14 +3,21 @@ import { useMemo, useRef } from "react";
 import { driveViewUrl } from "../domain/growth";
 import type { PhotoSource, VideoSource } from "../components/growth/growthParts";
 import { ApiError, askFor, getBlob, getJson } from "./api";
-import { keepPhoto, keptPhoto } from "./local";
+import { keepPhoto, keptPhoto, photoKey } from "./local";
 import { NotYet, atHand, blobOf } from "./stage";
+
+/** サーバーへの頼み方。「記録/何枚目~印」の印を付けて、その写真だけをもらう */
+const ask = (ref: string, what: string, more = ""): string => {
+  const [at, k] = ref.split("~");
+  const q = [k && `k=${k}`, more].filter(Boolean).join("&");
+  return `photo/${at}/${what}${q ? `?${q}` : ""}`;
+};
 
 /** 動画。サーバーが、撮った場所などを外しながら少しずつ渡す */
 const video = async (ref: string): Promise<VideoSource> => {
   if (atHand(ref)) return { blob: await blobOf(ref, false) };
-  const { size } = await getJson<{ size: number }>(`photo/${ref}/i`);
-  return { feed: { size, part: 4 * 1024 * 1024, ask: (from, to) => askFor(`photo/${ref}/v?from=${from}&to=${to}`) } };
+  const { size } = await getJson<{ size: number }>(ask(ref, "i"));
+  return { feed: { size, part: 4 * 1024 * 1024, ask: (from, to) => askFor(ask(ref, "v", `from=${from}&to=${to}`)) } };
 };
 
 /** 空の枠のままにしないで、なぜ出ないかを出す */
@@ -28,11 +35,12 @@ export const useFamilyPhotos = (version: number): PhotoSource => {
   const big = useRef(new Map<string, Promise<string>>());
   return useMemo(() => {
     const once = (box: Map<string, Promise<string>>, ref: string, read: () => Promise<Blob>): Promise<string> => {
-      const known = box.get(ref);
+      const key = photoKey(ref);
+      const known = box.get(key);
       if (known) return known;
       const p = read().then((b) => URL.createObjectURL(b));
-      box.set(ref, p);
-      p.catch(() => box.delete(ref)); // 失敗は覚えない
+      box.set(key, p);
+      p.catch(() => box.delete(key)); // 失敗は覚えない
       return p;
     };
     return {
@@ -49,11 +57,11 @@ export const useFamilyPhotos = (version: number): PhotoSource => {
           if (atHand(ref)) return blobOf(ref, true);
           const kept = await keptPhoto(ref);
           if (kept) return kept;
-          const blob = await getBlob(`photo/${ref}/s`);
+          const blob = await getBlob(ask(ref, "s"));
           void keepPhoto(ref, blob);
           return blob;
         }),
-      full: (ref) => once(big.current, ref, () => (atHand(ref) ? blobOf(ref, false) : getBlob(`photo/${ref}/l`))),
+      full: (ref) => once(big.current, ref, () => (atHand(ref) ? blobOf(ref, false) : getBlob(ask(ref, "l")))),
     };
   }, [version]);
 };

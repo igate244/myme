@@ -1,0 +1,145 @@
+// src/components/growth/Nendo.tsx — 年度の見出しと、たたむ動き・しぼりこみの段（MYME と sukulog で同じ）
+//
+// 2027-01-02 本人「年ごとにたためたりフィルターかけたりできるか」。見出しを押すと、その年度だけがたたまれる。
+// たたんだ年度は、この端末に覚えておく（記録には何も書かない）。年度でしぼっている間は、たたんでいても出す。
+import React, { useCallback, useMemo, useState } from "react";
+import { MARKS, NO_FILTER, WORK_KINDS, filterLogs, filterWorks, gradeOf, kindsOf, nendosOf, photosOf, type GrowthFilter, type Work } from "../../domain/growth";
+import type { GrowthLog } from "../../domain/models";
+import type { GrowthChild } from "./growthParts";
+import { LINE_2, TEXT_MAIN, TEXT_MUTED, chipStyle } from "../uiStyles";
+
+const KEY = "growth.folded";
+type Year = number | null;
+const read = (): string[] => {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+export interface Fold {
+  has: (n: Year) => boolean;
+  toggle: (n: Year) => void;
+  /** 出ている年度を、全部たたむ・全部ひらく */
+  all: (list: Year[], shut: boolean) => void;
+  /** 残した・直した記録の年度をひらく（残したのに見えない、とならないように） */
+  show: (list: Year[]) => void;
+}
+export const useFold = (): Fold => {
+  const [shut, setShut] = useState(read);
+  const change = useCallback((fn: (cur: string[]) => string[]): void => {
+    setShut((cur) => {
+      const next = fn(cur);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(next));
+      } catch {
+        /* 覚えておけなくても、たたむことはできる */
+      }
+      return next;
+    });
+  }, []);
+  return useMemo(
+    () => ({
+      has: (n) => shut.includes(String(n)),
+      toggle: (n) => change((cur) => (cur.includes(String(n)) ? cur.filter((x) => x !== String(n)) : [...cur, String(n)])),
+      all: (list, close) => change((cur) => [...cur.filter((x) => !list.some((n) => String(n) === x)), ...(close ? list.map(String) : [])]),
+      show: (list) => change((cur) => cur.filter((x) => !list.some((n) => String(n) === x))),
+    }),
+    [shut, change],
+  );
+};
+
+const wrap: React.CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
+
+/** 年度1つ。fold があれば、見出しを押してたためる。years：出ている年度の全部（いちばん上の見出しに「全部たたむ」を出す） */
+const NendoSection: React.FC<{ nendo: Year; grades: string; /** 「12点」 */ count: string; /** 数をいつも出す。無ければ、たたんだ時だけ */ counted?: boolean; first: boolean; years: Year[]; fold?: Fold; children: React.ReactNode }> = ({ nendo, grades, count, counted, first, years, fold, children }) => {
+  const shut = fold?.has(nendo) ?? false;
+  const allShut = fold !== undefined && years.every(fold.has);
+  const head = (
+    <>
+      <span style={{ whiteSpace: "nowrap" }}>{nendo === null ? "時期が分からない" : `${nendo}年度`}</span>
+      <span style={{ fontSize: "0.75rem", fontWeight: 400, color: TEXT_MUTED, minWidth: 0, ...wrap }}>{grades}</span>
+      {(counted || shut) && <span style={{ marginLeft: "auto", fontSize: "0.75rem", fontWeight: 400, color: TEXT_MUTED, whiteSpace: "nowrap" }}>{count}</span>}
+    </>
+  );
+  const line: React.CSSProperties = { display: "flex", alignItems: "baseline", gap: 9, fontSize: "1rem", fontWeight: 600, color: TEXT_MAIN, minWidth: 0 };
+  return (
+    <section>
+      {!fold ? (
+        <h2 style={{ ...line, margin: first ? "0 2px 9px" : "20px 2px 9px" }}>{head}</h2>
+      ) : (
+        <>
+          {first && years.length > 2 && (
+            <div style={{ display: "flex", justifyContent: "flex-end", margin: "-6px 0 0" }}>
+              <button type="button" onClick={() => fold.all(years, !allShut)} style={{ background: "none", border: "none", padding: "6px 2px", fontSize: "0.75rem", color: TEXT_MUTED }}>
+                {allShut ? "全部ひらく" : "全部たたむ"}
+              </button>
+            </div>
+          )}
+          <h2 style={{ margin: first ? "0 0 5px" : shut ? "4px 0 5px" : "12px 0 5px", fontSize: "1rem" }}>
+            <button type="button" aria-expanded={!shut} onClick={() => fold.toggle(nendo)} style={{ ...line, width: "100%", minHeight: 40, padding: "6px 2px", textAlign: "left", background: "none", border: "none", ...(shut ? { borderBottom: `1px solid ${LINE_2}` } : null) }}>
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke={TEXT_MUTED} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, transform: shut ? "rotate(-90deg)" : "none" }}>
+                <path d="M2 4l4 4 4-4" />
+              </svg>
+              {head}
+            </button>
+          </h2>
+        </>
+      )}
+      {!shut && children}
+    </section>
+  );
+};
+export default NendoSection;
+
+const TAGS = [...MARKS, { id: "other", label: "その他" }];
+const tagged = (id: string, works: Work[], logs: GrowthLog[]): boolean => works.some((w) => kindsOf(w).includes(id)) || logs.some((g) => (g.tags as string[]).includes(id));
+const withPhotos = (logs: GrowthLog[]): GrowthLog[] => logs.filter((g) => photosOf(g).length > 0);
+/** 写真のページで使えるしぼりこみ：作品の種類と、写真のある記録に付いた印 */
+export const onPhotos = (id: string, works: Work[], logs: GrowthLog[]): boolean => WORK_KINDS.some((k) => k.id === id) || tagged(id, works, withPhotos(logs));
+
+type FilterProps = { filter: GrowthFilter; works: Work[]; logs: GrowthLog[]; /** しぼっている子。年度を学年で言う */ child: GrowthChild | undefined; photosOnly: boolean; onChange: (f: GrowthFilter) => void };
+
+/** いつの・印。だれのは、上の名前の段で選ぶ */
+export const FilterRow: React.FC<FilterProps> = ({ filter, works, logs, child, photosOnly, onChange }) => {
+  /** 選べる年度。選んでいる年度は、子を変えて記録が無くなっても残す（外せるように） */
+  const years = useMemo(() => {
+    const one = { ...NO_FILTER, child: filter.child };
+    const list = nendosOf(filterLogs(photosOnly ? withPhotos(logs) : logs, one), filterWorks(photosOnly ? works.filter((w) => w.photos.length > 0) : works, one));
+    return filter.nendo === null || list.includes(filter.nendo) ? list : [...list, filter.nendo].sort((a, b) => b - a);
+  }, [logs, works, photosOnly, filter.child, filter.nendo]);
+  const tags = TAGS.filter((t) => (photosOnly ? onPhotos(t.id, works, logs) : t.id !== "other" || tagged("other", works, logs)));
+  // 選んだものは先頭に（横に送らなくても、何でしぼっているか見える）
+  const chips = [...tags.filter((t) => t.id === filter.tag), ...tags.filter((t) => t.id !== filter.tag)];
+  const label = (n: number): string => {
+    const g = child && gradeOf(child.birthDate, n);
+    return g ? `${g}（${n}年度）` : `${n}年度`;
+  };
+  const on = filter.nendo !== null;
+  return (
+    <div data-side-scroll style={{ display: "flex", gap: 6, alignItems: "center", overflowX: "auto", margin: "-2px -16px 0", padding: "0 16px 2px", scrollbarWidth: "none" }}>
+      {(years.length > 1 || on) && (
+        <span style={{ position: "relative", flexShrink: 0, display: "inline-flex" }}>
+          <select aria-label="いつの" value={filter.nendo ?? ""} onChange={(e) => onChange({ ...filter, nendo: e.target.value === "" ? null : Number(e.target.value) })} style={{ ...chipStyle(on), appearance: "none", fontFamily: "inherit", paddingRight: 27, outlineOffset: 1 }}>
+            <option value="">全部の年度</option>
+            {years.map((n) => (
+              <option key={n} value={n}>
+                {label(n)}
+              </option>
+            ))}
+          </select>
+          <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ position: "absolute", right: 11, top: "50%", marginTop: -4, color: TEXT_MUTED, pointerEvents: "none" }}>
+            <path d="M2 4l4 4 4-4" />
+          </svg>
+        </span>
+      )}
+      {chips.map((t) => (
+        <button key={t.id} type="button" aria-pressed={filter.tag === t.id} onClick={() => onChange({ ...filter, tag: filter.tag === t.id ? null : t.id })} style={{ ...chipStyle(filter.tag === t.id), flexShrink: 0 }}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+};

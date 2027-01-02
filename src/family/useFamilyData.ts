@@ -28,6 +28,8 @@ export interface FamilyData {
   sendAll: () => void;
   /** サーバーに頼んで、読み直す。だめなら false */
   change: (method: "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<boolean>;
+  /** 何点かをまとめて直す。途中でだめなら false（もう一度押すと、はじめから同じ形に直る） */
+  changeAll: (list: Array<{ path: string; body: unknown }>) => Promise<boolean>;
 }
 
 export const useFamilyData = (uid: string): FamilyData => {
@@ -54,6 +56,7 @@ export const useFamilyData = (uid: string): FamilyData => {
   }, []);
 
   const reload = useCallback(async (): Promise<void> => {
+    const since = Date.now();
     try {
       const next = await getJson<AllData>("all");
       if (!alive.current) return;
@@ -64,7 +67,7 @@ export const useFamilyData = (uid: string): FamilyData => {
       waiting.current = next.ready === false;
       setVersion((v) => v + 1);
       await setKv("all", next);
-      await forgetSent(new Set([...next.works, ...next.logs].map((w) => String((w as { id?: unknown }).id))));
+      await forgetSent(new Set([...next.works, ...next.logs].map((w) => String((w as { id?: unknown }).id))), since);
       await showJobs();
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) await close();
@@ -124,19 +127,26 @@ export const useFamilyData = (uid: string): FamilyData => {
     await dropJob(id);
     await showJobs();
   }, [showJobs]);
-  const change = useCallback(async (method: "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<boolean> => {
+  const tell = useCallback(async (list: Array<["POST" | "PUT" | "DELETE", string, unknown]>): Promise<boolean> => {
+    let done = 0;
     try {
-      await sendJson(method, path, body);
+      for (const [method, path, body] of list) {
+        await sendJson(method, path, body);
+        done += 1;
+      }
     } catch (e) {
       console.error(e);
       if (e instanceof ApiError && e.status === 403 && e.code === "not-invited") await close();
+      else if (done > 0) await reload();
       return false;
     }
     await reload();
     return true;
   }, [reload, close]);
+  const change = useCallback((method: "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<boolean> => tell([[method, path, body]]), [tell]);
+  const changeAll = useCallback((list: Array<{ path: string; body: unknown }>): Promise<boolean> => tell(list.map((x) => ["PUT", x.path, x.body])), [tell]);
 
   const view = useMemo(() => (data ? viewOf(data, jobs) : null), [data, jobs]);
   const bad = useMemo(() => jobs.filter((j) => j.bad), [jobs]);
-  return { view, canAdd: data?.canAdd ?? false, notReady: data?.ready === false ? (data.owner ? "owner" : "family") : null, shut, offline, queue, bad, version, reload, add, drop, sendAll: () => push(true), change };
+  return { view, canAdd: data?.canAdd ?? false, notReady: data?.ready === false ? (data.owner ? "owner" : "family") : null, shut, offline, queue, bad, version, reload, add, drop, sendAll: () => push(true), change, changeAll };
 };

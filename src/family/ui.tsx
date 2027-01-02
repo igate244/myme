@@ -1,6 +1,5 @@
 // src/family/ui.tsx — 家族用アプリの、大きめの部品
 import React from "react";
-import { Check, pickPaint } from "../components/PickChip";
 import { LINE_2, LIT_TEXT, TEXT_MUTED, TEXT_SUB, lit, modalContentStyle, modalOverlayStyle } from "../components/uiStyles";
 
 /** いちばん大事な1つのボタン */
@@ -13,19 +12,6 @@ export const AddButton: React.FC<{ label: string; onClick: () => void }> = ({ la
     <svg width="23" height="23" viewBox="0 0 20 20" aria-hidden="true">
       <path d="M10 3v14M3 10h14" stroke={LIT_TEXT} strokeWidth="1.6" strokeLinecap="round" />
     </svg>
-  </button>
-);
-
-/** えらぶボタン（大きめ） */
-export const Pick: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNode; wide?: boolean; /** 何個でも選べる所。選んだものに、チェックの印も付く */ many?: boolean }> = ({ on, onClick, children, wide, many }) => (
-  <button
-    type="button"
-    aria-pressed={on}
-    onClick={onClick}
-    style={{ position: "relative", flex: wide ? "1 1 0" : "none", minWidth: 0, minHeight: "2.7rem", padding: "6px 16px", borderRadius: wide ? 16 : 999, fontSize: "0.95rem", overflowWrap: "anywhere", ...pickPaint(on) }}
-  >
-    {many && on && <Check style={{ position: "absolute", top: 5, right: 7 }} />}
-    {children}
   </button>
 );
 

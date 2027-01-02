@@ -48,9 +48,9 @@ export const dropJob = async (id: string): Promise<void> => {
   await localDb.jobs.delete(id);
   set({ left: (await waiting()).length });
 };
-/** 一覧に出てきた分の控えを捨てる */
-export const forgetSent = async (ids: Set<string>): Promise<void> => {
-  const done = (await jobs()).filter((j) => ids.has(j.id)).map((j) => j.id);
+/** 一覧に出てきた分の控えを捨てる。直した分は、送り終わったあとに読んだ一覧なら入っている（since：読み始めた時刻） */
+export const forgetSent = async (ids: Set<string>, since: number): Promise<void> => {
+  const done = (await jobs()).filter((j) => (j.edit ? j.sent && (j.sentAt ?? 0) <= since : ids.has(j.id))).map((j) => j.id);
   if (done.length > 0) await localDb.jobs.bulkDelete(done);
 };
 
@@ -108,11 +108,13 @@ const sendJob = async (j: Job): Promise<void> => {
     photos.push({ full: await sendFile(j, p, false), ...(small ? { small } : {}), w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(p.mute ? { mute: true } : {}) });
   }
   const r = j.log ?? j.work;
-  const same = { id: j.id, childId: r.childId, childIds: kidsOf(r), ...(r.date ? { date: r.date } : { nendo: r.nendo }), photos };
-  if (j.log) await sendJson("POST", "logs", { ...same, tags: j.log.tags, content: j.log.content });
-  else await sendJson("POST", "works", { ...same, marks: kindsOf(j.work), note: j.work.note ?? "" });
-  await Promise.all(j.photos.map((p, i) => (p.small ? keepPhoto(`${j.log ? logWorkId(j.id) : j.id}/${i}`, p.small) : undefined)));
-  await localDb.jobs.update(j.id, { sent: true });
+  const same = { childId: r.childId, childIds: kidsOf(r), ...(r.date ? { date: r.date } : { nendo: r.nendo }) };
+  const body = j.log ? { ...same, tags: j.log.tags, content: j.log.content } : { ...same, marks: kindsOf(j.work), note: j.work.note ?? "" };
+  const place = j.log ? "logs" : "works";
+  const { keys } = j.edit ? await sendJson<{ keys?: string[] }>("PUT", `${place}/${j.edit.id}`, { ...body, drop: j.edit.drop, add: photos }) : await sendJson<{ keys?: string[] }>("POST", place, { ...body, id: j.id, photos });
+  const at = j.edit?.id ?? j.id;
+  await Promise.all(j.photos.map((p, i) => (p.small && keys?.[i] ? keepPhoto(`${j.log ? logWorkId(at) : at}~${keys[i]}`, p.small) : undefined)));
+  await localDb.jobs.update(j.id, { sent: true, sentAt: Date.now() });
 };
 
 let running: Promise<void> | null = null;
@@ -142,6 +144,11 @@ export const runQueue = (onSent: () => void): Promise<void> => {
           if (!(e instanceof ApiError)) throw e;
           // 写真ではない・大きすぎるなど、送り直してもだめなもの。ほかの写真は続ける
           if (e.status === 400) {
+            await localDb.jobs.update(j.id, { bad: e.code });
+            continue;
+          }
+          // 直している間に、記録が消された・自分のものではなくなった。足した写真と文は、捨てずに出しておく
+          if (j.edit && (e.code === "gone" || e.code === "not-yours")) {
             await localDb.jobs.update(j.id, { bad: e.code });
             continue;
           }

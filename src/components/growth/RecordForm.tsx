@@ -80,6 +80,8 @@ export interface RecordTools {
   /** 音が鳴らない形・大きく出せない形の、ひとこと。無ければ出さない */
   muteNote?: string;
   unseenNote?: string;
+  /** 作品を直す時、写真を全部は外せない（写真が無いと、一覧から開けなくなる） */
+  keepOne?: boolean;
   /** 1つの記録の文の長さ */
   maxText?: number;
 }
@@ -116,8 +118,6 @@ type Props = {
   childId?: string | null;
   /** 直す記録。無ければ新しく残す */
   edit?: Editing;
-  /** 直すとき、写真は足したり外したりできない */
-  fixedPhotos?: boolean;
   /** はじめから入れておくもの */
   first?: RecordDraft;
   extras?: (room: TileRoom) => ExtraTiles;
@@ -155,7 +155,7 @@ const same = <T,>(list: T[]): T | null => (list.every((x) => JSON.stringify(x) =
 /** 書いたものがあるか（だれの・いつだけなら、書きかけにしない） */
 const filled = (d: RecordDraft): boolean => d.shots.length > 0 || Boolean(d.title.trim() || d.body.trim());
 
-const RecordForm: React.FC<Props> = ({ tools, label, children, childId = null, edit, fixedPhotos = false, first, extras, autoPick, onSave, onDelete, onClose }) => {
+const RecordForm: React.FC<Props> = ({ tools, label, children, childId = null, edit, first, extras, autoPick, onSave, onDelete, onClose }) => {
   const box = useKeyboardViewport();
   const [start] = useState(() => (edit ? fromRecord(edit) : (first ?? blank(childId ? [childId] : children.length === 1 ? [children[0].id] : []))));
   const draftKey = edit ? start.id : "new";
@@ -293,7 +293,7 @@ const RecordForm: React.FC<Props> = ({ tools, label, children, childId = null, e
   const noChild = each ? shots.some((s) => kidsFor(s).length === 0) : d.kids.length === 0;
   const nothing = shots.length === 0 && !baseText;
   const long = [baseText, ...shots.map((s) => s.own.text ?? "")].some((t) => t.length > (tools.maxText ?? Infinity));
-  const lack = noChild ? "だれのか選ぶと残せるよ" : nothing ? "写真か文を入れると残せるよ" : long ? "文が長すぎるよ。2つに分けてね" : null;
+  const lack = noChild ? "だれのか選ぶと残せるよ" : nothing ? "写真か文を入れると残せるよ" : tools.keepOne && edit && "work" in edit && edit.work.photos.length > 0 && count === 0 ? "写真か動画を1つは残してね" : long ? "文が長すぎるよ。2つに分けてね" : null;
 
   const make = (r: { id: string; kids: string[]; when: When; shot: string | null; marks: string[]; text: string; photos: WorkPhoto[]; createdAt: number }): Made => {
     const when = r.when.mode === "grade" ? { nendo: r.when.nendo } : { date: r.when.mode === "date" ? r.when.date : (r.shot ?? today) };
@@ -363,7 +363,6 @@ const RecordForm: React.FC<Props> = ({ tools, label, children, childId = null, e
     return [s.own.kids && namesOf(kids), (s.own.when || w.mode === "shot") && when, s.own.marks && kindsLabel(s.own.marks)].filter(Boolean).join("・");
   };
 
-  const fixed = fixedPhotos && edit !== undefined;
   const grid = count > 2;
   const cell: React.CSSProperties = grid ? { aspectRatio: "1", minWidth: 0 } : { height: "100%", flexShrink: 0 };
   const addTile = (
@@ -390,9 +389,9 @@ const RecordForm: React.FC<Props> = ({ tools, label, children, childId = null, e
     : shots.flatMap((s) => s.photos).map((p, i) => (
         <span key={p.ref} style={{ ...cell, ...(grid ? null : { width: p.w / p.h > 1.15 ? "6.1rem" : "5.1rem" }), position: "relative", borderRadius: 14, overflow: "hidden" }}>
           <WorkThumb photo={p.ref} alt={`写真${i + 1}`} movie={isMovie(p)} />
-          {!fixed && <button type="button" aria-label={`写真${i + 1}を外す`} onClick={() => drop((r) => r === p.ref)} style={{ position: "absolute", top: 0, right: 0, width: 38, height: 38, padding: 0, background: "none", border: "none" }}>
+          <button type="button" aria-label={`写真${i + 1}を外す`} onClick={() => drop((r) => r === p.ref)} style={{ position: "absolute", top: 0, right: 0, width: 38, height: 38, padding: 0, background: "none", border: "none" }}>
             <span style={{ ...formBadge, top: 6, right: 6, fontSize: "0.66rem" }}>✕</span>
-          </button>}
+          </button>
         </span>
       ));
 
@@ -446,13 +445,12 @@ const RecordForm: React.FC<Props> = ({ tools, label, children, childId = null, e
           </p>
         )}
         {edit && "log" in edit && edit.log.byName && <p style={{ margin: "0 2px 10px", fontSize: "0.78rem", color: TEXT_SUB }}>{writtenBy(edit.log)}記録だよ</p>}
-        {(!fixed || count > 0) && <div role="group" aria-label="写真と動画" {...(grid ? { style: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 } } : { className: "record-row", style: { display: "flex", gap: 8, overflowX: "auto", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px" } as React.CSSProperties })}>
+        <div role="group" aria-label="写真と動画" {...(grid ? { style: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 } } : { className: "record-row", style: { display: "flex", gap: 8, overflowX: "auto", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px" } as React.CSSProperties })}>
           {photoTiles}
-          {!fixed && addTile}
+          {addTile}
           {more?.tiles}
-        </div>}
+        </div>
         {more?.note}
-        {fixed && count > 0 && <p style={formHint}>残したあとの写真・動画は、足し引きできないよ</p>}
         {unseen > 0 && tools.unseenNote && <p style={formHint}>{unseen}枚は、{tools.unseenNote}</p>}
         {mute && tools.muteNote && <p style={formHint}>{tools.muteNote}</p>}
         {more?.below}

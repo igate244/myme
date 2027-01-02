@@ -20,7 +20,7 @@ import { syncLooks } from "./driveLooks";
 import { refillSlots, slotProblem } from "./familySlots";
 import { ACCENT, DANGER_COLOR, LINE, OK_COLOR, TEXT_MUTED, TEXT_SUB, backButtonStyle, cardLabelStyle, cardStyle, errorTextStyle, inputStyle, labelStyle, modalContentStyle, modalOverlayStyle, primaryButtonStyle, secondaryButtonStyle, sectionTitleStyle } from "../uiStyles";
 
-const CAN = ["子どもの名前と誕生日・記録・作品を見る", "写真・動画と文で記録を残す（残した人の名前が付く）・ひとことを書く", "自分が残した記録を直す・消す", "ドライブから付けた動画を、ドライブで見る（動画の名前と、持ち主の名前・メールアドレスも見える。スマホに保存もできる）"];
+const CAN = ["子どもの名前と誕生日・記録・作品を見る", "写真・動画と文で記録を残す（残した人の名前が付く）・ひとことを書く", "自分が残した記録を直す・消す（写真・動画の足し引きも）", "ドライブから付けた動画を、ドライブで見る（動画の名前と、持ち主の名前・メールアドレスも見える。スマホに保存もできる）"];
 const CANNOT = ["ほかの人が残した記録を直す・消す", "私の年表・日記・資産・からだ・ToDo・手紙など、成長のほかを見る", "ドライブの、その動画のほかのファイルを見る"];
 
 const seenText = (at: number | undefined): string => {

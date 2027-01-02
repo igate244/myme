@@ -50,15 +50,16 @@ export const takeStaged = async (photos: WorkPhoto[]): Promise<JobPhoto[]> =>
       return { full: p.full, small: p.small, w: p.w, h: p.h, ...(p.type ? { type: p.type } : {}), ...(p.mute ? { mute: p.mute } : {}) };
     }),
   );
-export const stillStaged = async (photos: WorkPhoto[]): Promise<Set<string>> => new Set((await Promise.all(photos.map(async (p) => ((await find(p.ref)) ? p.ref : "")))).filter(Boolean));
+export const stillStaged = async (photos: WorkPhoto[]): Promise<Set<string>> => new Set((await Promise.all(photos.map(async (p) => (!atHand(p.ref) || (await find(p.ref)) ? p.ref : "")))).filter(Boolean));
 export const unstage = async (refs: string[]): Promise<void> => {
   const mine = refs.filter((r) => r.startsWith(HEAD));
   mine.forEach((r) => box.delete(r));
   await dropKv(mine);
 };
 /** 書きかけに無い仮置きを捨てる（残した直後に落ちた時など） */
-export const sweepStage = async (keep: string[]): Promise<void> => {
+export const sweepStage = async (inUse: () => Promise<string[]>): Promise<void> => {
   const before = [...box.keys()];
+  const keep = await inUse();
   const kept = (await kvIds(HEAD)).filter((r) => !box.has(r)); // 待っている間に選んだものは、捨てない
   await unstage([...before, ...kept].filter((r) => !keep.includes(r)));
 };
