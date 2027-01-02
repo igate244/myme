@@ -4,7 +4,7 @@ import type { Work } from "../../domain/growth";
 import FullPage from "../FullPage";
 import PhotoWall from "./PhotoWall";
 import { Dots, KidLine } from "./Kids";
-import { ageText, childOf, dayText, type GrowthChild, type WorksEntry } from "./growthParts";
+import { ageText, childOf, dateLong, type GrowthChild, type WorksEntry } from "./growthParts";
 import { TEXT_MUTED, TEXT_SUB, backButtonStyle, secondaryButtonStyle } from "../uiStyles";
 
 const DayWorks: React.FC<{ entry: WorksEntry; children: GrowthChild[]; onOpen: (w: Work) => void; onEditAll?: () => void; onClose: () => void }> = ({ entry, children, onOpen, onEditAll, onClose }) => {
@@ -20,11 +20,11 @@ const DayWorks: React.FC<{ entry: WorksEntry; children: GrowthChild[]; onOpen: (
           {kids.length === 1 && <Dots kids={kids} />}
           <h1 style={{ flex: 1, margin: 0, minWidth: 0, fontSize: "1rem", fontWeight: 600, overflowWrap: "anywhere" }}>
             {/* 何人かなら、見出しは日付だけにして、名前と年は下に（せまい画面で見出しが何行にもならないように） */}
-            {kids.length === 1 ? kids[0].name : entry.date ? dayText(entry.date) : "日付は分からない"}
+            {kids.length === 1 ? kids[0].name : entry.date ? dateLong(entry.date) : "日付は分からない"}
             {kids.length === 1 && (
               <span style={{ marginLeft: 8, fontSize: "0.82rem", fontWeight: 400, color: TEXT_SUB }}>
                 {ageText(kids[0], entry, entry.nendo)}
-                {entry.date && `・${dayText(entry.date)}`}
+                {entry.date && `・${dateLong(entry.date)}`}
               </span>
             )}
           </h1>

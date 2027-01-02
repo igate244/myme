@@ -350,7 +350,7 @@ const DiaryEditor: React.FC<{
         />
 
         {photos.length > 0 && (
-          <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingTop: 6 }}>
+          <div data-side-scroll style={{ display: "flex", gap: 8, overflowX: "auto", overscrollBehaviorX: "contain", touchAction: "pan-x pan-y", paddingTop: 6 }}>
             {photos.map((id) => (
               <span key={id} style={{ position: "relative", flexShrink: 0 }}>
                 <DiaryPhoto fileId={id} size={72} />

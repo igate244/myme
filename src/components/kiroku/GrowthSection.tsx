@@ -169,7 +169,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
 
   return (
     <PhotoSourceContext.Provider value={photos}>
-      <div style={fixedHeaderStyle}>
+      <div data-top-bar style={fixedHeaderStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 11 }}>
           {head}
           {view !== "compare" && <PersonRow people={children} value={filter.child ?? ALL} onChange={(id) => setFilter((f) => ({ ...f, child: id === ALL ? null : id }))} />}
@@ -230,7 +230,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
                 />
               ) : (
                 wall.map((g, i) => (
-                  <NendoSection key={g.nendo ?? "none"} nendo={g.nendo} grades={gradesText(shownChildren, g.nendo)} count={`${g.works.length}点`} counted first={i === 0} years={wall.map((x) => x.nendo)} fold={wall.length > 1 ? fold : undefined}>
+                  <NendoSection stick key={g.nendo ?? "none"} nendo={g.nendo} grades={gradesText(shownChildren, g.nendo)} count={`${g.works.length}点`} counted first={i === 0} years={wall.map((x) => x.nendo)} fold={wall.length > 1 ? fold : undefined}>
                     <PhotoWall works={g.works} children={children} dots={filter.child === null && children.length > 1} onOpen={(w) => openWork(w)} />
                   </NendoSection>
                 ))

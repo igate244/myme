@@ -7,6 +7,8 @@ import { Dots } from "./Kids";
 import { kidsIn, namesOf, type GrowthChild } from "./growthParts";
 
 const GAP = 4;
+/** 送っている間に見出しの右に出す、実際の年と月（Nendo.tsx の useStuck が読む） */
+const monthOf = (w: Work): string => (w.date ? `${Number(w.date.slice(0, 4))}年${Number(w.date.slice(5, 7))}月` : "日付なし");
 
 const PhotoWall: React.FC<{ works: Work[]; children: GrowthChild[]; /** だれのか、色の点で出す */ dots: boolean; onOpen: (w: Work) => void }> = ({ works, children, dots, onOpen }) => {
   const box = useRef<HTMLDivElement>(null);
@@ -24,7 +26,7 @@ const PhotoWall: React.FC<{ works: Work[]; children: GrowthChild[]; /** だれ�
   return (
     <div ref={box} style={{ display: "flex", flexDirection: "column", gap: GAP }}>
       {rows.map((r) => (
-        <div key={works[r.tiles[0].index].id} style={{ display: "flex", gap: GAP, height: r.height, contentVisibility: "auto", containIntrinsicSize: `auto ${r.height}px` }}>
+        <div key={works[r.tiles[0].index].id} data-when={monthOf(works[r.tiles[0].index])} style={{ display: "flex", gap: GAP, height: r.height, contentVisibility: "auto", containIntrinsicSize: `auto ${r.height}px` }}>
           {r.tiles.map((t) => {
             const w = works[t.index];
             const kids = kidsIn(children, w);
