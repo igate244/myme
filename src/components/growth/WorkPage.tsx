@@ -1,11 +1,14 @@
 // src/components/growth/WorkPage.tsx — 作品1点を大きく。横に払うと前後の作品、押すと拡大して見られる
-import React, { useState } from "react";
+import React, { useLayoutEffect, useState } from "react";
 import { isMovie, opensInDrive, kindsLabel, kindsOf, logText, workNendo, writtenBy, type Work } from "../../domain/growth";
 import { useSwipeDays } from "../../hooks/useSwipeDays";
+import { resetPageZoom } from "../../utils/pageZoom";
+import type { Handoff } from "../hibi/photoHandoff";
 import FullPage from "../FullPage";
 import DriveMovieView from "./DriveMovieView";
 import VideoPlayer from "./VideoPlayer";
 import WorkThumb from "./WorkThumb";
+import ZoomPhoto from "./ZoomPhoto";
 import { KidLine } from "./Kids";
 import { kidsIn, whenText, type GrowthChild } from "./growthParts";
 import { LINE_2, SURFACE_2, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, secondaryButtonStyle } from "../uiStyles";
@@ -20,7 +23,7 @@ type Props = {
   /** 「1 / 13」の代わりに出す言葉（○年前のきょう） */
   title?: (w: Work) => string;
   /** 写真を拡大して見る（何枚目か） */
-  onZoom: (w: Work, start: number) => void;
+  onZoom: (w: Work, start: number, from?: Handoff) => void;
   /** 直せる作品だけに「直す」を出す */
   canEdit?: (w: Work) => boolean;
   onEdit?: (w: Work) => void;
@@ -44,6 +47,7 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, title, o
     if (next) onMove(next.id);
   };
   const swipe = useSwipeDays(go);
+  useLayoutEffect(resetPageZoom, []);
   if (!w) return null;
   const kids = kidsIn(children, w);
   const foot = footer?.(w);
@@ -85,9 +89,7 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, title, o
           {opensInDrive(p) ? <DriveMovieView key={`${w.id}-${n}`} photo={p} /> : <VideoPlayer key={`${w.id}-${n}`} photo={p.ref} play={first === w.id && n === 0} />}
         </div>
       ) : p ? (
-        <button key={`${w.id}-${n}`} type="button" aria-label="拡大して見る" onClick={() => onZoom(w, n)} style={{ display: "block", width: "100%", flex: "1 1 46vh", minHeight: "min(46vh, 420px)", maxHeight: "68vh", padding: 0, border: "none", background: "transparent" }}>
-          <WorkThumb photo={p.ref} fit="contain" style={{ background: "transparent" }} />
-        </button>
+        <ZoomPhoto key={`${w.id}-${n}`} photo={p} still={p.type !== undefined} onZoom={(from) => onZoom(w, n, from)} />
       ) : w.log ? null /* 文だけの記録（くらべる・○年前のきょう から） */ : (
         <p style={{ flex: "1 1 30vh", display: "flex", alignItems: "center", justifyContent: "center", color: TEXT_MUTED, fontSize: "0.86rem" }}>写真がない</p>
       )}

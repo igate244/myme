@@ -39,8 +39,9 @@ export const settle = (z: Zoom, fit: Size, screen: Size, at: { x: number; y: num
 };
 
 /** at にある所が動かないように、s 倍にする */
-export const zoomAt = (z: Zoom, s: number, at: { x: number; y: number }): Zoom => {
-  const next = clamp(s, UNDER_MIN, OVER_MAX);
+export const zoomAt = (z: Zoom, s: number, at: { x: number; y: number }, from = 1): Zoom => {
+  // from：等倍より小さい所からつまみ始めた時は、その小ささまで
+  const next = clamp(s, Math.min(UNDER_MIN, from * UNDER_MIN), OVER_MAX);
   const k = next / z.s;
   return { s: next, x: at.x - (at.x - z.x) * k, y: at.y - (at.y - z.y) * k };
 };

@@ -32,6 +32,7 @@ import WorkPage from "../growth/WorkPage";
 import { WordInput, WordList } from "../growth/Words";
 import { PhotoSourceContext, type WorksEntry } from "../growth/growthParts";
 import PhotoPager from "../hibi/PhotoPager";
+import type { Handoff } from "../hibi/photoHandoff";
 import { isPending } from "../hibi/uploadQueue";
 import { UploadWaiting } from "../hibi/UploadBar";
 import RecordPage, { type Editing } from "./RecordPage";
@@ -76,7 +77,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   const [stream, setStream] = useState<string[] | null>(null);
   /** タイムラインで動画を押して開いた */
   const [play, setPlay] = useState(false);
-  const [zoom, setZoom] = useState<{ refs: string[]; start: number } | null>(null);
+  const [zoom, setZoom] = useState<{ refs: string[]; start: number; from?: Handoff } | null>(null);
   const [editing, setEditing] = useState<string[] | null>(null);
 
   /** 写真の付いた文の記録。写真のページにも出て、作品と同じ画面で大きく見る */
@@ -146,7 +147,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   };
   const addWord = (w: Work, text: string): Promise<boolean> => run(() => store.addWorkWord({ id: newId(), workId: w.id, text, createdAt: Date.now(), byName: share?.me || "自分" /* 家族のアプリでは、今の呼び名で出る */ }));
 
-  const zoomTo = (w: Work, start: number): void => {
+  const zoomTo = (w: Work, start: number, from?: Handoff): void => {
     const p = w.photos[start];
     // ブラウザで開けない形（HEIC など）は、ドライブの画面で
     if (p.type) {
@@ -155,7 +156,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
       return;
     }
     const seen = w.photos.filter((x) => !x.type);
-    setZoom({ refs: seen.map((x) => x.ref), start: seen.indexOf(p) });
+    setZoom({ refs: seen.map((x) => x.ref), start: seen.indexOf(p), from });
   };
 
   const loading = growth.loading || made.loading;
@@ -255,7 +256,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
           footer={(w) => w.photos.length > 0 && <WordInput key={w.id} onAdd={(text) => addWord(w, text)} />}
         />
       )}
-      {zoom && <PhotoPager refs={zoom.refs} start={zoom.start} thumb={photos.thumb} full={photos.full} onClose={() => setZoom(null)} />}
+      {zoom && <PhotoPager refs={zoom.refs} start={zoom.start} from={zoom.from} thumb={photos.thumb} full={photos.full} onClose={() => setZoom(null)} />}
       {edited.length > 0 && (
         <WorkEditor
           key={edited.map((w) => w.id).join()}

@@ -18,6 +18,7 @@ import { NameDot, WordInput, WordList } from "../components/growth/Words";
 import { KidLine } from "../components/growth/Kids";
 import { PhotoSourceContext, dayText, kidsIn, type GrowthChild, type WorksEntry } from "../components/growth/growthParts";
 import PhotoPager from "../components/hibi/PhotoPager";
+import type { Handoff } from "../components/hibi/photoHandoff";
 import { ACCENT, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SURFACE_2, contentMaxWidth, fixedHeaderStyle, glass, outerStyle, scrollAreaStyle, soft } from "../components/uiStyles";
 import { useBackClose } from "../hooks/useBackClose";
 import { useKeyboardClass } from "../hooks/useKeyboardClass";
@@ -55,7 +56,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   const [stream, setStream] = useState<string[] | null>(null);
   /** タイムラインで動画を押して開いた */
   const [play, setPlay] = useState(false);
-  const [zoom, setZoom] = useState<{ refs: string[]; start: number } | null>(null);
+  const [zoom, setZoom] = useState<{ refs: string[]; start: number; from?: Handoff } | null>(null);
   const [log, setLog] = useState<GrowthLog | null>(null);
   /** まとめて直している作品 */
   const [editing, setEditing] = useState<string[] | null>(null);
@@ -294,9 +295,9 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
             children={children}
             title={fromBack ? (w) => lookBackLabel(back.find((b) => b.work.id === w.id) ?? back[0]) : undefined}
             onMove={(id) => { setError(null); setWorkId(id); }}
-            onZoom={(w, start) => {
+            onZoom={(w, start, from) => {
               const shots = w.photos.filter((p) => !isMovie(p));
-              setZoom({ refs: shots.map((p) => p.ref), start: Math.max(0, shots.indexOf(w.photos[start])) });
+              setZoom({ refs: shots.map((p) => p.ref), start: Math.max(0, shots.indexOf(w.photos[start])), from });
             }}
             canEdit={(w) => mayEdit(v, w)}
             onEdit={(w) => void openEdit(w.log ? { log: w.log } : { work: w })}
@@ -313,7 +314,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
             footer={(w) => (w.photos.length === 0 ? null : w.photos.some((p) => p.ref.startsWith("job:")) ? <p style={{ ...small, margin: 0, textAlign: "center" }}>送っている途中だよ</p> : <WordInput key={w.id} onAdd={(text) => addWord(w, text)} />)}
           />
         )}
-        {zoom && <PhotoPager refs={zoom.refs} start={zoom.start} thumb={photos.thumb} full={photos.full} onClose={() => setZoom(null)} />}
+        {zoom && <PhotoPager refs={zoom.refs} start={zoom.start} from={zoom.from} thumb={photos.thumb} full={photos.full} onClose={() => setZoom(null)} />}
         {edited.length > 0 && (
           <WorkEditor key={edited.map((w) => w.id).join()} works={edited} children={children} saving={saving} error={error} onSave={(change) => void saveAll(change)} marks={TAGS.filter((t) => t.id !== "other" || edited.some((w) => kindsOf(w).includes("other")))} onClose={() => setEditing(null)} />
         )}

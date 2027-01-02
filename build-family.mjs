@@ -32,14 +32,14 @@ const OK = [
   /^src\/auth\/AuthContext\.tsx$/,
   /^src\/components\/growth\//,
   /^src\/components\/(FullPage\.tsx|PickChip\.tsx|PillSwitch\.tsx|uiStyles\.ts)$/,
-  /^src\/components\/hibi\/(PhotoPager\.tsx|usePhotoGestures\.ts)$/,
+  /^src\/components\/hibi\/(PhotoPager\.tsx|usePhotoGestures\.ts|photoHandoff\.ts)$/,
   /^src\/components\/kiroku\/(common\.ts|RecordFields\.tsx)$/,
   /^src\/config\.ts$/,
   /^src\/domain\/(growth|lookBack|models|shotDate|photoZoom|videoSound)\.ts$/,
   /^src\/hooks\/(useBackClose|useSwipeDays|sideScroll|useKeyboardViewport|useKeyboardClass)\.ts$/,
   /^src\/index\.css$/,
   /^src\/infrastructure\/firebaseClient\.ts$/,
-  /^src\/utils\/(dateUtils|id|image|videoStream)\.ts$/,
+  /^src\/utils\/(dateUtils|id|image|pageZoom|videoStream)\.ts$/,
 ];
 const extra = Object.keys(result.metafile.inputs).filter((f) => !OK.some((r) => r.test(f)));
 if (extra.length > 0) throw new Error(`家族用アプリに、入れるはずのないものが混ざっている：\n${extra.join('\n')}`);

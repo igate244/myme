@@ -6,6 +6,7 @@
 // ダブルタップの2回目を離さずに引いたときも、拡大してそのまま動かす。
 // 指について動く間は React を通さず、要素の transform を直接書きかえる（なめらかに動かすため）。
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { zoomOf, type Handoff } from "./photoHandoff";
 import { NO_ZOOM, doubleTap, fitSize, pageStep, panLimit, rubber, settle, zoomAt, type Size, type Zoom } from "../../domain/photoZoom";
 
 const GAP = 16; // となりの写真との間
@@ -21,6 +22,8 @@ type Point = { x: number; y: number };
 interface Options {
   index: number;
   count: number;
+  /** 前の画面から渡された指・1回目のタップ（開いた時の1回だけ見る） */
+  from?: Handoff;
   onStep: (d: -1 | 1) => void;
   onTap: () => void;
   onClose: () => void;
@@ -29,7 +32,7 @@ interface Options {
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 const mid = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
-export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Options) => {
+export const usePhotoGestures = ({ index, count, from: handoff, onStep, onTap, onClose }: Options) => {
   const layer = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
@@ -101,6 +104,29 @@ export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Optio
     drawPhoto();
     drawStrip(first ? 0 : 260);
   }, [index]);
+
+  // 前の画面でつまんだ指を、そのまま引きつぐ。写真は、いま見えている所から続ける
+  useLayoutEffect(() => {
+    const s = g.current;
+    if (handoff?.tap) s.tap = { ...local({ clientX: handoff.tap.x, clientY: handoff.tap.y }), t: handoff.tap.t };
+    if (!handoff?.fingers || !handoff.box) return;
+    for (const f of handoff.fingers) {
+      try {
+        layer.current?.setPointerCapture(f.id);
+        s.fingers.set(f.id, local({ clientX: f.x, clientY: f.y }));
+      } catch {
+        /* もう離れた指 */
+      }
+    }
+    if (s.fingers.size < 2) return s.fingers.clear();
+    s.moved = true;
+    s.mode = "pinch";
+    s.zoom = zoomOf(handoff.box, fitSize(handoff.box, screen()).w, screen());
+    begin();
+    drawPhoto();
+    // 開いた時の1回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // 画面の向きが変わったら、はみ出した分を戻す
   useEffect(() => {
@@ -205,7 +231,7 @@ export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Optio
 
     if (s.mode === "pinch") {
       if (f.length < 2) return;
-      const z = zoomAt(from.zoom, from.zoom.s * (dist(f[0], f[1]) / from.d), from.p);
+      const z = zoomAt(from.zoom, from.zoom.s * (dist(f[0], f[1]) / from.d), from.p, Math.min(from.zoom.s, 1));
       s.zoom = { s: z.s, x: z.x + dx, y: z.y + dy };
       drawPhoto();
       return;
@@ -317,7 +343,8 @@ export const usePhotoGestures = ({ index, count, onStep, onTap, onClose }: Optio
   );
   /** 小さい写真から大きい写真に入れかわって縦横が変わったとき、はみ出した分を戻す */
   const onPhotoLoad = (k: number): void => {
-    if (k !== cb.current.index || g.current.fingers.size > 0) return;
+    if (k !== cb.current.index) return;
+    if (g.current.fingers.size > 0) return drawPhoto(); // つまんだまま開いた時、写真があとから出てくる
     g.current.zoom = settle(g.current.zoom, fit(), screen());
     drawPhoto();
   };

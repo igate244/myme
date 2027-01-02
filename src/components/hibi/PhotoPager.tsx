@@ -1,13 +1,15 @@
 // src/components/hibi/PhotoPager.tsx — 写真を大きく見る。左右にスワイプで、その日記の前後の写真へ（動画は入れない：2026-12-21）
 // 見せ方だけ。写真の読み方は使う側が渡す（日記は PhotoViewer、子どもの成長は PhotoSource）
 // ダブルタップ・2本指で拡大、拡大中はドラッグで動かす、下に引くと閉じる（2026-12-25、本人「普通の写真アプリみたいに」）。指の動きは usePhotoGestures
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { resetPageZoom } from "../../utils/pageZoom";
+import type { Handoff } from "./photoHandoff";
 import { usePhotoGestures } from "./usePhotoGestures";
 
 /** 矢印のボタンはマウスのときだけ（スマホでは指で送れるし、端からのドラッグの邪魔になる） */
 const hasMouse = (): boolean => typeof window.matchMedia === "function" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-const PhotoPager: React.FC<{ refs: string[]; start: number; thumb: (ref: string) => Promise<string>; full: (ref: string) => Promise<string>; onClose: () => void }> = ({ refs, start, thumb, full, onClose }) => {
+const PhotoPager: React.FC<{ refs: string[]; start: number; thumb: (ref: string) => Promise<string>; full: (ref: string) => Promise<string>; /** 前の画面から、指ごと渡された */ from?: Handoff; onClose: () => void }> = ({ refs, start, thumb, full, from, onClose }) => {
   const [i, setI] = useState(start);
   const [urls, setUrls] = useState<Record<number, string>>({});
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
@@ -37,8 +39,11 @@ const PhotoPager: React.FC<{ refs: string[]; start: number; thumb: (ref: string)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i, refs]);
 
+  // 一覧を画面ごと拡大したまま開いた時は、等倍に戻してから（戻さないと、大きいまま動かせない）
+  useLayoutEffect(resetPageZoom, []);
+
   const go = (d: number): void => setI((cur) => Math.min(refs.length - 1, Math.max(0, cur + d)));
-  const { layer, strip, back, imgRef, onPhotoLoad, gap, handlers } = usePhotoGestures({ index: i, count: refs.length, onStep: go, onTap: () => setBare((v) => !v), onClose });
+  const { layer, strip, back, imgRef, onPhotoLoad, gap, handlers } = usePhotoGestures({ index: i, count: refs.length, from, onStep: go, onTap: () => setBare((v) => !v), onClose });
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === "ArrowLeft") go(-1);
