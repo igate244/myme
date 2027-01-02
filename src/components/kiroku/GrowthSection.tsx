@@ -7,6 +7,7 @@ import { useLifeStore } from "../../domain/LifeStoreContext";
 import type { GrowthLog } from "../../domain/models";
 import { sharedWith, type WorkWord } from "../../domain/growthShare";
 import { MARKS, NO_FILTER, buildGrowth, isMovie, kindsOf, logNendo, logWork, opensInDrive, photoGroups, photosOf, workNendo, type GrowthFilter, type Work } from "../../domain/growth";
+import { firstGrade, lookBack, lookBackLabel, sameGrades, tagGrades } from "../../domain/lookBack";
 import { splitPhoto } from "../../domain/photos";
 import { useBackClose } from "../../hooks/useBackClose";
 import { useTarget } from "../../hooks/useTarget";
@@ -18,12 +19,14 @@ import { getTodayString } from "../../utils/dateUtils";
 import { newId } from "../../utils/id";
 import LoadError from "../LoadError";
 import PersonRow, { ALL } from "../PersonRow";
-import PillSwitch from "../PillSwitch";
 import Fab from "../Fab";
 import DayWorks from "../growth/DayWorks";
+import Compare from "../growth/Compare";
 import GrowthFeed, { gradesText } from "../growth/GrowthFeed";
+import LookBackCard, { LookBackNext } from "../growth/LookBackCard";
 import NendoSection, { FilterRow, onPhotos, useFold } from "../growth/Nendo";
 import PhotoWall from "../growth/PhotoWall";
+import ViewSwitch, { type GrowthView } from "../growth/ViewSwitch";
 import WorkEditor from "../growth/WorkEditor";
 import WorkPage from "../growth/WorkPage";
 import { WordInput, WordList } from "../growth/Words";
@@ -59,7 +62,9 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   const { saving, error, run } = useSaving();
   const children = useMemo(() => people.filter((p) => p.role === "child"), [people]);
 
-  const [view, setView] = useState<"line" | "photos">("line");
+  const [shownView, setView] = useState<GrowthView>("line");
+  /** くらべる学年。選ぶまでは、おすすめの学年 */
+  const [grade, setGrade] = useState<string | null>(null);
   const [filter, setFilter] = useState<GrowthFilter>(NO_FILTER);
   /** 残す画面。edit があれば、その記録を直す */
   const fold = useFold();
@@ -67,6 +72,8 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   /** まとまり（同じ日）を開いているとき、その印。中身はいつも今の記録から出す */
   const [bundle, setBundle] = useState<string | null>(null);
   const [workId, setWorkId] = useState<string | null>(null);
+  /** 大きく見る画面で、前後にめくる並び。無ければ写真のページの順 */
+  const [stream, setStream] = useState<string[] | null>(null);
   /** タイムラインで動画を押して開いた */
   const [play, setPlay] = useState(false);
   const [zoom, setZoom] = useState<{ refs: string[]; start: number } | null>(null);
@@ -76,10 +83,22 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   const shotLogs = useMemo(() => logs.filter((g) => photosOf(g).length > 0), [logs]);
   const wall = useMemo(() => photoGroups(works, shotLogs, filter), [works, shotLogs, filter]);
   const groups = useMemo(() => buildGrowth(logs, works, children, filter), [logs, works, children, filter]);
+  const today = getTodayString();
+  const back = useMemo(() => lookBack(logs, works, today, filter.child), [logs, works, today, filter.child]);
+  const grades = useMemo(() => sameGrades(children, logs, works, today), [children, logs, works, today]);
+  const view = shownView === "compare" && grades.length === 0 ? "line" : shownView;
+  const atGrade = grades.some((r) => r.label === grade) ? grade : firstGrade(grades, today, children);
   const entry = useMemo(() => groups.flatMap((g) => g.entries).find((e): e is WorksEntry => e.key === bundle && e.type === "works") ?? null, [groups, bundle]);
   const inOrder = useMemo(() => wall.flatMap((g) => g.works), [wall]);
   // 検索から来た作品が、今のしぼりこみに入っていないこともある
-  const around = workId === null ? NO_WORKS : inOrder.some((w) => w.id === workId) ? inOrder : [...works, ...shotLogs.map(logWork)].filter((w) => w.id === workId);
+  const flow = useMemo(() => {
+    if (!stream) return NO_WORKS;
+    const all = new Map([...works, ...logs.map(logWork)].map((w) => [w.id, w]));
+    return stream.flatMap((id) => all.get(id) ?? []);
+  }, [stream, works, logs]);
+  const around = workId === null ? NO_WORKS : flow.some((w) => w.id === workId) ? flow : inOrder.some((w) => w.id === workId) ? inOrder : [...works, ...shotLogs.map(logWork)].filter((w) => w.id === workId);
+  /** 「○年前のきょう」から開いている */
+  const fromBack = stream !== null && around === flow && back.length > 0 && back.every((b, i) => b.work.id === stream[i]);
   const edited = useMemo(() => works.filter((w) => editing?.includes(w.id)), [works, editing]);
 
   useBackClose(page !== null && children.length + (page.edit ? 1 : 0) > 0, () => setPage(null));
@@ -89,7 +108,10 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   useBackClose(edited.length > 0, () => setEditing(null));
 
   useTarget(["growth", "work"], !growth.loading && !made.loading, (t) => {
-    if (t.type === "work") setWorkId(works.some((w) => w.id === t.id) ? t.id : null);
+    if (t.type === "work") {
+      setStream(null);
+      setWorkId(works.some((w) => w.id === t.id) ? t.id : null);
+    }
     else {
       const item = logs.find((g) => g.id === t.id);
       if (item) openLog(item, false);
@@ -97,10 +119,11 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
   });
 
   /** tap：指で押した時。ドライブで開く動画は、そのままドライブも開く（戻ってくると記録が出ている） */
-  const openWork = (w: Work, tap = true): void => {
+  const openWork = (w: Work, tap = true, list?: Work[]): void => {
     const url = tap && opensInDrive(w.photos[0]) ? photos.driveUrl(w.photos[0].ref) : null;
     if (url) window.open(url, "_blank", "noopener");
     setPlay(isMovie(w.photos[0]));
+    setStream(list ? list.map((x) => x.id) : null);
     setWorkId(w.id);
   };
   /** 写真のある記録は大きく見る画面で、文だけなら直す画面で開く */
@@ -108,10 +131,9 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
 
   const child = children.find((c) => c.id === filter.child);
   const shownChildren = child ? [child] : children;
-  const switchView = (v: "line" | "photos"): void => {
+  const switchView = (v: GrowthView): void => {
     setView(v);
     if (v === "photos" && filter.tag && !onPhotos(filter.tag, works, logs)) setFilter((f) => ({ ...f, tag: null }));
-    window.scrollTo(0, 0);
   };
 
   const saveWorks = async (change: (w: Work) => Work): Promise<void> => {
@@ -146,15 +168,8 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
       <div style={fixedHeaderStyle}>
         <div style={{ width: "100%", maxWidth: contentMaxWidth, display: "flex", flexDirection: "column", gap: 11 }}>
           {head}
-          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <PersonRow people={children} value={filter.child ?? ALL} onChange={(id) => setFilter((f) => ({ ...f, child: id === ALL ? null : id }))} />
-            </div>
-            <div style={{ flexShrink: 0 }}>
-              <PillSwitch label="見せ方" items={[{ id: "line", label: "タイムライン" }, { id: "photos", label: "写真" }]} value={view} onChange={switchView} />
-            </div>
-          </div>
-          <FilterRow filter={filter} works={works} logs={logs} child={child} photosOnly={view === "photos"} onChange={setFilter} />
+          {view !== "compare" && <PersonRow people={children} value={filter.child ?? ALL} onChange={(id) => setFilter((f) => ({ ...f, child: id === ALL ? null : id }))} />}
+          <FilterRow filter={filter} works={works} logs={logs} child={child} photosOnly={view === "photos"} noYear={view === "compare"} onChange={setFilter} />
         </div>
       </div>
 
@@ -191,14 +206,18 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
                   </button>
                 </div>
               )}
-              {nothing ? (
+              {(works.length > 0 || logs.length > 0) && <ViewSwitch value={view} compare={grades.length > 0} onChange={switchView} />}
+              {view === "line" && filter.tag === null && filter.nendo === null && back.length > 0 && <LookBackCard item={back[0]} children={children} onOpen={() => openWork(back[0].work, true, back.map((b) => b.work))} />}
+              {view === "compare" ? (
+                <Compare rows={tagGrades(grades, filter.tag)} value={atGrade} children={children} onChange={setGrade} onOpen={(w, list) => openWork(w, true, list)} />
+              ) : nothing ? (
                 (filtered || view === "photos") && <p style={emptyStateStyle}>{filtered ? "このしぼりこみに合うものは、まだない" : "写真のある記録は、まだない"}</p>
               ) : view === "line" ? (
                 <GrowthFeed
                   groups={groups}
                   shown={shownChildren}
                   children={children}
-                  today={getTodayString()}
+                  today={today}
                   onLog={openLog}
                   onWorks={(e) => (e.works.length === 1 ? openWork(e.works[0]) : setBundle(e.key))}
                   onBirth={onMembers}
@@ -207,7 +226,7 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
               ) : (
                 wall.map((g, i) => (
                   <NendoSection key={g.nendo ?? "none"} nendo={g.nendo} grades={gradesText(shownChildren, g.nendo)} count={`${g.works.length}点`} counted first={i === 0} years={wall.map((x) => x.nendo)} fold={wall.length > 1 ? fold : undefined}>
-                    <PhotoWall works={g.works} children={children} dots={filter.child === null && children.length > 1} onOpen={openWork} />
+                    <PhotoWall works={g.works} children={children} dots={filter.child === null && children.length > 1} onOpen={(w) => openWork(w)} />
                   </NendoSection>
                 ))
               )}
@@ -218,9 +237,9 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
 
       <Fab label="子どもの成長に残す" onClick={() => (children.length === 0 ? onMembers() : setPage({}))} />
 
-      {entry && <DayWorks entry={entry} children={children} onOpen={openWork} onEditAll={() => setEditing(entry.works.map((w) => w.id))} onClose={() => setBundle(null)} />}
+      {entry && <DayWorks entry={entry} children={children} onOpen={(w) => openWork(w)} onEditAll={() => setEditing(entry.works.map((w) => w.id))} onClose={() => setBundle(null)} />}
       {around.length > 0 && workId && (
-        <WorkPage works={around} id={workId} play={play} children={children} onMove={setWorkId} onZoom={zoomTo} onEdit={(w) => setPage({ edit: w.log ? { log: w.log } : { work: w } })}
+        <WorkPage works={around} id={workId} play={play} children={children} title={fromBack ? (w) => lookBackLabel(back.find((b) => b.work.id === w.id) ?? back[0]) : undefined} onMove={setWorkId} onZoom={zoomTo} onEdit={(w) => setPage({ edit: w.log ? { log: w.log } : { work: w } })}
           onClose={() => setWorkId(null)}
           extra={(w) => (
             <>
@@ -230,9 +249,10 @@ const GrowthSection: React.FC<Props> = ({ people, head, onMembers }) => {
                 <p style={{ margin: "14px 0 0", fontSize: "0.78rem", lineHeight: 1.7, color: TEXT_MUTED }}>この動画は持ち主がほかの人だから、家族に見る許可を付けられなかった。持ち主に共有してもらうか、スマホに保存してから「写真・動画」で付けてね</p>
               )}
               {error && <p style={errorTextStyle}>{error}</p>}
+              {fromBack && <LookBackNext list={back} id={w.id} onMove={setWorkId} />}
             </>
           )}
-          footer={(w) => <WordInput key={w.id} onAdd={(text) => addWord(w, text)} />}
+          footer={(w) => w.photos.length > 0 && <WordInput key={w.id} onAdd={(text) => addWord(w, text)} />}
         />
       )}
       {zoom && <PhotoPager refs={zoom.refs} start={zoom.start} thumb={photos.thumb} full={photos.full} onClose={() => setZoom(null)} />}

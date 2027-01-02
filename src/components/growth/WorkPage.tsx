@@ -17,6 +17,8 @@ type Props = {
   play?: boolean;
   children: GrowthChild[];
   onMove: (id: string) => void;
+  /** 「1 / 13」の代わりに出す言葉（○年前のきょう） */
+  title?: (w: Work) => string;
   /** 写真を拡大して見る（何枚目か） */
   onZoom: (w: Work, start: number) => void;
   /** 直せる作品だけに「直す」を出す */
@@ -29,7 +31,7 @@ type Props = {
   footer?: (w: Work) => React.ReactNode;
 };
 
-const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, canEdit, onEdit, onClose, extra, footer }) => {
+const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, title, onZoom, canEdit, onEdit, onClose, extra, footer }) => {
   const at = Math.max(0, works.findIndex((w) => w.id === id));
   const w = works[at];
   const [shot, setShot] = useState({ id, n: 0 });
@@ -44,6 +46,7 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, 
   const swipe = useSwipeDays(go);
   if (!w) return null;
   const kids = kidsIn(children, w);
+  const foot = footer?.(w);
   const p = w.photos[n];
   const words = w.log && logText(w.log);
   const what = kindsLabel(w.log ? w.log.tags : kindsOf(w));
@@ -63,9 +66,9 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, 
             ✕
           </button>
           <span style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.86rem", color: TEXT_SUB, whiteSpace: "nowrap" }}>
-            {arrow(-1, "‹", "前の作品")}
-            {at + 1} / {works.length}
-            {arrow(1, "›", "次の作品")}
+            {(!title || works.length > 1) && arrow(-1, "‹", "前の作品")}
+            {title ? <span style={{ fontSize: "0.96rem", fontWeight: 600, color: TEXT_MAIN }}>{title(w)}</span> : `${at + 1} / ${works.length}`}
+            {(!title || works.length > 1) && arrow(1, "›", "次の作品")}
           </span>
           {onEdit && (canEdit?.(w) ?? true) ? (
             <button type="button" onClick={() => onEdit(w)} style={{ ...secondaryButtonStyle, border: "none", background: SURFACE_2, borderRadius: 999, padding: "8px 16px", flexShrink: 0 }}>
@@ -85,7 +88,7 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, 
         <button key={`${w.id}-${n}`} type="button" aria-label="拡大して見る" onClick={() => onZoom(w, n)} style={{ display: "block", width: "100%", flex: "1 1 46vh", minHeight: "min(46vh, 420px)", maxHeight: "68vh", padding: 0, border: "none", background: "transparent" }}>
           <WorkThumb photo={p.ref} fit="contain" style={{ background: "transparent" }} />
         </button>
-      ) : (
+      ) : w.log ? null /* 文だけの記録（くらべる・○年前のきょう から） */ : (
         <p style={{ flex: "1 1 30vh", display: "flex", alignItems: "center", justifyContent: "center", color: TEXT_MUTED, fontSize: "0.86rem" }}>写真がない</p>
       )}
       {p?.type && !isMovie(p) && <p style={{ margin: "8px 0 0", textAlign: "center", fontSize: "0.76rem", color: TEXT_MUTED }}>写真を押すと、元の大きさをドライブで開くよ</p>}
@@ -112,10 +115,10 @@ const WorkPage: React.FC<Props> = ({ works, id, play, children, onMove, onZoom, 
         {w.note && <p style={{ margin: "14px 0 0", paddingLeft: 13, borderLeft: "2px solid rgba(226,195,155,0.32)", fontSize: "0.98rem", lineHeight: 1.75, whiteSpace: "pre-wrap" }}>{w.note}</p>}
         {extra?.(w)}
       </div>
-      {footer && (
+      {foot && (
         // 文を書いている指の動きで、前後の作品へめくれないように
         <div onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} style={{ position: "sticky", bottom: "calc(-20px - env(safe-area-inset-bottom))", marginTop: "auto", padding: "22px 16px calc(14px + env(safe-area-inset-bottom))", marginBottom: "calc(-20px - env(safe-area-inset-bottom))", background: "linear-gradient(180deg, rgba(13,12,11,0), rgba(13,12,11,0.94) 22px)" }}>
-          {footer(w)}
+          {foot}
         </div>
       )}
     </FullPage>

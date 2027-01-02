@@ -2,12 +2,16 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { MARKS, NO_FILTER, buildGrowth, driveViewUrl, isMovie, kidsOf, kindsOf, logNendo, logWork, photoGroups, photosOf, workNendo, writtenBy, type GrowthFilter, type Work } from "../domain/growth";
+import { firstGrade, lookBack, lookBackLabel, sameGrades, tagGrades } from "../domain/lookBack";
 import type { GrowthLog } from "../domain/models";
 import FullPage from "../components/FullPage";
 import DayWorks from "../components/growth/DayWorks";
 import GrowthFeed, { gradesText } from "../components/growth/GrowthFeed";
+import Compare from "../components/growth/Compare";
+import LookBackCard, { LookBackNext } from "../components/growth/LookBackCard";
 import NendoSection, { FilterRow, onPhotos, useFold } from "../components/growth/Nendo";
 import PhotoWall from "../components/growth/PhotoWall";
+import ViewSwitch, { type GrowthView } from "../components/growth/ViewSwitch";
 import WorkEditor from "../components/growth/WorkEditor";
 import WorkPage from "../components/growth/WorkPage";
 import { NameDot, WordInput, WordList } from "../components/growth/Words";
@@ -37,7 +41,9 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   useKeyboardClass();
   const photos = useFamilyPhotos(data.version);
   const today = getTodayString();
-  const [mode, setMode] = useState<"line" | "photos">("line");
+  const [view, setMode] = useState<GrowthView>("line");
+  /** くらべる学年。選ぶまでは、おすすめの学年 */
+  const [grade, setGrade] = useState<string | null>(null);
   const [filter, setFilter] = useState<GrowthFilter>(NO_FILTER);
   const [sheet, setSheet] = useState<"me" | null>(null);
   const fold = useFold();
@@ -45,6 +51,8 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   const [adding, setAdding] = useState<Adding | null>(null);
   const [bundle, setBundle] = useState<string | null>(null);
   const [workId, setWorkId] = useState<string | null>(null);
+  /** 大きく見る画面で、前後にめくる並び。無ければ写真のページの順 */
+  const [stream, setStream] = useState<string[] | null>(null);
   /** タイムラインで動画を押して開いた */
   const [play, setPlay] = useState(false);
   const [zoom, setZoom] = useState<{ refs: string[]; start: number } | null>(null);
@@ -71,6 +79,10 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   const shotLogs = useMemo(() => (logs ?? []).filter((g) => photosOf(g).length > 0), [logs]);
   const wall = useMemo(() => photoGroups(works ?? [], shotLogs, filter), [works, shotLogs, filter]);
   const groups = useMemo(() => buildGrowth(logs ?? [], works ?? [], children, filter), [logs, works, children, filter]);
+  const back = useMemo(() => lookBack(logs ?? [], works ?? [], today, filter.child), [logs, works, today, filter.child]);
+  const grades = useMemo(() => sameGrades(children, logs ?? [], works ?? [], today), [children, logs, works, today]);
+  const mode = view === "compare" && grades.length === 0 ? "line" : view;
+  const atGrade = grades.some((r) => r.label === grade) ? grade : firstGrade(grades, today, children);
   const news = useMemo(() => (v && seen !== null ? newSince(v, seen) : { works: [], logs: [] }), [v, seen]);
   const newGroups = useMemo(
     () => (fresh ? buildGrowth((logs ?? []).filter((g) => fresh.logs.includes(g.id)), (works ?? []).filter((w) => fresh.works.includes(w.id)), []) : []),
@@ -78,7 +90,15 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   );
   const entry = useMemo(() => [...newGroups, ...groups].flatMap((g) => g.entries).find((e): e is WorksEntry => e.key === bundle && e.type === "works") ?? null, [newGroups, groups, bundle]);
   const inOrder = useMemo(() => wall.flatMap((g) => g.works), [wall]);
-  const around = workId === null ? [] : inOrder.some((w) => w.id === workId) ? inOrder : [...(works ?? []), ...shotLogs.map(logWork)].filter((w) => w.id === workId);
+  const flow = useMemo(() => {
+    if (!stream) return [];
+    const all = new Map([...(works ?? []), ...(logs ?? []).map(logWork)].map((w) => [w.id, w]));
+    return stream.flatMap((id) => all.get(id) ?? []);
+  }, [stream, works, logs]);
+  const around = workId === null ? [] : flow.some((w) => w.id === workId) ? flow : inOrder.some((w) => w.id === workId) ? inOrder : [...(works ?? []), ...shotLogs.map(logWork)].filter((w) => w.id === workId);
+
+  /** 「○年前のきょう」から開いている */
+  const fromBack = stream !== null && around === flow && back.length > 0 && back.every((b, i) => b.work.id === stream[i]);
 
   const edited = (works ?? []).filter((w) => editing?.includes(w.id));
   /** このまとまりのうち、自分が直せるもの */
@@ -162,11 +182,12 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
     setError(ok ? null : "送れなかった。電波のいい所で、もう一度やってみてね");
     return ok;
   };
-  const openWork = (w: Work): void => {
+  const openWork = (w: Work, list?: Work[]): void => {
     // ドライブで開く動画は、そのままドライブも開く（戻ってくると記録が出ている）
     const p = w.photos[0];
     if (p?.drive) window.open(driveViewUrl(p.drive), "_blank", "noopener");
     setPlay(isMovie(p));
+    setStream(list ? list.map((x) => x.id) : null);
     setWorkId(w.id);
   };
   const openLog = (g: GrowthLog): void => (photosOf(g).length > 0 ? openWork(logWork(g)) : setLog(g));
@@ -185,10 +206,10 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
                 </button>
               )}
             </div>
-            {children.length > 0 && <ChildRow list={children} value={filter.child} today={today} ages={empty} onChange={(id) => setFilter((f) => ({ ...f, child: id }))} />}
+            {children.length > 0 && mode !== "compare" && <ChildRow list={children} value={filter.child} today={today} ages={empty} onChange={(id) => setFilter((f) => ({ ...f, child: id }))} />}
             {v && !empty && (
               <div style={{ marginTop: 12 }}>
-                <FilterRow filter={filter} works={v.works} logs={v.logs} child={child} photosOnly={mode === "photos"} onChange={setFilter} />
+                <FilterRow filter={filter} works={v.works} logs={v.logs} child={child} photosOnly={mode === "photos"} noYear={mode === "compare"} onChange={setFilter} />
               </div>
             )}
           </div>
@@ -222,31 +243,32 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
                   </p>
                 )}
                 {data.offline && <p style={{ ...small, margin: "0 2px 10px" }}>電波が無いみたい。前に見た分を出しているよ</p>}
-                <div role="group" aria-label="見せ方" style={{ display: "flex", background: SURFACE_2, borderRadius: 999, padding: 4, marginBottom: 14 }}>
-                  {([["line", "タイムライン"], ["photos", "写真"]] as const).map(([id, label]) => (
-                    <button key={id} type="button" aria-pressed={mode === id} onClick={() => {
-                      setMode(id);
-                      // 写真だけのページに、写真の無い印のしぼりこみは無い
-                      if (id === "photos" && filter.tag && !onPhotos(filter.tag, works ?? [], logs ?? [])) setFilter((f) => ({ ...f, tag: null }));
-                    }} style={{ flex: 1, border: "none", borderRadius: 999, minHeight: "2.5rem", fontSize: "0.92rem", fontWeight: 600, ...(mode === id ? soft : { background: "transparent", color: TEXT_MUTED }) }}>
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <ViewSwitch
+                  value={mode}
+                  compare={grades.length > 0}
+                  onChange={(id) => {
+                    setMode(id);
+                    // 写真だけのページに、写真の無い印のしぼりこみは無い
+                    if (id === "photos" && filter.tag && !onPhotos(filter.tag, works ?? [], logs ?? [])) setFilter((f) => ({ ...f, tag: null }));
+                  }}
+                />
                 {count > 0 && (
                   <button type="button" onClick={() => setFresh({ works: news.works.map((w) => w.id), logs: news.logs.map((g) => g.id) })} style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center", gap: 10, border: "none", borderRadius: 16, minHeight: "3rem", padding: "8px 16px", marginBottom: 14, fontSize: "0.94rem", ...soft }}>
                     <span>あたらしく入った {count}点</span>
                     <span>見る ›</span>
                   </button>
                 )}
-                {nothing ? (
+                {mode === "line" && !narrowed && back.length > 0 && <LookBackCard item={back[0]} children={children} onOpen={() => openWork(back[0].work, back.map((b) => b.work))} />}
+                {mode === "compare" ? (
+                  <Compare rows={tagGrades(grades, filter.tag)} value={atGrade} children={children} onChange={setGrade} onOpen={openWork} />
+                ) : nothing ? (
                   <p style={{ textAlign: "center", color: TEXT_MUTED, padding: "40px 12px", lineHeight: 1.8 }}>{narrowed || filter.child ? "これに合うものは、まだないよ" : "写真は、まだないよ"}</p>
                 ) : mode === "line" ? (
                   <GrowthFeed plain fold={fold} groups={groups} shown={shown} children={children} today={today} onLog={openLog} onWorks={openWorks} />
                 ) : (
                   wall.map((g, i) => (
                     <NendoSection key={g.nendo ?? "none"} nendo={g.nendo} grades={gradesText(shown, g.nendo)} count={`${g.works.length}点`} counted first={i === 0} years={wall.map((x) => x.nendo)} fold={wall.length > 1 ? fold : undefined}>
-                      <PhotoWall works={g.works} children={children} dots={filter.child === null && children.length > 1} onOpen={openWork} />
+                      <PhotoWall works={g.works} children={children} dots={filter.child === null && children.length > 1} onOpen={(w) => openWork(w)} />
                     </NendoSection>
                   ))
                 )}
@@ -263,13 +285,14 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
           </FullPage>
         )}
         {log && <LogPage log={log} kids={kidsIn(children, log)} onEdit={v && !v.sending.has(log.id) && (v.owner || v.mineLogs.has(log.id)) ? () => void openEdit({ log }) : undefined} onClose={() => setLog(null)} />}
-        {entry && <DayWorks entry={entry} children={children} onOpen={openWork} onEditAll={ours.length > 1 ? () => { setError(null); setEditing(ours); } : undefined} onClose={() => setBundle(null)} />}
+        {entry && <DayWorks entry={entry} children={children} onOpen={(w) => openWork(w)} onEditAll={ours.length > 1 ? () => { setError(null); setEditing(ours); } : undefined} onClose={() => setBundle(null)} />}
         {around.length > 0 && workId && v && (
           <WorkPage
             works={around}
             id={workId}
             play={play}
             children={children}
+            title={fromBack ? (w) => lookBackLabel(back.find((b) => b.work.id === w.id) ?? back[0]) : undefined}
             onMove={(id) => { setError(null); setWorkId(id); }}
             onZoom={(w, start) => {
               const shots = w.photos.filter((p) => !isMovie(p));
@@ -283,10 +306,11 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
                 {/* 本人の記録なので、家族が書いたひとことも消せる（MYME と同じ）。家族は自分のだけ */}
                 <WordList words={(v.words.get(w.id) ?? []).map((x) => (v.owner ? { ...x, mine: true } : x))} onDelete={(x) => void data.change("DELETE", `words/${x.id}`).then((ok) => setError(ok ? null : "消せなかった。もう一度やってみてね"))} />
                 {error && <p role="alert" style={{ color: "#e5786d", fontSize: "0.86rem" }}>{error}</p>}
+                {fromBack && <LookBackNext list={back} id={w.id} onMove={setWorkId} />}
               </>
             )}
-            // 送っている途中の作品には、まだ書けない
-            footer={(w) => (w.photos.some((p) => p.ref.startsWith("job:")) ? <p style={{ ...small, margin: 0, textAlign: "center" }}>送っている途中だよ</p> : <WordInput key={w.id} onAdd={(text) => addWord(w, text)} />)}
+            // 送っている途中の作品と、文だけの記録には書けない
+            footer={(w) => (w.photos.length === 0 ? null : w.photos.some((p) => p.ref.startsWith("job:")) ? <p style={{ ...small, margin: 0, textAlign: "center" }}>送っている途中だよ</p> : <WordInput key={w.id} onAdd={(text) => addWord(w, text)} />)}
           />
         )}
         {zoom && <PhotoPager refs={zoom.refs} start={zoom.start} thumb={photos.thumb} full={photos.full} onClose={() => setZoom(null)} />}

@@ -100,10 +100,10 @@ const withPhotos = (logs: GrowthLog[]): GrowthLog[] => logs.filter((g) => photos
 /** 写真のページで使えるしぼりこみ：作品の種類と、写真のある記録に付いた印 */
 export const onPhotos = (id: string, works: Work[], logs: GrowthLog[]): boolean => WORK_KINDS.some((k) => k.id === id) || tagged(id, works, withPhotos(logs));
 
-type FilterProps = { filter: GrowthFilter; works: Work[]; logs: GrowthLog[]; /** しぼっている子。年度を学年で言う */ child: GrowthChild | undefined; photosOnly: boolean; onChange: (f: GrowthFilter) => void };
+type FilterProps = { filter: GrowthFilter; works: Work[]; logs: GrowthLog[]; /** しぼっている子。年度を学年で言う */ child: GrowthChild | undefined; photosOnly: boolean; /** 年度では選ばない（くらべる：学年で選ぶ） */ noYear?: boolean; onChange: (f: GrowthFilter) => void };
 
 /** いつの・印。だれのは、上の名前の段で選ぶ */
-export const FilterRow: React.FC<FilterProps> = ({ filter, works, logs, child, photosOnly, onChange }) => {
+export const FilterRow: React.FC<FilterProps> = ({ filter, works, logs, child, photosOnly, noYear, onChange }) => {
   /** 選べる年度。選んでいる年度は、子を変えて記録が無くなっても残す（外せるように） */
   const years = useMemo(() => {
     const one = { ...NO_FILTER, child: filter.child };
@@ -122,7 +122,7 @@ export const FilterRow: React.FC<FilterProps> = ({ filter, works, logs, child, p
   const pick = useMemo(() => nendosOf(logs, works).length > 1, [logs, works]);
   return (
     <div data-side-scroll style={{ display: "flex", gap: 6, alignItems: "center", overflowX: "auto", margin: "-2px -16px 0", padding: "0 16px 2px", scrollbarWidth: "none" }}>
-      {((pick && years.length > 0) || on) && (
+      {!noYear && ((pick && years.length > 0) || on) && (
         <span style={{ position: "relative", flexShrink: 0, display: "inline-flex" }}>
           <select aria-label="いつの" value={filter.nendo ?? ""} onChange={(e) => onChange({ ...filter, nendo: e.target.value === "" ? null : Number(e.target.value) })} style={{ ...chipStyle(on), appearance: "none", fontFamily: "inherit", paddingRight: 27, outlineOffset: 1 }}>
             <option value="">全部の年度</option>
