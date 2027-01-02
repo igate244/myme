@@ -31,6 +31,7 @@ const OK = [
   /^src\/family\//,
   /^src\/auth\/AuthContext\.tsx$/,
   /^src\/components\/growth\//,
+  /^src\/components\/(ask\/AskInput|ai\/RichText|home\/parts)\.tsx$/,
   /^src\/components\/(FullPage\.tsx|PickChip\.tsx|PillSwitch\.tsx|uiStyles\.ts)$/,
   /^src\/components\/hibi\/(PhotoPager\.tsx|usePhotoGestures\.ts|photoHandoff\.ts)$/,
   /^src\/components\/kiroku\/(common\.ts|RecordFields\.tsx)$/,

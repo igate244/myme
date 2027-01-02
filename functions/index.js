@@ -15,6 +15,7 @@ const admin = require("firebase-admin");
 const { randomUUID } = require("node:crypto");
 const { GoogleAuth } = require("google-auth-library");
 const { createFamily } = require("./family");
+const { geminiWith } = require("./familyAsk");
 
 // 動くアカウントは Firebase の管理用サービスアカウント（このプロジェクトにはもともとある。Firestore を読める）。
 // ドライブのファイルもこのアカウントに共有する（src/config.ts の SERVER_BACKUP_ACCOUNT と同じ）
@@ -25,7 +26,7 @@ admin.initializeApp();
 const db = admin.firestore();
 const OWNER = "8YEVD2vfQ1bt5NlRGKwCgHBCSY52"; // firestore.rules と同じ持ち主
 const REGION = "asia-northeast1";
-const SKIP = new Set(["photoThumbs", "workSlots"]); // 写真の小さい絵（作り直せる・重い）と、家族の写真を受け取る空のファイルの一覧は入れない
+const SKIP = new Set(["photoThumbs", "workSlots", "familyAsk", "familyAskCount"]); // 写真の小さい絵（作り直せる・重い）と、家族の写真を受け取る空のファイルの一覧は入れない。sukulog で聞いたことは、聞いた人だけのものなので入れない
 const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/drive"] });
 
 const jstToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date());
@@ -192,7 +193,7 @@ const drive = {
     return partState(await fetch(url, { method: "PUT", redirect: "manual", headers: { "Content-Range": `bytes ${at}-${at + bytes.length - 1}/${total}` }, body: bytes }), total);
   },
 };
-const familyApi = createFamily({ db, verify: (t) => admin.auth().verifyIdToken(t), drive, owner: OWNER, newId: () => randomUUID() });
+const familyApi = createFamily({ db, verify: (t) => admin.auth().verifyIdToken(t), drive, owner: OWNER, newId: () => randomUUID(), gemini: geminiWith(fetch) });
 
 /** 家族用アプリの Hosting の /api/** から来る。ほかのサイトから呼べる印（CORS）は付けない */
 exports.family = onRequest({ region: REGION, memory: "1GiB", timeoutSeconds: 60, concurrency: 8, maxInstances: 4 }, async (req, res) => {

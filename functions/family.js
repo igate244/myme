@@ -9,6 +9,7 @@
 // ここは firebase の部品を直接呼ばない（tests/family.test.ts で、にせの部品を渡して確かめる）。
 const { createHash } = require("node:crypto");
 const { cleanPhoto, kindOf } = require("./cleanPhoto");
+const { createAsk } = require("./familyAsk");
 const { planVideo, cleanPart, isVideoHead } = require("./cleanVideo");
 
 const ID = /^[\w-]{1,128}$/;
@@ -66,10 +67,12 @@ const keyOf = (p) => createHash("sha256").update(String(p && p.ref)).digest("bas
 const inDrive = (p) => isVideo(p.type) && (p.linked === true || p.mute === true) && !String(p.ref).startsWith("pending:");
 const isVideo = (type) => typeof type === "string" && type.startsWith("video/");
 
-const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
+const createFamily = ({ db, verify, drive, owner, now = Date.now, newId, gemini }) => {
   const root = `users/${owner}`;
   const doc = (path) => db.doc(`${root}/${path}`);
   const rows = async (table) => (await db.collection(`${root}/${table}`).get()).docs.map((d) => ({ ...d.data(), id: d.id }));
+
+  const asking = createAsk({ db, doc, rows, stop, gemini, now });
 
   /** だれか。一覧にいなければ、何も渡さずに終わる */
   const who = async (token) => {
@@ -135,7 +138,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
   });
 
   const all = async (me) => {
-    const [members, logs, works, words, looked, slots, seen] = await Promise.all([
+    const [members, logs, works, words, looked, slots, seen, canAsk] = await Promise.all([
       rows("familyMembers"),
       rows("growthLogs"),
       rows("works"),
@@ -143,6 +146,7 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
       rows("videoLooks"),
       db.collection(`${root}/workSlots`).limit(3).get(),
       doc("settings/growthShareSeen").get(),
+      asking.ready(),
     ]);
     const mayLook = new Map(looked.map((x) => [x.id, x.people || {}]));
     const looks = (fileId) => (me.owner || (mayLook.get(fileId) || {})[me.id] ? fileId : "");
@@ -162,6 +166,8 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
       canAdd: slots.docs.length >= 2,
       // 本人が MYME で「用意する」を済ませたか。済むまで、サーバーは写真を読めない
       ready: Boolean(me.share.folderId),
+      // 「AIに聞く」を出すか（本人が MYME に鍵を貼っているか。鍵そのものは渡さない）
+      ask: canAsk,
       ...(me.owner ? { owner: true } : {}),
     };
   };
@@ -481,6 +487,12 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     return { ok: true };
   };
 
+  /** AI に渡す分。画面に渡しているもの（all）と同じ関所を通った、成長の記録だけ */
+  const askBook = async (me) => {
+    const { children, logs, works, words } = await all(me);
+    return { children, logs, works, words };
+  };
+
   const route = async ({ method, path, query, token, json, raw }) => {
     // いちばん先に、だれかを確かめる。だめなら、その道があるかどうかも教えない
     const me = await who(token);
@@ -501,6 +513,9 @@ const createFamily = ({ db, verify, drive, owner, now = Date.now, newId }) => {
     if (is("POST", "logs", 0)) return { json: await addLog(me, body) };
     if (is("PUT", "logs", 1)) return { json: await editLog(me, b, body) };
     if (is("DELETE", "logs", 1)) return { json: await drop(me, `growthLogs/${b}`) };
+    if (is("GET", "ask", 0)) return { json: await asking.history(me) };
+    if (is("POST", "ask", 0)) return { json: await asking.ask(me, body, () => askBook(me)) };
+    if (is("DELETE", "ask", 1)) return { json: await asking.remove(me, b) };
     if (is("POST", "words", 0)) return { json: await addWord(me, body) };
     if (is("DELETE", "words", 1)) return { json: await drop(me, `workWords/${b}`) };
     return stop(404, "none");

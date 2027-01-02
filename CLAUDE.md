@@ -279,6 +279,12 @@ npm run dev   # http://localhost:5173/?demo
   - 直せる・消せるのは写真の付いていない記録だけ。同じ id をもう一度送ると、2つ作らずに新しい文にする。長すぎる文は切らずに断る
   - 書きかけは端末の `kv` の `textDraft`（ログアウトで消える）
   - 戻し先 `keep/before-family-text`（v3.25）
+- sukulog の「AIに聞く」（v3.31、本人「すくログからもAI検索できる？APIは私のやつ使うようにしてほしい」）：`functions/familyAsk.js` と `src/family/AskPage.tsx`。守ること：
+  - 鍵は `settings/geminiKey` を、聞くたびにサーバーが読む。返事・ログ・エラーに入れない。画面には `ask: true`（使えるか）だけ渡す
+  - AI に渡すのは `family.js` の `all()` が画面に渡すもの（子ども・文の記録・作品・ひとこと）だけ。ほかの場所を読み足さない。写真と動画は渡さず、ドライブの id も入れない
+  - 質問と答えは `familyAsk`（`by`＝聞いた人）。本人（持ち主）にも家族の分は見せない。MYME の `selfAsk` とは混ぜない。毎朝の書き出しにも入れない
+  - 1人1日20回・全員で40回（`familyAskCount`）。答えられなかった分は数えない。同じ id の質問は1回しか聞かない
+  - 前に戻す枝：`keep/before-family-ask`（v3.30.1）
 - 年度ごとにたたむ（v3.29、本人「年ごとにたためたりフィルターかけたりできるか」）：`growth/Nendo.tsx` の見出しとしぼりこみの段は MYME と sukulog で同じもの。たたんだ年度は端末の localStorage `growth.folded` だけ（記録には書かない）。年度でしぼっている間は、たたんでいても出す。残した記録の年度はひらく戻し先 `keep/before-family-photos`（v3.28）
 - ○年前のきょう・くらべる（v3.30、2027-01-02 本人の選び「1 ○年前のきょう」「2 おなじ年のころ」）：決まりは `domain/lookBack.ts`（読むだけ）、見せ方は `growth/LookBackCard`・`growth/Compare`。両方のアプリで同じ部品
   - ○年前：同じ月日、無ければ前後3日（「今ごろ」）。写真つき・古い年が先。印や年度でしぼっている時と、無い日は何も出さない。MYME のホームには置かない（近道「1年前」は前に本人が断った）

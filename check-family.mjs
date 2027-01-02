@@ -29,7 +29,7 @@ const page = await ask(`${HOME}/`);
 check('画面が開く', page.status === 200 && page.body.includes(`<title>${name}</title>`), page.status);
 check('検索に出さない印', /noindex/.test(page.headers.get('x-robots-tag') ?? ''), page.headers.get('x-robots-tag'));
 
-const paths = [['一覧', '/api/all'], ['写真', '/api/photo/x/0/s'], ['動画', '/api/photo/log-x/0/v?from=0&to=10'], ['動画の大きさ', '/api/photo/log-x/0/i'], ['無い道', '/api/nothing']];
+const paths = [['一覧', '/api/all'], ['写真', '/api/photo/x/0/s'], ['動画', '/api/photo/log-x/0/v?from=0&to=10'], ['動画の大きさ', '/api/photo/log-x/0/i'], ['AIに聞いたこと', '/api/ask'], ['無い道', '/api/nothing']];
 const refused = async (who, token, status, code) => {
   for (const base of [HOME, SERVER]) {
     for (const [label, path] of paths) {
@@ -39,7 +39,7 @@ const refused = async (who, token, status, code) => {
   }
   const w = await ask(`${HOME}/api/words`, token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'x', workId: 'x', text: 'x' }) });
   check(`${who}・書き込み`, w.status === status, w.status);
-  for (const [method, path] of [['POST', 'logs'], ['PUT', 'logs/x'], ['DELETE', 'logs/x']]) {
+  for (const [method, path] of [['POST', 'logs'], ['PUT', 'logs/x'], ['DELETE', 'logs/x'], ['POST', 'ask'], ['DELETE', 'ask/x']]) {
     const g = await ask(`${HOME}/api/${path}`, token, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'x', childId: 'x', date: '2026-01-01', content: 'x' }) });
     check(`${who}・文の記録 ${method}`, g.status === status, g.status);
   }

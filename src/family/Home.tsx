@@ -20,10 +20,12 @@ import { PhotoSourceContext, dayText, kidsIn, type GrowthChild, type WorksEntry 
 import PhotoPager from "../components/hibi/PhotoPager";
 import type { Handoff } from "../components/hibi/photoHandoff";
 import { ACCENT, TEXT_MAIN, TEXT_MUTED, TEXT_SUB, SURFACE_2, contentMaxWidth, fixedHeaderStyle, glass, outerStyle, scrollAreaStyle, soft } from "../components/uiStyles";
+import { BookIcon } from "../components/ask/AskInput";
 import { useBackClose } from "../hooks/useBackClose";
 import { useKeyboardClass } from "../hooks/useKeyboardClass";
 import { formatExactAge, getTodayString } from "../utils/dateUtils";
 import { newId } from "../utils/id";
+import AskPage from "./AskPage";
 import AddPage, { editOf, fixingOf, readDraft, readFixing, type Adding } from "./AddPage";
 import type { Editing } from "../components/growth/RecordForm";
 import { FAMILY_APP } from "./config";
@@ -47,6 +49,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   const [grade, setGrade] = useState<string | null>(null);
   const [filter, setFilter] = useState<GrowthFilter>(NO_FILTER);
   const [sheet, setSheet] = useState<"me" | null>(null);
+  const [asking, setAsking] = useState(false);
   const fold = useFold();
   /** 残す・直す画面を開いている */
   const [adding, setAdding] = useState<Adding | null>(null);
@@ -91,11 +94,9 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   );
   const entry = useMemo(() => [...newGroups, ...groups].flatMap((g) => g.entries).find((e): e is WorksEntry => e.key === bundle && e.type === "works") ?? null, [newGroups, groups, bundle]);
   const inOrder = useMemo(() => wall.flatMap((g) => g.works), [wall]);
-  const flow = useMemo(() => {
-    if (!stream) return [];
-    const all = new Map([...(works ?? []), ...(logs ?? []).map(logWork)].map((w) => [w.id, w]));
-    return stream.flatMap((id) => all.get(id) ?? []);
-  }, [stream, works, logs]);
+  /** 作品も文の記録も、大きく見る画面の番号で */
+  const byId = useMemo(() => new Map([...(works ?? []), ...(logs ?? []).map(logWork)].map((w) => [w.id, w])), [works, logs]);
+  const flow = useMemo(() => (stream ?? []).flatMap((id) => byId.get(id) ?? []), [stream, byId]);
   const around = workId === null ? [] : flow.some((w) => w.id === workId) ? flow : inOrder.some((w) => w.id === workId) ? inOrder : [...(works ?? []), ...shotLogs.map(logWork)].filter((w) => w.id === workId);
 
   /** 「○年前のきょう」から開いている */
@@ -113,6 +114,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   };
   useBackClose(fresh !== null, closeNews);
   useBackClose(sheet !== null, () => setSheet(null));
+  useBackClose(asking, () => setAsking(false));
   useBackClose(log !== null, () => setLog(null));
   useBackClose(entry !== null, () => setBundle(null));
   useBackClose(around.length > 0, () => setWorkId(null));
@@ -201,6 +203,12 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
           <div style={{ width: "100%", maxWidth: contentMaxWidth }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: "2.6rem" }}>
               <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: "min(1.3rem, 6.2vw)", fontWeight: 600, letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{FAMILY_APP.name}</h1>
+              {v?.canAsk && !empty && (
+                <button type="button" onClick={() => setAsking(true)} style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "none", border: "none", minHeight: "2.6rem", padding: "0 4px", fontSize: "0.86rem", color: TEXT_SUB, whiteSpace: "nowrap", flexShrink: 0 }}>
+                  <BookIcon />
+                  AIに聞く
+                </button>
+              )}
               {v && (
                 <button type="button" aria-label="私のこと" onClick={() => setSheet("me")} style={{ background: "none", border: "none", padding: 0, flexShrink: 0 }}>
                   <NameDot name={v.me.name} />
@@ -285,6 +293,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
             <GrowthFeed plain groups={newGroups} shown={children} children={children} today={today} onLog={openLog} onWorks={openWorks} />
           </FullPage>
         )}
+        {asking && v && <AskPage children={children} owner={v.owner} find={(id) => byId.get(id)} onOpen={openWork} onShut={() => void data.reload()} onClose={() => setAsking(false)} />}
         {log && <LogPage log={log} kids={kidsIn(children, log)} onEdit={v && !v.sending.has(log.id) && (v.owner || v.mineLogs.has(log.id)) ? () => void openEdit({ log }) : undefined} onClose={() => setLog(null)} />}
         {entry && <DayWorks entry={entry} children={children} onOpen={(w) => openWork(w)} onEditAll={ours.length > 1 ? () => { setError(null); setEditing(ours); } : undefined} onClose={() => setBundle(null)} />}
         {around.length > 0 && workId && v && (

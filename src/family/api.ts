@@ -42,6 +42,6 @@ export const askFor = async (path: string): Promise<{ url: string; headers: Reco
 };
 
 export const getJson = async <T>(path: string): Promise<T> => (await (await call(path)).json()) as T;
-export const sendJson = async <T = { ok: true }>(method: "POST" | "PUT" | "DELETE", path: string, json: unknown = {}): Promise<T> => (await (await call(path, { method, json })).json()) as T;
+export const sendJson = async <T = { ok: true }>(method: "POST" | "PUT" | "DELETE", path: string, json: unknown = {}, wait?: number): Promise<T> => (await (await call(path, { method, json, ...(wait ? { wait } : {}) })).json()) as T;
 export const getBlob = async (path: string): Promise<Blob> => (await call(path)).blob();
 export const putBytes = async <T>(path: string, body: Blob): Promise<T> => (await (await call(path, { method: "PUT", body, wait: 58_000 })).json()) as T;

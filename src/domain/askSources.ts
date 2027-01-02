@@ -85,6 +85,8 @@ export const ASK_SOURCES: AskSource[] = [
   s("settings/growthShareSeen", "家族が最後に開いた時刻", "never", "記録ではない"),
   s("videoLooks", "動画を見る許しの控え", "never", "記録ではない"),
   s("workSlots", "家族の写真のための空のファイル", "never", "記録ではない"),
+  s("familyAsk", "家族が sukulog でAIに聞いたことと答え", "never", "聞いた人だけのもの。MYME からは読まない"),
+  s("familyAskCount", "sukulog でAIに聞いた回数", "never", "記録ではない"),
   s("settings/widget", "ホーム画面のウィジェット用の写し", "never", "ほかの記録から作ったもの"),
   s("settings/homePhoto", "ホームの写真の位置", "never", "記録ではない"),
   s("settings/geminiKey", "AIの鍵", "never", "鍵"),

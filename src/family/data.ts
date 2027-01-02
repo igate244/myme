@@ -17,6 +17,8 @@ export interface AllData {
   canAdd: boolean;
   /** 写真を見せる用意が済んでいる（本人が MYME の「共有」で押す）。前の控えには無い */
   ready?: boolean;
+  /** 「AIに聞く」が使える */
+  ask?: boolean;
   owner?: boolean;
 }
 
@@ -34,6 +36,8 @@ export interface FamilyView {
   /** 本人（家族が残したものも直せる） */
   owner: boolean;
   words: Map<string, Word[]>;
+  /** 「AIに聞く」を出す */
+  canAsk: boolean;
 }
 
 /** 写真に、どの写真かの印を付ける（順番が変わっても、取りちがえない） */
@@ -79,6 +83,7 @@ export const viewOf = (d: AllData, jobs: Job[]): FamilyView => {
     mine: new Set(d.works.filter(isMine).map((w) => String((w as { id: unknown }).id))),
     mineLogs: new Set(d.logs.filter(isMine).map((g) => String((g as { id: unknown }).id))),
     owner: d.owner === true,
+    canAsk: d.ask === true,
     words,
   };
 };

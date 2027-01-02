@@ -25,7 +25,8 @@ import AskList, { TalkRow } from "./AskList";
 import { yenText } from "./AskNotes";
 import AskTurn, { Question, slash } from "./AskTurn";
 import { onAskOpen, type AskOpen } from "./openAsk";
-import { AskInput, PastIcon } from "./parts";
+import { AskInput } from "./AskInput";
+import { PastIcon } from "./parts";
 import { useAsk } from "./useAsk";
 
 /** 聞ける質問の例。まだ何も聞いていないときだけ出す（広い質問は熟考にする） */

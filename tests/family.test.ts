@@ -145,7 +145,7 @@ test("渡すのは成長のことだけ。日記・お金・鍵・ドライブ�
   assert.deepEqual(noKey(r.json.works[0].photos), [{ ref: "w1/0", w: 4, h: 3 }, { ref: "w1/1", w: 1, h: 1, wait: true }]);
   assert.equal(r.json.works[1].byName, "みどり");
   assert.equal(r.json.works[1].mine, undefined);
-  assert.deepEqual(Object.keys(r.json).sort(), ["canAdd", "children", "logs", "me", "ready", "words", "works"]);
+  assert.deepEqual(Object.keys(r.json).sort(), ["ask", "canAdd", "children", "logs", "me", "ready", "words", "works"]);
   assert.ok(s.store.get(`users/${OWNER}/settings/growthShareSeen`)!.value["p-yuki"]);
   assert.equal((await s.call("midori", "GET", "all")).json.works[1].mine, true);
 });
