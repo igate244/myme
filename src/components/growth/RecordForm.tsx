@@ -293,7 +293,7 @@ const RecordForm: React.FC<Props> = ({ tools, label, children, childId = null, e
   const noChild = each ? shots.some((s) => kidsFor(s).length === 0) : d.kids.length === 0;
   const nothing = shots.length === 0 && !baseText;
   const long = [baseText, ...shots.map((s) => s.own.text ?? "")].some((t) => t.length > (tools.maxText ?? Infinity));
-  const lack = noChild ? "だれのか選ぶと残せるよ" : nothing ? "写真か文を入れると残せるよ" : tools.keepOne && edit && "work" in edit && edit.work.photos.length > 0 && count === 0 ? "写真か動画を1つは残してね" : long ? "文が長すぎるよ。2つに分けてね" : null;
+  const lack = noChild ? "だれのか選ぶと残せるよ" : tools.keepOne && edit && "work" in edit && edit.work.photos.length > 0 && count === 0 ? "写真か動画を1つは残してね" : nothing ? "写真か文を入れると残せるよ" : long ? "文が長すぎるよ。2つに分けてね" : null;
 
   const make = (r: { id: string; kids: string[]; when: When; shot: string | null; marks: string[]; text: string; photos: WorkPhoto[]; createdAt: number }): Made => {
     const when = r.when.mode === "grade" ? { nendo: r.when.nendo } : { date: r.when.mode === "date" ? r.when.date : (r.shot ?? today) };
