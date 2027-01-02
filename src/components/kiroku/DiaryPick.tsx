@@ -1,10 +1,10 @@
-// src/components/kiroku/DiaryPick.tsx — 日記の写真を横に並べて、押して選ぶ（日記のあとのおすすめで使う）
+// src/components/kiroku/DiaryPick.tsx — 日記の写真を並べて、押して選ぶ。入りきらない分は折り返す（横に動かさなくても、全部選べるように）（日記のあとのおすすめで使う）
 import React from "react";
 import DiaryPhoto from "../hibi/DiaryPhoto";
 import { ACCENT } from "../uiStyles";
 
 const DiaryPick: React.FC<{ photos: string[]; on: (ref: string) => boolean; onTap: (ref: string) => void; size?: number }> = ({ photos, on, onTap, size = 60 }) => (
-  <div data-side-scroll style={{ display: "flex", gap: 8, overflowX: "auto", scrollbarWidth: "none", padding: 3, margin: -3 }}>
+  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: 3, margin: -3 }}>
     {photos.map((r) => (
       <span key={r} data-on={on(r)} style={{ position: "relative", flexShrink: 0, borderRadius: 12, padding: 2, boxShadow: `0 0 0 2px ${on(r) ? ACCENT : "transparent"}` }}>
         <DiaryPhoto fileId={r} size={size} onTap={() => onTap(r)} />

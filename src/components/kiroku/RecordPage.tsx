@@ -20,6 +20,8 @@ import { useMymePhotos } from "./mymePhotos";
 
 export type { Editing };
 const NO_ENTRIES: DiaryEntry[] = [];
+/** はじめに出す数（4つずつ2段） */
+const TWO_ROWS = 8;
 
 type Props = {
   children: GrowthChild[];
@@ -40,6 +42,7 @@ const RecordPage: React.FC<Props> = ({ edit, ...rest }) => {
   const source = useMymePhotos();
   const entries = useLiveOr(diaryQ, NO_ENTRIES);
   const [drive, setDrive] = useState(false);
+  const [all, setAll] = useState(false);
   const tools = useMemo(
     (): RecordTools => ({
       source,
@@ -76,16 +79,25 @@ const RecordPage: React.FC<Props> = ({ edit, ...rest }) => {
         <span>ドライブ</span>
       </button>
     );
-    const diaryTiles = diary.map((r, i) => (
+    // 候補が多い日は2段まで。残りは「あと8枚」を押すと、全部出る
+    const room = Math.max(0, TWO_ROWS - count - 3);
+    const rest = all || count + 2 + diary.length <= Math.max(TWO_ROWS, count + 3) ? 0 : diary.length - room;
+    const diaryTiles = diary.slice(0, diary.length - rest).map((r, i) => (
       <span key={r} style={{ ...cell, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 14, overflow: "hidden", ...(grid ? null : { width: "4.3rem" }) }}>
         <DiaryPhoto fileId={r} size={124} onTap={() => void add([async () => ({ photo: await stageDiaryPhoto(store, r, day as string), shot: day, from: r })])} />
         <span aria-hidden="true" style={{ ...formBadge, right: 6, bottom: 6, fontSize: "0.9rem" }}>＋</span>
         <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>日記の写真{i + 1}</span>
       </span>
     ));
+    const restTile = (n: number): React.ReactNode => (
+      <button key="rest" type="button" aria-label={`この日の日記の写真を、あと${n}枚出す`} onClick={() => setAll(true)} style={{ ...formTile, ...cell }}>
+        <span>{count + 3 >= TWO_ROWS ? "日記の写真" : "あと"}</span>
+        <span>{n}枚</span>
+      </button>
+    );
     return {
       // 日記の写真が多いときは、ドライブが端に隠れないように前へ
-      tiles: diary.length > 2 ? [driveTile, ...diaryTiles] : [...diaryTiles, driveTile],
+      tiles: diary.length > 2 ? [driveTile, ...diaryTiles, ...(rest > 0 ? [restTile(rest)] : [])] : [...diaryTiles, driveTile],
       note: diary.length > 0 && count === 0 && <p className="record-row-note" style={formHint}>{day === getTodayString() ? "＋の付いた写真は、今日の日記の写真。押すと付く" : "＋の付いた写真は、その日の日記の写真。押すと付く"}</p>,
       below: drive && <DriveMovie busy={busy} onPick={(id) => void fromDrive(id)} />,
     };

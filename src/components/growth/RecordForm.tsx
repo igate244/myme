@@ -87,8 +87,10 @@ export interface RecordTools {
 }
 
 /** 写真の段のうしろに足すもの（MYME の日記の写真・ドライブ） */
+/** 1行に並べる数。これより多ければ、4つずつ折り返す */
+const ROW = 4;
 export interface ExtraTiles {
-  tiles: React.ReactNode;
+  tiles: React.ReactNode[];
   note?: React.ReactNode;
   below?: React.ReactNode;
 }
@@ -363,15 +365,19 @@ const RecordForm: React.FC<Props> = ({ tools, label, children, childId = null, e
     return [s.own.kids && namesOf(kids), (s.own.when || w.mode === "shot") && when, s.own.marks && kindsLabel(s.own.marks)].filter(Boolean).join("・");
   };
 
-  const grid = count > 2;
-  const cell: React.CSSProperties = grid ? { aspectRatio: "1", minWidth: 0 } : { height: "100%", flexShrink: 0 };
+  const tilesIn = (grid: boolean, cell: React.CSSProperties): ExtraTiles | undefined => extras?.({ grid, cell, count, day, taken: new Set(shots.flatMap((s) => s.from ?? [])), busy: reading !== null, add: readAll });
+  const LINE_CELL: React.CSSProperties = { height: "100%", flexShrink: 1, minWidth: 0 };
+  const inLine = tilesIn(false, LINE_CELL);
+  // 1行に入りきる時だけ1行に。横に動かさないと見えない写真を作らない（2027-01-03 本人「横スクロールができないので、最後のほうが選択できない」）
+  const grid = count > 2 || count + 1 + (inLine?.tiles.length ?? 0) > ROW;
+  const cell: React.CSSProperties = grid ? { aspectRatio: "1", minWidth: 0 } : LINE_CELL;
   const addTile = (
     <button key="add" type="button" aria-label="写真・動画" disabled={reading !== null} onClick={() => file.current?.click()} style={{ ...formTile, ...cell, ...soft, fontWeight: 600, ...(grid ? null : count === 0 ? { flexGrow: 1, width: "7rem" } : { flexGrow: 0, width: "4.3rem" }) }}>
       <CameraIcon />
       <span>{reading ? `${reading.done}/${reading.all}` : count === 0 ? "写真・動画" : "足す"}</span>
     </button>
   );
-  const more = extras?.({ grid, cell, count, day, taken: new Set(shots.flatMap((s) => s.from ?? [])), busy: reading !== null, add: readAll });
+  const more = grid ? tilesIn(true, cell) : inLine;
 
   const photoTiles = each
     ? shots.map((s, i) => {
@@ -445,7 +451,7 @@ const RecordForm: React.FC<Props> = ({ tools, label, children, childId = null, e
           </p>
         )}
         {edit && "log" in edit && edit.log.byName && <p style={{ margin: "0 2px 10px", fontSize: "0.78rem", color: TEXT_SUB }}>{writtenBy(edit.log)}記録だよ</p>}
-        <div role="group" aria-label="写真と動画" {...(grid ? { style: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 } } : { className: "record-row", style: { display: "flex", gap: 8, overflowX: "auto", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px" } as React.CSSProperties })}>
+        <div role="group" aria-label="写真と動画" {...(grid ? { style: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 } } : { className: "record-row", style: { display: "flex", gap: 8 } })}>
           {photoTiles}
           {addTile}
           {more?.tiles}
