@@ -52,7 +52,7 @@ export const namesOf = (kids: Child[]): string => kids.map((c) => c.name).join("
 /** 「10月30日」 */
 export const dayText = (date: string): string => `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日`;
 
-const dateLong = (date: string): string => `${date.slice(0, 4)}年${dayText(date)}`;
+export const dateLong = (date: string): string => `${date.slice(0, 4)}年${dayText(date)}`;
 
 /** 日付の分からない作品の時期（「年中のころ」「2024年度のころ」） */
 export const eraText = (child: Child, nendo: number | null): string => {

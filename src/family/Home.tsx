@@ -199,7 +199,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
   return (
     <PhotoSourceContext.Provider value={photos}>
       <div style={outerStyle}>
-        <header style={fixedHeaderStyle}>
+        <header data-top-bar style={fixedHeaderStyle}>
           <div style={{ width: "100%", maxWidth: contentMaxWidth }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: "2.6rem" }}>
               <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: "min(1.3rem, 6.2vw)", fontWeight: 600, letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{FAMILY_APP.name}</h1>
@@ -276,7 +276,7 @@ const Home: React.FC<{ data: FamilyData; email: string | null }> = ({ data, emai
                   <GrowthFeed plain fold={fold} groups={groups} shown={shown} children={children} today={today} onLog={openLog} onWorks={openWorks} />
                 ) : (
                   wall.map((g, i) => (
-                    <NendoSection key={g.nendo ?? "none"} nendo={g.nendo} grades={gradesText(shown, g.nendo)} count={`${g.works.length}点`} counted first={i === 0} years={wall.map((x) => x.nendo)} fold={wall.length > 1 ? fold : undefined}>
+                    <NendoSection stick key={g.nendo ?? "none"} nendo={g.nendo} grades={gradesText(shown, g.nendo)} count={`${g.works.length}点`} counted first={i === 0} years={wall.map((x) => x.nendo)} fold={wall.length > 1 ? fold : undefined}>
                       <PhotoWall works={g.works} children={children} dots={filter.child === null && children.length > 1} onOpen={(w) => openWork(w)} />
                     </NendoSection>
                   ))
